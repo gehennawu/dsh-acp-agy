@@ -1,0 +1,188 @@
+/**
+ * Configuration of the Antigravity chat bundle.
+ *
+ * The plugin accepts a plain `config` object from its loader row. No schema
+ * package is imported, so every field is normalized defensively here and a
+ * rejection carries a stable code the browser can localize.
+ *
+ * The only launch targets are:
+ * - `offline`: the scripted ACP stand-in shipped in `fixtures/`, which is not a
+ *   real agent and never leaves this machine.
+ * - `real`: an operator-provided ACP command. It stays unreachable until
+ *   `real.enabled` is explicitly true and `real.command` names a program.
+ *
+ * Nothing in this module reads credentials, environment secrets, or the
+ * Antigravity/Google login state.
+ */
+import { isAbsolute, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+/** Plugin version sent as ACP client metadata; `scripts/build.mjs` keeps it equal to package.json. */
+export const PLUGIN_VERSION = '0.1.0'
+
+/** Default cap for one attachment payload. */
+const DEFAULT_MAX_ATTACHMENT_BYTES = 262144
+
+/** Hard cap for one attachment payload, whatever the row config says. */
+export const MAX_ATTACHMENT_BYTES_CEILING = 4 * 1024 * 1024
+
+/** Default wait for a closed agent process to be observed gone. */
+const DEFAULT_TEARDOWN_TIMEOUT_MS = 5000
+
+/** Upper bound for the teardown wait; longer waits only delay a fail-closed answer. */
+const MAX_TEARDOWN_TIMEOUT_MS = 30000
+
+/** Lower bound for the teardown wait. */
+const MIN_TEARDOWN_TIMEOUT_MS = 100
+
+/** Default idle duration in `ready` before closing the ACP child process (30 minutes). */
+const DEFAULT_IDLE_TIMEOUT_MS = 30 * 60 * 1000
+
+/** Upper bound for the host idle disconnect threshold (24 hours). */
+export const MAX_IDLE_TIMEOUT_MS = 24 * 60 * 60 * 1000
+
+/** Lower bound when a positive host idle threshold is configured. */
+export const MIN_IDLE_TIMEOUT_MS = 50
+
+/** The scripted stand-in agent that ships with the package. */
+export const OFFLINE_AGENT_PATH = fileURLToPath(new URL('../fixtures/offline-acp-agent.mjs', import.meta.url))
+
+/** Absolute package root, used for diagnostics only. */
+export const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url))
+
+/**
+ * A configuration rejection the browser can present verbatim.
+ */
+export class ConfigError extends Error {
+  /**
+   * @param {string} code - stable machine code such as `real-disabled`.
+   * @param {string} message - English detail; the browser shows its own localized text.
+   */
+  constructor(code, message) {
+    super(message)
+    this.name = 'ConfigError'
+    this.code = code
+  }
+}
+
+/**
+ * Read an optional trimmed string.
+ * @param {unknown} value - candidate.
+ * @returns {string | null} trimmed text, or null for anything unusable.
+ */
+function stringOrNull(value) {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+}
+
+/**
+ * Read an optional string list.
+ * @param {unknown} value - candidate array.
+ * @returns {string[]} the accepted strings; other entries are dropped.
+ */
+function stringList(value) {
+  return Array.isArray(value) ? value.filter(entry => typeof entry === 'string') : []
+}
+
+/**
+ * Read an optional flat environment patch.
+ * @param {unknown} value - candidate object.
+ * @returns {Record<string, string>} accepted `string -> string` pairs.
+ */
+function environment(value) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {}
+  const entries = {}
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === 'string') entries[key] = entry
+  }
+  return entries
+}
+
+/**
+ * Read an absolute directory, or null.
+ * @param {unknown} value - candidate path.
+ * @returns {string | null} absolute path, or null for a missing/relative value.
+ */
+function absoluteOrNull(value) {
+  const text = stringOrNull(value)
+  return text !== null && isAbsolute(text) ? resolve(text) : null
+}
+
+/**
+ * Normalize the loader row's config.
+ * @param {unknown} raw - raw row config.
+ * @returns {{mode: 'offline' | 'real', offlineScript: string, offlineArgs: string[], real: {enabled: boolean, command: string | null, args: string[], env: Record<string, string>, workingDirectory: string | null}, sessionWorkingDirectory: string | null, defaultMode: string | null, maxAttachmentBytes: number, teardownTimeoutMs: number, idleTimeoutMs: number}} normalized config.
+ */
+export function normalizeConfig(raw) {
+  const input = typeof raw === 'object' && raw !== null ? raw : {}
+  const realInput = typeof input.real === 'object' && input.real !== null ? input.real : {}
+  const offlineInput = typeof input.offline === 'object' && input.offline !== null ? input.offline : {}
+  const requestedMode = stringOrNull(input.mode)
+  const bytes = Number(input.maxAttachmentBytes)
+  const teardown = Number(input.teardownTimeoutMs)
+  const idle = input.idleTimeoutMs === undefined || input.idleTimeoutMs === null ? Number.NaN : Number(input.idleTimeoutMs)
+  return {
+    mode: requestedMode === 'real' ? 'real' : 'offline',
+    offlineScript: absoluteOrNull(offlineInput.script) ?? OFFLINE_AGENT_PATH,
+    offlineArgs: stringList(offlineInput.args),
+    real: {
+      enabled: realInput.enabled === true,
+      command: stringOrNull(realInput.command),
+      args: stringList(realInput.args),
+      env: environment(realInput.env),
+      workingDirectory: absoluteOrNull(realInput.workingDirectory),
+    },
+    sessionWorkingDirectory: absoluteOrNull(input.sessionWorkingDirectory),
+    defaultMode: stringOrNull(input.defaultMode),
+    maxAttachmentBytes: Number.isFinite(bytes) && bytes > 0
+      ? Math.min(Math.round(bytes), MAX_ATTACHMENT_BYTES_CEILING)
+      : DEFAULT_MAX_ATTACHMENT_BYTES,
+    teardownTimeoutMs: Number.isFinite(teardown) && teardown > 0
+      ? Math.min(Math.max(Math.round(teardown), MIN_TEARDOWN_TIMEOUT_MS), MAX_TEARDOWN_TIMEOUT_MS)
+      : DEFAULT_TEARDOWN_TIMEOUT_MS,
+    idleTimeoutMs: idle === 0
+      ? 0
+      : Number.isFinite(idle) && idle > 0
+        ? Math.min(Math.max(Math.round(idle), MIN_IDLE_TIMEOUT_MS), MAX_IDLE_TIMEOUT_MS)
+        : DEFAULT_IDLE_TIMEOUT_MS,
+  }
+}
+
+/**
+ * Describe the child process one connection must start.
+ *
+ * `real` refuses unless the operator enabled it in the row config; the plugin
+ * never substitutes a real program on its own. The child inherits the host
+ * environment (minus nothing) because the agent authenticates itself; this
+ * plugin adds no credentials and forwards no login tokens of its own.
+ * @param {ReturnType<typeof normalizeConfig>} config - normalized config.
+ * @returns {{kind: 'offline' | 'real', command: string, args: string[], cwd: string, env: Record<string, string>}} launch description.
+ * @throws {ConfigError} when the requested mode cannot be launched safely.
+ */
+export function describeLaunch(config) {
+  const cwd = config.sessionWorkingDirectory ?? process.cwd()
+  if (config.mode === 'offline') {
+    return {
+      kind: 'offline',
+      command: process.execPath,
+      args: [config.offlineScript, ...config.offlineArgs],
+      cwd,
+      env: { ...process.env, DSH_ANTIGRAVITY_CHAT_OFFLINE: '1' },
+    }
+  }
+  if (!config.real.enabled) {
+    throw new ConfigError(
+      'real-disabled',
+      'real mode is disabled; set real.enabled: true and real.command in the plugin config to allow it',
+    )
+  }
+  if (config.real.command === null) {
+    throw new ConfigError('real-command-missing', 'real mode needs real.command')
+  }
+  return {
+    kind: 'real',
+    command: config.real.command,
+    args: [...config.real.args],
+    cwd: config.real.workingDirectory ?? cwd,
+    env: { ...process.env, ...config.real.env },
+  }
+}

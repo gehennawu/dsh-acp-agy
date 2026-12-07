@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300" role="img" aria-label="The Antigravity chat page in the left sidebar, with a streamed reply, a tool row and a permission request">
+  <rect x="24" y="24" width="592" height="252" rx="18" fill="#f3f5f9" stroke="#d6dee9" stroke-width="1.5" />
+  <path d="M24 42a18 18 0 0 1 18-18h66v252H42a18 18 0 0 1-18-18Z" fill="#1f2a37" />
+  <rect x="92" y="24" width="16" height="252" fill="#1f2a37" />
+  <line x1="108" y1="24" x2="108" y2="276" stroke="#2b3a4d" stroke-width="1.5" />
+
+  <rect x="44" y="58" width="30" height="30" rx="9" fill="#3f7bd8" />
+  <path d="M59 77V67" stroke="#f3f5f9" stroke-width="2.4" stroke-linecap="round" />
+  <path d="m54.5 71.5 4.5-4.5 4.5 4.5" stroke="#f3f5f9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <rect x="44" y="102" width="30" height="30" rx="9" fill="#33455c" />
+  <circle cx="59" cy="117" r="4.5" fill="#8fa3ba" />
+  <rect x="44" y="146" width="30" height="30" rx="9" fill="#33455c" />
+  <rect x="52" y="154" width="14" height="14" rx="4" fill="#8fa3ba" />
+  <circle cx="59" cy="252" r="4" fill="#3f7bd8" />
+
+  <rect x="132" y="52" width="26" height="26" rx="8" fill="#e8f0fd" stroke="#c9dcf8" />
+  <rect x="132" y="92" width="196" height="11" rx="5.5" fill="#c3cdda" />
+  <rect x="132" y="112" width="248" height="11" rx="5.5" fill="#d3dbe6" />
+  <rect x="132" y="132" width="164" height="11" rx="5.5" fill="#d3dbe6" />
+
+  <rect x="392" y="100" width="200" height="52" rx="14" fill="#3f7bd8" />
+  <rect x="408" y="116" width="152" height="9" rx="4.5" fill="#dbe8fb" />
+  <rect x="408" y="133" width="104" height="9" rx="4.5" fill="#a8c6f2" />
+
+  <rect x="132" y="168" width="228" height="42" rx="11" fill="#ffffff" stroke="#d6dee9" />
+  <circle cx="152" cy="189" r="7" fill="#e8f0fd" stroke="#3f7bd8" stroke-width="1.5" />
+  <rect x="166" y="184" width="96" height="9" rx="4.5" fill="#c3cdda" />
+  <rect x="272" y="180" width="72" height="18" rx="9" fill="#e6f3e8" />
+  <rect x="284" y="186" width="48" height="6" rx="3" fill="#7fb98a" />
+
+  <rect x="380" y="160" width="212" height="86" rx="13" fill="#ffffff" stroke="#e2b34a" stroke-width="1.5" />
+  <rect x="396" y="176" width="132" height="9" rx="4.5" fill="#d9b25c" />
+  <rect x="396" y="193" width="180" height="8" rx="4" fill="#d3dbe6" />
+  <rect x="396" y="214" width="72" height="22" rx="8" fill="#3f7bd8" />
+  <rect x="410" y="223" width="44" height="5" rx="2.5" fill="#dbe8fb" />
+  <rect x="476" y="214" width="72" height="22" rx="8" fill="#ffffff" stroke="#c3cdda" />
+  <rect x="490" y="223" width="44" height="5" rx="2.5" fill="#b7c3d2" />
+
+  <rect x="132" y="248" width="460" height="24" rx="12" fill="#ffffff" stroke="#d6dee9" />
+  <rect x="148" y="257" width="188" height="7" rx="3.5" fill="#d3dbe6" />
+  <circle cx="576" cy="260" r="11" fill="#3f7bd8" />
+  <path d="M576 264v-8" stroke="#f3f5f9" stroke-width="2.2" stroke-linecap="round" />
+  <path d="m572.5 259.5 3.5-3.5 3.5 3.5" stroke="#f3f5f9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+</svg>

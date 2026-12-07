@@ -1,0 +1,490 @@
+import assert from 'node:assert/strict'
+import { createServer, get } from 'node:http'
+import test from 'node:test'
+import { realpathSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { AntigravityChat } from '../host/chat.js'
+import { normalizeConfig } from '../host/config.js'
+import { registerChatRoutes, ROUTE_BASE } from '../host/routes.js'
+import { createSettings } from '../host/settings.js'
+
+/**
+ * Serve the registered routes over a real HTTP listener, as the Host would.
+ * @param {Map<string, Function>} routes - path to handler.
+ * @returns {Promise<{base: string, close: () => Promise<void>}>} running server facts.
+ */
+async function serveRoutes(routes) {
+  const server = createServer((req, res) => {
+    const path = new URL(req.url, 'http://localhost').pathname
+    const handler = routes.get(path)
+    if (handler === undefined) {
+      res.writeHead(404)
+      res.end()
+      return
+    }
+    handler(req, res)
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  return {
+    base: `http://127.0.0.1:${address.port}${ROUTE_BASE}`,
+    close: () => new Promise(resolve => server.close(() => resolve())),
+  }
+}
+
+test('owner settings routes discover without launch and serialize configuration edits', async t => {
+  let raw = { mode: 'offline', real: { enabled: false, command: '', args: [], env: { EXAMPLE: 'private' } }, extra: 'preserved' }
+  const config = normalizeConfig(raw)
+  const chat = new AntigravityChat(config)
+  const routes = new Map()
+  let unblock
+  let editing
+  const started = new Promise(resolve => { editing = resolve })
+  const pending = new Promise(resolve => { unblock = resolve })
+  let rejectWrite = false
+  const entry = {}
+  const settings = createSettings({
+    config, chat, entry, platform: 'linux',
+    discover: ({ platform, command }) => ({ platform, path: command ? null : '/test/agy', source: command ? null : 'default' }),
+    getEditor: () => ({ async edit(row, change) {
+      assert.equal(row, entry)
+      const next = change(raw)
+      editing()
+      await pending
+      if (rejectWrite) throw new Error('higher layer override')
+      raw = next
+    } }),
+  })
+  const dispose = registerChatRoutes({ webServer: { register(route) {
+    assert.equal(route.access, undefined)
+    routes.set(route.path, route.handler)
+    return () => { routes.delete(route.path) }
+  } } }, chat, config, settings)
+  const server = await serveRoutes(routes)
+  t.after(async () => { unblock(); dispose(); chat.dispose(); await server.close() })
+  const post = (suffix, input) => fetch(`${server.base}${suffix}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+  }).then(res => res.json())
+  const getSettings = () => fetch(`${server.base}/settings`).then(res => res.json())
+  assert.deepEqual((await getSettings()).value, {
+    mode: 'offline', command: null, idleTimeoutMs: 1800000, maxAttachmentBytes: 262144, platform: 'linux', writable: true,
+  })
+  assert.equal((await fetch(`${server.base}/settings`, { method: 'POST', body: '{}' })).status, 415)
+  assert.deepEqual(await post('/settings/discover', { command: '' }), {
+    ok: true, value: { platform: 'linux', path: '/test/agy', source: 'default' },
+  })
+  assert.equal((await post('/settings', { mode: 'real', command: '/missing/agy', idleTimeoutMs: 0, maxAttachmentBytes: 1024 })).error.code, 'cli-not-found')
+  const form = { mode: 'real', command: '', idleTimeoutMs: 0, maxAttachmentBytes: 1024 }
+  const save = post('/settings', form)
+  await started
+  try {
+    assert.equal((await post('/settings', form)).error.code, 'busy')
+    assert.equal((await post('/connect', {})).error.code, 'busy')
+  } finally { unblock() }
+  assert.deepEqual((await save).value, { ...form, command: '/test/agy', platform: 'linux', writable: true })
+  assert.deepEqual(raw.real, { enabled: true, command: '/test/agy', args: ['acp'], env: { EXAMPLE: 'private' } })
+  assert.equal(raw.extra, 'preserved')
+  assert.equal(chat.getProcessActive(), false)
+  rejectWrite = true
+  assert.equal((await post('/settings', { ...form, mode: 'offline' })).error.code, 'settings-save-failed')
+  assert.equal((await getSettings()).value.mode, 'real')
+  const connect = await post('/connect', {})
+  assert.equal(connect.ok, true)
+  assert.equal((await post('/settings', { ...form, mode: 'offline' })).error.code, 'settings-session-active')
+  assert.equal(chat.getProcessActive(), true)
+  await post('/disconnect', {})
+})
+
+test('settings refuse real mode on hosts without native process admission', async () => {
+  const settings = createSettings({ config: normalizeConfig({}), entry: {}, platform: 'win32', getEditor: () => ({ edit() { assert.fail('must not write') } }) })
+  const result = await settings.save({ mode: 'real', command: 'C:\\Tools\\agy.exe', idleTimeoutMs: 0, maxAttachmentBytes: 1024 })
+  assert.equal(result.error.code, 'process-check-unavailable')
+})
+
+/**
+ * Wait until a predicate holds.
+ * @param {() => unknown} predicate - condition.
+ * @param {number} [timeoutMs] - deadline.
+ * @returns {Promise<unknown>} the truthy value.
+ */
+async function waitFor(predicate, timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    const value = predicate()
+    if (value) return value
+    if (Date.now() > deadline) throw new Error('condition was not met')
+    await new Promise(resolve => setTimeout(resolve, 25))
+  }
+}
+
+test('the sidebar routes expose one ACP conversation over HTTP', async t => {
+  const config = normalizeConfig({ mode: 'offline' })
+  const project = realpathSync(fileURLToPath(new URL('../fixtures/', import.meta.url)))
+  const chat = new AntigravityChat(config, () => [{ path: project, title: 'Example project' }])
+  const routes = new Map()
+  const ctx = {
+    webServer: {
+      register(route) {
+        assert.equal(route.kind, 'exact')
+        assert.equal(routes.has(route.path), false, `duplicate route ${route.path}`)
+        routes.set(route.path, route.handler)
+        return () => { routes.delete(route.path) }
+      },
+    },
+  }
+  const disposeRoutes = registerChatRoutes(ctx, chat, config)
+  assert.equal(routes.size, 22)
+  const server = await serveRoutes(routes)
+  t.after(async () => {
+    disposeRoutes()
+    assert.equal(routes.size, 0)
+    await server.close()
+    chat.dispose()
+  })
+
+  const state = await (await fetch(`${server.base}/state`)).json()
+  assert.equal(state.ok, true)
+  assert.equal(state.value.phase, 'idle')
+  assert.equal(state.value.mode, 'offline')
+  assert.deepEqual(state.value.limits, { maxAttachmentBytes: 262144, maxAttachments: 8 })
+
+  const readProcess = async () => (await fetch(`${server.base}/state?view=process`)).json()
+  assert.deepEqual(await readProcess(), { ok: true, value: { active: false } })
+
+  const early = await (await fetch(`${server.base}/send`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      text: 'too early', requestKey: 'early-1', sendFence: 'early-fence',
+      expectSessionId: 'not-yet-connected', expectDirectory: project,
+    }),
+  })).json()
+  assert.equal(early.ok, false)
+  assert.equal(early.error.code, 'session-changed')
+
+  const unbound = await fetch(`${server.base}/send`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'too early', requestKey: 'early-2' }),
+  })
+  assert.equal(unbound.status, 400)
+  assert.equal((await unbound.json()).error.code, 'invalid-request')
+
+  const unfenced = await fetch(`${server.base}/send`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      text: 'too early', requestKey: 'early-3', expectSessionId: 'not-yet-connected', expectDirectory: project,
+    }),
+  })
+  assert.equal(unfenced.status, 400)
+  assert.equal((await unfenced.json()).error.code, 'invalid-request')
+
+  const post = async (path, payload) => (await fetch(`${server.base}/${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  })).json()
+  assert.ok(state.value.projects.some(item => item.path === project && item.name === 'Example project'))
+  assert.equal((await post('connect', { directory: 'not-a-registered-project' })).error.code, 'project-invalid')
+  const connected = await post('connect', { directory: project })
+  assert.equal(connected.ok, true)
+  assert.equal(connected.value.phase, 'ready')
+  assert.equal(connected.value.directory, project)
+  assert.deepEqual(await readProcess(), { ok: true, value: { active: true } })
+  assert.deepEqual(connected.value.commands, [
+    { name: 'fixture-plan', description: 'Draft a scripted plan', hint: 'goal to plan' },
+    { name: 'fixture-review', description: 'Review the current scripted change', hint: null },
+  ])
+  assert.equal((await post('connect', { directory: state.value.defaultDirectory })).error.code, 'already-connected')
+  assert.equal(connected.value.options.find(item => item.kind === 'model').currentValue, 'Fixture A')
+  assert.equal((await post('config-option', { configId: 'model', value: 'not-advertised' })).error.code, 'option-invalid')
+  const changed = await post('config-option', { configId: 'thought_level', value: 'High' })
+  assert.equal(changed.value.options.find(item => item.kind === 'thought_level').currentValue, 'High')
+  const switched = await post('config-option', { configId: 'model', value: 'Fixture B' })
+  assert.equal(switched.ok, true)
+  assert.equal(switched.value.options.find(item => item.kind === 'model').currentValue, 'Fixture B')
+  assert.deepEqual(switched.value.options.find(item => item.kind === 'thought_level').choices.map(item => item.value), ['Medium'])
+
+  const firstSend = {
+    text: 'hello over http',
+    attachments: [{ name: 'a.txt', mimeType: 'text/plain', data: Buffer.from('abc').toString('base64') }],
+    requestKey: 'http-turn-1',
+    sendFence: connected.value.sendFence,
+    expectSessionId: connected.value.sessionId,
+    expectDirectory: project,
+  }
+  const sent = await post('send', firstSend)
+  assert.equal(sent.ok, true)
+  assert.equal(sent.value.phase, 'working')
+
+  await waitFor(() => chat.getSnapshot().commands.some(item => item.name === 'fixture-status'))
+  const replaced = await (await fetch(`${server.base}/state`)).json()
+  assert.deepEqual(replaced.value.commands.map(item => item.name), ['fixture-status', 'fixture-clear'])
+
+  await waitFor(() => chat.getSnapshot().permission !== null)
+  const waiting = await (await fetch(`${server.base}/state`)).json()
+  assert.equal(waiting.value.permission.options.length, 3)
+  const waitingId = waiting.value.permission.id
+  assert.match(waitingId, /^approval-[0-9a-f-]{36}$/)
+  assert.equal((await post('config-option', { configId: 'model', value: 'Fixture A' })).error.code, 'busy')
+
+  // Answering a card names the card. Missing, empty or malformed ids and an
+  // answer with no optionId (which is not the explicit null cancel) are
+  // refused by the route, and a stale id must leave the waiting card alone.
+  const answerStatus = async payload => fetch(`${server.base}/permission`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  for (const payload of [
+    { optionId: 'allow-once' },
+    { optionId: 'allow-once', requestId: '' },
+    { optionId: 'allow-once', requestId: 42 },
+    { requestId: waitingId },
+  ]) {
+    const refused = await answerStatus(payload)
+    assert.equal(refused.status, 400)
+    assert.equal((await refused.json()).error.code, 'invalid-request')
+  }
+  const staleAnswer = await post('permission', { optionId: 'allow-once', requestId: 'approval-1' })
+  assert.equal(staleAnswer.ok, false)
+  assert.equal(staleAnswer.error.code, 'permission-stale')
+  const stillWaiting = await (await fetch(`${server.base}/state`)).json()
+  assert.equal(stillWaiting.value.permission.id, waitingId, 'a refused answer must not consume the card')
+  assert.equal(stillWaiting.value.phase, 'working')
+
+  const granted = await post('permission', { optionId: 'allow-once', requestId: waitingId })
+  assert.equal(granted.ok, true)
+  assert.equal(granted.value.permission, null)
+
+  await waitFor(() => chat.getSnapshot().phase === 'ready')
+  const finished = await (await fetch(`${server.base}/state`)).json()
+  const turn = finished.value.transcript.find(entry => entry.kind === 'agent')
+  assert.equal(turn.stopReason, 'end_turn')
+  assert.match(turn.text, /dsh-attachment:\/\/local\/a\.txt/)
+  // The same accepted submission replayed after its turn settled answers from
+  // the ledger: no second user row and no second prompt to the agent.
+  const replay = await post('send', firstSend)
+  assert.equal(replay.ok, true)
+  assert.equal(replay.duplicate, true)
+  assert.equal(replay.value.rev, finished.value.rev, 'an accepted stable id does not change the view')
+  assert.equal(replay.value.transcript.filter(entry => entry.kind === 'user').length, 1)
+  assert.equal((await post('send', { ...firstSend, text: 'same key, different text' })).error.code, 'request-conflict')
+  assert.equal((await post('send', { ...firstSend, sendFence: 'stale-fence' })).error.code, 'send-fence-stale')
+  const fence = {
+    sendFence: connected.value.sendFence,
+    expectSessionId: connected.value.sessionId, expectDirectory: project, expectTurnId: turn.id, expectTurnAt: turn.at,
+  }
+  assert.equal((await post('send', {
+    text: 'wrong session', requestKey: 'stale-session-1', ...fence, expectSessionId: 'other',
+  })).error.code, 'session-changed')
+  assert.equal((await post('send', {
+    text: 'held queue, now in another workspace', requestKey: 'stale-workspace-1',
+    ...fence, expectDirectory: '/other',
+  })).error.code, 'session-changed')
+  assert.equal((await post('send', {
+    text: 'wrong reply', requestKey: 'stale-turn-1', ...fence, expectTurnAt: turn.at + 1,
+  })).error.code, 'turn-changed')
+  assert.equal(chat.getSnapshot().rev, finished.value.rev, 'a stale queue entry must not change the transcript')
+
+  const wrongMethod = await fetch(`${server.base}/state`, { method: 'POST', body: '{}' })
+  assert.equal(wrongMethod.status, 405)
+  assert.equal(wrongMethod.headers.get('allow'), 'GET, HEAD')
+
+  const wrongCliMethod = await fetch(`${server.base}/cli-update/check`, { method: 'GET' })
+  assert.equal(wrongCliMethod.status, 405)
+  assert.equal(wrongCliMethod.headers.get('allow'), 'POST')
+  assert.equal((await post('cli-update/check', {})).error.code, 'update-unavailable')
+  assert.equal((await post('cli-update/install', {})).error.code, 'update-unavailable')
+
+  const malformed = await fetch(`${server.base}/send`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{not json',
+  })
+  assert.equal(malformed.status, 400)
+  assert.equal((await malformed.json()).error.code, 'invalid-request')
+
+  const clearBody = { text: '/fixture-clear', requestKey: 'clear-1', ...fence }
+  const cleared = await post('send', clearBody)
+  assert.equal(cleared.ok, true)
+  await waitFor(() => chat.getSnapshot().commands.length === 0)
+  await waitFor(() => chat.getSnapshot().phase === 'ready')
+  const clearedState = await (await fetch(`${server.base}/state`)).json()
+  assert.deepEqual(clearedState.value.commands, [])
+  const clearReplay = await post('send', clearBody)
+  assert.equal(clearReplay.ok, true)
+  assert.equal(clearReplay.duplicate, true)
+  assert.equal(
+    clearReplay.value.transcript.filter(entry => entry.kind === 'user').length,
+    cleared.value.transcript.filter(entry => entry.kind === 'user').length,
+    'a replayed keyed draft adds no turn after its turn settled',
+  )
+  assert.equal((await post('send', { ...clearBody, text: '/fixture-status' })).error.code, 'request-conflict')
+  // The same text with a new key is a new draft and is still sent.
+  const afterClear = chat.getSnapshot().transcript.findLast(entry => entry.kind === 'agent')
+  const sameTextAgain = await post('send', {
+    ...clearBody, requestKey: 'clear-2', expectTurnId: afterClear.id, expectTurnAt: afterClear.at,
+  })
+  assert.equal(sameTextAgain.ok, true)
+  assert.notEqual(sameTextAgain.duplicate, true)
+  assert.equal(
+    sameTextAgain.value.transcript.filter(entry => entry.kind === 'user').length,
+    cleared.value.transcript.filter(entry => entry.kind === 'user').length + 1,
+  )
+  await waitFor(() => chat.getSnapshot().phase === 'ready')
+
+  // A queued submission carries the same stable key and turn/time fence. Its
+  // accepted replay still answers from the ledger after that turn settled.
+  const latest = chat.getSnapshot().transcript.findLast(entry => entry.kind === 'agent')
+  const queueBody = {
+    text: '/fixture-clear', requestKey: 'queue-1',
+    sendFence: connected.value.sendFence,
+    expectSessionId: connected.value.sessionId, expectDirectory: project,
+    expectTurnId: latest.id, expectTurnAt: latest.at,
+  }
+  assert.equal((await post('send', queueBody)).ok, true)
+  await waitFor(() => chat.getSnapshot().phase === 'ready')
+  const queueReplay = await post('send', queueBody)
+  assert.equal(queueReplay.ok, true)
+  assert.equal(queueReplay.duplicate, true)
+  assert.equal((await post('send', { text: 'duplicate queue dispatch', requestKey: 'stale-turn-2', ...fence })).error.code, 'turn-changed')
+
+  const disconnected = await (await fetch(`${server.base}/disconnect`, { method: 'POST' })).json()
+  assert.equal(disconnected.ok, true)
+  assert.equal(disconnected.value.phase, 'idle')
+  assert.deepEqual(disconnected.value.commands, [])
+  assert.deepEqual(await readProcess(), { ok: true, value: { active: false } })
+
+  const reconnected = await post('connect', { directory: project })
+  assert.equal(reconnected.ok, true)
+  assert.deepEqual(reconnected.value.commands.map(item => item.name), ['fixture-plan', 'fixture-review'])
+  assert.equal((await post('send', {
+    text: 'stale tab, previous session', requestKey: 'stale-switch-1',
+    sendFence: connected.value.sendFence,
+    expectSessionId: connected.value.sessionId, expectDirectory: project,
+  })).error.code, 'session-changed')
+  assert.equal((await (await fetch(`${server.base}/disconnect`, { method: 'POST' })).json()).ok, true)
+
+  // Kept last: an oversized body is refused before it is fully read, so the
+  // server may reset that connection rather than keep it alive.
+  const oversized = await fetch(`${server.base}/send`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Connection: 'close' },
+    body: JSON.stringify({ text: 'x'.repeat(4 * 1024 * 1024) }),
+  })
+  assert.equal(oversized.status, 413)
+  assert.equal((await oversized.json()).error.code, 'request-too-large')
+})
+
+test('the permission route carries a bound reject and the explicit null cancel', { timeout: 20000 }, async t => {
+  const config = normalizeConfig({ mode: 'offline' })
+  const project = realpathSync(fileURLToPath(new URL('../fixtures/', import.meta.url)))
+  const chat = new AntigravityChat(config, () => [{ path: project, title: 'Example project' }])
+  const routes = new Map()
+  const ctx = { webServer: { register({ path, handler }) {
+    routes.set(path, handler)
+    return () => routes.delete(path)
+  } } }
+  const disposeRoutes = registerChatRoutes(ctx, chat, config)
+  const server = await serveRoutes(routes)
+  t.after(async () => {
+    disposeRoutes()
+    chat.dispose()
+    await server.close()
+  })
+  const post = async (path, payload) => (await fetch(`${server.base}/${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  })).json()
+  const connected = await post('connect', { directory: project })
+  assert.equal(connected.ok, true)
+  const fence = {
+    sendFence: connected.value.sendFence,
+    expectSessionId: connected.value.sessionId,
+    expectDirectory: connected.value.directory,
+  }
+  assert.equal((await post('send', { text: 'approval fixture turn', requestKey: 'http-permission-1', ...fence })).ok, true)
+  await waitFor(() => chat.getSnapshot().permission !== null)
+  const first = chat.getSnapshot().permission
+
+  // A reject is a selection bound to the card, never the cancel outcome.
+  const rejected = await post('permission', { optionId: 'reject-once', requestId: first.id })
+  assert.equal(rejected.ok, true)
+  assert.equal(rejected.value.permission, null)
+  await waitFor(() => chat.getSnapshot().phase === 'ready')
+  const firstTurn = chat.getSnapshot().transcript.findLast(entry => entry.kind === 'agent')
+  assert.equal(firstTurn.approvals[0].outcome, 'selected')
+  assert.deepEqual(firstTurn.approvals[0].option, { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' })
+  assert.equal(firstTurn.approvals[0].id, first.id)
+
+  // The page's "Decline and cancel turn" sends an explicit null option, which
+  // the strict optionId check must keep accepting.
+  assert.equal((await post('send', {
+    text: 'permission to cancel over http', requestKey: 'http-permission-2',
+    ...fence, expectTurnId: firstTurn.id, expectTurnAt: firstTurn.at,
+  })).ok, true)
+  await waitFor(() => chat.getSnapshot().permission !== null)
+  const second = chat.getSnapshot().permission
+  assert.notEqual(second.id, first.id)
+  const cancelled = await post('permission', { optionId: null, requestId: second.id })
+  assert.equal(cancelled.ok, true)
+  await waitFor(() => chat.getSnapshot().phase === 'ready')
+  const secondTurn = chat.getSnapshot().transcript.findLast(entry => entry.kind === 'agent')
+  assert.equal(secondTurn.approvals[0].outcome, 'cancelled')
+  assert.equal(secondTurn.approvals[0].reason, 'user-declined')
+  assert.equal(secondTurn.approvals[0].option, null)
+})
+
+test('state long-poll wakes on change and cleans up on disconnect or unload', { timeout: 5000 }, async t => {
+  const config = normalizeConfig({ mode: 'offline' })
+  const chat = new AntigravityChat(config)
+  const watch = chat.watchState.bind(chat)
+  let opened = 0
+  let unsubscribed = 0
+  chat.watchState = (rev, wake) => {
+    opened += 1
+    const stop = watch(rev, wake)
+    return () => { unsubscribed += 1; stop() }
+  }
+  const routes = new Map()
+  const ctx = { webServer: { register({ path, handler }) {
+    routes.set(path, handler)
+    return () => routes.delete(path)
+  } } }
+  let dispose = registerChatRoutes(ctx, chat, config)
+  const server = await serveRoutes(routes)
+  const controller = new AbortController()
+  t.after(async () => { controller.abort(); dispose(); chat.dispose(); await server.close() })
+  const path = `${server.base}/state`
+  const read = async (cursor = null) => (await fetch(cursor === null ? path : `${path}?since=${encodeURIComponent(cursor)}`, {
+    signal: controller.signal,
+  })).json()
+  const initial = await read()
+  assert.ok(initial.cursor)
+  const response = read(initial.cursor)
+  await waitFor(() => opened === 1)
+  const outcome = await chat.connect(chat.getSnapshot().defaultDirectory)
+  assert.equal(outcome.ok, true)
+  const updated = await response
+  assert.ok(updated.value.rev > initial.value.rev)
+  assert.notEqual(updated.cursor, initial.cursor)
+  assert.equal(unsubscribed, 1)
+
+  const current = await read()
+  const cancelled = get(`${path}?since=${encodeURIComponent(current.cursor)}`)
+  cancelled.on('error', () => {})
+  t.after(() => cancelled.destroy())
+  await waitFor(() => opened === 2)
+  cancelled.destroy()
+  await waitFor(() => unsubscribed === 2)
+
+  const waitingOnUnload = read(current.cursor)
+  await waitFor(() => opened === 3)
+  dispose()
+  const unloaded = await waitingOnUnload
+  assert.equal(unloaded.error.code, 'reloading')
+  assert.equal(unsubscribed, 3)
+  dispose = registerChatRoutes(ctx, chat, config)
+  const reloaded = await read(current.cursor)
+  assert.notEqual(reloaded.cursor, current.cursor, 'a previous host cursor returns immediately')
+  assert.equal(reloaded.value.rev, current.value.rev)
+})

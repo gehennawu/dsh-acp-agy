@@ -1,0 +1,56 @@
+{
+  "name": "dsh-acp-agy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Single-user ACP chat in both DSH sidebars, backed by a native Antigravity Agent Client Protocol session.",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "host",
+    "client.js",
+    "client.markdown.js",
+    "LICENSES",
+    "fixtures",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:markdown": "node scripts/build-markdown.mjs",
+    "test": "node --test test/"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-storage-domain": "0.2.3-alpha.2",
+    "marked": "18.3.0",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

@@ -1,0 +1,270 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+
+/**
+ * Contract checks for the transcript's bounded line diff.
+ *
+ * The client is one classic browser script, so the pure alignment is sliced
+ * out of its marked region and exercised directly: identical edge cropping,
+ * created files, bounded LCS, context folding over six unchanged lines and
+ * the truncated/fallback contract the file chips read their counts from.
+ * Markup and CSS checks keep a fold expandable on request without putting the
+ * hidden lines into the DOM first.
+ */
+const SOURCE = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+
+const regionStart = SOURCE.indexOf('    // #region diff-lines')
+const regionEnd = SOURCE.indexOf('    // #endregion diff-lines')
+assert.ok(regionStart >= 0 && regionEnd > regionStart, 'client.js must expose the diff-lines region')
+const diff = new Function(
+  `${SOURCE.slice(regionStart, regionEnd)}
+  return { splitDiffLines, cropDiffLines, alignDiffLines, foldDiffRows, computeLineDiff, getToolLineDiff,
+    MAX_LCS_CELLS, MAX_DIFF_ROWS, DIFF_FOLD_THRESHOLD }`,
+)()
+
+const styleMarker = 'const STYLE = `'
+const styleStart = SOURCE.indexOf(styleMarker)
+const styleEnd = SOURCE.indexOf('\n`', styleStart)
+assert.ok(styleStart >= 0 && styleEnd > styleStart, 'client.js must carry one scoped STYLE block')
+const CSS = SOURCE.slice(styleStart + styleMarker.length, styleEnd)
+
+/**
+ * Row kinds in display order.
+ * @param {{rows: Array<object>}} result - computed diff.
+ * @returns {string[]} kinds.
+ */
+function kinds(result) {
+  return result.rows.map(row => row.kind)
+}
+
+/**
+ * One CSS rule that starts its own line.
+ * @param {string} selector - exact selector before ` {`.
+ * @returns {string} the rule text, or an empty string.
+ */
+function cssRule(selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = new RegExp(`(?:^|\\n)${escaped} \\{[^}]*\\}`).exec(CSS)
+  return match === null ? '' : match[0]
+}
+
+test('identical edges are cropped so only the changed middle reaches the table', () => {
+  const cropped = diff.cropDiffLines(['a', 'b', 'c', 'd'], ['a', 'b', 'X', 'd'])
+  assert.deepEqual(cropped.prefix, ['a', 'b'])
+  assert.deepEqual(cropped.oldMiddle, ['c'])
+  assert.deepEqual(cropped.newMiddle, ['X'])
+  assert.deepEqual(cropped.suffix, ['d'])
+
+  const result = diff.computeLineDiff('a\nb\nc\nd', 'a\nb\nX\nd')
+  assert.deepEqual(kinds(result), ['same', 'same', 'del', 'add', 'same'])
+  assert.equal(result.added, 1)
+  assert.equal(result.removed, 1)
+  assert.equal(result.exact, true)
+  assert.deepEqual(result.rows.filter(row => row.kind === 'del').map(row => row.oldLine), [3])
+  assert.deepEqual(result.rows.filter(row => row.kind === 'add').map(row => row.newLine), [3])
+})
+
+test('a created file is all additions and never invents a deletion', () => {
+  const result = diff.computeLineDiff(null, 'one\ntwo\n')
+  assert.deepEqual(kinds(result), ['add', 'add'])
+  assert.equal(result.added, 2)
+  assert.equal(result.removed, 0)
+  assert.equal(result.exact, true)
+  assert.deepEqual(result.rows.map(row => row.newLine), [1, 2])
+  assert.deepEqual(result.rows.map(row => row.oldLine), [null, null])
+})
+
+test('line splitting keeps one trailing newline out of the row count', () => {
+  assert.deepEqual(diff.splitDiffLines(''), [])
+  assert.deepEqual(diff.splitDiffLines('a\n'), ['a'])
+  assert.deepEqual(diff.splitDiffLines('a\nb\n'), ['a', 'b'])
+  assert.deepEqual(diff.splitDiffLines('\n'), [''])
+  assert.deepEqual(diff.splitDiffLines('a\r\nb'), ['a', 'b'])
+})
+
+test('the alignment falls back instead of guessing when its budget is exceeded', () => {
+  assert.equal(diff.MAX_LCS_CELLS, 40_000)
+  assert.equal(diff.MAX_DIFF_ROWS, 400)
+  assert.equal(diff.DIFF_FOLD_THRESHOLD, 6)
+
+  const oldMany = Array.from({ length: 201 }, (_, index) => `old ${index}`).join('\n')
+  const newMany = Array.from({ length: 201 }, (_, index) => `new ${index}`).join('\n')
+  assert.ok(201 * 201 > diff.MAX_LCS_CELLS, 'the fixture must exceed the cell budget')
+  assert.equal(diff.computeLineDiff(oldMany, newMany), null)
+
+  const shortOld = 'only one line'
+  const longNew = Array.from({ length: 401 }, (_, index) => `new ${index}`).join('\n')
+  assert.equal(diff.computeLineDiff(shortOld, longNew), null)
+  assert.equal(diff.computeLineDiff(null, longNew), null)
+
+  const unchanging = diff.computeLineDiff(shortOld, 'only one line')
+  assert.deepEqual(kinds(unchanging), ['same'])
+  assert.equal(unchanging.added, 0)
+  assert.equal(unchanging.removed, 0)
+  assert.equal(diff.computeLineDiff(null, 42), null)
+  assert.deepEqual(diff.alignDiffLines(['a'], []), [{ kind: 'del', text: 'a' }])
+  assert.deepEqual(diff.alignDiffLines([], ['b']), [{ kind: 'add', text: 'b' }])
+})
+
+test('an unchanged run longer than six lines folds to three context lines each side', () => {
+  const before = Array.from({ length: 20 }, (_, index) => `l${index + 1}`)
+  const after = [...before.slice(0, 10), 'changed', ...before.slice(10)]
+  const result = diff.computeLineDiff(before.join('\n'), after.join('\n'))
+
+  assert.deepEqual(kinds(result), [
+    'same', 'same', 'same', 'fold', 'same', 'same', 'same',
+    'add',
+    'same', 'same', 'same', 'fold', 'same', 'same', 'same',
+  ])
+  assert.equal(result.added, 1)
+  assert.equal(result.removed, 0)
+
+  const folds = result.rows.filter(row => row.kind === 'fold')
+  assert.equal(folds.length, 2)
+  assert.deepEqual(
+    folds.map(fold => ({ count: fold.count, oldStart: fold.oldStart, oldEnd: fold.oldEnd, newStart: fold.newStart, newEnd: fold.newEnd })),
+    [
+      { count: 4, oldStart: 4, oldEnd: 7, newStart: 4, newEnd: 7 },
+      { count: 4, oldStart: 14, oldEnd: 17, newStart: 15, newEnd: 18 },
+    ],
+  )
+  assert.deepEqual(folds[0].hidden.map(row => row.text), ['l4', 'l5', 'l6', 'l7'])
+  assert.deepEqual(folds[1].hidden.map(row => row.text), ['l14', 'l15', 'l16', 'l17'])
+  assert.equal(folds[0].hidden.every(row => row.kind === 'same' && Number.isInteger(row.oldLine) && Number.isInteger(row.newLine)), true,
+    'the hidden rows stay exact and numbered so expanding the fold recovers the source')
+
+  const afterInsert = result.rows.find(row => row.kind === 'same' && row.text === 'l12')
+  assert.equal(afterInsert.oldLine, 12)
+  assert.equal(afterInsert.newLine, 13, 'the inserted line shifts only the new file numbering')
+})
+
+test('six unchanged lines stay visible and a change still reads as deletion then addition', () => {
+  const result = diff.computeLineDiff('a\nb\nc\nd\ne\nf\nx', 'a\nb\nc\nd\ne\nf\ny')
+  assert.deepEqual(kinds(result), ['same', 'same', 'same', 'same', 'same', 'same', 'del', 'add'])
+  assert.equal(kinds(result).includes('fold'), false)
+
+  const sameRun = diff.computeLineDiff('a\nb', 'a\nb')
+  assert.deepEqual(kinds(sameRun), ['same', 'same'])
+  assert.equal(sameRun.added, 0)
+  assert.equal(sameRun.removed, 0)
+})
+
+test('a truncated preview keeps usable rows but marks its counts as preview-only', () => {
+  const result = diff.getToolLineDiff({ path: 'a.js', oldText: 'a\nb', newText: 'a\nc', truncated: true })
+  assert.equal(result.exact, false)
+  assert.equal(result.added, 1)
+  assert.equal(result.removed, 1)
+  assert.deepEqual(kinds(result), ['same', 'del', 'add'])
+})
+
+test('the shared helper caches one alignment per diff object and tolerates gaps', () => {
+  const reported = { path: 'a.js', oldText: 'a', newText: 'b', truncated: false }
+  const first = diff.getToolLineDiff(reported)
+  assert.equal(diff.getToolLineDiff(reported), first, 'the same diff object must reuse its alignment')
+
+  const cloned = { ...reported }
+  const second = diff.getToolLineDiff(cloned)
+  assert.notEqual(second, first, 'a replacement diff object must not read a stale entry')
+  assert.deepEqual(kinds(second), ['del', 'add'])
+
+  assert.equal(diff.getToolLineDiff(null), null)
+  assert.equal(diff.getToolLineDiff({ path: 'a.js', newText: 42 }), null)
+  assert.equal(diff.getToolLineDiff({ path: 'a.js', oldText: 'a', newText: 'a\nb' }).added, 1)
+})
+
+test('the card renders the shared stats, the folded rows and the pane fallback', () => {
+  const card = SOURCE.slice(SOURCE.indexOf('    function ToolDiff('), SOURCE.indexOf('    function ToolCallList('))
+  assert.match(card, /h\(DiffStats, \{ result, t \}\)/)
+  assert.match(card, /dsh-agchat-diff-lines/)
+  assert.match(card, /scrollRegionAttributes\('dsh-agchat-diff-old'/)
+  assert.match(card, /scrollRegionAttributes\('dsh-agchat-diff-new'/)
+  assert.match(card, /result === null/)
+  assert.match(card, /openFolds\.has\(key\)/)
+  assert.match(card, /expanded \? row\.hidden\.map[^\n]*: null/, 'hidden lines stay out of the DOM until requested')
+  assert.match(card, /'aria-expanded': expanded/, 'the same control retains focus when toggled')
+
+  const stats = SOURCE.slice(SOURCE.indexOf('    function DiffStats('), SOURCE.indexOf('    function ToolDiff('))
+  assert.match(stats, /dsh-agchat-diff-stats/)
+  assert.match(stats, /'data-partial'/)
+  assert.match(stats, /tools\.diff\.statsAria/)
+  assert.match(stats, /tools\.diff\.statsPartial/)
+  assert.match(stats, /className: 'dsh-agchat-diff-stat-add'/)
+  assert.match(stats, /className: 'dsh-agchat-diff-stat-del'/)
+})
+
+test('the split pane and the folded rows are styled with theme diff tokens', () => {
+  assert.match(cssRule('.dsh-agchat-tool-diff'), /background: var\(--dsw-alias-markdown-code-block\)/)
+  assert.match(cssRule('.dsh-agchat-diff-lines'), /max-height:220px/)
+  assert.match(cssRule('.dsh-agchat-diff-line[data-kind="add"]'), /var\(--dsw-alias-code-diff-added\)/)
+  assert.match(cssRule('.dsh-agchat-diff-line[data-kind="del"]'), /var\(--dsw-alias-code-diff-deleted\)/)
+  assert.match(cssRule('.dsh-agchat-diff-stat-add'), /var\(--dsw-alias-state-success-primary\)/)
+  assert.match(cssRule('.dsh-agchat-diff-stat-del'), /var\(--dsw-alias-state-error-primary\)/)
+  assert.match(cssRule('.dsh-agchat-diff-fold'), /cursor:pointer/)
+  assert.match(CSS, /\.dsh-agchat-diff-fold \{ min-height:44px; padding:10px 0; \}/, 'a fold is a touch control')
+})
+
+test('every new locale key exists in both dictionaries', () => {
+  for (const key of [
+    'tools.diff.changes', 'tools.diff.statsAria', 'tools.diff.statsPartial',
+    'tools.diff.fold', 'tools.diff.foldOne', 'tools.diff.foldShow', 'tools.diff.foldHide',
+  ]) {
+    assert.equal(SOURCE.split(`'${key}':`).length - 1, 2, `${key} must exist in EN and ZH`)
+  }
+})
+
+test('the card renders without a DOM for new files, folds and the pane fallback', () => {
+  const scrollStart = SOURCE.indexOf('    function needsScrollRegion(')
+  const scrollEnd = SOURCE.indexOf('    function planTotals(')
+  const cardStart = SOURCE.indexOf('    function DiffStats(')
+  const cardEnd = SOURCE.indexOf('    function ToolCallList(')
+  assert.ok(scrollStart >= 0 && scrollEnd > scrollStart)
+  assert.ok(cardStart >= 0 && cardEnd > cardStart)
+  const components = new Function(`
+    const h = (type, props, ...children) => ({ type, props: props ?? {}, children })
+    const React = { Fragment: 'fragment' }
+    const useState = (init) => [typeof init === 'function' ? init() : init, () => {}]
+    ${SOURCE.slice(scrollStart, scrollEnd)}
+    ${SOURCE.slice(regionStart, regionEnd)}
+    ${SOURCE.slice(cardStart, cardEnd)}
+    return { ToolDiff, DiffStats }
+  `)()
+  const t = key => key
+
+  /** Class names in a rendered tree. */
+  const classesOf = (node, out = []) => {
+    if (Array.isArray(node)) {
+      for (const child of node) classesOf(child, out)
+      return out
+    }
+    if (node === null || typeof node !== 'object') return out
+    if (typeof node.props?.className === 'string') out.push(node.props.className)
+    for (const child of node.children ?? []) classesOf(child, out)
+    return out
+  }
+
+  const created = classesOf(components.ToolDiff({
+    diff: { path: 'new.js', oldText: null, newText: 'one\ntwo' }, t,
+  }))
+  assert.ok(created.includes('dsh-agchat-diff-lines'), 'a created file renders aligned rows')
+  assert.equal(created.includes('dsh-agchat-diff-fold'), false)
+
+  const before = Array.from({ length: 20 }, (_, index) => `l${index + 1}`)
+  const after = [...before.slice(0, 10), 'changed', ...before.slice(10)]
+  const folded = classesOf(components.ToolDiff({ diff: { path: 'a.js', oldText: before.join('\n'), newText: after.join('\n') }, t }))
+  assert.ok(folded.includes('dsh-agchat-diff-fold'), 'a long unchanged run renders a fold')
+  assert.ok(folded.includes('dsh-agchat-diff-line'))
+
+  const oldMany = Array.from({ length: 201 }, (_, index) => `old ${index}`).join('\n')
+  const newMany = Array.from({ length: 201 }, (_, index) => `new ${index}`).join('\n')
+  const fallback = classesOf(components.ToolDiff({ diff: { path: 'big.js', oldText: oldMany, newText: newMany }, t }))
+  assert.ok(fallback.includes('dsh-agchat-diff-old'))
+  assert.ok(fallback.includes('dsh-agchat-diff-new'))
+  assert.equal(fallback.includes('dsh-agchat-diff-lines'), false)
+
+  assert.equal(components.DiffStats({ result: null, t }), null)
+  assert.equal(components.DiffStats({ result: { added: 0, removed: 0, exact: true }, t }), null)
+  const stats = components.DiffStats({ result: { added: 2, removed: 1, exact: false }, t })
+  assert.equal(stats.props.className, 'dsh-agchat-diff-stats')
+  assert.equal(stats.props['data-partial'], 'true')
+})

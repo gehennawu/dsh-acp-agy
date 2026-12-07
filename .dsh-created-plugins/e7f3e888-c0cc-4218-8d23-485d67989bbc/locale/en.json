@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Antigravity sessions",
+    "description": "Adds a single-user ACP chat to both sidebars that talks to one Antigravity Agent Client Protocol session: send your own messages and attachments, watch streamed replies and tool calls, answer permission requests, and cancel a turn. The bundled offline stand-in is the default; a real agent command stays disabled until you enable it in the plugin config. The plugin registers no model provider, delegates no task, and keeps no history of its own.",
+    "detail": "docs/DETAIL.md"
+  }
+}

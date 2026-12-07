@@ -1,0 +1,105 @@
+/**
+ * Contract checks for the subagent launch ledger.
+ *
+ * When an agent does not expose ACP v1 child sessions, the Host extracts
+ * bounded launch facts from `tool_call` titles and raw inputs, and the page
+ * infers a display state from the launch call's own status and silence. These
+ * checks pin that degraded view: the accepted shapes, the caps, and the
+ * boundary that raw input and live timestamps never reach stored history.
+ */
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { normalizeSubagentLaunch } from '../host/chat.js'
+
+const CLIENT = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+const HISTORY = readFileSync(new URL('../host/history-store.js', import.meta.url), 'utf8')
+
+test('an invoke_subagent call keeps one bounded role and prompt', () => {
+  assert.deepEqual(
+    normalizeSubagentLaunch('invoke_subagent', { Role: 'research', Prompt: 'Find the tests.' }),
+    { source: 'invoke', count: 1, role: 'research', prompt: 'Find the tests.' },
+  )
+  assert.deepEqual(
+    normalizeSubagentLaunch('Invoke subagent', { Role: 'self', Prompt: 'Continue.' }),
+    { source: 'invoke', count: 1, role: 'self', prompt: 'Continue.' },
+  )
+  assert.deepEqual(
+    normalizeSubagentLaunch('start_subagent', null),
+    { source: 'invoke', count: 1, role: '', prompt: '' },
+    'a bare launch title still proves one dispatch',
+  )
+})
+
+test('an older Subagents batch counts every launch and caps the batch', () => {
+  const batch = normalizeSubagentLaunch('invoke_subagent', {
+    Subagents: [
+      { Role: 'first', Prompt: 'one' },
+      { Role: 'second', Prompt: 'two' },
+    ],
+  })
+  assert.deepEqual(batch, { source: 'invoke', count: 2, role: 'first', prompt: 'one' })
+
+  const huge = normalizeSubagentLaunch('invoke_subagent', {
+    Subagents: Array.from({ length: 100 }, (_, index) => ({ Role: `r${index}`, Prompt: `p${index}` })),
+  })
+  assert.equal(huge.count, 64, 'an untrusted batch cannot allocate past the cap')
+})
+
+test('a swarm add counts tasks and n, and other swarm calls are not launches', () => {
+  assert.deepEqual(
+    normalizeSubagentLaunch('swarm', {
+      action: 'add',
+      name: 'api',
+      role: 'worker',
+      brief: 'Build the API.',
+      n: 3,
+      tasks: ['one', 'two'],
+    }),
+    { source: 'swarm', count: 3, role: '@api', prompt: 'Build the API.' },
+  )
+  assert.equal(normalizeSubagentLaunch('swarm', { action: 'read' }), null)
+  assert.equal(normalizeSubagentLaunch('post_message', { action: 'add', n: 2 }), null)
+  assert.equal(normalizeSubagentLaunch('swarm_wait', { action: 'add' }), null)
+})
+
+test('define_subagent defines an agent without launching one', () => {
+  assert.equal(normalizeSubagentLaunch('define_subagent', { name: 'auditor' }), null)
+  assert.equal(normalizeSubagentLaunch('Define subagent', { Role: 'auditor' }), null)
+})
+
+test('unrelated tools and unusable payloads stay ignored or bounded', () => {
+  assert.equal(normalizeSubagentLaunch('Scripted edit', { Role: 'research', Prompt: 'x' }), null)
+  assert.equal(normalizeSubagentLaunch('', { Role: 'research' }), null)
+  assert.equal(normalizeSubagentLaunch('swarm', null), null, 'a bare swarm title is ambiguous')
+  const long = normalizeSubagentLaunch('invoke_subagent', {
+    Role: 'r'.repeat(300),
+    Prompt: 'p'.repeat(600),
+  })
+  assert.equal(long.role.length, 120)
+  assert.equal(long.prompt.length, 320)
+})
+
+test('the page infers state from the launch call and opens the panel from the badge', () => {
+  assert.match(CLIENT, /const SUBAGENT_STUCK_MS = 10 \* 60 \* 1000/)
+  assert.match(CLIENT, /function collectSubagentRows\(/)
+  assert.match(CLIENT, /status === 'in_progress' \|\| status === 'pending' \|\| status === 'running'/)
+  assert.match(CLIENT, /idleMs >= SUBAGENT_STUCK_MS/)
+  assert.match(CLIENT, /className: 'dsh-agchat-activity-subagents'/)
+  assert.match(CLIENT, /onOpenRuntime: openRuntime/)
+  const panel = CLIENT.slice(CLIENT.indexOf('const renderDiagnostics ='), CLIENT.indexOf('const closeHandoff ='))
+  assert.match(panel, /renderUsage\(\), processes, renderSubagents\(\)/, 'the shared dialog body always includes subagents')
+  for (const key of ['badge', 'state.stuck', 'state.unconfirmed', 'note']) {
+    assert.equal(CLIENT.split(`'subagents.${key}'`).length - 1 >= 2, true, `both dictionaries carry subagents.${key}`)
+  }
+  assert.match(CLIENT, /\.dsh-agchat-subagent\[data-state="stuck"\] \{ border-color: var\(--dsw-alias-state-warn-primary\); \}/)
+  assert.match(CLIENT, /\.dsh-agchat-subagent\[data-state="failed"\] \{ border-color: var\(--dsw-alias-state-error-primary\); \}/)
+})
+
+test('stored history keeps bounded launch facts, never raw input or live clocks', () => {
+  assert.match(HISTORY, /const subagentSchema = z\.object\(\{/)
+  assert.match(HISTORY, /subagent: subagentSchema\.optional\(\)/)
+  assert.doesNotMatch(HISTORY, /rawInput/, 'raw input is not a stored field')
+  assert.doesNotMatch(HISTORY, /\b(?:startedAt|updatedAt):\s*z\./, 'live launch clocks are not stored fields')
+  assert.match(HISTORY, /subagent\.prompt = prompt/)
+})
