@@ -7,11 +7,12 @@
   <em>An unofficial Antigravity chat sidebar for DeepSeek Harness Web.</em>
 </p>
 
-[![Version](https://img.shields.io/badge/version-0.1.0-3b82f6.svg?style=flat-square)][plugin]
+[![npm](https://img.shields.io/npm/v/dsh-acp-agy?style=flat-square)][npm]
+[![License: MIT](https://img.shields.io/badge/license-MIT-10b981.svg?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-DSH%20Web-ec4899.svg?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Protocol](https://img.shields.io/badge/protocol-ACP%20v1-6366f1.svg?style=flat-square)][acp]
 
-[功能](#-功能) · [架构](#-架构) · [安装](#-安装) · [使用](#-使用) · [安全与使用边界](#-安全与使用边界) · [开发与验证](#-开发与验证)
+[功能](#-功能) · [架构](#-架构) · [安装](#-安装) · [使用](#-使用) · [风险声明](#-风险声明) · [开发与验证](#-开发与验证) · [许可证](#-许可证)
 
 ---
 
@@ -36,20 +37,34 @@
 | [侧栏插件][plugin] | 包名 `dsh-acp-agy`。浏览器负责界面；DSH Host 通过 stdio 连接真实 `agy acp` 或离线替身。 |
 | 仓库根目录 | 包名 `@local/dsh-antigravity-acp-lab`。独立的 ACP 协议验证包，不是侧栏插件；仅在显式启用 `offlineDemo` 时注册连接到本地替身的测试模型。 |
 
-两者无需一起安装。要在 Web 里聊天，请安装**子目录**，不要把仓库根目录或 GitHub 仓库地址直接作为侧栏插件安装源。
+两者无需一起安装。要在 Web 里聊天，推荐安装 [npm 上的 `dsh-acp-agy`][npm]；只有从源码安装时才需要指定插件子目录。
 
 ## ⚡ 安装
 
-在运行 DSH Web 的 **Host** 上准备源码和依赖（开发与验证使用 Node.js 22.19 或更高版本）：
+### 通过 npm 安装（推荐）
+
+在 DSH Web 打开「**插件 → + 添加插件**」，填入 `dsh-acp-agy@0.1.0`。或者在 DSH Host 上执行：
+
+```sh
+dsh plugin --profile web add dsh-acp-agy@0.1.0
+```
+
+不用克隆仓库，也不用 `cd` 或自己运行 `npm ci`。安装后刷新页面，默认使用离线替身。
+
+### 从本地源码安装（仅开发或调试时需要）
+
+`.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc` 只是仓库里的**源码子目录**。UUID 不是 DSH 要求的目录名，也不是插件名。DSH 根据子目录中包清单的 `name` 和 `dsh.bundle` 识别插件：包名为 `dsh-acp-agy`，插件配置条目 ID 为 `dsh-acp-agy:antigravity-chat`。
+
+在 **DSH Host** 上执行（开发与验证使用 Node.js 22.19 或更高版本）：
 
 ```sh
 git clone https://github.com/gehennawu/dsh-acp-agy.git
-cd dsh-acp-agy/.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc
-npm ci
-pwd
+plugin_dir="$PWD/dsh-acp-agy/.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc"
+npm --prefix "$plugin_dir" ci
+dsh plugin --profile web add "link:$plugin_dir"
 ```
 
-在 DSH Web 打开「插件 → + 添加插件」，填入 `pwd` 输出的**插件子目录绝对路径**，安装到当前 profile。也可使用 `dsh plugin --profile web add link:/absolute/path/to/plugin-directory`。安装后刷新 Web 页面查看入口。
+也可以在「插件 → + 添加插件」中填入 `plugin_dir` 对应的**绝对路径**，替代最后一条命令。以前用 `cd` 进入子目录，是为了在正确的 npm 包里安装依赖；上面的 `--prefix` 做同一件事，不必切换目录。请勿直接填仓库根目录或 GitHub 仓库地址：仓库根是另一个离线验证包。
 
 ## 💬 使用
 
@@ -65,6 +80,13 @@ pwd
 - 不读取登录凭据或私有配额接口，不把 DSH 工具、文件或终端能力暴露给 ACP 对端，也不替 Antigravity 执行工具。
 - 真实模式同一时间只允许一个插件持有的 ACP 进程；进程检查不可用时不启动。项目与 Google 无关联，请遵守 [Antigravity 使用条款][terms]，不要把它用作外部 agent 的裸模型代理。
 
+## ⚠️ 风险声明
+
+- **账号与费用**：这是非官方插件，不代表 Google，也不保证账号资格、套餐额度或服务持续可用。启用真实模式前，请确认你的账号、组织政策和使用方式符合 [Antigravity 使用条款][terms]。真实会话可能消耗额度或产生费用；违规使用可能导致 Antigravity 访问被限制。
+- **本机操作**：插件不是沙箱。原生 `agy` 能执行哪些命令、访问哪些文件，取决于 CLI 的权限与沙箱设置以及 DSH Host 的运行环境。只在可信工作区使用，逐项核对权限请求，并在处理重要文件前备份。
+- **数据与隐私**：真实模式下，输入和附件会交给 `agy`，可能由 Google 服务处理；DSH Host 也可能保存消息文本和部分工具预览。不要发送密钥、敏感个人信息或无权共享的文件。本地删除聊天记录不会删除 Antigravity 原生记录或服务端数据。
+- **兼容性与损失**：CLI、ACP 或 DSH 的更新可能影响连接、续聊和额度显示。建议先用默认离线模式验证，再在非关键工作区试用真实模式。项目按现状提供，不提供保证；具体条款见 [MIT 许可证](LICENSE)。
+
 ## 🧪 开发与验证
 
 | 位置 | 命令 | 验证范围 |
@@ -74,7 +96,12 @@ pwd
 
 测试只使用本地替身，不启动真实 `agy` 或调用 Google 服务。如果修改了 Markdown 渲染器，先在插件目录运行 `npm run build:markdown` 重新生成分块。
 
+## 📄 许可证
+
+本项目的原创代码和文档采用 [MIT 许可证](LICENSE)。第三方依赖、随附的 [Marked 许可证声明](.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc/LICENSES/marked.txt)及 Google Antigravity 的名称、标识和素材仍适用各自的条款；MIT 不授予第三方商标或素材的使用权。
+
 [plugin]: .dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc/README.md
+[npm]: https://www.npmjs.com/package/dsh-acp-agy
 [acp]: https://agentclientprotocol.com/
 [install]: https://antigravity.google/docs/getting-started/#download-and-install
 [terms]: https://antigravity.google/terms

@@ -73,7 +73,7 @@ check('manifest identity', () => {
   assert(name === 'dsh-acp-agy', `unexpected package name ${name}`)
   assert(/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version), `version "${version}" is not semver`)
   assert(manifest.type === 'module', 'the package must be ESM (type: module)')
-  assert(manifest.private === true, 'the package must stay private')
+  assert(manifest.private !== true && manifest.publishConfig?.access === 'public', 'the sidebar package must be publishable as public')
   assert(manifest.dsh?.bundle?.patch === './cordis.patch.yml', 'dsh.bundle.patch must be ./cordis.patch.yml')
   assert(manifest.dsh?.client?.platform === 'web', 'dsh.client.platform must be web')
   assert(manifest.dsh.client.immediately === true, 'dsh.client.immediately must be true so the launcher exists at boot')
@@ -85,7 +85,7 @@ check('exported runtime entries exist', () => {
     if (target.includes('*')) continue
     assert(existsSync(inside(target)), `exports["${key}"] -> ${target} is missing`)
   }
-  for (const entry of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'fixtures/offline-acp-agent.mjs']) {
+  for (const entry of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'LICENSE', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'fixtures/offline-acp-agent.mjs']) {
     assert(existsSync(inside(entry)), `${entry} is missing`)
   }
 })

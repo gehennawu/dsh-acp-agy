@@ -1,10 +1,20 @@
 {
   "name": "dsh-acp-agy",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-  "description": "Single-user ACP chat in both DSH sidebars, backed by a native Antigravity Agent Client Protocol session.",
+  "description": "Unofficial single-user Antigravity ACP chat for DSH Web. Not affiliated with Google.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gehennawu/dsh-acp-agy.git",
+    "directory": ".dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc"
+  },
+  "homepage": "https://github.com/gehennawu/dsh-acp-agy#readme",
+  "bugs": { "url": "https://github.com/gehennawu/dsh-acp-agy/issues" },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

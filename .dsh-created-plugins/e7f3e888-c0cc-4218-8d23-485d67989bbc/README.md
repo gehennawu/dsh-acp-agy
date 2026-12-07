@@ -2,6 +2,10 @@
 
 An unofficial, single-user chat panel for Antigravity. It connects DSH Web to the native `agy acp` process over the [Agent Client Protocol][acp]. Use it to chat with Antigravity, review its work and permission requests, or resume a native conversation without leaving DSH Web. It does not add Antigravity to DSH's model picker.
 
+## Installation
+
+In DSH Web, open **Plugins → Add plugin** and enter `dsh-acp-agy@0.1.0`. For a source checkout, select this package directory, not the repository root. The bundled configuration defaults to offline mode.
+
 ## Start a chat
 
 1. Open **Antigravity** in the left sidebar to use the main area, or open it from the right sidebar's **+** menu to keep your DSH conversation visible. Both entries share the same Antigravity session. Opening a panel does not start a session.
@@ -75,6 +79,12 @@ If the agent reports native child sessions, the panel shows their activity and a
 The prompt contains your typed text and the attachments you chose. Nonblank text keeps its original whitespace and Unicode characters. The plugin does not inject a system prompt, replay chat history, register a DSH model provider, or expose DSH files, terminals, or tools to Antigravity. It uses its own ACP client identity and does not read login tokens, keyrings, or private quota APIs. The Host routes are owner-only.
 
 [Section 6 of Antigravity's terms][terms] and the [official FAQ][faq] permit running the unmodified runtime through supported interfaces, including third-party ACP UIs and headless CLI use. They prohibit using Antigravity credentials or entitlements directly outside the runtime, modifying or bypassing it, repurposing it as a raw model proxy or inference backend, and sharing, pooling, or reselling individual entitlements across users. Section 6 says violations may suspend Antigravity access, with an appeal path, without affecting the broader Google account. Organization-managed access may be subject to the terms accepted by your administrator. Model choices and usage limits remain subject to Antigravity and the account's plan.
+
+### Risks and license
+
+This project is not affiliated with or endorsed by Google. Real sessions may consume plan quota or incur charges. The plugin is not a sandbox: native `agy` can act with the permissions available to it on the DSH Host. Review permission requests and back up important files. Prompts and attachments may be processed by Google services, and the Host may retain text and bounded tool previews. Do not submit secrets or files you are not authorized to share. Changes to the CLI, ACP, or DSH may break compatibility.
+
+The project's original code and documentation are provided as is under the [MIT License](LICENSE). Third-party dependencies and assets retain their own terms, including [Marked](LICENSES/marked.txt). This license does not grant rights to Google's trademarks or assets.
 
 ## Development
 
