@@ -1,0 +1,380 @@
+/**
+ * The small HTTP surface the sidebar page uses.
+ *
+ * Routes are exact paths under `/dsh-antigravity-chat/` and keep the Web
+ * server's default admission (a live owner Peer), so only this browser session
+ * reaches them. The settings routes check eligible CLI files and edit this
+ * plugin's own Loader row; they do not expose a general filesystem or shell API.
+ */
+
+import { randomUUID } from 'node:crypto'
+import { redact } from './redact.js'
+import { createSettings } from './settings.js'
+
+/** Base path shared with the browser half. */
+export const ROUTE_BASE = '/dsh-antigravity-chat'
+
+/** Fraction of a byte that base64 encoding adds. */
+const BASE64_INFLATION = 4 / 3
+
+/** A request rejection with an HTTP status. */
+class HttpError extends Error {
+  /**
+   * @param {number} status - HTTP status to answer.
+   * @param {string} code - stable machine code for the browser.
+   * @param {string} message - English detail.
+   */
+  constructor(status, code, message) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+/**
+ * Write one JSON response.
+ * @param {import('node:http').ServerResponse} res - response sink.
+ * @param {number} status - HTTP status.
+ * @param {unknown} body - JSON-serializable body.
+ * @returns {void}
+ */
+function respondJson(res, status, body) {
+  if (res.writableEnded || res.destroyed) return
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  })
+  res.end(JSON.stringify(body))
+}
+
+/**
+ * Read a JSON request body within a byte budget.
+ * @param {import('node:http').IncomingMessage} req - request stream.
+ * @param {number} limit - maximum accepted bytes.
+ * @returns {Promise<Record<string, unknown>>} parsed body; an empty body is `{}`.
+ * @throws {HttpError} for an oversized or malformed body.
+ */
+async function readJsonBody(req, limit) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > limit) {
+      throw new HttpError(413, 'request-too-large', `the request body exceeds ${limit} bytes`)
+    }
+    chunks.push(chunk)
+  }
+  if (size === 0) return {}
+  let parsed
+  try {
+    parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    throw new HttpError(400, 'invalid-request', 'the request body is not valid JSON')
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new HttpError(400, 'invalid-request', 'the request body must be a JSON object')
+  }
+  return parsed
+}
+
+/**
+ * Register every chat route for one plugin instance.
+ * @param {{webServer: {register: (route: object) => () => void}}} ctx - owning Host context.
+ * @param {import('./chat.js').AntigravityChat} chat - chat state machine.
+ * @param {ReturnType<typeof import('./config.js').normalizeConfig>} config - normalized config.
+ * @param {ReturnType<typeof createSettings>} [settings] - optional editable settings facade.
+ * @returns {() => void} disposer removing every registered route.
+ */
+export function registerChatRoutes(ctx, chat, config, settings = createSettings({ config, chat })) {
+  const limit = Math.round(8 * config.maxAttachmentBytes * BASE64_INFLATION) + 65536
+  const disposers = []
+  const stateInstance = randomUUID()
+  const stateWaiters = new Set()
+
+  /**
+   * Register one exact route under the shared base.
+   * @param {string} suffix - path suffix such as `/state`.
+   * @param {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, peer?: {signal: AbortSignal}) => void} handler - request handler.
+   * @returns {void}
+   */
+  const route = (suffix, handler) => {
+    disposers.push(ctx.webServer.register({ kind: 'exact', path: `${ROUTE_BASE}${suffix}`, handler }))
+  }
+
+  /**
+   * Wrap one mutating action with method checking, body parsing and error folding.
+   * @param {(body: Record<string, unknown>) => unknown} action - action implementation.
+   * @param {number} [bodyLimit] - route-specific JSON body cap.
+   * @param {boolean} [requireJson] - reject browser form submissions that are not JSON.
+   * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void} handler.
+   */
+  const post = (action, bodyLimit = limit, requireJson = false) => (req, res) => {
+    if (req.method !== 'POST') {
+      if (res.writableEnded) return
+      res.writeHead(405, { Allow: 'POST', 'Cache-Control': 'no-store' })
+      res.end()
+      return
+    }
+    if (requireJson && !/^application\/json(?:\s*;|$)/i.test(req.headers?.['content-type'] ?? '')) {
+      respondJson(res, 415, { ok: false, error: { code: 'invalid-request', message: 'Expected application/json.' } })
+      return
+    }
+    void (async () => {
+      try {
+        const body = await readJsonBody(req, bodyLimit)
+        const result = await action(body)
+        respondJson(res, 200, result)
+      } catch (error) {
+        if (error instanceof HttpError) {
+          respondJson(res, error.status, { ok: false, error: { code: error.code, message: error.message } })
+          return
+        }
+        respondJson(res, 500, {
+          ok: false,
+          error: { code: 'internal', message: redact(error instanceof Error ? error.message : 'internal error') },
+        })
+      }
+    })()
+  }
+
+  const readRoute = (suffix, read, write) => route(suffix, (req, res, peer) => {
+    if (req.method === 'GET' || req.method === 'HEAD') return read(req, res, peer)
+    if (write && req.method === 'POST') return write(req, res)
+    if (res.writableEnded) return
+    res.writeHead(405, { Allow: write ? 'GET, HEAD, POST' : 'GET, HEAD', 'Cache-Control': 'no-store' })
+    res.end()
+  })
+
+  // Wait on the existing owner-only route. A deadline also refreshes workspace
+  // registry data, which can change independently of the chat revision.
+  readRoute('/state', (req, res, peer) => {
+    const url = new URL(req.url ?? `${ROUTE_BASE}/state`, 'http://localhost')
+    const answer = () => {
+      if (res.destroyed || res.writableEnded) return
+      if (peer?.signal?.aborted) { res.destroy(); return }
+      const value = chat.getSnapshot()
+      respondJson(res, 200, { ok: true, value, cursor: `${stateInstance}:${value.rev}` })
+    }
+    if (url.searchParams.get('view') === 'process') {
+      if (res.destroyed || res.writableEnded) return
+      if (peer?.signal?.aborted) { res.destroy(); return }
+      respondJson(res, 200, { ok: true, value: { active: chat.getProcessActive() } })
+      return
+    }
+    const cursor = url.searchParams.get('since') ?? ''
+    const prefix = `${stateInstance}:`
+    const rev = cursor.startsWith(prefix) ? Number(cursor.slice(prefix.length)) : -1
+    if (req.method !== 'GET' || !Number.isSafeInteger(rev) || rev < 0 || cursor !== `${prefix}${rev}`
+      || stateWaiters.size >= 32 || typeof chat.watchState !== 'function') {
+      answer()
+      return
+    }
+    if (res.destroyed) return
+    if (peer?.signal?.aborted) { res.destroy(); return }
+    let timer
+    let stopWatching = () => {}
+    const cleanup = () => {
+      if (!stateWaiters.delete(unload)) return false
+      stopWatching()
+      clearTimeout(timer)
+      res.off('close', cleanup)
+      peer?.signal?.removeEventListener('abort', abort)
+      return true
+    }
+    const finish = () => { if (cleanup()) answer() }
+    const unload = () => {
+      if (cleanup()) respondJson(res, 503, { ok: false, error: { code: 'reloading', message: 'the chat service is reloading' } })
+    }
+    const abort = () => { if (cleanup()) res.destroy() }
+    stateWaiters.add(unload)
+    res.once('close', cleanup)
+    peer?.signal?.addEventListener('abort', abort, { once: true })
+    timer = setTimeout(finish, 15000)
+    // Run after the chat has finished the current synchronous update; this also
+    // keeps HTTP response work out of the ACP state machine's notification path.
+    stopWatching = chat.watchState(rev, () => queueMicrotask(finish))
+  })
+
+  readRoute('/diagnostics', (req, res) => {
+    respondJson(res, 200, { ok: true, value: chat.getDiagnostics() })
+  })
+
+  route('/cli-update/check', post(async () => chat.checkCliUpdate()))
+
+  route('/cli-update/install', post(async () => chat.installCliUpdate()))
+
+  const saveSettings = post(body => settings.save(body), 32768, true)
+  readRoute('/settings', (req, res) => respondJson(res, 200, settings.read()), saveSettings)
+  route('/settings/discover', post(body => settings.discover(body), 32768, true))
+
+  readRoute('/usage', (req, res) => {
+    void (async () => {
+      try {
+        const url = new URL(req.url ?? `${ROUTE_BASE}/usage`, 'http://localhost')
+        const refresh = url.searchParams.get('refresh') === '1'
+        respondJson(res, 200, await chat.getUsage(refresh))
+      } catch (error) {
+        respondJson(res, 500, {
+          ok: false,
+          error: { code: 'usage-failed', message: redact(error instanceof Error ? error.message : 'usage read failed') },
+        })
+      }
+    })()
+  })
+
+  route('/connect', post(async body => {
+    const outcome = await chat.connect(body.directory, { replace: body.replace === true, additionalDirectories: body.additionalDirectories })
+    return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
+  }))
+
+  route('/config-option', post(async body => {
+    const outcome = await chat.setOption(body.configId, body.value)
+    return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
+  }))
+
+  route('/disconnect', post(async () => {
+    chat.disconnect()
+    return { ok: true, value: chat.getSnapshot() }
+  }))
+
+  route('/sessions', post(async body => chat.listSessions(body.directory)))
+
+  const listHistory = post(async body => chat.listHistory(body.directory ?? body.project, body.q))
+
+  readRoute('/history', (req, res) => {
+    void (async () => {
+      try {
+        const url = new URL(req.url ?? `${ROUTE_BASE}/history`, 'http://localhost')
+        const project = url.searchParams.get('directory') ?? url.searchParams.get('project') ?? undefined
+        const query = url.searchParams.get('q') ?? undefined
+        respondJson(res, 200, await chat.listHistory(project, query))
+      } catch (error) {
+        respondJson(res, 500, {
+          ok: false,
+          error: { code: 'internal', message: redact(error instanceof Error ? error.message : 'internal error') },
+        })
+      }
+    })()
+  }, listHistory)
+
+  route('/history/open', post(async body => {
+    const outcome = await chat.openHistory(body.id)
+    return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
+  }))
+
+  route('/history/close', post(async () => {
+    chat.closeHistory()
+    return { ok: true, value: chat.getSnapshot() }
+  }))
+
+  route('/history/delete', post(async body => chat.deleteHistory(body.id)))
+
+  route('/resume', post(async body => {
+    const outcome = await chat.resumeSession(body.directory, body.sessionId, body.historyId, {
+      replace: body.replace === true, additionalDirectories: body.additionalDirectories,
+    })
+    return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
+  }))
+
+  route('/handoff', post(async () => {
+    const outcome = await chat.handoff()
+    return outcome.ok === true ? { ok: true, value: outcome.value } : outcome
+  }))
+
+  route('/fork', post(async body => {
+    if (typeof body.sendFence !== 'string' || body.sendFence === '') {
+      throw new HttpError(400, 'invalid-request', 'a fork request needs its connection fence')
+    }
+    if (typeof body.expectSessionId !== 'string' || body.expectSessionId === ''
+      || typeof body.expectDirectory !== 'string' || body.expectDirectory === '') {
+      throw new HttpError(400, 'invalid-request', 'a fork request needs its bound session and workspace')
+    }
+    if (body.messageId !== undefined && body.messageId !== null && (typeof body.messageId !== 'string' || body.messageId.trim() === '')) {
+      throw new HttpError(400, 'invalid-request', 'a fork messageId must be a non-empty string')
+    }
+    const outcome = await chat.forkSession({
+      sendFence: body.sendFence,
+      expectSessionId: body.expectSessionId,
+      expectDirectory: body.expectDirectory,
+      ...(body.messageId !== undefined && body.messageId !== null ? { messageId: body.messageId } : {}),
+    })
+    return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
+  }))
+
+  route('/send', post(async body => {
+    // The browser always binds a submission to the conversation and workspace
+    // it was composed for, and gives it a stable key. Refuse a request that
+    // omits either instead of silently treating it as a trusted internal call.
+    if (typeof body.requestKey !== 'string' || body.requestKey === '') {
+      throw new HttpError(400, 'invalid-request', 'a send request needs a request key')
+    }
+    if (typeof body.sendFence !== 'string' || body.sendFence === '') {
+      throw new HttpError(400, 'invalid-request', 'a send request needs its connection fence')
+    }
+    if (typeof body.expectSessionId !== 'string' || body.expectSessionId === ''
+      || typeof body.expectDirectory !== 'string' || body.expectDirectory === '') {
+      throw new HttpError(400, 'invalid-request', 'a send request needs its bound session and workspace')
+    }
+    const outcome = chat.send({
+      text: body.text, attachments: body.attachments, requestKey: body.requestKey, sendFence: body.sendFence,
+      expectSessionId: body.expectSessionId, expectDirectory: body.expectDirectory,
+      expectTurnId: body.expectTurnId, expectTurnAt: body.expectTurnAt,
+      resumeOptionsAck: body.resumeOptionsAck,
+    })
+    return outcome.ok === true
+      ? { ok: true, value: chat.getSnapshot(), duplicate: outcome.duplicate === true }
+      : outcome
+  }))
+
+  route('/cancel', post(async body => {
+    // An optional child id cancels one announced subagent's work; a bodyless
+    // request keeps cancelling the root turn exactly as before.
+    const outcome = body.sessionId !== undefined ? chat.cancelSubagent(body.sessionId) : chat.cancel()
+    return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
+  }))
+
+  route('/permission', post(async body => {
+    // A card is rendered from one snapshot, and a replaced host instance
+    // restarts its local counters while an old page can outlive it, so an
+    // answer must name the card it came from. A missing or malformed id is
+    // refused here rather than treated as the trusted in-process "answer
+    // whichever card waits" form.
+    if (typeof body.requestId !== 'string' || body.requestId === '') {
+      throw new HttpError(400, 'invalid-request', 'a permission answer needs the request id it answers')
+    }
+    // `null` is the page's explicit "Decline and cancel turn" action. Any
+    // other value must be the nonempty option id the card offered; a missing
+    // optionId must never be read as that cancel.
+    if (body.optionId !== null && (typeof body.optionId !== 'string' || body.optionId === '')) {
+      throw new HttpError(400, 'invalid-request', 'a permission answer needs an option id or an explicit cancel')
+    }
+    const outcome = chat.choosePermission(body.optionId, body.requestId)
+    return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
+  }))
+
+  route('/elicitation', post(async body => {
+    // An answer must name the question card it came from; a missing or
+    // malformed id is refused rather than answered against whichever card is
+    // waiting now in this or a replacement host instance.
+    if (typeof body.requestId !== 'string' || body.requestId === '') {
+      throw new HttpError(400, 'invalid-request', 'an elicitation answer needs the request id it answers')
+    }
+    const outcome = chat.answerElicitation({
+      requestId: body.requestId,
+      action: body.action,
+      content: body.content,
+    })
+    return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
+  }))
+
+  return () => {
+    for (const unload of stateWaiters) unload()
+    for (const dispose of disposers) {
+      try {
+        dispose()
+      } catch {
+        // A route already removed with its Web server needs no further cleanup.
+      }
+    }
+  }
+}

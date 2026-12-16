@@ -1,0 +1,22 @@
+# The Host half owns the ACP process, the in-memory transcript, and the small
+# HTTP surface the sidebar page polls. The browser half is the package's
+# `./client` export, loaded from the manifest's dsh.client section.
+- insert:
+    - id: 'dsh-acp-agy:antigravity-chat'
+      name: 'dsh-acp-agy'
+      config:
+        # `setup` launches nothing and points at the plugin settings; `real`
+        # requires real.enabled: true and never starts a program on its own.
+        # `offline` is the explicit bundled scripted stand-in, for tests only.
+        mode: setup
+        real:
+          enabled: false
+          command: ''
+          args: []
+          env: {}
+          workingDirectory: null
+        sessionWorkingDirectory: null
+        # Mode id applied to each fresh session when the agent offers it
+        # (for example `accept-edits`); null keeps the agent's own mode.
+        defaultMode: null
+        maxAttachmentBytes: 262144

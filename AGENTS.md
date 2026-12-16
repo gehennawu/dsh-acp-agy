@@ -7,7 +7,7 @@
 仓库里有两个**互不相同**的交付物，改动前先确认自己在改哪一个：
 
 - **仓库根**：离线验证包（`index.js`、`src/`、`test/`、根 `cordis.patch.yml`）。不上线、不注册可用模型，只用 ACP 替身跑协议与合规实验。说明见 [README.md](README.md) 与 [协议调研](docs/protocol-research.md)。
-- **侧栏聊天插件**：`.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc/`。这是真正部署到 DSH Web 侧栏的那一个，有自己的 `README.md`、`host/`、`client.js`、`fixtures/`、`test/`。
+- **侧栏聊天插件**：`plugin/`。这是真正部署到 DSH Web 侧栏的那一个，有自己的 `README.md`、`host/`、`client.js`、`fixtures/`、`test/`。
 
 用户说「插件」「侧栏」「agy 聊天」时，指的都是第二个。
 
@@ -27,7 +27,7 @@
 
 ```bash
 npm test                                  # 根：离线协议测试
-cd .dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc
+cd plugin
 npm run build                             # manifest / 路由 / 分块 / 语法检查
 npm test                                  # 宿主 + 客户端 + 文件系统替身测试
 npm run build:markdown                    # 改了 src/markdown.js 之后必须重建分块
@@ -45,12 +45,13 @@ npm run build:markdown                    # 改了 src/markdown.js 之后必须�
 
 ## 部署
 
-工作区副本**不会**自动生效。部署前解析当前 Web profile 中 `node_modules/dsh-acp-agy` 的本地链接，确认实际部署目标，不要根据源码目录推断。
+本机 Web profile 直接链接上面的侧栏插件子目录，**无需复制或重新安装**。改动前用 `realpath -e "$DSH_PROFILE_DIR/node_modules/dsh-acp-agy"` 核对目标；若不是当前工作树的侧栏子目录，先报告差异，不向其他目录同步。切换分支也会改变线上可读的文件。
 
-1. 先 `pgrep -x agy`。只要有 `agy` 在跑，就不要重载——会打断用户正在进行的会话，且 1.5.17 对多进程恢复同一活跃会话有已知风险。
-2. 只同步改过的文件，**永远不要覆盖已部署的 `cordis.patch.yml`**：里面是用户的真实配置（`mode: real`、`command`、`args`）。
-3. `plugin_manager` 对该行先 `enabled: false` 再 `enabled: true` 完成重载；随后在已部署目录跑一次 `npm run build` 确认。
-4. 部署完不自动启动 `agy`，也不代用户发消息或开终端。
+1. 真实配置由 Web profile 中 `dsh-acp-agy:antigravity-chat` 的覆盖项提供。包内 `cordis.patch.yml` 保持 `setup` 安全默认值，勿写入真实配置或用默认值覆盖 profile。
+2. 在侧栏子目录按上文构建、测试。无需常驻监听。请用户在已登录的 Web 页面按 F5：页面启动时按需构建 Markdown、发布前端版本，并异步预检 `index.js` 和 `host/` 改动。ACP 活跃或无法确认空闲时跳过后端更新，等进程退出后再按 F5，不后台重试。
+3. DSH 重载会检查整个 profile，并非单插件隔离。其他管理操作触发的重载不受本插件保护。仅在刷新失败或切换链接时手动重载：先执行 `pgrep -x agy`，确认无进程后用 `plugin_manager` 对 `include:dsh-acp-agy:antigravity-chat` 先停用再启用，核对两次 `application: applied`。匿名请求 `/dsh-antigravity-chat/state` 应从停用时的 404 恢复为 401。不要启动真实 `agy`、发消息或开 ACP 终端。
+
+仅在用户要求回滚时使用原部署目录 `/workspace/projects/dsh-acp-agy`。按上面的空闲检查并备份 profile 中该插件配置后，用 `plugin_manager` 移除当前 bundle，再以 `link:/workspace/projects/dsh-acp-agy` 安装，复核配置、链接与路由。保留原目录，不向其写入日常修改。
 
 ## 改动纪律
 

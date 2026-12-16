@@ -199,7 +199,7 @@ ACP v1 的 `ContentBlock` 定义（A）：
 2. **大文件优先 `resource_link`**：文本、PDF、Office 文档用 URI/路径引用，避免 base64 膨胀和请求过大；只有确实需要“内容随请求走”时才用 `resource`/`image` 内联。
 3. **图片单独设限**：ACP 没有官方阈值，但 base64 + 模型请求限制真实存在；参考 CLI 的 2000 px/边缩放策略，至少不要原样发送超大截图。
 4. **明确失败语义**：ACP 没有 App v2.38 的自动路径回退；超限时应返回可读错误，或提示用户改用 `@path`/`resource_link`。
-5. **本插件当前有独立限制**：[宿主配置](../.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc/host/config.js)限制单文件最多 4 MiB（4.194304 MB），[聊天宿主](../.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc/host/chat.js)限制每条消息最多 8 个附件，[路由](../.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc/host/routes.js)按配置值和 Base64 膨胀计算 JSON 请求预算。这些是插件限制，不代表 `agy acp` 能接受同样大小的请求。ZIP 等二进制可在会话声明 `embeddedContext` 时作为 blob 发送，未验证 `agy` 能否解包。
+5. **本插件当前有独立限制**：[宿主配置](../plugin/host/config.js)限制单文件最多 4 MiB（4.194304 MB），[聊天宿主](../plugin/host/chat.js)限制每条消息最多 8 个附件，[路由](../plugin/host/routes.js)按配置值和 Base64 膨胀计算 JSON 请求预算。这些是插件限制，不代表 `agy acp` 能接受同样大小的请求。ZIP 等二进制可在会话声明 `embeddedContext` 时作为 blob 发送，未验证 `agy` 能否解包。
 
 ## 6. 尚未被官方回答的问题
 

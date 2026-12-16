@@ -20,15 +20,15 @@
 
 在 DSH Web 里打开 Antigravity 聊天，同时保留原来的 DSH 对话。插件连接官方 CLI 的 `agy acp`，由 Antigravity 管理原生会话、上下文和工具；它不会把 Antigravity 加到 DSH 的模型选择器中。
 
-![Antigravity 左侧栏聊天示意：离线回复、工具进度与权限请求](.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc/docs/preview.svg)
+![Antigravity 左侧栏聊天示意：离线回复、工具进度与权限请求](plugin/docs/preview.svg)
 
 ## 🚀 功能
 
-- **双侧栏入口**：左侧打开独立聊天页，右侧并排保留 DSH 对话；两个入口共用同一 Antigravity 会话。打开面板不会启动 CLI。
-- **工作区和附件**：从已登记的工作区开始聊天，支持添加文件、拖放和粘贴图片。多工作区、附件及会话选项以 agent 当次声明为准。
-- **实时活动**：流式 Markdown、工具进度、文件差异、权限请求和受支持的结构化问题。可在运行时排队一条跟进消息。
-- **历史和续聊**：断开后仍可查看 DSH 保存的历史，不启动 CLI。原生继续或分叉需要 agent 支持；空闲会话也可交还终端，由用户自行执行显示的命令。
-- **运行状态和额度**：查看进程、上下文用量及 agent 报告的子会话活动。套餐快照需手动刷新，使用 CLI 1.5.22 起提供的 `agy usage --output-format json`，不等同于账单或上下文用量。
+- **双侧栏入口与布局**：左侧打开独立聊天页，右侧并排保留 DSH 对话；两个入口共用同一 Antigravity 会话。支持拖拽调整聊天区宽度与移动端布局适配，打开面板不会启动 CLI。
+- **工作区和附件**：从已登记的工作区开始聊天，支持添加文件、拖放和粘贴图片；当前页面会话内支持预览已发送图片缩略图与滚轮缩放灯箱（仅存内存，不写入历史）。多工作区、附件及会话选项以 agent 当次声明为准。
+- **实时活动与快捷交互**：流式 Markdown（含可复制的本地 `file://` 文件胶囊）、双标签 Timeline 面板（计划清单 + 活动与失败/子会话过滤）、计划栏悬停预览、结构化文件差异卡片、权限请求与结构化问题卡片（单题单选点选直发，多选/多题分标签勾选提交）。可在运行时排队一条跟进消息。
+- **历史和续聊**：断开后仍可查看 DSH 保存的历史，不启动 CLI。原生续聊、普通分叉或按回复定点分叉（CLI 1.5.28+）需要 agent 支持；Linux 下空闲会话也可交还终端，由用户自行执行显示的命令。
+- **运行状态、额度与 CLI 更新**：查看进程、上下文用量与自动压缩阈值估算（CLI 1.5.30+）及子会话活动；支持手动刷新套餐快照（CLI 1.5.22+ `agy usage --output-format json`）及对话内 `/usage` 图形化配额卡片（CLI 1.5.31+）；Linux 下支持在设置页查看实时进度与日志并执行带权限保持与版本后置校验的 CLI 更新。
 
 ## 🏗️ 架构
 
@@ -43,23 +43,23 @@
 
 ### 通过 npm 安装（推荐）
 
-在 DSH Web 打开「**插件 → + 添加插件**」，填入 `dsh-acp-agy@0.1.0`。或者在 DSH Host 上执行：
+在 DSH Web 打开「**插件 → + 添加插件**」，填入 `dsh-acp-agy@0.2.0`（或直接填 `dsh-acp-agy`）。或者在 DSH Host 上执行：
 
 ```sh
-dsh plugin --profile web add dsh-acp-agy@0.1.0
+dsh plugin --profile web add dsh-acp-agy@0.2.0
 ```
 
-不用克隆仓库，也不用 `cd` 或自己运行 `npm ci`。安装后刷新页面，默认使用离线替身。
+不用克隆仓库，也不用 `cd` 或自己运行 `npm ci`。安装后刷新页面，即可按下方说明在侧栏内完成首次 CLI 配置。
 
 ### 从本地源码安装（仅开发或调试时需要）
 
-`.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc` 只是仓库里的**源码子目录**。UUID 不是 DSH 要求的目录名，也不是插件名。DSH 根据子目录中包清单的 `name` 和 `dsh.bundle` 识别插件：包名为 `dsh-acp-agy`，插件配置条目 ID 为 `dsh-acp-agy:antigravity-chat`。
+侧栏插件源码位于 `plugin/`。DSH 根据子目录中包清单的 `name` 和 `dsh.bundle` 识别插件：包名为 `dsh-acp-agy`，插件配置条目 ID 为 `dsh-acp-agy:antigravity-chat`。
 
 在 **DSH Host** 上执行（开发与验证使用 Node.js 22.19 或更高版本）：
 
 ```sh
 git clone https://github.com/gehennawu/dsh-acp-agy.git
-plugin_dir="$PWD/dsh-acp-agy/.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc"
+plugin_dir="$PWD/dsh-acp-agy/plugin"
 npm --prefix "$plugin_dir" ci
 dsh plugin --profile web add "link:$plugin_dir"
 ```
@@ -68,11 +68,17 @@ dsh plugin --profile web add "link:$plugin_dir"
 
 ## 💬 使用
 
-1. **离线体验**：默认使用脚本化替身，不需要 Google 账号。打开左侧「Antigravity」，或从右侧栏的「+」菜单打开，选择工作区并启动会话。
-2. **连接真实 CLI**：在 **Linux DSH Host** 上安装并登录[官方 Antigravity CLI][install]，然后打开「插件 → Antigravity Chat → Antigravity 连接」。检测或填写 `agy` 的绝对路径，再保存并启用 CLI。保存设置不会启动会话。
+1. **首次配置**：从任一侧栏打开 Antigravity。未配置时，插件会提示连接 CLI，不显示聊天输入。它会尝试在 **Linux 或 Windows DSH Host** 上检测 `agy`；找到后选「使用此路径」，也可以手动填写绝对路径并检查（Windows 填 `agy.exe` 的路径）。
+2. **没有装 CLI？** 按[官方安装指南][install]在运行 DSH 的 **Host** 上安装并登录，不是在浏览器所在的机器上安装（除非两者是同一台）。返回面板重新检测，再点「保存并启用 CLI」。检测和保存都不会启动会话，也不会自动安装或登录。
 3. **开始聊天**：在侧栏显式启动会话后发送消息；用取消按钮停止当前回合，或从更多菜单结束会话。真实模式启动前会检查可见的 `agy` 进程；切换客户端前请先关闭已有会话。
 
 更多设置（如空闲超时和附件上限）与历史行为见[插件说明][plugin]。
+
+### 平台支持说明
+
+- **Linux（推荐）**：完整支持真实会话、插件内 CLI 检查与更新、空闲会话交还终端，以及进程指标展示。
+- **Windows（DSH Desktop）**：`0.2.0` 起已内置原生 Windows `agy.exe` 支持（请填写本机 Windows 路径，不要填 WSL 路径）。Windows 下暂不提供插件内 CLI 自动更新、「在终端继续」与详细进程指标。
+- **macOS**：支持 CLI 路径检测，但暂不支持真实会话启动。
 
 ## 🔒 安全与使用边界
 
@@ -85,7 +91,7 @@ dsh plugin --profile web add "link:$plugin_dir"
 - **账号与费用**：这是非官方插件，不代表 Google，也不保证账号资格、套餐额度或服务持续可用。启用真实模式前，请确认你的账号、组织政策和使用方式符合 [Antigravity 使用条款][terms]。真实会话可能消耗额度或产生费用；违规使用可能导致 Antigravity 访问被限制。
 - **本机操作**：插件不是沙箱。原生 `agy` 能执行哪些命令、访问哪些文件，取决于 CLI 的权限与沙箱设置以及 DSH Host 的运行环境。只在可信工作区使用，逐项核对权限请求，并在处理重要文件前备份。
 - **数据与隐私**：真实模式下，输入和附件会交给 `agy`，可能由 Google 服务处理；DSH Host 也可能保存消息文本和部分工具预览。不要发送密钥、敏感个人信息或无权共享的文件。本地删除聊天记录不会删除 Antigravity 原生记录或服务端数据。
-- **兼容性与损失**：CLI、ACP 或 DSH 的更新可能影响连接、续聊和额度显示。建议先用默认离线模式验证，再在非关键工作区试用真实模式。项目按现状提供，不提供保证；具体条款见 [MIT 许可证](LICENSE)。
+- **兼容性与损失**：CLI、ACP 或 DSH 的更新可能影响连接、续聊和额度显示。建议先在非关键工作区试用。项目按现状提供，不提供保证；具体条款见 [MIT 许可证](LICENSE)。
 
 ## 🧪 开发与验证
 
@@ -98,9 +104,9 @@ dsh plugin --profile web add "link:$plugin_dir"
 
 ## 📄 许可证
 
-本项目的原创代码和文档采用 [MIT 许可证](LICENSE)。第三方依赖、随附的 [Marked 许可证声明](.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc/LICENSES/marked.txt)及 Google Antigravity 的名称、标识和素材仍适用各自的条款；MIT 不授予第三方商标或素材的使用权。
+本项目的原创代码和文档采用 [MIT 许可证](LICENSE)。第三方依赖、随附的 [Marked 许可证声明](plugin/LICENSES/marked.txt)及 Google Antigravity 的名称、标识和素材仍适用各自的条款；MIT 不授予第三方商标或素材的使用权。
 
-[plugin]: .dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc/README.md
+[plugin]: plugin/README.md
 [npm]: https://www.npmjs.com/package/dsh-acp-agy
 [acp]: https://agentclientprotocol.com/
 [install]: https://antigravity.google/docs/getting-started/#download-and-install

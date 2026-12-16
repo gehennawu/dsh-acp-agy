@@ -1,4 +1,4 @@
 node_modules/
 .npm-cache/
 *.tgz
-/KNOWLEDGE.md
+KNOWLEDGE.md

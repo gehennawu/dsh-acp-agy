@@ -1,0 +1,88 @@
+import { discoverAgy } from './cli-discovery.js'
+import { displayMode, MAX_ATTACHMENT_BYTES_CEILING, MIN_IDLE_TIMEOUT_MS, MAX_IDLE_TIMEOUT_MS, normalizeConfig } from './config.js'
+import { redact } from './redact.js'
+
+const ok = value => ({ ok: true, value })
+const fail = (code, message) => ({ ok: false, error: { code, message } })
+const validCommand = value => typeof value === 'string' && value.length <= 4096 && !/[\u0000-\u001f\u007f]/.test(value)
+
+/** Owner-only settings. Discover never spawns a process; save never starts a session. */
+export function createSettings({ config, entry, getEditor, chat, platform = process.platform, discover = discoverAgy }) {
+  let effective = config
+  const editor = () => entry == null ? undefined : getEditor?.()
+  const locate = command => discover({ command, platform, requireNativeName: true })
+  const read = () => ok({
+    mode: displayMode(effective),
+    command: effective.real.command,
+    idleTimeoutMs: effective.idleTimeoutMs,
+    maxAttachmentBytes: effective.maxAttachmentBytes,
+    platform,
+    writable: typeof editor()?.edit === 'function',
+  })
+
+  return {
+    read,
+    discover({ command }) {
+      if (!validCommand(command)) return fail('invalid-request', 'Enter a valid CLI path or leave it blank to search.')
+      return ok(locate(command.trim()))
+    },
+    async save({ mode, command, idleTimeoutMs, maxAttachmentBytes }) {
+      const target = editor()
+      if (typeof target?.edit !== 'function') return fail('settings-read-only', 'This DSH profile does not allow saving plugin settings.')
+      if ((mode !== 'real' && mode !== 'offline') || !validCommand(command)
+        || !Number.isSafeInteger(idleTimeoutMs) || (idleTimeoutMs !== 0 && (idleTimeoutMs < MIN_IDLE_TIMEOUT_MS || idleTimeoutMs > MAX_IDLE_TIMEOUT_MS))
+        || !Number.isSafeInteger(maxAttachmentBytes) || maxAttachmentBytes < 1 || maxAttachmentBytes > MAX_ATTACHMENT_BYTES_CEILING) {
+        return fail('invalid-request', 'Check the mode, executable path and numeric limits.')
+      }
+      // Launch admission exists on Linux and Windows only. macOS keeps CLI
+      // discovery without claiming a native process-safety check, and an
+      // already-enabled real row can still be edited as before.
+      if (mode === 'real' && platform !== 'linux' && platform !== 'win32' && read().value.mode !== 'real') {
+        return fail('process-check-unavailable', 'Real mode requires a Linux or Windows DSH Host. CLI discovery is still available.')
+      }
+      // From setup, enabling real mode needs the explicit path the page shows
+      // (a discovered candidate after "Use this path", or a manual absolute
+      // path). Never turn a blank field into a PATH search here: that would
+      // enable whichever executable happened to be found without the owner
+      // seeing it. Editing an already-enabled real row keeps its old behavior.
+      if (mode === 'real' && command.trim() === '' && read().value.mode === 'setup') {
+        return fail('cli-path-required', 'Choose the CLI path before enabling real mode.')
+      }
+      return chat.withSettingsEdit(async () => {
+        const typed = command.trim()
+        let selected = typed || null
+        // Keep an advanced, manually configured command when editing other settings.
+        // A new selection must be a discovered executable, not a shell command.
+        if ((typed && typed !== effective.real.command) || (mode === 'real' && (!typed || read().value.mode !== 'real'))) {
+          selected = locate(typed).path
+          if (selected === null) return fail('cli-not-found', 'No usable Antigravity CLI was found. Check the path or install the official CLI first.')
+        }
+        const before = read().value
+        if (mode === effective.mode && effective.real.enabled === (mode === 'real') && selected === before.command
+          && idleTimeoutMs === before.idleTimeoutMs && maxAttachmentBytes === before.maxAttachmentBytes) return read()
+
+        let next
+        try {
+          await target.edit(entry, current => {
+            const real = current.real && typeof current.real === 'object' && !Array.isArray(current.real) ? current.real : {}
+            next = {
+              ...current, mode, idleTimeoutMs, maxAttachmentBytes,
+              real: {
+                ...real, enabled: mode === 'real', command: selected ?? '',
+                // The offline bundle starts with an empty args list; fill it
+                // only when enabling real mode, unless it was set up already.
+                ...(mode === 'real' && !(Array.isArray(real.args) && (real.args.length > 0 || (current.mode === 'real' && real.enabled === true)))
+                  ? { args: ['acp'] } : {}),
+              },
+            }
+            return next
+          })
+        } catch (error) {
+          return fail('settings-save-failed', redact(error instanceof Error ? error.message : 'Could not save plugin settings.'))
+        }
+        effective = normalizeConfig(next)
+        return read()
+      })
+    },
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Antigravity 会话",
+    "description": "在左右侧边栏新增单人 Antigravity ACP 聊天入口。首次使用时请确认自动检测到的 CLI 路径，或手动填写 Linux 或 Windows DSH 宿主上的绝对路径；尚未安装时可打开官方安装指南。配置不会启动会话，需由你主动开始。插件不注册模型提供商，也不提供任务委派工具。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

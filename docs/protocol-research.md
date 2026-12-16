@@ -2,7 +2,7 @@
 
 - 初稿检索：2026-11-26（上海时区）；**条款复核：2026-12-01 11:52 UTC（上海 19:52）**。
 - **现行依据**：第 3 节对照 2026-12-01 核对的正式条款与 FAQ；旧版条文、FAQ 与论坛答复仅作历史记录。论坛答复与仓库维护者评论不替代正式条款。
-- **交付范围**：[根验证包](../README.md)只运行离线替身；[侧栏插件](../.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc/README.md)是单用户 ACP 界面，由原装 `agy` 处理登录与会话。两者都不是下文比较的外部 `KouzakiUmi/dsh-antigravity-acp`。第 9 节的 API key 隔离研究不是当前交付计划。
+- **交付范围**：[根验证包](../README.md)只运行离线替身；[侧栏插件](../plugin/README.md)是单用户 ACP 界面，由原装 `agy` 处理登录与会话。两者都不是下文比较的外部 `KouzakiUmi/dsh-antigravity-acp`。第 9 节的 API key 隔离研究不是当前交付计划。
 - 研究范围：Google Antigravity CLI 对第三方 ACP client（尤其是 DSH 这类 coding agent / harness）的官方支持；公开 ACP 规范与版本；Google 官方条款、FAQ、论坛口径与授权/许可风险；`KouzakiUmi/dsh-antigravity-acp` 的 README/方案描述。
 - 操作边界：未启动 `agy`、未登录/使用任何 Google 账号、未安装或启用插件、未读取该仓库 `src/` 与 `tests/` 实现代码；协议事实来自 ACP 官方规范，产品事实来自 Antigravity 官方文档/条款/论坛与仓库 README。
 - 证据分级：**A** = 条款/官方文档/官方仓库/ACP 规范；**B** = Google Antigravity 论坛的官方回复（具体，但不是正式法律文本）；**C** = 第三方仓库 README 的自我声明（未核验实现）。

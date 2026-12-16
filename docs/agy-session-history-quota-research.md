@@ -523,7 +523,7 @@ T3 Code 的用户文档说 **Usage > Limits** 可以看 Gemini 与共享 Claude/
 2. **上下文用量单独展示。** 用 ACP `usage_update` 的 `used`/`size`，不要从 token 数量或 `usage_update.cost` 推算套餐额度。
 3. **API key 不使用 Antigravity 订阅额度。** `/usage` 在 key 模式下不可用；按对应 API/Cloud 的方式查看用量及计费。
 
-实现与验证入口：[侧栏说明](../.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc/README.md#runtime-panel-and-plan-quota)、[离线额度测试](../.dsh-created-plugins/e7f3e888-c0cc-4218-8d23-485d67989bbc/test/quota.test.mjs)。本次未重跑真实额度查询。
+实现与验证入口：[侧栏说明](../plugin/README.md#runtime-panel-and-plan-quota)、[离线额度测试](../plugin/test/quota.test.mjs)。本次未重跑真实额度查询。
 
 ### 7.3 版本与并发（2026-11-26 核查）
 
