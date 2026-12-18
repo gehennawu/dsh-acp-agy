@@ -598,3 +598,63 @@ test('a disconnected history list and preview start no agent; only explicit cont
   assert.equal(fresh.ok, true, JSON.stringify(fresh))
   assert.deepEqual(fresh.value.transcript, [], 'a different session must not inherit the saved transcript')
 })
+
+test('GET /history?view=latest reads the newest conversation offline and disconnect keeps lastSession for continue', async t => {
+  const root = fixtureRoot('dsh-acp-latest-history-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const projectA = projectDirectory(root, 'alpha')
+  const projectB = projectDirectory(root, 'beta')
+  const { config, trace } = offlineFixture(root)
+  const store = new ConversationStore({ table: new MemoryKvTable() })
+
+  const oldId = await store.appendUser({ project: projectA, nativeSessionId: 'native-a', text: 'older alpha prompt' })
+  await new Promise(resolve => setTimeout(resolve, 15))
+  const newId = await store.appendUser({ project: projectB, nativeSessionId: 'native-b', text: 'newest beta prompt' })
+
+  const chat = new AntigravityChat(config, () => [
+    { path: projectA, title: 'alpha' },
+    { path: projectB, title: 'beta' },
+  ], store)
+  const app = await startApp(chat, config)
+  t.after(() => app.close())
+
+  // Global latest picks the newest conversation across registered projects without starting agy.
+  const latestAll = await app.get('history?view=latest')
+  assert.equal(latestAll.ok, true, JSON.stringify(latestAll))
+  assert.equal(latestAll.value.conversation.id, newId)
+  assert.equal(latestAll.value.conversation.project, projectB)
+  assert.equal(latestAll.value.conversation.nativeSessionId, 'native-b')
+  assert.deepEqual(latestAll.value.conversation.transcript.map(entry => entry.text), ['newest beta prompt'])
+  assert.equal(chat.getSnapshot().viewingHistory, null, 'view=latest must not enter viewingHistory mode')
+  assert.equal(traced(trace).length, 0, 'view=latest must never spawn agy')
+
+  // Scoped latest returns the chosen project's newest conversation.
+  const latestAlpha = await app.get(`history?view=latest&directory=${encodeURIComponent(projectA)}`)
+  assert.equal(latestAlpha.ok, true)
+  assert.equal(latestAlpha.value.conversation.id, oldId)
+  assert.equal(latestAlpha.value.conversation.project, projectA)
+  assert.equal(traced(trace).length, 0)
+
+  // Connect, run a turn, disconnect -> snapshot keeps lastSession + transcript so Continue can resume seamlessly.
+  const connected = await app.post('connect', { directory: projectA })
+  assert.equal(connected.ok, true, JSON.stringify(connected))
+  const liveSessionId = connected.value.sessionId
+  assert.equal((await app.post('send', { text: 'hello before disconnect' })).ok, true)
+  await waitFor(() => chat.getSnapshot().permission !== null)
+  assert.equal((await app.post('permission', { optionId: 'allow-once', requestId: chat.getSnapshot().permission.id })).ok, true)
+  await waitFor(() => chat.getSnapshot().phase === 'ready')
+
+  const disconnected = await app.post('disconnect', {})
+  assert.equal(disconnected.ok, true)
+  assert.equal(disconnected.value.phase, 'idle')
+  assert.equal(disconnected.value.lastSession?.sessionId, liveSessionId)
+  assert.equal(disconnected.value.lastSession?.directory, projectA)
+  assert.equal(disconnected.value.transcript.at(-1).text, 'disconnected')
+
+  const continued = await app.post('resume', { directory: projectA, sessionId: liveSessionId })
+  assert.equal(continued.ok, true, JSON.stringify(continued))
+  assert.equal(continued.value.sessionId, liveSessionId)
+  assert.equal(continued.value.lastSession, null)
+  assert.equal(continued.value.transcript.some(entry => entry.text === 'hello before disconnect'), true)
+  assert.equal(continued.value.transcript.some(entry => entry.kind === 'notice' && entry.text === 'disconnected'), false)
+})

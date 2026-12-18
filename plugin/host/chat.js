@@ -2007,6 +2007,7 @@ export class AntigravityChat {
       sendFence: null,
       sessionTitle: null,
       idleSession: null,
+      lastSession: null,
       resumeOptionsWarning: null,
       directory: null,
       additionalDirectories: [],
@@ -2812,6 +2813,7 @@ export class AntigravityChat {
     this.#state.elicitation = null
     this.#state.sessionId = sessionId
     this.#state.idleSession = null
+    this.#state.lastSession = null
     this.#state.capabilities = initialized.promptCapabilities
     this.#state.sessionCapabilities = { ...initialized.sessionCapabilities }
     this.#state.agentCapabilities = { ...initialized.agentCapabilities }
@@ -2947,6 +2949,7 @@ export class AntigravityChat {
       this.#state.tokenUsage = null
       this.#state.sessionStats = emptySessionStats()
       this.#state.idleSession = null
+      this.#state.lastSession = null
       this.#resumedHistory = []
       this.#state.transcript = []
       this.#compactions.clear()
@@ -3190,10 +3193,16 @@ export class AntigravityChat {
             this.#state.idleSession = null
             this.#bump()
           }
+          if (viewed === null && this.#state.lastSession?.sessionId === sessionId) {
+            this.#state.lastSession = null
+            this.#bump()
+          }
           return failure('session-not-found', 'That session is not listed for this project.')
         }
         const idle = this.#state.idleSession
+        const last = this.#state.lastSession
         const resumingIdle = viewed === null && idle?.directory === launch.cwd && idle?.sessionId === sessionId
+        const resumingLast = viewed === null && !resumingIdle && last?.directory === launch.cwd && last?.sessionId === sessionId
         const savedRoots = resumingIdle ? idle.additionalDirectories : viewed?.additionalDirectories
         const selection = additionalDirectories === undefined ? savedRoots : additionalDirectories
         const roots = this.#resolveAdditionalDirectories(selection, launch.cwd, this.#defaultDirectory())
@@ -3232,7 +3241,10 @@ export class AntigravityChat {
           ? sessionOptions(op.pendingOptions) : (configured ?? options)
         // A saved disconnect notice describes an earlier connection, not the
         // resumed session. Keep it in the archive, but not in the live view.
-        this.#resumedHistory = viewed === null && !resumingIdle ? [] : this.#state.transcript.filter(entry =>
+        const priorTranscript = viewed !== null
+          ? this.#state.transcript
+          : (this.#resumedHistory.length > 0 ? this.#resumedHistory.concat(this.#state.transcript) : this.#state.transcript)
+        this.#resumedHistory = viewed === null && !resumingIdle && !resumingLast ? [] : priorTranscript.filter(entry =>
           entry.kind !== 'notice' || entry.text !== 'disconnected')
         if (viewed !== null) this.closeHistory()
         this.#seedStatsFromHistory(this.#resumedHistory)
@@ -3416,11 +3428,14 @@ export class AntigravityChat {
     this.#state.commands = []
     this.#pendingCommands = null
     this.#pendingSessionTitle = null
-    this.#state.directory = null
-    this.#state.additionalDirectories = []
     const wasActive = this.#state.phase !== 'idle' || this.#state.sessionId !== null
     const closing = this.#connection
     const closingSession = this.#state.sessionId
+    const closingDirectory = this.#state.directory
+    const closingTitle = this.#state.sessionTitle
+    const closingRoots = Array.isArray(this.#state.additionalDirectories) ? [...this.#state.additionalDirectories] : []
+    this.#state.directory = null
+    this.#state.additionalDirectories = []
     this.#connection = null
     this.#retireGracefully(closing, closingSession)
     if (this.#agentTurn !== null) {
@@ -3434,6 +3449,14 @@ export class AntigravityChat {
     this.#state.sessionId = null
     this.#state.sessionTitle = null
     this.#state.idleSession = null
+    this.#state.lastSession = closingSession !== null && closingDirectory !== null
+      ? {
+        directory: closingDirectory,
+        sessionId: closingSession,
+        title: closingTitle,
+        ...(closingRoots.length > 0 ? { additionalDirectories: closingRoots } : {}),
+      }
+      : null
     this.#state.capabilities = null
     this.#state.sessionCapabilities = null
     this.#state.agentCapabilities = null
@@ -4105,6 +4128,73 @@ export class AntigravityChat {
           truncated: listed.truncated,
           total: listed.total,
           searchTruncated: listed.searchTruncated === true,
+        },
+      }
+    } catch (error) {
+      return failure('history-failed', error instanceof Error ? error.message : 'could not read stored history')
+    }
+  }
+
+  /**
+   * Read the single most recently updated stored conversation (optionally
+   * scoped to one workspace) for offline default display when the panel opens.
+   *
+   * Never starts an agent, never enters `viewingHistory` mode, and never alters
+   * live session state.
+   * @param {unknown} [directory] - optional workspace directory filter.
+   * @returns {Promise<{ok: true, value: {conversation: object | null}} | {ok: false, error: {code: string, message: string}}>} outcome.
+   */
+  async getLatestHistory(directory) {
+    if (this.#history === null) return failure('history-unavailable', 'Stored conversation history is not available.')
+    let projects
+    if (directory !== undefined && directory !== null && directory !== '') {
+      try {
+        projects = [this.#resolveHistoryProject(directory)]
+      } catch (error) {
+        return failure(error instanceof AcpError ? error.code : 'project-invalid', error instanceof Error ? error.message : 'invalid project')
+      }
+    } else {
+      const seen = new Set()
+      projects = []
+      const addProject = (path) => {
+        if (typeof path !== 'string' || path === '' || seen.has(path)) return
+        seen.add(path)
+        projects.push(path)
+      }
+      addProject(this.#defaultDirectory())
+      for (const item of this.#projects(null)) addProject(item?.path)
+    }
+    try {
+      let best = null
+      let bestAt = -Infinity
+      for (const project of projects) {
+        const listed = await this.#history.list(project, 1)
+        const row = Array.isArray(listed?.conversations) ? listed.conversations[0] : null
+        if (row === null || row === undefined) continue
+        const at = Date.parse(row.updatedAt ?? '')
+        const score = Number.isFinite(at) ? at : 0
+        if (best === null || score > bestAt) {
+          best = row
+          bestAt = score
+        }
+      }
+      if (best === null) return { ok: true, value: { conversation: null } }
+      const record = await this.#history.get(best.id)
+      if (record === null) return { ok: true, value: { conversation: null } }
+      return {
+        ok: true,
+        value: {
+          conversation: {
+            id: record.id,
+            title: typeof record.title === 'string' ? record.title : '',
+            project: record.project,
+            nativeSessionId: typeof record.nativeSessionId === 'string' && record.nativeSessionId !== '' ? record.nativeSessionId : null,
+            additionalDirectories: Array.isArray(record.additionalDirectories) ? record.additionalDirectories : [],
+            updatedAt: record.updatedAt ?? null,
+            transcript: Array.isArray(record.messages)
+              ? record.messages.map((message, index) => historyTranscriptEntry(record.id, message, index))
+              : [],
+          },
         },
       }
     } catch (error) {
@@ -5452,9 +5542,21 @@ export class AntigravityChat {
     this.#pendingCommands = null
     this.#pendingSessionTitle = null
     this.#historyTarget = null
+    const exitingSession = this.#state.sessionId
+    const exitingDirectory = this.#state.directory
+    const exitingTitle = this.#state.sessionTitle
+    const exitingRoots = Array.isArray(this.#state.additionalDirectories) ? [...this.#state.additionalDirectories] : []
     this.#state.sessionId = null
     this.#state.sessionTitle = null
     this.#state.idleSession = null
+    this.#state.lastSession = exitingSession !== null && exitingDirectory !== null
+      ? {
+        directory: exitingDirectory,
+        sessionId: exitingSession,
+        title: exitingTitle,
+        ...(exitingRoots.length > 0 ? { additionalDirectories: exitingRoots } : {}),
+      }
+      : null
     this.#state.capabilities = null
     this.#state.sessionCapabilities = null
     this.#state.agentCapabilities = null
@@ -5629,6 +5731,7 @@ export class AntigravityChat {
     if (stopped.ok !== true) return false
     this.#idleOptions.set(pausedSession, options)
     this.#state.idleSession = pausedSession
+    this.#state.lastSession = null
     this.#bump()
     return true
   }

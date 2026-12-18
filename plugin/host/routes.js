@@ -246,6 +246,10 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
       try {
         const url = new URL(req.url ?? `${ROUTE_BASE}/history`, 'http://localhost')
         const project = url.searchParams.get('directory') ?? url.searchParams.get('project') ?? undefined
+        if (url.searchParams.get('view') === 'latest') {
+          respondJson(res, 200, await chat.getLatestHistory(project))
+          return
+        }
         const query = url.searchParams.get('q') ?? undefined
         respondJson(res, 200, await chat.listHistory(project, query))
       } catch (error) {

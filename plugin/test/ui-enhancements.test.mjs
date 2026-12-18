@@ -185,12 +185,18 @@ test('all new UI enhancement locale keys exist in both EN and ZH dictionaries an
     'notify.questionBody',
     'notify.doneTitle',
     'notify.doneBody',
+    'action.continue',
+    'action.continueUnavailable',
+    'notice.recentHistory',
   ]) {
     assert.equal(SOURCE.split(`'${key}':`).length - 1, 2, `${key} must be translated in both EN and ZH`)
   }
   assert.match(SOURCE, /className: 'dsh-agchat-needs-you'/)
   assert.match(SOURCE, /className: 'dsh-agchat-quota-card'/)
   assert.match(SOURCE, /className: 'dsh-agchat-history-group-count'/)
+  assert.match(SOURCE, /className: 'dsh-agchat-start-actions'/)
+  assert.match(SOURCE, /className: 'dsh-agchat-button dsh-agchat-start-button dsh-agchat-continue-button'/)
+  assert.match(SOURCE, /readLatestHistory\(/)
   assert.match(SOURCE, /\.dsh-agchat-md-checkbox\[data-state="in-progress"\]/)
   assert.match(SOURCE, /\.dsh-agchat-md a\[data-external="true"\]::after/)
 })
