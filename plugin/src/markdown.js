@@ -326,11 +326,13 @@ export function createMarkdownRenderer(createElement) {
    * @returns {object} glyph span.
    */
   function renderCheckbox(token, context) {
+    const inProgress = token.inProgress === true
     return h('span', {
       key: context.nextKey(),
       className: 'dsh-agchat-md-checkbox',
+      'data-state': inProgress ? 'in-progress' : (token.checked === true ? 'checked' : 'unchecked'),
       'aria-hidden': 'true',
-    }, token.checked === true ? '\u2611 ' : '\u2610 ')
+    }, inProgress ? '\u25D0 ' : (token.checked === true ? '\u2611 ' : '\u2610 '))
   }
 
   /**
@@ -375,11 +377,13 @@ export function createMarkdownRenderer(createElement) {
         rawLabel,
         shown === '' ? null : ` (${shown})`)
     }
+    const external = /^https?:/i.test(href)
     return h('a', {
       key: context.nextKey(),
       href,
       target: '_blank',
       rel: 'noopener noreferrer',
+      'data-external': external ? 'true' : undefined,
     }, rawLabel)
   }
 
@@ -407,6 +411,49 @@ export function createMarkdownRenderer(createElement) {
   }
 
   /**
+   * Recognize Antigravity's `[/]` in-progress task marker at the start of a
+   * tight or loose Markdown list item without mutating the lexer's token tree.
+   * @param {object | null} item - list item token.
+   * @returns {{task: boolean, tokens: Array<object>}} normalized item flags and tokens.
+   */
+  function normalizeListItem(item) {
+    const rawTokens = item !== null && typeof item === 'object' && Array.isArray(item.tokens) ? item.tokens : []
+    if (item === null || typeof item !== 'object' || item.task === true || rawTokens.length === 0) {
+      return { task: item?.task === true, tokens: rawTokens }
+    }
+    const first = rawTokens[0]
+    if (first === null || typeof first !== 'object' || (first.type !== 'text' && first.type !== 'paragraph')) {
+      return { task: false, tokens: rawTokens }
+    }
+    if (Array.isArray(first.tokens) && first.tokens.length > 0) {
+      const lead = first.tokens[0]
+      if (lead !== null && typeof lead === 'object' && lead.type === 'text'
+        && typeof lead.text === 'string' && /^\[\/\]\s+/.test(lead.text)) {
+        const rest = lead.text.replace(/^\[\/\]\s+/, '')
+        const nextInline = [
+          { type: 'checkbox', inProgress: true },
+          ...(rest === '' ? [] : [{ ...lead, text: rest }]),
+          ...first.tokens.slice(1),
+        ]
+        return {
+          task: true,
+          tokens: [{ ...first, tokens: nextInline }, ...rawTokens.slice(1)],
+        }
+      }
+    } else if (typeof first.text === 'string' && /^\[\/\]\s+/.test(first.text)) {
+      const rest = first.text.replace(/^\[\/\]\s+/, '')
+      return {
+        task: true,
+        tokens: [
+          { ...first, tokens: [{ type: 'checkbox', inProgress: true }, ...(rest === '' ? [] : [{ type: 'text', text: rest }])] },
+          ...rawTokens.slice(1),
+        ],
+      }
+    }
+    return { task: false, tokens: rawTokens }
+  }
+
+  /**
    * Render one list token.
    * @param {object} token - list token.
    * @param {object} context - render context.
@@ -416,10 +463,10 @@ export function createMarkdownRenderer(createElement) {
   function renderList(token, context, depth) {
     const items = Array.isArray(token.items) ? token.items : []
     const children = items.map((item, index) => {
-      const itemTokens = item !== null && typeof item === 'object' && Array.isArray(item.tokens) ? item.tokens : []
+      const { task, tokens: itemTokens } = normalizeListItem(item)
       return h('li', {
         key: 'li' + index,
-        className: item !== null && typeof item === 'object' && item.task === true ? 'dsh-agchat-md-task-item' : undefined,
+        className: task ? 'dsh-agchat-md-task-item' : undefined,
       }, renderBlocks(itemTokens, context, depth + 1))
     })
     const ordered = token.ordered === true

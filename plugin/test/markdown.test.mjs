@@ -112,14 +112,28 @@ test('common block structure renders as semantic elements', () => {
   assert.ok(first(nodes, 'hr'), 'a thematic break renders')
 })
 
-test('task lists keep their checked state as static glyphs', () => {
-  const nodes = render('- [ ] todo\n- [x] done')
+test('task lists keep their checked state as static glyphs including [/] in-progress markers', () => {
+  const nodes = render('- [ ] todo\n- [/] working on **step**\n- [x] done')
   const glyphs = elements(nodes).filter(element => element.props.className === 'dsh-agchat-md-checkbox')
-  assert.equal(glyphs.length, 2)
+  assert.equal(glyphs.length, 3)
   assert.equal(textOf(glyphs[0]), '☐ ')
-  assert.equal(textOf(glyphs[1]), '☑ ')
+  assert.equal(glyphs[0].props['data-state'], 'unchecked')
+  assert.equal(textOf(glyphs[1]), '◐ ')
+  assert.equal(glyphs[1].props['data-state'], 'in-progress')
+  assert.equal(textOf(glyphs[2]), '☑ ')
+  assert.equal(glyphs[2].props['data-state'], 'checked')
   assert.match(textOf(nodes), /todo/)
+  assert.match(textOf(nodes), /working on step/)
+  assert.doesNotMatch(textOf(nodes), /\[\/\]/)
   assert.match(textOf(nodes), /done/)
+
+  // Loose task list separated by blank lines also renders [/] as a checkbox glyph.
+  const loose = render('- [/] loose **task**\n\n- [x] finished')
+  const looseGlyphs = elements(loose).filter(element => element.props.className === 'dsh-agchat-md-checkbox')
+  assert.equal(looseGlyphs.length, 2)
+  assert.equal(textOf(looseGlyphs[0]), '◐ ')
+  assert.equal(looseGlyphs[0].props['data-state'], 'in-progress')
+  assert.equal(elements(loose).filter(element => element.type === 'li' && element.props.className === 'dsh-agchat-md-task-item').length, 2)
 })
 
 test('tables render headers, rows and alignment', () => {
@@ -174,8 +188,10 @@ test('safe links become anchors with an isolated target', () => {
   assert.equal(anchors[0].props.href, 'https://example.com/a?b=1&c=2')
   assert.equal(anchors[0].props.target, '_blank')
   assert.equal(anchors[0].props.rel, 'noopener noreferrer')
+  assert.equal(anchors[0].props['data-external'], 'true')
   assert.equal(textOf(anchors[0]), 'docs')
   assert.equal(anchors[1].props.href, 'mailto:security@example.com')
+  assert.equal(anchors[1].props['data-external'], undefined)
 })
 
 test('unsafe and relative targets render literally, never as navigation', () => {

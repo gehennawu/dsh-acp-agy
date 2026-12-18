@@ -56,7 +56,7 @@ function createHarness() {
   }
   const isComposingKey = () => false
   return runInNewContext(
-    `${PLAN_REGION}\n${TIMELINE_REGION}\n({ formatPlanDuration, planElapsedMs, stepElapsedMs, planProgressOf, planEntries, PlanDock, collectTimelinePlans, collectTimelineTools, TimelinePane })`,
+    `${PLAN_REGION}\n${TIMELINE_REGION}\n({ formatPlanDuration, planElapsedMs, stepElapsedMs, planProgressOf, planEntries, PlanDock, collectTimelinePlans, collectTimelineTools, collectTimelineChanges, TimelinePane })`,
     {
       h,
       React,
@@ -446,6 +446,13 @@ test('ChatPage defaults the timeline pane closed and translates all timeline key
     'timeline.title',
     'timeline.tab.plan',
     'timeline.tab.activity',
+    'timeline.tab.changes',
+    'timeline.changes.empty',
+    'timeline.changes.files',
+    'timeline.changes.filesOne',
+    'timeline.changes.edits',
+    'timeline.changes.editsOne',
+    'timeline.changes.viewActivity',
     'timeline.plan.progress',
     'timeline.plan.elapsed',
     'plan.dock.openTimeline',
@@ -453,4 +460,70 @@ test('ChatPage defaults the timeline pane closed and translates all timeline key
   ]) {
     assert.equal(SOURCE.split(`'${key}':`).length - 1, 2, `${key} exists in both EN and ZH dictionaries`)
   }
+})
+
+test('collectTimelineChanges aggregates session diffs by path and TimelinePane renders the Changes tab', () => {
+  const { collectTimelineChanges, TimelinePane } = createHarness()
+  const transcript = [
+    {
+      id: 'a1',
+      kind: 'agent',
+      tools: [
+        {
+          toolCallId: 't1',
+          title: 'Edit client.js',
+          diffs: [
+            { path: '/workspace/plugin/client.js', oldText: 'a\nb', newText: 'a\nB\nc', truncated: false },
+            { path: '/workspace/plugin/README.md', oldText: 'old', newText: 'new', truncated: false },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'a2',
+      kind: 'agent',
+      tools: [
+        {
+          toolCallId: 't2',
+          title: 'Polish client.js',
+          diffs: [
+            { path: '/workspace/plugin/client.js', oldText: 'c', newText: 'C', truncated: false },
+          ],
+        },
+      ],
+    },
+  ]
+
+  const changes = collectTimelineChanges(transcript)
+  assert.equal(changes.files.length, 2)
+  assert.equal(changes.totalEdits, 3)
+  assert.equal(changes.files[0].path, '/workspace/plugin/client.js')
+  assert.equal(changes.files[0].name, 'client.js')
+  assert.equal(changes.files[0].edits.length, 2)
+  assert.equal(changes.files[1].name, 'README.md')
+  assert.equal(changes.files[1].edits.length, 1)
+
+  const changesView = TimelinePane({
+    open: true,
+    mode: 'split',
+    tab: 'changes',
+    changes,
+    t: translate,
+  })
+  const tabs = allByClass(changesView, 'dsh-agchat-timeline-tab')
+  assert.equal(tabs.length, 3)
+  assert.equal(tabs[2].props['aria-selected'], true)
+  const fileCards = allByClass(changesView, 'dsh-agchat-timeline-change')
+  assert.equal(fileCards.length, 2)
+  assert.equal(byClass(fileCards[0], 'dsh-agchat-timeline-change-name').children[0], 'client.js')
+  assert.equal(byClass(fileCards[0], 'dsh-agchat-timeline-change-edits').children[0], 'timeline.changes.edits:{"count":2}')
+
+  const emptyView = TimelinePane({
+    open: true,
+    mode: 'split',
+    tab: 'changes',
+    changes: collectTimelineChanges([]),
+    t: translate,
+  })
+  assert.ok(byClass(emptyView, 'dsh-agchat-timeline-empty') !== null)
 })

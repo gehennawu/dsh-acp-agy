@@ -1752,6 +1752,20 @@ window.__ModuleLoader__.load({
       'usage.processCheckUnavailable': 'Could not verify that no Antigravity process is running, so quota was not read.',
       'usage.disposed': 'This chat instance has been closed.',
       'usage.retry': 'Try again',
+      'quotaCard.title': 'Model quota reached',
+      'quotaCard.hint': 'Switch to another available model to keep chatting.',
+      'quotaCard.switchModel': 'Select another model',
+      'needsYou.badge': 'Needs you',
+      'needsYou.title': 'Jump to waiting confirmation',
+      'notify.enable': 'Enable desktop notifications',
+      'notify.disable': 'Disable desktop notifications',
+      'notify.denied': 'Browser notifications are blocked for this site.',
+      'notify.permissionTitle': 'Antigravity needs approval',
+      'notify.permissionBody': 'Review the pending action in DSH Web.',
+      'notify.questionTitle': 'Antigravity has a question',
+      'notify.questionBody': 'Answer the pending question in DSH Web.',
+      'notify.doneTitle': 'Antigravity finished',
+      'notify.doneBody': 'Your reply is ready in DSH Web.',
       'thinking': 'Reasoning',
       'thinking.streaming': 'Reasoning…',
       'plan.title': 'Plan',
@@ -1777,6 +1791,13 @@ window.__ModuleLoader__.load({
       'timeline.close': 'Close timeline panel',
       'timeline.tab.plan': 'Plan',
       'timeline.tab.activity': 'Activity',
+      'timeline.tab.changes': 'Changes',
+      'timeline.changes.empty': 'No file edits reported in this conversation yet.',
+      'timeline.changes.files': '{count} files changed',
+      'timeline.changes.filesOne': '1 file changed',
+      'timeline.changes.edits': '{count} edits',
+      'timeline.changes.editsOne': '1 edit',
+      'timeline.changes.viewActivity': 'View tools & subagents',
       'timeline.plan.progress': 'Progress',
       'timeline.plan.completedCount': '{done}/{total} steps completed',
       'timeline.plan.elapsed': 'Elapsed: {time}',
@@ -2545,6 +2566,20 @@ window.__ModuleLoader__.load({
       'usage.processCheckUnavailable': '无法确认当前没有 Antigravity 进程在运行，已跳过额度读取。',
       'usage.disposed': '此聊天实例已关闭。',
       'usage.retry': '重试',
+      'quotaCard.title': '当前模型额度已用尽',
+      'quotaCard.hint': '可以切换到其他可用模型继续对话。',
+      'quotaCard.switchModel': '切换其他模型',
+      'needsYou.badge': '待确认',
+      'needsYou.title': '定位到待确认卡片',
+      'notify.enable': '开启桌面提醒',
+      'notify.disable': '关闭桌面提醒',
+      'notify.denied': '浏览器已阻止此站点的桌面通知权限。',
+      'notify.permissionTitle': 'Antigravity 等待操作确认',
+      'notify.permissionBody': '请前往 DSH Web 查看待审批操作。',
+      'notify.questionTitle': 'Antigravity 等待你的回答',
+      'notify.questionBody': '请前往 DSH Web 回复待答问题。',
+      'notify.doneTitle': 'Antigravity 已完成回复',
+      'notify.doneBody': '回复已生成，可切回 DSH Web 查看。',
       'thinking': '思考过程',
       'thinking.streaming': '思考中…',
       'plan.title': '计划',
@@ -2570,6 +2605,13 @@ window.__ModuleLoader__.load({
       'timeline.close': '关闭时间线',
       'timeline.tab.plan': '计划',
       'timeline.tab.activity': '执行',
+      'timeline.tab.changes': '变更',
+      'timeline.changes.empty': '本会话暂未记录文件修改。',
+      'timeline.changes.files': '已修改 {count} 个文件',
+      'timeline.changes.filesOne': '已修改 1 个文件',
+      'timeline.changes.edits': '{count} 次修改',
+      'timeline.changes.editsOne': '1 次修改',
+      'timeline.changes.viewActivity': '查看工具与子代理',
       'timeline.plan.progress': '进度',
       'timeline.plan.completedCount': '{done}/{total} 项已完成',
       'timeline.plan.elapsed': '已用时间：{time}',
@@ -3518,7 +3560,254 @@ window.__ModuleLoader__.load({
       }
       return false
     }
+
+    const QUOTA_REACHED_RE = /(?:quota(?: limit)?(?: has been)? reached|usage limit(?: has been)? reached|third-party quota reached|5-hour usage limit|weekly usage limit|out of quota|model quota exhausted|RESOURCE_EXHAUSTED)/i
+
+    /**
+     * Whether a finished reply or notice reports model quota exhaustion so the
+     * UI can offer a one-click shortcut to the model picker.
+     * @param {unknown} entry - transcript entry.
+     * @returns {boolean} true when quota exhaustion is reported.
+     */
+    function isQuotaReachedEntry(entry) {
+      if (typeof entry !== 'object' || entry === null) return false
+      if (entry.kind === 'agent') {
+        if (entry.streaming === true) return false
+        const text = typeof entry.text === 'string' ? entry.text.trim() : ''
+        const error = typeof entry.error === 'string' ? entry.error.trim() : ''
+        const textMatches = text !== '' && text.length <= 400 && QUOTA_REACHED_RE.test(text)
+        const errorMatches = error !== '' && QUOTA_REACHED_RE.test(error)
+        return textMatches || errorMatches
+      }
+      if (entry.kind === 'acp-notice') {
+        const combined = [entry.title, entry.description].filter(value => typeof value === 'string' && value.trim() !== '').join('\n')
+        return combined !== '' && QUOTA_REACHED_RE.test(combined)
+      }
+      return false
+    }
     // #endregion inline-links
+
+    // #region browser-notify
+    const NOTIFY_STORAGE_KEY = 'dsh-antigravity-chat:notifications:v1'
+
+    /** Read the opt-in browser notification preference (defaults to off). */
+    function readNotifyPreference(storage) {
+      try {
+        return storage?.getItem?.(NOTIFY_STORAGE_KEY) === '1'
+      } catch {
+        return false
+      }
+    }
+
+    /** Persist the opt-in browser notification preference best-effort. */
+    function writeNotifyPreference(storage, enabled) {
+      try {
+        if (enabled) storage?.setItem?.(NOTIFY_STORAGE_KEY, '1')
+        else storage?.removeItem?.(NOTIFY_STORAGE_KEY)
+      } catch {}
+    }
+
+    /**
+     * Compute the next deduplicated browser notification event (if any) from
+     * live chat transitions. Keying approvals by id + tool resource avoids
+     * suppressing consecutive approvals on the same step, and error/cancelled
+     * turns never emit a spurious "finished" alert.
+     * @param {{working: boolean, permissionKey: string | null, elicitationKey: string | null, finishedEntryId: string | null}} prev - prior tracker state.
+     * @param {{connected: boolean, viewing: boolean, working: boolean, permission: object | null, elicitation: object | null, lastEntry: object | null, hidden: boolean}} next - current facts.
+     * @param {(key: string, params?: object) => string} t - translator.
+     * @returns {{state: object, event: {tag: string, title: string, body: string} | null}} next tracker state and optional notification.
+     */
+    function nextNotificationEvent(prev, next, t) {
+      const permissionKey = next.connected && !next.viewing && next.permission !== null && typeof next.permission === 'object'
+        ? `permission:${next.permission.id ?? ''}:${next.permission.toolCall?.toolCallId ?? ''}:${next.permission.toolCall?.title ?? ''}`
+        : null
+      const elicitationKey = next.connected && !next.viewing && next.elicitation !== null && typeof next.elicitation === 'object'
+        ? `elicitation:${next.elicitation.id ?? ''}`
+        : null
+      let finishedEntryId = prev.finishedEntryId
+      let event = null
+      if (permissionKey !== null && permissionKey !== prev.permissionKey) {
+        event = {
+          tag: permissionKey,
+          title: t('notify.permissionTitle'),
+          body: (typeof next.permission.toolCall?.title === 'string' && next.permission.toolCall.title.trim() !== '')
+            ? next.permission.toolCall.title.trim()
+            : t('notify.permissionBody'),
+        }
+      } else if (elicitationKey !== null && elicitationKey !== prev.elicitationKey) {
+        event = {
+          tag: elicitationKey,
+          title: t('notify.questionTitle'),
+          body: (typeof next.elicitation.message === 'string' && next.elicitation.message.trim() !== '')
+            ? next.elicitation.message.trim()
+            : t('notify.questionBody'),
+        }
+      } else if (prev.working === true
+        && next.working !== true
+        && next.connected
+        && !next.viewing
+        && permissionKey === null
+        && elicitationKey === null
+        && next.hidden === true
+        && next.lastEntry?.kind === 'agent'
+        && next.lastEntry.streaming !== true
+        && !next.lastEntry.error
+        && next.lastEntry.stopReason !== 'cancelled'
+        && typeof next.lastEntry.id === 'string'
+        && next.lastEntry.id !== ''
+        && next.lastEntry.id !== prev.finishedEntryId) {
+        finishedEntryId = next.lastEntry.id
+        event = {
+          tag: `done:${next.lastEntry.id}`,
+          title: t('notify.doneTitle'),
+          body: t('notify.doneBody'),
+        }
+      }
+      return {
+        state: {
+          working: next.working === true,
+          permissionKey,
+          elicitationKey,
+          finishedEntryId,
+        },
+        event,
+      }
+    }
+    // #endregion browser-notify
+
+    // #region image-compress
+    const IMAGE_COMPRESS_MAX_EDGE = 2000
+    const IMAGE_COMPRESS_QUALITIES = [0.88, 0.78, 0.66, 0.54]
+    const IMAGE_COMPRESS_SCALES = [1, 0.75, 0.55]
+    const COMPRESSIBLE_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/bmp'])
+
+    /**
+     * Scale dimensions proportionally so neither edge exceeds `maxEdge`.
+     * @param {number} width - natural width.
+     * @param {number} height - natural height.
+     * @param {number} [maxEdge] - maximum edge length in px.
+     * @returns {{width: number, height: number} | null} target dimensions, or null when invalid.
+     */
+    function computeScaledDimensions(width, height, maxEdge = IMAGE_COMPRESS_MAX_EDGE) {
+      if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null
+      const limit = Number.isFinite(maxEdge) && maxEdge > 0 ? maxEdge : IMAGE_COMPRESS_MAX_EDGE
+      const longest = Math.max(width, height)
+      if (longest <= limit) return { width: Math.round(width), height: Math.round(height) }
+      const ratio = limit / longest
+      return {
+        width: Math.max(1, Math.round(width * ratio)),
+        height: Math.max(1, Math.round(height * ratio)),
+      }
+    }
+
+    /**
+     * Update an attachment filename extension after transcoding to JPEG so the
+     * displayed name matches the refreshed MIME type.
+     * @param {string} name - original filename.
+     * @param {string} mimeType - target MIME type.
+     * @returns {string} updated filename.
+     */
+    function replaceImageExtension(name, mimeType) {
+      if (mimeType !== 'image/jpeg' || typeof name !== 'string' || name.trim() === '') return name
+      const trimmed = name.trim()
+      if (/\.jpe?g$/i.test(trimmed)) return trimmed
+      if (/\.(?:png|webp|bmp)$/i.test(trimmed)) return trimmed.replace(/\.(?:png|webp|bmp)$/i, '.jpg')
+      return `${trimmed}.jpg`
+    }
+
+    /**
+     * Compress an oversized raster image on the client so pasted screenshots
+     * fit within `maxBytes`. Images already within budget are never re-encoded.
+     * Returns null when compression is unavailable or cannot reach the budget,
+     * letting the caller fall back to the ordinary `attachment-too-large` error.
+     * @param {File} file - candidate image file.
+     * @param {string} mimeType - resolved MIME type.
+     * @param {string} name - display filename.
+     * @param {number} maxBytes - target byte budget.
+     * @param {{decodeImage?: Function, createCanvas?: Function}} [deps] - test seams.
+     * @returns {Promise<{bytes: Uint8Array, size: number, mimeType: string, name: string} | null>} compressed image or null.
+     */
+    async function compressImageToBudget(file, mimeType, name, maxBytes, deps = {}) {
+      const lowerMime = typeof mimeType === 'string' ? mimeType.toLowerCase() : ''
+      if (!COMPRESSIBLE_IMAGE_MIMES.has(lowerMime)) return null
+      if (!Number.isFinite(maxBytes) || maxBytes <= 0 || typeof file?.size !== 'number' || file.size <= maxBytes) return null
+      const createCanvas = typeof deps.createCanvas === 'function'
+        ? deps.createCanvas
+        : (w, h) => {
+          if (typeof document === 'undefined') return null
+          const canvas = document.createElement('canvas')
+          canvas.width = w
+          canvas.height = h
+          return canvas
+        }
+      const decodeImage = typeof deps.decodeImage === 'function'
+        ? deps.decodeImage
+        : async (source) => {
+          if (typeof createImageBitmap === 'function') {
+            const bitmap = await createImageBitmap(source)
+            return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close?.() }
+          }
+          if (typeof Image === 'function' && typeof URL?.createObjectURL === 'function') {
+            const url = URL.createObjectURL(source)
+            try {
+              const img = await new Promise((resolve, reject) => {
+                const el = new Image()
+                el.onload = () => resolve(el)
+                el.onerror = reject
+                el.src = url
+              })
+              return { source: img, width: img.naturalWidth || img.width, height: img.naturalHeight || img.height, close: () => {} }
+            } finally {
+              URL.revokeObjectURL?.(url)
+            }
+          }
+          return null
+        }
+
+      let decoded = null
+      try {
+        decoded = await decodeImage(file)
+        if (decoded === null || decoded === undefined) return null
+        const base = computeScaledDimensions(decoded.width, decoded.height, IMAGE_COMPRESS_MAX_EDGE)
+        if (base === null) return null
+        for (const scale of IMAGE_COMPRESS_SCALES) {
+          const targetW = Math.max(1, Math.round(base.width * scale))
+          const targetH = Math.max(1, Math.round(base.height * scale))
+          const canvas = createCanvas(targetW, targetH)
+          if (canvas === null || typeof canvas.getContext !== 'function') return null
+          const ctx = canvas.getContext('2d')
+          if (ctx === null || ctx === undefined) return null
+          ctx.drawImage(decoded.source, 0, 0, targetW, targetH)
+          for (const quality of IMAGE_COMPRESS_QUALITIES) {
+            const blob = await new Promise(resolve => {
+              if (typeof canvas.toBlob === 'function') {
+                canvas.toBlob(result => resolve(result), 'image/jpeg', quality)
+              } else {
+                resolve(null)
+              }
+            })
+            if (blob === null || blob === undefined || typeof blob.size !== 'number' || blob.size <= 0) continue
+            if (blob.size <= maxBytes) {
+              const bytes = new Uint8Array(await blob.arrayBuffer())
+              if (bytes.byteLength > 0 && bytes.byteLength <= maxBytes) {
+                return {
+                  bytes,
+                  size: bytes.byteLength,
+                  mimeType: 'image/jpeg',
+                  name: replaceImageExtension(name, 'image/jpeg'),
+                }
+              }
+            }
+          }
+        }
+        return null
+      } catch {
+        return null
+      } finally {
+        try { decoded?.close?.() } catch {}
+      }
+    }
+    // #endregion image-compress
 
     // #region auto-review
     const AUTO_REVIEW_MODES = new Set(['default', 'accept-edits', 'auto', 'plan'])
@@ -5518,6 +5807,8 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-body .dsh-agchat-md-file code { padding:0; border:0; background:transparent; border-radius:0; font-size:inherit; color:inherit; }
 .dsh-agchat-md-image, .dsh-agchat-md-html { font-family: var(--ds-font-family-code, monospace); font-size:12px; white-space:pre-wrap; }
 .dsh-agchat-md-checkbox { color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-md-checkbox[data-state="in-progress"] { color: var(--dsw-alias-state-business-primary); }
+.dsh-agchat-md a[data-external="true"]::after { content:'\\00a0\\2197'; font-size:.82em; opacity:.72; white-space:nowrap; display:inline; }
 .dsh-agchat-attachments { --dsh-agchat-draft-tile:68px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; justify-content:flex-end; min-width:0; max-width:100%; padding:2px; }
 .dsh-agchat-draft-attachments { --dsh-agchat-draft-tile:68px; --dsh-agchat-draft-room:24dvh; display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; max-height:clamp(calc(var(--dsh-agchat-draft-tile) + 6px), var(--dsh-agchat-draft-room), calc(2 * var(--dsh-agchat-draft-tile) + 14px)); overflow-y:auto; overscroll-behavior:contain; padding:3px; }
 .dsh-agchat-attachment { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:100%; padding:2px 8px; border-radius:999px; border:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-secondary); font-size:11px; }
@@ -5831,6 +6122,17 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-timeline-event-sub { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:11px; color: var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 .dsh-agchat-timeline-event-detail { margin:2px 0 0; font-size:11px; line-height:1.45; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 .dsh-agchat-timeline-event-detail[data-expanded="true"] { display:block; -webkit-line-clamp:unset; max-height:180px; overflow-y:auto; white-space:pre-wrap; }
+.dsh-agchat-timeline-changes-list { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.dsh-agchat-timeline-change { border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background: var(--dsw-alias-bg-layer-2); overflow:hidden; min-width:0; }
+.dsh-agchat-timeline-change-head { display:flex; align-items:center; gap:6px; padding:8px 10px; list-style:none; cursor:pointer; min-width:0; font-size:12px; color: var(--dsw-alias-label-primary); }
+.dsh-agchat-timeline-change-head::-webkit-details-marker { display:none; }
+.dsh-agchat-timeline-change-head:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-timeline-change-head:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:-2px; }
+.dsh-agchat-timeline-change-name { flex:1 1 auto; min-width:0; font-family: var(--ds-font-family-code, monospace); font-size:11.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dsh-agchat-timeline-change-edits { flex:none; padding:1px 6px; border-radius:999px; background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-tertiary); font-size:10.5px; font-variant-numeric:tabular-nums; }
+.dsh-agchat-timeline-change-body { display:flex; flex-direction:column; gap:8px; padding:8px 10px 10px; border-top:1px solid var(--dsw-alias-border-l1); min-width:0; }
+.dsh-agchat-timeline-change-item { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.dsh-agchat-timeline-change-meta { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:11px; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-timeline-trigger { position:relative; }
 .dsh-agchat-timeline-trigger[data-open="true"] { background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-primary); }
 .dsh-agchat-timeline-trigger[data-active="true"]::before { content:''; position:absolute; top:4px; right:4px; width:6px; height:6px; border-radius:999px; background: var(--dsw-alias-state-business-primary); }
@@ -5876,6 +6178,14 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-verify-handoff { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:4px; padding:8px 10px; border:1px solid var(--dsw-alias-state-warn-primary); border-radius:8px; background:var(--dsw-alias-card-fill); font-size:12px; line-height:1.5; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-verify-handoff-text { flex:1 1 180px; min-width:0; overflow-wrap:anywhere; }
 .dsh-agchat-verify-handoff .dsh-agchat-button { display:inline-flex; align-items:center; gap:5px; flex:none; }
+.dsh-agchat-quota-card { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin-top:6px; padding:10px 12px; border:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 42%, var(--dsw-alias-border-l2)); border-radius:10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
+.dsh-agchat-quota-card-body { flex:1 1 180px; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.dsh-agchat-quota-card-title { font-size:12.5px; font-weight:650; line-height:1.35; color: var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-quota-card-hint { font-size:11.5px; line-height:1.45; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-needs-you { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:24px; padding:2px 9px; border:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 46%, var(--dsw-alias-border-l2)); border-radius:999px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-state-warn-primary); font:inherit; font-size:11.5px; font-weight:600; line-height:16px; cursor:pointer; transition: background .15s ease, border-color .15s ease; }
+.dsh-agchat-needs-you:hover { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 18%, var(--dsw-alias-bg-layer-2)); }
+.dsh-agchat-needs-you:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:1px; }
+.dsh-agchat-needs-you-dot { width:6px; height:6px; border-radius:50%; background: var(--dsw-alias-state-warn-primary); animation: dsh-agchat-pulse 1.5s ease-in-out infinite; }
 .dsh-agchat-compaction { display:flex; flex-direction:column; gap:6px; padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-card-fill); font-size:12px; line-height:1.5; min-width:0; }
 .dsh-agchat-compaction[data-status="failed"] { border-color: var(--dsw-alias-state-error-primary); }
 .dsh-agchat-compaction[data-status="cancelled"] { border-color: var(--dsw-alias-state-warn-primary); }
@@ -6046,7 +6356,8 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-local-confirm .dsh-agchat-local-danger { border-color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-history-groups { display:flex; flex-direction:column; gap:12px; min-width:0; }
 .dsh-agchat-history-group { display:flex; flex-direction:column; gap:6px; min-width:0; }
-.dsh-agchat-history-group-title { margin:0; padding-inline:2px; font-size:11px; font-weight:650; line-height:1.4; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-history-group-title { margin:0; padding-inline:2px; display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:11px; font-weight:650; line-height:1.4; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-history-group-count { flex:none; padding:0 5px; border-radius:999px; background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-tertiary); font-size:10px; font-weight:600; font-variant-numeric:tabular-nums; }
 .dsh-agchat-history-hit { border-radius:3px; background:var(--dsw-alias-state-warn-tertiary); color:inherit; }
 .dsh-agchat ::highlight(dsh-agchat-history-hit) { background-color:var(--dsw-alias-state-warn-tertiary); color:var(--dsw-alias-label-primary); }
 .dsh-agchat-history-activity { flex:none; width:6px; height:6px; border-radius:999px; background:var(--dsw-alias-state-business-primary); }
@@ -7524,6 +7835,14 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       h('path', { d: 'M8 1.75 3 3.75v3.9c0 3.05 2.13 5.52 5 6.6 2.87-1.08 5-3.55 5-6.6v-3.9L8 1.75Z', vectorEffect: 'non-scaling-stroke' }),
       h('path', { d: 'M8 5.25v3.2', vectorEffect: 'non-scaling-stroke' }),
       h('circle', { cx: 8, cy: 10.65, r: 0.65, fill: 'currentColor', stroke: 'none' }))
+    }
+
+    /** Bell glyph for opt-in browser notification toggles. */
+    function BellIcon({ size = 16 }) {
+      return OutlineIcon(size, [
+        'M6 13a2 2 0 0 0 4 0',
+        'M12.5 10.5H3.5c.8-.9 1.25-2.1 1.25-3.75a3.25 3.25 0 0 1 6.5 0c0 1.65.45 2.85 1.25 3.75Z',
+      ])
     }
 
     /**
@@ -9284,8 +9603,73 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
     }
 
     /**
-     * Built-in right-side timeline panel with two tabs: Plan progress and
-     * Tools & Subagents execution trace.
+     * Aggregate all reported file diffs across the conversation grouped by path,
+     * preserving first-seen file order and cumulative line counts.
+     * @param {Array<object>} transcript - live or stored transcript entries.
+     * @returns {{files: Array<{path: string, name: string, edits: Array<{key: string, turnIndex: number, toolCallId: string, title: string, diff: object}>, added: number, removed: number, hasCounts: boolean, exact: boolean}>, totalEdits: number, totalAdded: number, totalRemoved: number, hasCounts: boolean, exact: boolean}} aggregated session diffs.
+     */
+    function collectTimelineChanges(transcript) {
+      const byPath = new Map()
+      let turnIndex = 0
+      let totalEdits = 0
+      let totalAdded = 0
+      let totalRemoved = 0
+      let hasAnyCounts = false
+      let allExact = true
+      for (const entry of Array.isArray(transcript) ? transcript : []) {
+        if (entry?.kind !== 'agent') continue
+        turnIndex += 1
+        const tools = Array.isArray(entry.tools) ? entry.tools : []
+        for (let toolIndex = 0; toolIndex < tools.length; toolIndex += 1) {
+          const tool = tools[toolIndex]
+          if (tool === null || typeof tool !== 'object' || !Array.isArray(tool.diffs)) continue
+          const toolCallId = typeof tool.toolCallId === 'string' && tool.toolCallId !== ''
+            ? tool.toolCallId : `tool-${turnIndex}-${toolIndex}`
+          const title = typeof tool.title === 'string' && tool.title.trim() !== '' ? tool.title.trim() : toolCallId
+          for (let diffIndex = 0; diffIndex < tool.diffs.length; diffIndex += 1) {
+            const diff = tool.diffs[diffIndex]
+            if (diff === null || typeof diff !== 'object' || typeof diff.path !== 'string' || diff.path === '') continue
+            let group = byPath.get(diff.path)
+            if (group === undefined) {
+              const slash = Math.max(diff.path.lastIndexOf('/'), diff.path.lastIndexOf('\\'))
+              const name = slash >= 0 && slash < diff.path.length - 1 ? diff.path.slice(slash + 1) : diff.path
+              group = { path: diff.path, name, edits: [], added: 0, removed: 0, hasCounts: false, exact: true }
+              byPath.set(diff.path, group)
+            }
+            group.edits.push({ key: `${toolCallId}:${diffIndex}`, turnIndex, toolCallId, title, diff })
+            totalEdits += 1
+            const computed = typeof getToolLineDiff === 'function' ? getToolLineDiff(diff) : null
+            if (computed !== null) {
+              group.added += computed.added
+              group.removed += computed.removed
+              group.hasCounts = true
+              totalAdded += computed.added
+              totalRemoved += computed.removed
+              hasAnyCounts = true
+              if (computed.exact !== true) {
+                group.exact = false
+                allExact = false
+              }
+            } else {
+              group.exact = false
+              allExact = false
+            }
+          }
+        }
+      }
+      return {
+        files: [...byPath.values()],
+        totalEdits,
+        totalAdded,
+        totalRemoved,
+        hasCounts: hasAnyCounts,
+        exact: allExact,
+      }
+    }
+
+    /**
+     * Built-in right-side timeline panel with three tabs: Plan progress,
+     * Tools & Subagents execution trace, and aggregated File Changes.
      * @param {object} props - timeline panel state and callbacks.
      * @returns {object | null} React element, or null when closed.
      */
@@ -9302,6 +9686,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         activity = { turns: [], totalTools: 0, failedTools: 0 },
         activityFilter = 'all',
         onActivityFilterChange = null,
+        changes = { files: [], totalEdits: 0, totalAdded: 0, totalRemoved: 0, hasCounts: false, exact: true },
         subagents = [],
         onCancelSubagent = null,
         cancelDisabled = false,
@@ -9310,7 +9695,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         paneRef,
       } = props
       if (!open) return null
-      const activeTab = tab === 'activity' ? 'activity' : 'plan'
+      const activeTab = tab === 'activity' ? 'activity' : tab === 'changes' ? 'changes' : 'plan'
+      const changeFiles = Array.isArray(changes?.files) ? changes.files : []
       const subagentTotal = subagents.reduce((sum, row) => sum + (Number.isInteger(row?.count) && row.count > 0 ? row.count : 1), 0)
       const activityCount = activity.totalTools + subagentTotal
       const selectedIndex = plans.length === 0
@@ -9566,6 +9952,56 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   }))))))
       }
 
+      const renderChangesTab = () => {
+        if (changeFiles.length === 0) {
+          return h('div', { className: 'dsh-agchat-timeline-empty' },
+            h('p', null, t('timeline.changes.empty')),
+            activityCount > 0 && typeof onTabChange === 'function'
+              ? h('button', {
+                type: 'button',
+                className: 'dsh-agchat-button',
+                onClick: () => onTabChange('activity'),
+              }, t('timeline.changes.viewActivity'))
+              : null)
+        }
+        const filesLabel = changeFiles.length === 1
+          ? t('timeline.changes.filesOne')
+          : t('timeline.changes.files', { count: changeFiles.length })
+        const editsLabel = changes.totalEdits === 1
+          ? t('timeline.changes.editsOne')
+          : t('timeline.changes.edits', { count: changes.totalEdits })
+        return h(React.Fragment, null,
+          h('div', { className: 'dsh-agchat-timeline-summary' },
+            h('div', { className: 'dsh-agchat-timeline-summary-top' },
+              h('span', null, filesLabel),
+              changes.hasCounts && typeof DiffStats === 'function'
+                ? h(DiffStats, { added: changes.totalAdded, removed: changes.totalRemoved, exact: changes.exact, t })
+                : h('span', { className: 'dsh-agchat-timeline-status' }, editsLabel))),
+          h('div', { className: 'dsh-agchat-timeline-changes-list' },
+            changeFiles.map((file, fileIndex) => h('details', {
+              key: file.path,
+              className: 'dsh-agchat-timeline-change',
+              open: fileIndex === 0 && changeFiles.length <= 3 ? true : undefined,
+            },
+            h('summary', { className: 'dsh-agchat-timeline-change-head', title: file.path },
+              h('span', { className: 'dsh-agchat-timeline-change-name' }, file.name),
+              file.edits.length > 1
+                ? h('span', { className: 'dsh-agchat-timeline-change-edits' },
+                  t('timeline.changes.edits', { count: file.edits.length }))
+                : null,
+              file.hasCounts && typeof DiffStats === 'function'
+                ? h(DiffStats, { added: file.added, removed: file.removed, exact: file.exact, t })
+                : null),
+            h('div', { className: 'dsh-agchat-timeline-change-body' },
+              file.edits.map(edit => h('div', { key: edit.key, className: 'dsh-agchat-timeline-change-item' },
+                h('div', { className: 'dsh-agchat-timeline-change-meta' },
+                  h('span', null, t('timeline.activity.turn', { index: edit.turnIndex })),
+                  h('span', null, edit.title)),
+                typeof ToolDiff === 'function'
+                  ? h(ToolDiff, { diff: edit.diff, t })
+                  : h('code', null, edit.diff.path))))))))
+      }
+
       const panel = h('aside', {
         ref: paneRef,
         className: 'dsh-agchat-timeline-pane',
@@ -9600,7 +10036,16 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             onClick: () => typeof onTabChange === 'function' && onTabChange('activity'),
           },
           t('timeline.tab.activity'),
-          activityCount > 0 ? h('span', { className: 'dsh-agchat-timeline-tab-badge' }, String(activityCount)) : null)),
+          activityCount > 0 ? h('span', { className: 'dsh-agchat-timeline-tab-badge' }, String(activityCount)) : null),
+          h('button', {
+            type: 'button',
+            role: 'tab',
+            className: 'dsh-agchat-timeline-tab',
+            'aria-selected': activeTab === 'changes',
+            onClick: () => typeof onTabChange === 'function' && onTabChange('changes'),
+          },
+          t('timeline.tab.changes'),
+          changeFiles.length > 0 ? h('span', { className: 'dsh-agchat-timeline-tab-badge' }, String(changeFiles.length)) : null)),
         h('button', {
           type: 'button',
           className: 'dsh-agchat-iconbtn',
@@ -9609,7 +10054,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           onClick: onClose,
         }, h(CloseIcon, { size: 15 }))),
       h('div', { key: activeTab, className: 'dsh-agchat-timeline-scroll', role: 'tabpanel' },
-        activeTab === 'plan' ? renderPlanTab() : renderActivityTab()))
+        activeTab === 'plan' ? renderPlanTab() : activeTab === 'changes' ? renderChangesTab() : renderActivityTab()))
 
       if (mode === 'overlay') {
         return h(React.Fragment, null,
@@ -10527,7 +10972,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const {
         entry, anchorId, latest, t, markdown, waiting, approvalTool, elapsed, sentImages, onPreviewAttachment, onPreviewImage, onOpenRuntime, onOpenTimelineActivity, onRevealActivity,
         questionOptions, questionDisabled, onAnswerQuestion, onDismissQuestion, suppressError, suspendedNotice,
-        onForkMessage, forkDisabled, verificationHandoff, onHandoff, handoffDisabled, onReuse, onResend, isUsageReply,
+        onForkMessage, forkDisabled, verificationHandoff, onHandoff, handoffDisabled, quotaSwitchModel, onSwitchModel, switchModelDisabled, onReuse, onResend, isUsageReply,
       } = props
       const [open, setOpen] = useState(false)
       const [activityJump, setActivityJump] = useState(null)
@@ -10552,10 +10997,23 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             t('handoff.action'))
             : null)
         : null
+      const quotaCard = quotaSwitchModel === true && typeof onSwitchModel === 'function'
+        ? h('div', { className: 'dsh-agchat-quota-card', role: 'note' },
+          h('div', { className: 'dsh-agchat-quota-card-body' },
+            h('div', { className: 'dsh-agchat-quota-card-title' }, t('quotaCard.title')),
+            h('div', { className: 'dsh-agchat-quota-card-hint' }, t('quotaCard.hint'))),
+          h('button', {
+            type: 'button',
+            className: 'dsh-agchat-button',
+            'data-variant': 'primary',
+            disabled: switchModelDisabled === true,
+            onClick: () => onSwitchModel(),
+          }, t('quotaCard.switchModel')))
+        : null
       if (entry.kind === 'acp-notice') {
-        return verificationCard === null
+        return verificationCard === null && quotaCard === null
           ? h(AcpNotice, { entry, t })
-          : h(React.Fragment, null, h(AcpNotice, { entry, t }), verificationCard)
+          : h(React.Fragment, null, h(AcpNotice, { entry, t }), verificationCard, quotaCard)
       }
       if (entry.kind === 'compaction') return h(CompactionRow, { entry, t, markdown })
       if (entry.kind === 'notice') {
@@ -10788,7 +11246,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         suppressError || entry.error === null || entry.error === undefined
           ? null
           : h('div', { className: 'dsh-agchat-notice', 'data-level': 'error' }, linkifyText(errorText(t, { code: entry.error, message: entry.error }))),
-        verificationCard)
+        verificationCard,
+        quotaCard)
     }
 
     // #region snapshot-reconcile
@@ -10939,10 +11398,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       if (prev.waiting !== next.waiting) return false
       if (prev.approvalTool !== next.approvalTool) return false
       if (prev.verificationHandoff !== next.verificationHandoff) return false
+      if (prev.quotaSwitchModel !== next.quotaSwitchModel) return false
       if (prev.sentImages !== next.sentImages) return false
       if (prev.questionOptions !== next.questionOptions && !jsonValueEqual(prev.questionOptions, next.questionOptions)) return false
       if (Boolean(prev.onForkMessage) !== Boolean(next.onForkMessage)) return false
       if (Boolean(prev.onHandoff) !== Boolean(next.onHandoff)) return false
+      if (Boolean(prev.onSwitchModel) !== Boolean(next.onSwitchModel)) return false
       if (Boolean(prev.onReuse) !== Boolean(next.onReuse)) return false
       if (Boolean(prev.onResend) !== Boolean(next.onResend)) return false
       if (Boolean(prev.onAnswerQuestion) !== Boolean(next.onAnswerQuestion)) return false
@@ -10956,6 +11417,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         && typeof next.entry?.forkMessageId === 'string' && next.entry.forkMessageId !== ''
       if (hasFork && prev.forkDisabled !== next.forkDisabled) return false
       if (next.verificationHandoff === true && prev.handoffDisabled !== next.handoffDisabled) return false
+      if (next.quotaSwitchModel === true && prev.switchModelDisabled !== next.switchModelDisabled) return false
       if (next.questionOptions !== null && next.questionOptions !== undefined && prev.questionDisabled !== next.questionDisabled) return false
       return true
     }
@@ -11008,6 +11470,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const stableOpenTimelineActivity = useCallback(() => transcriptHandlersRef.current?.toggleTimeline('activity'), [])
       const stableInsertIntoComposer = useCallback((...args) => transcriptHandlersRef.current?.insertIntoComposer(...args), [])
       const stableSendQuestionReply = useCallback((...args) => transcriptHandlersRef.current?.sendQuestionReply(...args), [])
+      const stableOpenQuotaModelPicker = useCallback(() => transcriptHandlersRef.current?.openQuotaModelPicker(), [])
+      const [notifyEnabled, setNotifyEnabled] = useState(() => readNotifyPreference(historyPinStore))
+      const notifyTrackerRef = useRef({ working: false, permissionKey: null, elicitationKey: null, finishedEntryId: null })
       const [failure, setFailure] = useState(null)
       const [pollError, setPollError] = useState(null)
       const [syncPaused, setSyncPaused] = useState(false)
@@ -12178,6 +12643,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         () => collectTimelineTools(transcript),
         [transcript],
       )
+      const timelineChanges = useMemo(
+        () => collectTimelineChanges(transcript),
+        [transcript],
+      )
       const timelineStreaming = timelinePlans.some(item => item.streaming)
         || timelineActivity.turns.some(turn => turn.streaming)
       useEffect(() => {
@@ -12898,6 +13367,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const timelineSubagents = mergeSubagentRows(transcript, viewing ? null : snapshot?.subagents, timelineNow)
       const hasTimelineData = timelinePlans.length > 0
         || timelineActivity.totalTools > 0
+        || timelineChanges.files.length > 0
         || timelineSubagents.length > 0
 
       const renderTimelinePane = () => {
@@ -12914,6 +13384,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           activity: timelineActivity,
           activityFilter: timelineActivityFilter,
           onActivityFilterChange: setTimelineActivityFilter,
+          changes: timelineChanges,
           subagents: timelineSubagents,
           onCancelSubagent: viewing ? null : cancelSubagentSession,
           cancelDisabled: pending || stale,
@@ -14606,7 +15077,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   className: 'dsh-agchat-history-group',
                   'aria-labelledby': groupId,
                 },
-                h('h4', { id: groupId, className: 'dsh-agchat-history-group-title' }, t(`history.group.${group.key}`)),
+                h('h4', { id: groupId, className: 'dsh-agchat-history-group-title' },
+                  h('span', null, t(`history.group.${group.key}`)),
+                  h('span', { className: 'dsh-agchat-history-group-count' }, String(group.rows.length))),
                 h('ul', { className: 'dsh-agchat-session-list' }, group.rows.map(renderHistoryEntry)))
               })))
           const truncatedNote = h(React.Fragment, null,
@@ -16025,7 +16498,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                 className: 'dsh-agchat-history-group',
                 'aria-labelledby': groupId,
               },
-              h('h3', { id: groupId, className: 'dsh-agchat-history-group-title' }, t(`history.group.${group.key}`)),
+              h('h3', { id: groupId, className: 'dsh-agchat-history-group-title' },
+                h('span', null, t(`history.group.${group.key}`)),
+                h('span', { className: 'dsh-agchat-history-group-count' }, String(group.rows.length))),
               h('ul', { className: 'dsh-agchat-history-list' }, group.rows.map(renderRow)))
             })),
             localHistory.searchTruncated === true
@@ -16122,16 +16597,34 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           const next = []
           const rejected = []
           for (const file of candidates) {
-            const mimeType = file.type === '' ? 'application/octet-stream' : file.type
-            const name = attachmentName(file, mimeType)
-            const rejection = attachmentRejection(file, mimeType)
+            let mimeType = file.type === '' ? 'application/octet-stream' : file.type
+            let name = attachmentName(file, mimeType)
+            let bytes = null
+            let size = file.size
+            let rejection = attachmentRejection(file, mimeType)
+            if (rejection === 'attachment-too-large' && COMPRESSIBLE_IMAGE_MIMES.has(mimeType.toLowerCase())) {
+              const capRejection = connected && snapshot !== null && typeof snapshot.capabilities === 'object' && snapshot.capabilities !== null
+                && snapshot.capabilities.image !== true ? 'attachment-image-unsupported' : null
+              if (capRejection !== null) {
+                rejection = capRejection
+              } else {
+                const compressed = await compressImageToBudget(file, mimeType, name, limits.maxAttachmentBytes)
+                if (compressed !== null) {
+                  bytes = compressed.bytes
+                  size = compressed.size
+                  mimeType = compressed.mimeType
+                  name = compressed.name
+                  rejection = null
+                }
+              }
+            }
             if (rejection !== null) {
               rejected.push({ name, code: rejection })
               continue
             }
             let data
             try {
-              data = toBase64(new Uint8Array(await file.arrayBuffer()))
+              data = toBase64(bytes ?? new Uint8Array(await file.arrayBuffer()))
             } catch {
               rejected.push({ name, code: 'attachment-invalid' })
               continue
@@ -16140,7 +16633,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               key: `${Date.now()}-${name}-${next.length}`,
               name,
               mimeType,
-              size: file.size,
+              size,
               data,
             })
           }
@@ -17326,6 +17819,74 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       // Secondary header actions live in one menu instead of a row of buttons:
       // the saved-history page (offline only), the terminal handoff and ending
       // the session. Each keeps the exact disabled rule its button had.
+      const toggleBrowserNotifications = async () => {
+        if (notifyEnabled) {
+          setNotifyEnabled(false)
+          writeNotifyPreference(historyPinStore, false)
+          return
+        }
+        if (typeof Notification !== 'function') return
+        if (Notification.permission === 'granted') {
+          setNotifyEnabled(true)
+          writeNotifyPreference(historyPinStore, true)
+          return
+        }
+        if (Notification.permission === 'denied') {
+          setFailure({ code: 'notify-denied', message: t('notify.denied') })
+          return
+        }
+        try {
+          const result = await Notification.requestPermission()
+          if (revokedRef.current) return
+          if (result === 'granted') {
+            setNotifyEnabled(true)
+            writeNotifyPreference(historyPinStore, true)
+          } else {
+            setFailure({ code: 'notify-denied', message: t('notify.denied') })
+          }
+        } catch {
+          if (!revokedRef.current) setFailure({ code: 'notify-denied', message: t('notify.denied') })
+        }
+      }
+
+      const jumpToWaitingCard = () => {
+        scrollToBottom()
+        const target = pageRef.current?.querySelector('.dsh-agchat-permission, .dsh-agchat-elicitation')
+        if (target && typeof target.focus === 'function') {
+          if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1')
+          target.focus({ preventScroll: true })
+        }
+      }
+
+      useEffect(() => {
+        const lastEntry = transcript.length > 0 ? transcript[transcript.length - 1] : null
+        const hidden = typeof document !== 'undefined' && document.hidden === true
+        const { state: nextState, event } = nextNotificationEvent(notifyTrackerRef.current, {
+          connected,
+          viewing,
+          working,
+          permission,
+          elicitation,
+          lastEntry,
+          hidden,
+        }, t)
+        notifyTrackerRef.current = nextState
+        if (event === null || !notifyEnabled || typeof Notification !== 'function' || Notification.permission !== 'granted') return
+        try {
+          const notification = new Notification(event.title, { body: event.body, tag: event.tag })
+          notification.onclick = () => {
+            try { window.focus() } catch {}
+            notification.close?.()
+          }
+        } catch {}
+      }, [notifyEnabled, connected, viewing, working, permission, elicitation, transcript, t])
+
+      const canSwitchQuotaModel = !viewing && connected && modelOption !== null && modelOption.choices.length > 1
+
+      const openQuotaModelPickerImpl = () => {
+        if (modelOption !== null && canSelectConfig) openConfigPicker('model', modelOption)
+      }
+
       const moreItems = [
         ...(connected || connecting || viewing || selectedDirectory === '' ? [] : [{
           key: 'history',
@@ -17351,6 +17912,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           disabled: !handoffAvailable || pending,
           title: handoffAvailable ? t('handoff.action') : t('handoff.unavailable'),
           onClick: () => { closeMoreMenu(false); setHandoffConfirm(true) },
+        }] : []),
+        ...(typeof Notification === 'function' ? [{
+          key: 'notifications',
+          icon: BellIcon,
+          label: t(notifyEnabled ? 'notify.disable' : 'notify.enable'),
+          title: t(notifyEnabled ? 'notify.disable' : 'notify.enable'),
+          onClick: () => { closeMoreMenu(false); void toggleBrowserNotifications() },
         }] : []),
       ]
       if ((moreItems.length > 0 || connected || connecting) && openPluginSettings !== null
@@ -17748,6 +18316,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         toggleTimeline,
         insertIntoComposer,
         sendQuestionReply,
+        openQuotaModelPicker: openQuotaModelPickerImpl,
       }
 
       if (snapshot?.mode === 'setup') {
@@ -17863,6 +18432,18 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             }, h(RefreshIcon, { size: 16 }))
             : null,
           h('span', { className: 'dsh-agchat-spacer' }),
+          !viewing && (permissionWaiting || elicitationWaiting)
+            ? h('button', {
+              type: 'button',
+              className: 'dsh-agchat-needs-you',
+              'data-kind': permissionWaiting ? 'permission' : 'question',
+              title: t('needsYou.title'),
+              'aria-label': t('needsYou.title'),
+              onClick: jumpToWaitingCard,
+            },
+            h('span', { className: 'dsh-agchat-needs-you-dot', 'aria-hidden': 'true' }),
+            t('needsYou.badge'))
+            : null,
           titleChip === null
             ? null
             : h('button', {
@@ -17979,6 +18560,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                     && transcript[lastEntryIndex]?.kind === 'notice'
                     && transcript[lastEntryIndex]?.text === 'prompt-failed')
                 const verificationHandoff = !viewing && connected && isLatestLive && needsTerminalVerification(entry)
+                const quotaSwitchModel = canSwitchQuotaModel && isLatestLive && isQuotaReachedEntry(entry)
                 return h(TranscriptEntry, {
                   key: entry.id, entry, anchorId: entry.kind === 'user' ? turnAnchorId(entry.id) : undefined,
                   latest: latestTurnStart >= 0 && entryIndex >= latestTurnStart, t, markdown,
@@ -18004,6 +18586,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                      setHandoffConfirm(true)
                    } : null,
                    handoffDisabled: !handoffAvailable || pending,
+                   quotaSwitchModel,
+                   onSwitchModel: canSwitchQuotaModel ? stableOpenQuotaModelPicker : null,
+                   switchModelDisabled: !canSelectConfig || pending,
                    questionOptions,
                    questionDisabled: pending || stale || resumeBusy || historyViewBusy || resumeOptionsWarning !== null,
                    onReuse: !viewing && !historyViewBusy && !pending && (connected || idleResumable) ? stableInsertIntoComposer : null,
