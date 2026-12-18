@@ -28,6 +28,9 @@ const notifyHelpers = runInNewContext(
 const imageHelpers = runInNewContext(
   `${extractRegion('image-compress')}\n({ IMAGE_COMPRESS_MAX_EDGE, COMPRESSIBLE_IMAGE_MIMES, computeScaledDimensions, replaceImageExtension, compressImageToBudget })`,
 )
+const continueHelpers = runInNewContext(
+  `${extractRegion('continue-session')}\n({ parseLatestHistoryEnvelope, resolveContinuableSession })`,
+)
 
 test('isQuotaReachedEntry identifies quota exhaustion without false positives on prose or streaming', () => {
   assert.equal(linksHelpers.isQuotaReachedEntry({ kind: 'agent', streaming: false, text: 'Model quota reached for Gemini.' }), true)
@@ -187,6 +190,7 @@ test('all new UI enhancement locale keys exist in both EN and ZH dictionaries an
     'notify.doneBody',
     'action.continue',
     'action.continueUnavailable',
+    'notice.disconnectedUnavailable',
     'notice.recentHistory',
   ]) {
     assert.equal(SOURCE.split(`'${key}':`).length - 1, 2, `${key} must be translated in both EN and ZH`)
@@ -201,4 +205,91 @@ test('all new UI enhancement locale keys exist in both EN and ZH dictionaries an
   assert.match(SOURCE, /readLatestHistory\(/)
   assert.match(SOURCE, /\.dsh-agchat-md-checkbox\[data-state="in-progress"\]/)
   assert.match(SOURCE, /\.dsh-agchat-md a\[data-external="true"\]::after/)
+})
+
+test('parseLatestHistoryEnvelope and resolveContinuableSession recover continuable sessions across host states', () => {
+  // New host envelope with explicit conversation (or null).
+  const latest = continueHelpers.parseLatestHistoryEnvelope({
+    ok: true,
+    value: {
+      conversation: {
+        id: 'h1',
+        title: 'Recent chat',
+        project: '/proj/a',
+        nativeSessionId: 'native-1',
+        transcript: [{ id: 'm1', kind: 'user', text: 'hi' }],
+      },
+    },
+  })
+  assert.equal(latest.ok, true)
+  assert.equal(latest.conversation.id, 'h1')
+  assert.equal(latest.conversation.nativeSessionId, 'native-1')
+
+  const emptyLatest = continueHelpers.parseLatestHistoryEnvelope({ ok: true, value: { conversation: null } })
+  assert.equal(emptyLatest.ok, true)
+  assert.equal(emptyLatest.conversation, null)
+
+  // Pre-reload host envelope falls back to the first resumable row in conversations.
+  const legacy = continueHelpers.parseLatestHistoryEnvelope({
+    ok: true,
+    value: {
+      project: '/proj/a',
+      conversations: [
+        { id: 'h-no-native', title: 'No native', nativeSessionId: null },
+        { id: 'h2', title: 'Resumable chat', nativeSessionId: 'native-2', updatedAt: '2026-12-18T04:00:00Z' },
+      ],
+    },
+  }, '/proj/fallback')
+  assert.equal(legacy.ok, true)
+  assert.equal(legacy.conversation.id, 'h2')
+  assert.equal(legacy.conversation.project, '/proj/a')
+  assert.equal(legacy.conversation.nativeSessionId, 'native-2')
+  assert.equal(legacy.conversation.transcript.length, 0)
+
+  // 1. Authoritative snapshot.lastSession wins.
+  const fromLast = continueHelpers.resolveContinuableSession({
+    snapshot: { phase: 'idle', lastSession: { directory: '/proj/a', sessionId: 's-last', title: 'Last' } },
+    connected: false, connecting: false, viewing: false, idleResumable: false,
+    recentHistory: legacy.conversation,
+    observedSession: { directory: '/proj/a', sessionId: 's-obs', title: 'Obs' },
+    selectedDirectory: '/proj/a',
+  })
+  assert.equal(fromLast.source, 'last')
+  assert.equal(fromLast.sessionId, 's-last')
+
+  // 2. When host predates lastSession (no property), tab-observed session is used.
+  const fromObserved = continueHelpers.resolveContinuableSession({
+    snapshot: { phase: 'idle', transcript: [{ id: 'n1', kind: 'notice', text: 'disconnected' }] },
+    connected: false, connecting: false, viewing: false, idleResumable: false,
+    recentHistory: legacy.conversation,
+    observedSession: { directory: '/proj/a', sessionId: 's-obs', title: 'Obs', additionalDirectories: ['/proj/b'] },
+    selectedDirectory: '/proj/a',
+  })
+  assert.equal(fromObserved.source, 'last')
+  assert.equal(fromObserved.sessionId, 's-obs')
+  assert.deepEqual([...fromObserved.additionalDirectories], ['/proj/b'])
+
+  // 3. When host explicitly sets lastSession: null (or no observedSession), fall back to recentHistory even with empty transcript.
+  const fromRecent = continueHelpers.resolveContinuableSession({
+    snapshot: { phase: 'idle', lastSession: null, transcript: [{ id: 'n1', kind: 'notice', text: 'disconnected' }] },
+    connected: false, connecting: false, viewing: false, idleResumable: false,
+    recentHistory: legacy.conversation,
+    observedSession: { directory: '/proj/a', sessionId: 's-stale', title: 'Stale' },
+    selectedDirectory: '/proj/a',
+  })
+  assert.equal(fromRecent.source, 'recent')
+  assert.equal(fromRecent.historyId, 'h2')
+  assert.equal(fromRecent.sessionId, 'native-2')
+
+  // 4. Connected or no sessions yields null.
+  assert.equal(continueHelpers.resolveContinuableSession({
+    snapshot: { phase: 'ready', lastSession: null },
+    connected: true, connecting: false, viewing: false, idleResumable: false,
+    recentHistory: legacy.conversation, observedSession: null, selectedDirectory: '/proj/a',
+  }), null)
+  assert.equal(continueHelpers.resolveContinuableSession({
+    snapshot: { phase: 'idle', lastSession: null },
+    connected: false, connecting: false, viewing: false, idleResumable: false,
+    recentHistory: null, observedSession: null, selectedDirectory: '/proj/a',
+  }), null)
 })

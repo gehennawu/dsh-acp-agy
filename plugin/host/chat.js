@@ -3434,6 +3434,7 @@ export class AntigravityChat {
     const closingDirectory = this.#state.directory
     const closingTitle = this.#state.sessionTitle
     const closingRoots = Array.isArray(this.#state.additionalDirectories) ? [...this.#state.additionalDirectories] : []
+    const previousSession = this.#state.idleSession ?? this.#state.lastSession
     this.#state.directory = null
     this.#state.additionalDirectories = []
     this.#connection = null
@@ -3456,7 +3457,7 @@ export class AntigravityChat {
         title: closingTitle,
         ...(closingRoots.length > 0 ? { additionalDirectories: closingRoots } : {}),
       }
-      : null
+      : previousSession
     this.#state.capabilities = null
     this.#state.sessionCapabilities = null
     this.#state.agentCapabilities = null

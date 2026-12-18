@@ -651,10 +651,44 @@ test('GET /history?view=latest reads the newest conversation offline and disconn
   assert.equal(disconnected.value.lastSession?.directory, projectA)
   assert.equal(disconnected.value.transcript.at(-1).text, 'disconnected')
 
+  // Repeated disconnect while already idle must keep lastSession intact.
+  const disconnectedAgain = await app.post('disconnect', {})
+  assert.equal(disconnectedAgain.ok, true)
+  assert.equal(disconnectedAgain.value.lastSession?.sessionId, liveSessionId)
+  assert.equal(disconnectedAgain.value.lastSession?.directory, projectA)
+
   const continued = await app.post('resume', { directory: projectA, sessionId: liveSessionId })
   assert.equal(continued.ok, true, JSON.stringify(continued))
   assert.equal(continued.value.sessionId, liveSessionId)
   assert.equal(continued.value.lastSession, null)
   assert.equal(continued.value.transcript.some(entry => entry.text === 'hello before disconnect'), true)
   assert.equal(continued.value.transcript.some(entry => entry.kind === 'notice' && entry.text === 'disconnected'), false)
+})
+
+test('disconnecting an idle-suspended session preserves it as lastSession for continue', async t => {
+  const root = fixtureRoot('dsh-acp-idle-disconnect-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const project = projectDirectory(root, 'alpha')
+  const { config } = offlineFixture(root)
+  config.idleTimeoutMs = 80
+  const store = new ConversationStore({ table: new MemoryKvTable() })
+  const chat = new AntigravityChat(config, () => [{ path: project, title: 'alpha' }], store)
+  const app = await startApp(chat, config)
+  t.after(() => app.close())
+
+  const connected = await app.post('connect', { directory: project })
+  assert.equal(connected.ok, true, JSON.stringify(connected))
+  const liveSessionId = connected.value.sessionId
+  await waitFor(() => chat.getSnapshot().idleSession?.sessionId === liveSessionId)
+  assert.equal(chat.getSnapshot().lastSession, null)
+
+  const disconnected = await app.post('disconnect', {})
+  assert.equal(disconnected.ok, true)
+  assert.equal(disconnected.value.idleSession, null)
+  assert.equal(disconnected.value.lastSession?.sessionId, liveSessionId)
+  assert.equal(disconnected.value.lastSession?.directory, project)
+
+  const continued = await app.post('resume', { directory: project, sessionId: liveSessionId })
+  assert.equal(continued.ok, true, JSON.stringify(continued))
+  assert.equal(continued.value.sessionId, liveSessionId)
 })

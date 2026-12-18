@@ -1974,6 +1974,7 @@ window.__ModuleLoader__.load({
       'drop.area': 'Drop files anywhere in the chat to attach them',
       'drop.outside': 'Drop files on the message box to attach them.',
       'notice.disconnected': 'Session ended — continue this session or create a new one',
+      'notice.disconnectedUnavailable': 'Session ended — create a new session',
       'notice.recentHistory': 'Recent conversation (read-only) — continue this session or create a new one',
       'notice.idleSuspended': 'Session suspended after inactivity — send a message or click Resume now to continue',
       'notice.forked': 'Inherited conversation context; prior messages are not replayed in this branch.',
@@ -2791,6 +2792,7 @@ window.__ModuleLoader__.load({
       'drop.area': '拖到聊天区任意位置即可添加附件',
       'drop.outside': '请将文件拖到输入框以添加附件。',
       'notice.disconnected': '会话已结束，可继续当前会话或创建新会话',
+      'notice.disconnectedUnavailable': '会话已结束，可创建新会话',
       'notice.recentHistory': '最近会话（离线只读）— 可继续当前会话或创建新会话',
       'notice.idleSuspended': '会话因长时间未操作已挂起，发消息或点击「立即恢复」即可继续原会话',
       'notice.forked': '已继承上下文，旧消息不在分支中重放',
@@ -3132,6 +3134,109 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // #region continue-session
+    /**
+     * Parse the `/history?view=latest` response, falling back cleanly when a
+     * host that has not reloaded yet returns the legacy `listHistory` shape
+     * (`{ project, conversations }`) instead of `{ conversation }`.
+     * @param {unknown} body - parsed JSON envelope from `/history`.
+     * @param {string | null} [fallbackDirectory] - requested workspace directory.
+     * @returns {{ok: true, conversation: object | null} | {ok: false, error: object}} parsed result.
+     */
+    function parseLatestHistoryEnvelope(body, fallbackDirectory = null) {
+      if (body === null || typeof body !== 'object' || body.ok !== true || body.value === null || typeof body.value !== 'object') {
+        return { ok: false, error: body?.error ?? { code: 'history-failed', message: 'could not read recent conversation' } }
+      }
+      if (Object.prototype.hasOwnProperty.call(body.value, 'conversation')) {
+        const conversation = body.value.conversation
+        return {
+          ok: true,
+          conversation: conversation !== null && typeof conversation === 'object' ? conversation : null,
+        }
+      }
+      if (Array.isArray(body.value.conversations)) {
+        const row = body.value.conversations.find(item => item !== null && typeof item === 'object'
+          && typeof item.id === 'string' && item.id !== ''
+          && typeof item.nativeSessionId === 'string' && item.nativeSessionId !== '') ?? null
+        if (row === null) return { ok: true, conversation: null }
+        const project = typeof body.value.project === 'string' && body.value.project !== ''
+          ? body.value.project
+          : (typeof fallbackDirectory === 'string' ? fallbackDirectory : '')
+        return {
+          ok: true,
+          conversation: {
+            id: row.id,
+            title: typeof row.title === 'string' ? row.title : '',
+            project,
+            nativeSessionId: row.nativeSessionId,
+            additionalDirectories: Array.isArray(row.additionalDirectories) ? row.additionalDirectories : [],
+            updatedAt: row.updatedAt ?? null,
+            transcript: [],
+          },
+        }
+      }
+      return { ok: true, conversation: null }
+    }
+
+    /**
+     * Resolve the session target for the disconnected "Continue session"
+     * button, preferring `snapshot.lastSession`, then a tab-observed live
+     * session when the host predates `lastSession`, and finally the latest
+     * resumable saved conversation for the project.
+     * @param {{snapshot: object | null, connected: boolean, connecting: boolean, viewing: boolean, idleResumable: boolean, recentHistory: object | null, observedSession: object | null, selectedDirectory: string}} input - current page state.
+     * @returns {object | null} continuable session descriptor, or null when none exists.
+     */
+    function resolveContinuableSession(input) {
+      const { snapshot, connected, connecting, viewing, idleResumable, recentHistory, observedSession, selectedDirectory } = input
+      if (snapshot === null || connected || connecting || viewing || idleResumable) return null
+      const hostHasLastSession = Object.prototype.hasOwnProperty.call(snapshot, 'lastSession')
+      const lastSession = snapshot.lastSession !== null && typeof snapshot.lastSession === 'object'
+        && typeof snapshot.lastSession.sessionId === 'string' && snapshot.lastSession.sessionId !== ''
+        && typeof snapshot.lastSession.directory === 'string' && snapshot.lastSession.directory !== ''
+        ? snapshot.lastSession
+        : null
+      if (lastSession !== null) {
+        return {
+          source: 'last',
+          directory: lastSession.directory,
+          sessionId: lastSession.sessionId,
+          title: typeof lastSession.title === 'string' ? lastSession.title : '',
+          additionalDirectories: Array.isArray(lastSession.additionalDirectories) ? lastSession.additionalDirectories : [],
+        }
+      }
+      if (!hostHasLastSession
+        && observedSession !== null && typeof observedSession === 'object'
+        && typeof observedSession.sessionId === 'string' && observedSession.sessionId !== ''
+        && typeof observedSession.directory === 'string' && observedSession.directory !== '') {
+        return {
+          source: 'last',
+          directory: observedSession.directory,
+          sessionId: observedSession.sessionId,
+          title: typeof observedSession.title === 'string' ? observedSession.title : '',
+          additionalDirectories: Array.isArray(observedSession.additionalDirectories) ? observedSession.additionalDirectories : [],
+        }
+      }
+      if (recentHistory !== null && typeof recentHistory === 'object'
+        && typeof recentHistory.id === 'string' && recentHistory.id !== ''
+        && typeof recentHistory.nativeSessionId === 'string' && recentHistory.nativeSessionId !== '') {
+        const directory = typeof recentHistory.project === 'string' && recentHistory.project !== ''
+          ? recentHistory.project
+          : (typeof selectedDirectory === 'string' ? selectedDirectory : '')
+        if (directory !== '') {
+          return {
+            source: 'recent',
+            historyId: recentHistory.id,
+            directory,
+            sessionId: recentHistory.nativeSessionId,
+            title: typeof recentHistory.title === 'string' ? recentHistory.title : '',
+            additionalDirectories: Array.isArray(recentHistory.additionalDirectories) ? recentHistory.additionalDirectories : [],
+          }
+        }
+      }
+      return null
+    }
+    // #endregion continue-session
+
     /**
      * Read the single most recent stored conversation for offline default
      * display without starting `agy` or altering live session state.
@@ -3153,14 +3258,7 @@ window.__ModuleLoader__.load({
         })
         if (!response.ok) return { ok: false, error: { code: 'unreachable', message: `HTTP ${response.status}` } }
         const body = await response.json()
-        if (body !== null && typeof body === 'object' && body.ok === true && body.value !== null && typeof body.value === 'object') {
-          const conversation = body.value.conversation
-          return {
-            ok: true,
-            conversation: conversation !== null && typeof conversation === 'object' ? conversation : null,
-          }
-        }
-        return { ok: false, error: body?.error ?? { code: 'history-failed', message: 'could not read recent conversation' } }
+        return parseLatestHistoryEnvelope(body, directory)
       } catch (error) {
         return { ok: false, error: { code: 'unreachable', message: String(error && error.message ? error.message : error) } }
       }
@@ -11014,7 +11112,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
     function TranscriptEntry(props) {
       const {
         entry, anchorId, latest, t, markdown, waiting, approvalTool, elapsed, sentImages, onPreviewAttachment, onPreviewImage, onOpenRuntime, onOpenTimelineActivity, onRevealActivity,
-        questionOptions, questionDisabled, onAnswerQuestion, onDismissQuestion, suppressError, suspendedNotice,
+        questionOptions, questionDisabled, onAnswerQuestion, onDismissQuestion, suppressError, suspendedNotice, disconnectedUnavailable,
         onForkMessage, forkDisabled, verificationHandoff, onHandoff, handoffDisabled, quotaSwitchModel, onSwitchModel, switchModelDisabled, onReuse, onResend, isUsageReply,
       } = props
       const [open, setOpen] = useState(false)
@@ -11060,7 +11158,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
       if (entry.kind === 'compaction') return h(CompactionRow, { entry, t, markdown })
       if (entry.kind === 'notice') {
-        const noticeKey = suspendedNotice === true && entry.text === 'disconnected' ? 'idleSuspended' : entry.text
+        const baseNoticeKey = suspendedNotice === true && entry.text === 'disconnected' ? 'idleSuspended' : entry.text
+        const noticeKey = baseNoticeKey === 'disconnected' && disconnectedUnavailable === true ? 'disconnectedUnavailable' : baseNoticeKey
         return h('div', {
           className: 'dsh-agchat-notice',
           'data-level': entry.level === 'error' ? 'error' : undefined,
@@ -11436,6 +11535,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       if (prev.markdown !== next.markdown) return false
       if (prev.isUsageReply !== next.isUsageReply) return false
       if (prev.suspendedNotice !== next.suspendedNotice) return false
+      if (prev.disconnectedUnavailable !== next.disconnectedUnavailable) return false
       if (prev.suppressError !== next.suppressError) return false
       if (prev.elapsed !== next.elapsed) return false
       if (prev.waiting !== next.waiting) return false
@@ -11518,6 +11618,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const notifyTrackerRef = useRef({ working: false, permissionKey: null, elicitationKey: null, finishedEntryId: null })
       const [recentHistory, setRecentHistory] = useState(null)
       const [recentHistoryRevision, setRecentHistoryRevision] = useState(0)
+      const [observedSession, setObservedSession] = useState(null)
       const autoSelectedDirRef = useRef(null)
       const [failure, setFailure] = useState(null)
       const [pollError, setPollError] = useState(null)
@@ -12263,13 +12364,61 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
          .filter(path => path !== directory && registeredAdditional.some(project => project.path === path))
        const chosenAdditional = additionalFor(selectedDirectory)
       const snapshotTranscript = snapshot === null || !Array.isArray(snapshot.transcript) ? EMPTY_TRANSCRIPT : snapshot.transcript
-      const isIdleEmpty = snapshot !== null
+      const isDisconnectedIdle = snapshot !== null
         && snapshot.mode !== 'setup'
         && !connected
         && !connecting
         && (snapshot.viewingHistory === null || snapshot.viewingHistory === undefined)
         && (snapshot.idleSession === null || snapshot.idleSession === undefined)
-        && snapshotTranscript.length === 0
+      const hostOwnsLastSession = snapshot !== null && Object.prototype.hasOwnProperty.call(snapshot, 'lastSession')
+      const snapshotLastSession = isDisconnectedIdle
+        && snapshot.lastSession !== null && typeof snapshot.lastSession === 'object'
+        && typeof snapshot.lastSession.sessionId === 'string' && snapshot.lastSession.sessionId !== ''
+        && typeof snapshot.lastSession.directory === 'string' && snapshot.lastSession.directory !== ''
+        ? snapshot.lastSession
+        : null
+      const liveSessionId = connected && typeof snapshot?.sessionId === 'string' && snapshot.sessionId !== '' ? snapshot.sessionId : null
+      const liveSessionTitle = connected && typeof snapshot?.sessionTitle === 'string' ? snapshot.sessionTitle : ''
+      const liveSessionRoots = connected && Array.isArray(snapshot?.additionalDirectories) ? snapshot.additionalDirectories : EMPTY_TRANSCRIPT
+      useEffect(() => {
+        if (hostOwnsLastSession || connecting) {
+          setObservedSession(prev => (prev === null ? prev : null))
+          return
+        }
+        if (liveSessionId !== null && connectedDirectory !== null) {
+          setObservedSession(prev => (prev !== null
+            && prev.sessionId === liveSessionId
+            && prev.directory === connectedDirectory
+            && prev.title === liveSessionTitle
+            && jsonValueEqual(prev.additionalDirectories, liveSessionRoots)
+            ? prev
+            : {
+              directory: connectedDirectory,
+              sessionId: liveSessionId,
+              title: liveSessionTitle,
+              additionalDirectories: liveSessionRoots.length > 0 ? [...liveSessionRoots] : [],
+            }))
+          return
+        }
+        const paused = snapshot !== null && phase === 'idle' ? normalizeIdleSession(snapshot.idleSession) : null
+        if (paused !== null) {
+          const pausedRoots = Array.isArray(paused.additionalDirectories) ? paused.additionalDirectories : []
+          setObservedSession(prev => (prev !== null
+            && prev.sessionId === paused.sessionId
+            && prev.directory === paused.directory
+            && prev.title === (paused.title ?? '')
+            && jsonValueEqual(prev.additionalDirectories, pausedRoots)
+            ? prev
+            : {
+              directory: paused.directory,
+              sessionId: paused.sessionId,
+              title: paused.title ?? '',
+              additionalDirectories: pausedRoots.length > 0 ? [...pausedRoots] : [],
+            }))
+        }
+      }, [hostOwnsLastSession, connecting, liveSessionId, connectedDirectory, liveSessionTitle, liveSessionRoots, phase, snapshot?.idleSession])
+      const isIdleEmpty = isDisconnectedIdle && snapshotTranscript.length === 0
+      const needsRecentHistory = isIdleEmpty || (isDisconnectedIdle && snapshotLastSession === null)
       const showingRecentHistory = isIdleEmpty
         && recentHistory !== null
         && Array.isArray(recentHistory.transcript)
@@ -12277,24 +12426,26 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const transcript = showingRecentHistory ? recentHistory.transcript : snapshotTranscript
       const turns = useMemo(() => transcriptTurns(transcript), [transcript])
 
-      // When opening the plugin with no live session or transcript yet, load
-      // the latest saved conversation offline (never starting `agy`).
+      // When disconnected without an in-memory `lastSession`, load the latest
+      // saved conversation offline (never starting `agy`) so the panel can
+      // preview it when empty and keep "Continue session" usable.
       useEffect(() => {
-        if (!isIdleEmpty) {
+        if (!needsRecentHistory) {
           if (recentHistory !== null) setRecentHistory(null)
           return undefined
         }
         const manualProject = directoryChoice !== null && directoryChoice !== autoSelectedDirRef.current
           ? directoryChoice
           : null
+        const queryProject = isIdleEmpty ? manualProject : (selectedDirectory !== '' ? selectedDirectory : null)
         const controller = new AbortController()
         let cancelled = false
         void (async () => {
-          const result = await readLatestHistory(manualProject, controller.signal)
+          const result = await readLatestHistory(queryProject, controller.signal)
           if (cancelled || revokedRef.current || result.ok !== true) return
           const conversation = result.conversation
           setRecentHistory(conversation)
-          if (manualProject === null && conversation !== null
+          if (isIdleEmpty && manualProject === null && conversation !== null
             && typeof conversation.project === 'string' && conversation.project !== ''
             && directoryPaths.has(conversation.project)) {
             autoSelectedDirRef.current = conversation.project
@@ -12305,7 +12456,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           cancelled = true
           controller.abort()
         }
-      }, [isIdleEmpty, directoryChoice, recentHistoryRevision])
+      }, [needsRecentHistory, isIdleEmpty, directoryChoice, selectedDirectory, recentHistoryRevision])
 
       const recentHistoryId = showingRecentHistory ? recentHistory.id : null
       useLayoutEffect(() => {
@@ -14697,6 +14848,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               setRecentHistory(null)
               setRecentHistoryRevision(n => n + 1)
             }
+            if (result.ok === true && observedSession !== null && observedSession.sessionId === conversation.nativeSessionId) {
+              setObservedSession(null)
+            }
             return {
               ...current,
               deletingId: null,
@@ -15017,6 +15171,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         historyReturnScrollRef.current = null
         setLocalHistory(null)
         setRecentHistory(null)
+        setObservedSession(null)
         setResumed(null)
         await run(
           async () => {
@@ -18301,30 +18456,16 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           ? t('project.additionalOne') : t('project.additionalCount', { count: chosenAdditional.length })
         const projectPickerLabel = t(registeredAdditional.some(project => project.path !== selectedDirectory)
           ? 'project.chooseWithAdditional' : 'project.choose')
-        const lastSession = snapshot !== null && !connected && !connecting && !viewing && !idleResumable
-          && snapshot.lastSession !== null && typeof snapshot.lastSession === 'object'
-          && typeof snapshot.lastSession.sessionId === 'string' && snapshot.lastSession.sessionId !== ''
-          && typeof snapshot.lastSession.directory === 'string' && snapshot.lastSession.directory !== ''
-          ? snapshot.lastSession
-          : null
-        const continuableSession = lastSession !== null
-          ? {
-            source: 'last',
-            directory: lastSession.directory,
-            sessionId: lastSession.sessionId,
-            title: typeof lastSession.title === 'string' ? lastSession.title : '',
-            additionalDirectories: Array.isArray(lastSession.additionalDirectories) ? lastSession.additionalDirectories : [],
-          }
-          : (showingRecentHistory && typeof recentHistory.nativeSessionId === 'string' && recentHistory.nativeSessionId !== ''
-            ? {
-              source: 'recent',
-              historyId: recentHistory.id,
-              directory: recentHistory.project,
-              sessionId: recentHistory.nativeSessionId,
-              title: typeof recentHistory.title === 'string' ? recentHistory.title : '',
-              additionalDirectories: Array.isArray(recentHistory.additionalDirectories) ? recentHistory.additionalDirectories : [],
-            }
-            : null)
+        const continuableSession = resolveContinuableSession({
+          snapshot,
+          connected,
+          connecting,
+          viewing,
+          idleResumable,
+          recentHistory,
+          observedSession,
+          selectedDirectory,
+        })
 
         const continueRecentSession = async () => {
           if (continuableSession === null || viewing || pending || resumeBusy || historyViewBusy || resumeInFlightRef.current) return
@@ -18377,6 +18518,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             const result = await postAction('/resume', payload)
             if (revokedRef.current) return
             if (result.ok !== true || !isChatView(result.value)) {
+              if (result.ok !== true && result.error?.code === 'session-not-found') {
+                setObservedSession(null)
+              }
               setFailure(result.ok === true
                 ? { code: 'resume-invalid', message: 'the chat service returned no session view' }
                 : result.error)
@@ -18435,6 +18579,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               historyReturnScrollRef.current = null
               setLocalHistory(null)
               setRecentHistory(null)
+              setObservedSession(null)
               setResumed(null)
               void run(
                  () => postAction('/connect', {
@@ -18777,6 +18922,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   latest: latestTurnStart >= 0 && entryIndex >= latestTurnStart, t, markdown,
                   isUsageReply: entry.kind === 'agent' && isUsageCommandPrompt(transcript[entryIndex - 1]),
                   suspendedNotice: idleResumable && entryIndex === lastEntryIndex,
+                  disconnectedUnavailable: !connected && !connecting && !viewing && !idleResumable && continuableSession === null && entryIndex === lastEntryIndex,
                   suppressError: (entry.error === 'session-unavailable' || entry.error === 'media-rejected')
                     && transcript[entryIndex + 1]?.kind === 'notice'
                     && transcript[entryIndex + 1]?.text === entry.error,
