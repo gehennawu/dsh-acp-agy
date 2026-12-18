@@ -387,6 +387,13 @@ test('parseFileRef parses local file:// paths, line ranges, Windows paths and re
   )
   for (const rejected of [
     'file://evil.example.com/share/a.txt',
+    'file:///workspace/a\nb.txt',
+    'file:///workspace/a\u0000b.txt',
+    'file:///workspace/\u001b[31ma.txt',
+    'file:///workspace/a&#10;b.txt',
+    'file:///workspace/a%0Ab.txt',
+    'file:///workspace/a%00b.txt',
+    'file:///workspace/a%7Fb.txt',
     'file:///',
     'https://example.com/a.js',
     './local.md',

@@ -3493,7 +3493,13 @@ export class AntigravityChat {
     const sessionId = this.#state.sessionId
     if (!isHandoffSessionId(sessionId)) return failure('session-invalid', 'the session id cannot be handed off safely')
     const cwd = this.#state.directory
-    const command = buildHandoffCommand({ executable, cwd, sessionId, platform: this.#platform })
+    const command = buildHandoffCommand({
+      executable,
+      cwd,
+      sessionId,
+      platform: this.#platform,
+      noServer: supportsNoServerHandoff(this.#state.agent),
+    })
     if (command === null) return failure('handoff-unavailable', 'the native handoff command could not be built')
 
     const stopped = this.disconnect()
@@ -5885,6 +5891,15 @@ function normalizeAgentInfo(info) {
 function supportsTurnFork({ agent, sessionCapabilities }) {
   if (!sessionCapabilities?.fork || agent?.name !== 'Antigravity ACP Server') return false
   const comparison = compareSemver(agent.version, '1.5.28')
+  return comparison !== null && comparison >= 0
+}
+
+// Antigravity CLI 1.6.0 added `--no-server` so terminal handoff stays
+// standalone even when the user enabled `Shared Server` in `/config`.
+// https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.0
+function supportsNoServerHandoff(agent) {
+  if (agent?.name !== 'Antigravity ACP Server') return false
+  const comparison = compareSemver(agent.version, '1.6.0')
   return comparison !== null && comparison >= 0
 }
 

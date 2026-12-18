@@ -752,8 +752,8 @@ test('the client maps quota-specific error codes to explanatory text', () => {
   assert.match(source, /code === 'usage-cooldown'\) return t\('usage\.cooldown'\)/)
   assert.match(source, /code === 'process-check-unavailable'\) return t\('usage\.processCheckUnavailable'\)/)
   assert.match(source, /h\('span', \{ title: view\.error\.code === 'usage-failed' \? view\.error\.message : undefined \}, usageErrorMessage\(view\.error\.code\)\)/)
-  assert.match(source, /'usage\.busy': 'Close the active Antigravity session or exit the other Antigravity client, then refresh\.'/)
-  assert.match(source, /'usage\.busy': '请先结束当前 Antigravity 会话，或退出另一个 Antigravity 客户端，再刷新。'/)
+  assert.match(source, /'usage\.busy': 'Close the active Antigravity session or exit the other Antigravity client \(including any background agy server or --hub\), then refresh\.'/)
+  assert.match(source, /'usage\.busy': '请先结束当前 Antigravity 会话，或退出其他 Antigravity 客户端（含后台 agy server 或 --hub），再刷新。'/)
 })
 
 test('counted and unavailable quota rows parse cleanly without triggering format-unsupported', async () => {

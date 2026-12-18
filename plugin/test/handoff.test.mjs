@@ -227,6 +227,11 @@ test('the handoff command quotes both paths and rejects unsafe session ids', () 
     "cd '/tmp/plain' && '/opt/agy' --conversation abc",
     'macOS keeps its existing POSIX command',
   )
+  assert.equal(
+    buildHandoffCommand({ executable: '/opt/agy', cwd: '/tmp/plain', sessionId: 'abc', noServer: true }),
+    "cd '/tmp/plain' && '/opt/agy' --no-server --conversation abc",
+    'noServer adds --no-server ahead of --conversation',
+  )
   assert.equal(isHandoffSessionId('abc-1_2.3:4'), true)
   assert.equal(isHandoffSessionId('a/b'), false)
   assert.equal(isHandoffSessionId('a\nb'), false)
@@ -447,4 +452,60 @@ test('verification-required replies without a usable HTTPS link surface an inlin
   assert.match(source, /className: 'dsh-agchat-verify-handoff'/)
   assert.match(source, /onHandoff: connected && snapshot\?\.platform === 'linux' \? \(\) => \{[\s\S]{0,160}setHandoffConfirm\(true\)/)
   assert.match(source, /t\(onHandoff \? 'handoff\.verifyHint' : 'handoff\.verifyHintNoTerminal'\)/)
+})
+
+function versionedHandoffAgent(root, filename, agentInfo) {
+  const script = join(root, filename)
+  writeFileSync(script, `let buffer = ''
+function send(message) { process.stdout.write(JSON.stringify(message) + '\\n') }
+process.stdin.setEncoding('utf8')
+process.stdin.on('data', chunk => {
+  buffer += chunk
+  for (;;) {
+    const index = buffer.indexOf('\\n')
+    if (index < 0) break
+    const line = buffer.slice(0, index).trim()
+    buffer = buffer.slice(index + 1)
+    if (line === '') continue
+    let message
+    try { message = JSON.parse(line) } catch { continue }
+    if (message.id === undefined) continue
+    if (message.method === 'initialize') {
+      send({ jsonrpc: '2.0', id: message.id, result: { protocolVersion: 1, agentInfo: ${JSON.stringify(agentInfo)}, agentCapabilities: { promptCapabilities: {}, sessionCapabilities: {} } } })
+    } else if (message.method === 'session/new') {
+      send({ jsonrpc: '2.0', id: message.id, result: { sessionId: 'ver-session-1' } })
+    } else {
+      send({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'unsupported' } })
+    }
+  }
+})
+`)
+  return script
+}
+
+test('handoff adds --no-server only when Antigravity ACP Server reports 1.6.0 or later', async t => {
+  const root = fixtureRoot('dsh-acp-handoff-noserver-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const project = projectDirectory(root, 'alpha')
+
+  for (const [label, agentInfo, expectNoServer] of [
+    ['agy-1.6.0.mjs', { name: 'Antigravity ACP Server', version: '1.6.0' }, true],
+    ['agy-1.6.1.mjs', { name: 'Antigravity ACP Server', version: '1.6.1' }, true],
+    ['agy-1.5.32.mjs', { name: 'Antigravity ACP Server', version: '1.5.32' }, false],
+    ['other-2.0.0.mjs', { name: 'Other Agent', version: '2.0.0' }, false],
+  ]) {
+    const script = versionedHandoffAgent(root, label, agentInfo)
+    const config = normalizeConfig({ mode: 'offline', offline: { script }, real: { command: '/opt/agy' } })
+    const chat = new AntigravityChat(config, () => [{ path: project, title: 'alpha' }])
+    const app = await startApp(chat, config)
+    try {
+      assert.equal((await app.post('connect', { directory: project })).ok, true, label)
+      const response = await app.post('handoff', {})
+      assert.equal(response.ok, true, `${label}: ${JSON.stringify(response)}`)
+      const expectedFlags = expectNoServer ? '--no-server --conversation' : '--conversation'
+      assert.equal(response.value.command, `cd '${project}' && '/opt/agy' ${expectedFlags} ver-session-1`, label)
+    } finally {
+      await app.close()
+    }
+  }
 })

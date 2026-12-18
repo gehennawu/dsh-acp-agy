@@ -135,9 +135,8 @@ export function safeHref(value) {
 export function parseFileRef(value) {
   if (typeof value !== 'string') return null
   const href = decodeEntities(value).trim()
-  if (href === '') return null
-  const compact = href.replace(/[\u0000-\u0020\u007f]+/g, '')
-  if (!/^file:\/\/(?:localhost)?\//i.test(compact)) return null
+  if (href === '' || /[\u0000-\u001f\u007f]/.test(href)) return null
+  if (!/^file:\/\/(?:localhost)?\//i.test(href)) return null
   const stripped = href.replace(/^file:\/\/(?:localhost)?/i, '')
   let rawPath = stripped
   let fragment = ''
@@ -154,6 +153,7 @@ export function parseFileRef(value) {
   } catch {
     decodedPath = rawPath
   }
+  if (/[\u0000-\u001f\u007f]/.test(decodedPath)) return null
   if (/^\/[A-Za-z]:\//.test(decodedPath)) decodedPath = decodedPath.slice(1)
   let line = ''
   if (fragment !== '') {

@@ -36,14 +36,15 @@ export function isHandoffSessionId(value) {
 
 /**
  * Build the exact native invocation for one live conversation.
- * @param {{executable: unknown, cwd: unknown, sessionId: unknown, platform?: string}} input - handoff facts.
+ * @param {{executable: unknown, cwd: unknown, sessionId: unknown, platform?: string, noServer?: boolean}} input - handoff facts.
  * @returns {string | null} the command, or null when a fact cannot be used safely.
  */
 export function buildHandoffCommand(input) {
-  const { executable, cwd, sessionId, platform = process.platform } = input ?? {}
+  const { executable, cwd, sessionId, platform = process.platform, noServer = false } = input ?? {}
   if (platform === 'win32') return null
   if (typeof executable !== 'string' || !isAbsolute(executable)) return null
   if (typeof cwd !== 'string' || !isAbsolute(cwd)) return null
   if (!isHandoffSessionId(sessionId)) return null
-  return `cd ${shellQuote(cwd)} && ${shellQuote(executable)} --conversation ${sessionId}`
+  const flags = noServer === true ? '--no-server --conversation' : '--conversation'
+  return `cd ${shellQuote(cwd)} && ${shellQuote(executable)} ${flags} ${sessionId}`
 }

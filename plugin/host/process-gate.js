@@ -290,7 +290,7 @@ export class AgentProcessGate {
   tryAcquire() {
     if (this.#held !== null) return { code: 'busy', message: 'An Antigravity process is still active in this Host.' }
     const occupancy = this.#check()
-    if (occupancy === 'busy') return { code: 'busy', message: 'Antigravity is still active in another client. Exit that client first.' }
+    if (occupancy === 'busy') return { code: 'busy', message: 'Antigravity is still active in another client (or background agy server / --hub). Exit it first.' }
     if (occupancy !== 'clear') return { code: 'process-check-unavailable', message: 'Cannot verify that no other Antigravity process is running on this Host.' }
     const holder = Symbol()
     this.#held = holder
