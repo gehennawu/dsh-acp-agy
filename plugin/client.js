@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } = React
+    const { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } = React
 
     /** Locale namespace owned by this plugin. */
     const NS = 'antigravityChat'
@@ -871,9 +871,12 @@ window.__ModuleLoader__.load({
     /**
      * Align two bounded changed middles with a longest-common-subsequence table.
      *
-     * The table is a `Uint32Array` and capped by MAX_LCS_CELLS; when the cap is
-     * exceeded the answer is null instead of a guessed alignment. A tie keeps
-     * the deletion first, so a replaced line reads as `-` then `+`.
+     * The table is a `Uint32Array` and capped by MAX_LCS_CELLS; when the raw
+     * product exceeds that cap, lines appearing only on one side are filtered
+     * out first (exact, since one-sided lines cannot belong to any common
+     * subsequence). If the remaining common-line product still exceeds the cap,
+     * the answer is null instead of a guessed alignment. A tie keeps the
+     * deletion first, so a replaced line reads as `-` then `+`.
      * @param {string[]} oldLines - removed side.
      * @param {string[]} newLines - added side.
      * @returns {Array<{kind: 'same'|'add'|'del', text: string}> | null} aligned rows, or null when too large.
@@ -881,7 +884,57 @@ window.__ModuleLoader__.load({
     function alignDiffLines(oldLines, newLines) {
       if (oldLines.length === 0) return newLines.map(text => ({ kind: 'add', text }))
       if (newLines.length === 0) return oldLines.map(text => ({ kind: 'del', text }))
-      if (oldLines.length * newLines.length > MAX_LCS_CELLS) return null
+      if (oldLines.length * newLines.length > MAX_LCS_CELLS) {
+        const oldSet = new Set(oldLines)
+        const newSet = new Set(newLines)
+        const commonOld = []
+        const commonNew = []
+        for (let i = 0; i < oldLines.length; i += 1) {
+          if (newSet.has(oldLines[i])) commonOld.push({ index: i, text: oldLines[i] })
+        }
+        for (let j = 0; j < newLines.length; j += 1) {
+          if (oldSet.has(newLines[j])) commonNew.push({ index: j, text: newLines[j] })
+        }
+        if (commonOld.length * commonNew.length > MAX_LCS_CELLS) return null
+        const anchors = []
+        if (commonOld.length > 0 && commonNew.length > 0) {
+          const width = commonNew.length + 1
+          const table = new Uint32Array((commonOld.length + 1) * width)
+          for (let i = commonOld.length - 1; i >= 0; i -= 1) {
+            for (let j = commonNew.length - 1; j >= 0; j -= 1) {
+              table[i * width + j] = commonOld[i].text === commonNew[j].text
+                ? table[(i + 1) * width + j + 1] + 1
+                : Math.max(table[(i + 1) * width + j], table[i * width + j + 1])
+            }
+          }
+          let i = 0
+          let j = 0
+          while (i < commonOld.length && j < commonNew.length) {
+            if (commonOld[i].text === commonNew[j].text) {
+              anchors.push([commonOld[i].index, commonNew[j].index])
+              i += 1
+              j += 1
+            } else if (table[(i + 1) * width + j] >= table[i * width + j + 1]) {
+              i += 1
+            } else {
+              j += 1
+            }
+          }
+        }
+        const rows = []
+        let oldCursor = 0
+        let newCursor = 0
+        for (const [oldIndex, newIndex] of anchors) {
+          for (; oldCursor < oldIndex; oldCursor += 1) rows.push({ kind: 'del', text: oldLines[oldCursor] })
+          for (; newCursor < newIndex; newCursor += 1) rows.push({ kind: 'add', text: newLines[newCursor] })
+          rows.push({ kind: 'same', text: oldLines[oldIndex] })
+          oldCursor = oldIndex + 1
+          newCursor = newIndex + 1
+        }
+        for (; oldCursor < oldLines.length; oldCursor += 1) rows.push({ kind: 'del', text: oldLines[oldCursor] })
+        for (; newCursor < newLines.length; newCursor += 1) rows.push({ kind: 'add', text: newLines[newCursor] })
+        return rows
+      }
       const width = newLines.length + 1
       const table = new Uint32Array((oldLines.length + 1) * width)
       for (let i = oldLines.length - 1; i >= 0; i -= 1) {
@@ -1009,6 +1062,14 @@ window.__ModuleLoader__.load({
         }
       }
       if (typeof oldText !== 'string') return null
+      if (oldText === newText) {
+        return {
+          rows: foldDiffRows(numberDiffRows(newLines.map(text => ({ kind: 'same', text })))),
+          added: 0,
+          removed: 0,
+          exact: true,
+        }
+      }
       const oldLines = splitDiffLines(oldText)
       if (oldLines.length > MAX_DIFF_LINES) return null
       const cropped = cropDiffLines(oldLines, newLines)
@@ -1841,6 +1902,7 @@ window.__ModuleLoader__.load({
       'tools.summaryActive': 'Tools: {count}',
       'tools.kindCount': '{kind} ×{count}',
       'activity.running': 'Running: {title}',
+      'activity.preparingTools': 'Preparing tool calls ({count})',
       'activity.waiting': 'Waiting for confirmation: {title}',
       'activity.waitingResponse': 'Waiting for a response…',
       'activity.openTool': 'Show tool details: {title}',
@@ -2633,6 +2695,7 @@ window.__ModuleLoader__.load({
       'tools.summaryActive': '工具：{count}',
       'tools.kindCount': '{kind} ×{count}',
       'activity.running': '正在执行：{title}',
+      'activity.preparingTools': '正在准备工具调用 ({count})',
       'activity.waiting': '等待确认：{title}',
       'activity.waitingResponse': '等待回应…',
       'activity.openTool': '查看工具详情：{title}',
@@ -9545,7 +9608,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           'aria-label': t('timeline.close'),
           onClick: onClose,
         }, h(CloseIcon, { size: 15 }))),
-      h('div', { className: 'dsh-agchat-timeline-scroll', role: 'tabpanel' },
+      h('div', { key: activeTab, className: 'dsh-agchat-timeline-scroll', role: 'tabpanel' },
         activeTab === 'plan' ? renderPlanTab() : renderActivityTab()))
 
       if (mode === 'overlay') {
@@ -10395,7 +10458,15 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const current = tools.findLast(tool => typeof tool.status === 'string'
         && TOOL_STATUS_LABELS.get(tool.status.trim().toLowerCase()) === 'in_progress')
       const title = current?.title || current?.toolCallId
-      return title ? t('activity.running', { title }) : ''
+      if (title) return t('activity.running', { title })
+      let pendingCount = 0
+      for (const tool of tools) {
+        if (typeof tool?.status === 'string'
+          && TOOL_STATUS_LABELS.get(tool.status.trim().toLowerCase()) === 'pending') {
+          pendingCount += 1
+        }
+      }
+      return pendingCount >= 2 ? t('activity.preparingTools', { count: pendingCount }) : ''
     }
     // #endregion turn-activity-format
 
@@ -10720,6 +10791,180 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         verificationCard)
     }
 
+    // #region snapshot-reconcile
+    /**
+     * Deep structural equality for plain JSON snapshot payloads.
+     * Used to preserve object identity for unchanged transcript turns and tools
+     * across `/state` polls so memoized entries and WeakMap diff caches survive.
+     * @param {unknown} left - previous value.
+     * @param {unknown} right - next value.
+     * @returns {boolean} true when structurally identical.
+     */
+    function jsonValueEqual(left, right) {
+      if (left === right) return true
+      if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false
+      const leftArr = Array.isArray(left)
+      const rightArr = Array.isArray(right)
+      if (leftArr !== rightArr) return false
+      if (leftArr) {
+        if (left.length !== right.length) return false
+        for (let i = 0; i < left.length; i += 1) {
+          if (!jsonValueEqual(left[i], right[i])) return false
+        }
+        return true
+      }
+      const leftKeys = Object.keys(left)
+      const rightKeys = Object.keys(right)
+      if (leftKeys.length !== rightKeys.length) return false
+      for (let i = 0; i < leftKeys.length; i += 1) {
+        const key = leftKeys[i]
+        if (!Object.prototype.hasOwnProperty.call(right, key)) return false
+        if (!jsonValueEqual(left[key], right[key])) return false
+      }
+      return true
+    }
+
+    /**
+     * Reconcile an ID-keyed list so unchanged items keep their previous object
+     * references, and the array itself is reused when every item stays unchanged.
+     * @param {unknown} prevList - previous array.
+     * @param {unknown} nextList - next parsed array.
+     * @param {string} idKey - unique string key on each item.
+     * @param {(prevItem: object, nextItem: object) => object} [reconcileChanged] - optional nested reconciler.
+     * @returns {unknown} reconciled list.
+     */
+    function reconcileListById(prevList, nextList, idKey, reconcileChanged) {
+      if (!Array.isArray(prevList) || !Array.isArray(nextList)) return nextList
+      if (prevList.length === 0) return nextList
+      const prevById = new Map()
+      for (const item of prevList) {
+        if (item !== null && typeof item === 'object' && typeof item[idKey] === 'string' && item[idKey] !== '') {
+          prevById.set(item[idKey], item)
+        }
+      }
+      if (prevById.size === 0) return nextList
+      const out = new Array(nextList.length)
+      let allSameAsPrev = prevList.length === nextList.length
+      for (let i = 0; i < nextList.length; i += 1) {
+        const nextItem = nextList[i]
+        const id = nextItem !== null && typeof nextItem === 'object' && typeof nextItem[idKey] === 'string' ? nextItem[idKey] : ''
+        const prevItem = id !== '' ? prevById.get(id) : undefined
+        let chosen = nextItem
+        if (prevItem !== undefined) {
+          if (jsonValueEqual(prevItem, nextItem)) chosen = prevItem
+          else if (typeof reconcileChanged === 'function') chosen = reconcileChanged(prevItem, nextItem)
+        }
+        out[i] = chosen
+        if (allSameAsPrev && chosen !== prevList[i]) allSameAsPrev = false
+      }
+      return allSameAsPrev ? prevList : out
+    }
+
+    /**
+     * Preserve unchanged nested structures (especially completed tool records
+     * and their diff objects) inside a currently streaming agent entry.
+     * @param {object} prevEntry - previous transcript entry.
+     * @param {object} nextEntry - next transcript entry.
+     * @returns {object} reconciled entry.
+     */
+    function reconcileTranscriptEntry(prevEntry, nextEntry) {
+      if (prevEntry?.kind !== 'agent' || nextEntry?.kind !== 'agent') return nextEntry
+      let patched = null
+      const nextTools = reconcileListById(prevEntry.tools, nextEntry.tools, 'toolCallId')
+      if (nextTools !== nextEntry.tools) {
+        patched = { ...nextEntry, tools: nextTools }
+      }
+      for (const field of ['plans', 'resources', 'images', 'approvals', 'elicitations', 'subagents', 'presentation', 'usage']) {
+        if (prevEntry[field] !== undefined && nextEntry[field] !== undefined && jsonValueEqual(prevEntry[field], nextEntry[field])) {
+          if (patched === null) patched = { ...nextEntry }
+          patched[field] = prevEntry[field]
+        }
+      }
+      return patched ?? nextEntry
+    }
+
+    /**
+     * Reconcile a freshly parsed `/state` snapshot against the previous one so
+     * unchanged earlier transcript turns, completed tools, and permission
+     * payloads keep stable object references across streaming updates.
+     * @param {object | null} prev - previous snapshot.
+     * @param {object | null} next - next snapshot.
+     * @returns {object | null} reconciled snapshot.
+     */
+    function reconcileSnapshot(prev, next) {
+      if (prev === next) return prev
+      if (prev === null || prev === undefined || typeof prev !== 'object') return next
+      if (next === null || next === undefined || typeof next !== 'object') return next
+      if (jsonValueEqual(prev, next)) return prev
+      let patched = null
+      const transcript = reconcileListById(prev.transcript, next.transcript, 'id', reconcileTranscriptEntry)
+      if (transcript !== next.transcript) {
+        patched = { ...next, transcript }
+      }
+      if (prev.permission !== null && typeof prev.permission === 'object'
+        && next.permission !== null && typeof next.permission === 'object'
+        && prev.permission.id === next.permission.id) {
+        if (jsonValueEqual(prev.permission, next.permission)) {
+          if (patched === null) patched = { ...next }
+          patched.permission = prev.permission
+        } else if (jsonValueEqual(prev.permission.toolCall, next.permission.toolCall)) {
+          if (patched === null) patched = { ...next }
+          patched.permission = { ...next.permission, toolCall: prev.permission.toolCall }
+        }
+      }
+      return patched ?? next
+    }
+    // #endregion snapshot-reconcile
+
+    // #region transcript-memo
+    /**
+     * Custom memo comparator for `TranscriptEntry` so completed earlier turns do
+     * not re-render on streamed tokens, elapsed-time ticks, or composer edits.
+     * Callbacks are checked by presence because ChatPage backs mutable handlers
+     * with a render-synced ref or stable React state setters.
+     * @param {object} prev - previous props.
+     * @param {object} next - next props.
+     * @returns {boolean} true when the entry output is guaranteed unchanged.
+     */
+    function areTranscriptEntryPropsEqual(prev, next) {
+      if (prev.entry !== next.entry) return false
+      if (prev.anchorId !== next.anchorId) return false
+      if (prev.latest !== next.latest) return false
+      if (prev.t !== next.t) return false
+      if (prev.markdown !== next.markdown) return false
+      if (prev.isUsageReply !== next.isUsageReply) return false
+      if (prev.suspendedNotice !== next.suspendedNotice) return false
+      if (prev.suppressError !== next.suppressError) return false
+      if (prev.elapsed !== next.elapsed) return false
+      if (prev.waiting !== next.waiting) return false
+      if (prev.approvalTool !== next.approvalTool) return false
+      if (prev.verificationHandoff !== next.verificationHandoff) return false
+      if (prev.sentImages !== next.sentImages) return false
+      if (prev.questionOptions !== next.questionOptions && !jsonValueEqual(prev.questionOptions, next.questionOptions)) return false
+      if (Boolean(prev.onForkMessage) !== Boolean(next.onForkMessage)) return false
+      if (Boolean(prev.onHandoff) !== Boolean(next.onHandoff)) return false
+      if (Boolean(prev.onReuse) !== Boolean(next.onReuse)) return false
+      if (Boolean(prev.onResend) !== Boolean(next.onResend)) return false
+      if (Boolean(prev.onAnswerQuestion) !== Boolean(next.onAnswerQuestion)) return false
+      if (Boolean(prev.onDismissQuestion) !== Boolean(next.onDismissQuestion)) return false
+      if (Boolean(prev.onOpenRuntime) !== Boolean(next.onOpenRuntime)) return false
+      if (Boolean(prev.onOpenTimelineActivity) !== Boolean(next.onOpenTimelineActivity)) return false
+      if (Boolean(prev.onRevealActivity) !== Boolean(next.onRevealActivity)) return false
+      if (Boolean(prev.onPreviewAttachment) !== Boolean(next.onPreviewAttachment)) return false
+      if (Boolean(prev.onPreviewImage) !== Boolean(next.onPreviewImage)) return false
+      const hasFork = Boolean(next.onForkMessage) && next.entry?.kind === 'agent'
+        && typeof next.entry?.forkMessageId === 'string' && next.entry.forkMessageId !== ''
+      if (hasFork && prev.forkDisabled !== next.forkDisabled) return false
+      if (next.verificationHandoff === true && prev.handoffDisabled !== next.handoffDisabled) return false
+      if (next.questionOptions !== null && next.questionOptions !== undefined && prev.questionDisabled !== next.questionDisabled) return false
+      return true
+    }
+    // #endregion transcript-memo
+
+    TranscriptEntry = typeof React.memo === 'function'
+      ? React.memo(TranscriptEntry, areTranscriptEntryPropsEqual)
+      : TranscriptEntry
+
     /**
      * The sidebar panel page: one ACP chat, no session binding.
      * @param {object} props - slot props: `t` from the locale seat and `onClose` from inject.
@@ -10754,7 +10999,15 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const readingId = `${viewId}-reading`
       const draftWaitingId = `${viewId}-draft-waiting`
       const turnAnchorId = id => `${viewId}-turn-${id}`
-      const [snapshot, setSnapshot] = useState(null)
+      const [snapshot, setSnapshotRaw] = useState(null)
+      const setSnapshot = useCallback((next) => {
+        setSnapshotRaw(prev => reconcileSnapshot(prev, next))
+      }, [])
+      const transcriptHandlersRef = useRef(null)
+      const openRuntime = useCallback(() => transcriptHandlersRef.current?.openRuntime(), [])
+      const stableOpenTimelineActivity = useCallback(() => transcriptHandlersRef.current?.toggleTimeline('activity'), [])
+      const stableInsertIntoComposer = useCallback((...args) => transcriptHandlersRef.current?.insertIntoComposer(...args), [])
+      const stableSendQuestionReply = useCallback((...args) => transcriptHandlersRef.current?.sendQuestionReply(...args), [])
       const [failure, setFailure] = useState(null)
       const [pollError, setPollError] = useState(null)
       const [syncPaused, setSyncPaused] = useState(false)
@@ -14562,7 +14815,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
        * is already open. The panel moves focus into itself on open.
        * @returns {void}
        */
-      const openRuntime = () => {
+      const openRuntimeImpl = () => {
         if (!diagOpen) toggleDiagnostics()
       }
 
@@ -17490,6 +17743,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         ]
       }
 
+      transcriptHandlersRef.current = {
+        openRuntime: openRuntimeImpl,
+        toggleTimeline,
+        insertIntoComposer,
+        sendQuestionReply,
+      }
+
       if (snapshot?.mode === 'setup') {
         return h('div', { className: 'dsh-agchat', ref: pageRef, 'data-surface': inRightSidebar ? 'right' : undefined },
           h('style', { 'data-dsh-plugin': 'antigravity-chat' }, STYLE),
@@ -17746,14 +18006,14 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                    handoffDisabled: !handoffAvailable || pending,
                    questionOptions,
                    questionDisabled: pending || stale || resumeBusy || historyViewBusy || resumeOptionsWarning !== null,
-                   onReuse: !viewing && !historyViewBusy && !pending && (connected || idleResumable) ? insertIntoComposer : null,
+                   onReuse: !viewing && !historyViewBusy && !pending && (connected || idleResumable) ? stableInsertIntoComposer : null,
                    onResend: connected && phase === 'ready' && !stale && !resumeBusy && !permissionWaiting
                      && !elicitationWaiting && resumeOptionsWarning === null && queued === null && !hasPendingConfigs
-                     ? sendQuestionReply : null,
-                   onAnswerQuestion: sendQuestionReply,
+                     ? stableSendQuestionReply : null,
+                   onAnswerQuestion: stableSendQuestionReply,
                   onDismissQuestion: () => setDismissedQuestions(current => ({ ...current, [entry.id]: true })),
                    onOpenRuntime: openRuntime,
-                  onOpenTimelineActivity: () => toggleTimeline('activity'),
+                  onOpenTimelineActivity: stableOpenTimelineActivity,
                   sentImages: !viewing && entry.kind === 'user' && Array.isArray(entry.attachments) && entry.attachments.length > 0
                     ? sentImageCache.getForEntry(entry)
                     : null,

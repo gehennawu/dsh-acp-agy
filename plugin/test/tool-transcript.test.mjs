@@ -69,7 +69,7 @@ test('running status prioritizes approvals, active tools and thought-only output
     `${source.slice(start, end)}\n${helpers}\n({ runningStatus, runningCommand, formatToolDuration })`,
     { formatDurationMs: ms => String(ms) },
   )
-  const t = (key, data) => data ? `${key}:${data.title}` : key
+  const t = (key, data) => data ? `${key}:${data.title ?? data.count}` : key
   const list = [{ status: 'in_progress', title: 'Read' }, { status: 'pending', title: 'Edit' }]
   assert.equal(runningStatus({}, list, true, { title: 'Edit' }, t), 'activity.waiting:Edit')
   assert.equal(runningStatus({}, list, true, null, t), 'activity.waitingResponse')
@@ -78,6 +78,11 @@ test('running status prioritizes approvals, active tools and thought-only output
   list[0].status = 'completed'
   assert.equal(runningStatus({}, list, false, null, t), 'thinking.streaming')
   assert.equal(runningCommand(list, t), '')
+  assert.equal(
+    runningCommand([{ status: 'pending', title: 'A' }, { status: 'pending', title: 'B' }, { status: 'pending', title: 'C' }], t),
+    'activity.preparingTools:3',
+    'batch queued tool calls surface a live preparing count',
+  )
   assert.equal(runningStatus({ text: 'reply' }, list, false, null, t), 'status.working')
   list[1].status = 'in_progress'
   assert.equal(runningCommand(list, t), 'activity.running:Edit')

@@ -148,6 +148,48 @@ test('six unchanged lines stay visible and a change still reads as deletion then
   assert.deepEqual(kinds(sameRun), ['same', 'same'])
   assert.equal(sameRun.added, 0)
   assert.equal(sameRun.removed, 0)
+
+  const identicalLarge = Array.from({ length: 20 }, (_, i) => `same-${i}`).join('\n')
+  const sameFolded = diff.computeLineDiff(identicalLarge, identicalLarge)
+  assert.equal(sameFolded.added, 0)
+  assert.equal(sameFolded.removed, 0)
+  assert.equal(sameFolded.rows.filter(row => row.kind === 'fold').length, 1)
+})
+
+test('one-sided line filtering keeps heavily rewritten files aligned without exceeding the LCS cap', () => {
+  // 210 old lines vs 210 new lines exceeds MAX_LCS_CELLS (40,000), while only
+  // 40 lines appear on both sides (40 * 40 = 1,600 <= MAX_LCS_CELLS).
+  const oldLines = []
+  const newLines = []
+  for (let i = 0; i < 40; i += 1) {
+    oldLines.push(`shared-${i}`)
+    newLines.push(`shared-${i}`)
+    for (let k = 0; k < 4; k += 1) {
+      oldLines.push(`old-only-${i}-${k}`)
+      newLines.push(`new-only-${i}-${k}`)
+    }
+  }
+  oldLines.push('old-tail-1', 'old-tail-2', 'old-tail-3', 'old-tail-4', 'old-tail-5', 'old-tail-6', 'old-tail-7', 'old-tail-8', 'old-tail-9', 'old-tail-10')
+  newLines.push('new-tail-1', 'new-tail-2', 'new-tail-3', 'new-tail-4', 'new-tail-5', 'new-tail-6', 'new-tail-7', 'new-tail-8', 'new-tail-9', 'new-tail-10')
+  assert.ok(oldLines.length * newLines.length > diff.MAX_LCS_CELLS)
+
+  const aligned = diff.alignDiffLines(oldLines, newLines)
+  assert.ok(Array.isArray(aligned), 'one-sided filtering should align exact shared anchors')
+  assert.equal(aligned.filter(row => row.kind === 'same').length, 40)
+  assert.equal(aligned.filter(row => row.kind === 'del').length, 170)
+  assert.equal(aligned.filter(row => row.kind === 'add').length, 170)
+  assert.deepEqual(aligned.filter(row => row.kind !== 'add').map(row => row.text), oldLines)
+  assert.deepEqual(aligned.filter(row => row.kind !== 'del').map(row => row.text), newLines)
+
+  const computed = diff.computeLineDiff(oldLines.join('\n'), newLines.join('\n'))
+  assert.ok(computed !== null)
+  assert.equal(computed.added, 170)
+  assert.equal(computed.removed, 170)
+
+  // If the common lines themselves still exceed MAX_LCS_CELLS, keep failing closed.
+  const manyCommonOld = Array.from({ length: 201 }, (_, i) => `c-${i}`)
+  const manyCommonNew = [...manyCommonOld].reverse()
+  assert.equal(diff.alignDiffLines(manyCommonOld, manyCommonNew), null)
 })
 
 test('a truncated preview keeps usable rows but marks its counts as preview-only', () => {
