@@ -6388,6 +6388,7 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-qcard-tab { display:inline-flex; align-items:center; gap:5px; max-width:100%; min-height:26px; padding:2px 8px; border:none; border-radius:6px; background:transparent; color: var(--dsw-alias-label-secondary); font:inherit; font-size:11.5px; font-weight:500; cursor:pointer; transition: background .15s ease, color .15s ease; }
 .dsh-agchat-qcard-tab:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-agchat-qcard-tab[data-active="true"] { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); font-weight:600; }
+.dsh-agchat-qcard-tab[data-skipped="true"]:not([data-active="true"]) { opacity:.6; }
 .dsh-agchat-qcard-tab:disabled { opacity:.5; cursor:default; }
 .dsh-agchat-qcard-tab:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-qcard-tab-num { flex:none; font-size:11px; font-variant-numeric:tabular-nums; opacity:.8; }
@@ -6429,6 +6430,9 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-qcard-custom-row { position:relative; display:flex; align-items:center; gap:5px; min-width:0; padding:2px 4px; border-radius:8px; transition: background .15s ease; }
 .dsh-agchat-qcard-custom-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-qcard-custom-row[data-selected="true"] { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 7%, transparent); }
+.dsh-agchat-elicitation .dsh-agchat-qcard-custom-row { padding:3px 6px; border:1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); transition: border-color .15s ease, background .15s ease; }
+.dsh-agchat-elicitation .dsh-agchat-qcard-custom-row:hover { border-color: var(--dsw-alias-border-l3); background: var(--dsw-alias-card-fill-hover); }
+.dsh-agchat-elicitation .dsh-agchat-qcard-custom-row[data-selected="true"] { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }
 .dsh-agchat-qcard-custom-row .dsh-agchat-qcard-input { flex:1 1 auto; padding:5px 4px; border:none; border-radius:6px; background:transparent; }
 .dsh-agchat-qcard-custom-row .dsh-agchat-qcard-input:focus-visible { box-shadow:none; }
 .dsh-agchat-qcard-other-send { flex:none; display:inline-flex; align-items:center; gap:4px; min-height:26px; padding:3px 10px; border-radius:6px; }
@@ -9076,6 +9080,123 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
     }
 
     /**
+     * Check whether one elicitation field currently holds a non-empty answer.
+     * @param {object} field - normalized elicitation field.
+     * @param {unknown} val - current form value for that field.
+     * @returns {boolean} true when answered.
+     */
+    function isElicitationFieldAnswered(field, val) {
+      if (!field) return false
+      if (field.kind === 'single_select') return typeof val === 'string' && val !== ''
+      if (field.kind === 'multi_select') return Array.isArray(val) && val.length > 0
+      if (field.kind === 'boolean') return typeof val === 'boolean'
+      if (field.kind === 'number' || field.kind === 'integer') return typeof val === 'number' || (typeof val === 'string' && val.trim() !== '')
+      return typeof val === 'string' && val.trim() !== ''
+    }
+
+    /**
+     * Detect whether an option entry inside a select field is an explicit "Other" sentinel.
+     * @param {object} option - normalized select option.
+     * @returns {boolean} true when the option represents a custom "other" choice.
+     */
+    function isOtherOptionChoice(option) {
+      const val = typeof option?.value === 'string' ? option.value.trim().toLowerCase() : ''
+      if (val === 'other' || val === '__other__' || val === 'custom' || val === '__custom__' || val === 'other_option') return true
+      const title = typeof option?.title === 'string' ? option.title.trim() : ''
+      return /^(?:other|custom|其他|其它|自定义)(?:\s*[（(][^）)]*[）)])?$/i.test(title)
+    }
+
+    /**
+     * Detect whether an optional plain-text field is a companion custom/"other" answer field.
+     * @param {object} field - normalized elicitation field.
+     * @returns {boolean} true when the field should stay inline with its question options.
+     */
+    function isOtherCompanionTextField(field) {
+      if (!field || field.kind !== 'text' || field.required || (field.format !== null && field.format !== undefined)) return false
+      const name = typeof field.name === 'string' ? field.name.trim() : ''
+      const title = typeof field.title === 'string' ? field.title.trim() : ''
+      if (/(?:^|[_.-])(?:other|custom)(?:[_.-]|\d|$)/i.test(name)) return true
+      if (/^(?:other|custom)[A-Z]/.test(name)) return true
+      if (/[a-z0-9](?:Other|Custom)(?:[A-Z0-9_.-]|$)/.test(name)) return true
+      if (/^(?:other|custom(?:\s+(?:answer|reply|response|option|input|text))?|其他|其它|自定义(?:回答|选项|内容|输入)?)(?:\s*[（(][^）)]*[）)]|\s*[:：—–-].*)?$/i.test(title)) return true
+      if (/[（(]\s*(?:other|custom|其他|其它|自定义)\s*[）)]\s*$/i.test(title)) return true
+      return false
+    }
+
+    /**
+     * Group flat ACP elicitation fields into question pages, keeping each question's
+     * optional "other"/custom text field on the same page as its select options.
+     * @param {Array<object>} fields - normalized elicitation fields.
+     * @returns {Array<{id: string, field: object, otherField: object | null, otherOption: object | null}>} grouped pages.
+     */
+    function groupElicitationPages(fields) {
+      if (!Array.isArray(fields) || fields.length === 0) return []
+      const isChoiceField = (field) => field && (field.kind === 'single_select' || field.kind === 'multi_select')
+      const choiceStem = (name) => name
+        .replace(/[_.-](?:choice|choices|selection|selections|selected|answer|answers|option|options|value|values)$/i, '')
+        .replace(/(?:Choice|Choices|Selection|Selections|Selected|Answer|Answers|Option|Options|Value|Values)$/, '')
+      const otherBase = (name) => {
+        const suffixMatch = /^(.+?)(?:[_.-](?:other|custom)(?:[_.-]?(?:answer|text|reply|response|option|value|input|specify))?|(?:Other|Custom)(?:Answer|Text|Reply|Response|Option|Value|Input|Specify)?)$/.exec(name)
+        if (suffixMatch !== null) return suffixMatch[1].toLowerCase()
+        const prefixMatch = /^(?:other|custom)[_.-](.+)$/i.exec(name)
+        if (prefixMatch !== null) return prefixMatch[1].toLowerCase()
+        return null
+      }
+      const trailingIndex = (name) => {
+        const match = /(\d+)$/.exec(name)
+        return match !== null ? match[1] : null
+      }
+
+      const choiceFields = fields.filter(isChoiceField)
+      const pairedOtherByChoice = new Map()
+      const consumed = new Set()
+
+      // Pass 1: pair explicitly named companion fields (e.g. q0 + q0_other, question_1 + other_1).
+      for (const field of fields) {
+        if (!isOtherCompanionTextField(field)) continue
+        const base = otherBase(field.name)
+        let target = null
+        if (base !== null && base !== '') {
+          target = choiceFields.find(choice => !pairedOtherByChoice.has(choice.name)
+            && (choice.name.toLowerCase() === base || choiceStem(choice.name).toLowerCase() === base)) ?? null
+        }
+        if (target === null) {
+          const indexed = /^(?:other|custom)[_.-]?(\d+)$/i.exec(field.name)
+          if (indexed !== null) {
+            const idx = indexed[1]
+            const matches = choiceFields.filter(choice => !pairedOtherByChoice.has(choice.name) && trailingIndex(choice.name) === idx)
+            if (matches.length === 1) target = matches[0]
+          }
+        }
+        if (target !== null) {
+          pairedOtherByChoice.set(target.name, field)
+          consumed.add(field.name)
+        }
+      }
+
+      // Pass 2: pair an adjacent generic "other"/custom text field directly after its choice field.
+      for (let i = 0; i < fields.length - 1; i += 1) {
+        const field = fields[i]
+        const next = fields[i + 1]
+        if (!isChoiceField(field) || pairedOtherByChoice.has(field.name)) continue
+        if (consumed.has(next.name) || !isOtherCompanionTextField(next)) continue
+        pairedOtherByChoice.set(field.name, next)
+        consumed.add(next.name)
+      }
+
+      const pages = []
+      for (const field of fields) {
+        if (consumed.has(field.name)) continue
+        const otherField = pairedOtherByChoice.get(field.name) ?? null
+        const otherOption = otherField !== null && Array.isArray(field.options) && field.options.length > 1
+          ? (field.options.find(isOtherOptionChoice) ?? null)
+          : null
+        pages.push({ id: field.name, field, otherField, otherOption })
+      }
+      return pages
+    }
+
+    /**
      * Interactive card for an ACP `elicitation/create` form prompt.
      * Renders single-select and multi-select choices as DSH-style clickable cards.
      * @param {{elicitation: object, t: Function, disabled: boolean, respond: (payload: object) => void}} props - card props.
@@ -9083,29 +9204,30 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
      */
     function ElicitationCard({ elicitation, t, disabled, respond }) {
       const fields = Array.isArray(elicitation.fields) ? elicitation.fields : []
+      const pages = groupElicitationPages(fields)
       const [values, setValues] = useState(() => initialElicitationValues(fields))
       const [activeIndex, setActiveIndex] = useState(0)
+      const [skippedPages, setSkippedPages] = useState({})
       const [localError, setLocalError] = useState(null)
+      const customInputRef = useRef(null)
 
       useEffect(() => {
         setValues(initialElicitationValues(fields))
         setActiveIndex(0)
+        setSkippedPages({})
         setLocalError(null)
       }, [elicitation.id])
 
-      const isSingleQuickCard = fields.length === 1 && (fields[0].kind === 'single_select' || fields[0].kind === 'boolean')
+      const isSingleQuickCard = pages.length === 1 && (
+        pages[0].field.kind === 'boolean'
+        || (pages[0].field.kind === 'single_select' && (pages[0].otherField === null || !pages[0].field.required || pages[0].otherOption !== null))
+      )
       const titleText = elicitation.title || t('elicitation.title')
       const showMessage = typeof elicitation.message === 'string' && elicitation.message !== '' && elicitation.message !== titleText
-      const safeIndex = fields.length > 0 ? Math.min(activeIndex, fields.length - 1) : 0
+      const safeIndex = pages.length > 0 ? Math.min(activeIndex, pages.length - 1) : 0
 
-      const fieldAnswered = (field) => {
-        const val = values[field.name]
-        if (field.kind === 'single_select') return typeof val === 'string' && val !== ''
-        if (field.kind === 'multi_select') return Array.isArray(val) && val.length > 0
-        if (field.kind === 'boolean') return typeof val === 'boolean'
-        if (field.kind === 'number' || field.kind === 'integer') return typeof val === 'number' || (typeof val === 'string' && val.trim() !== '')
-        return typeof val === 'string' && val.trim() !== ''
-      }
+      const pageAnswered = (page, currentValues = values) => isElicitationFieldAnswered(page.field, currentValues[page.field.name])
+        || (page.otherField !== null && isElicitationFieldAnswered(page.otherField, currentValues[page.otherField.name]))
 
       if (elicitation.mode === 'url') {
         const href = elicitationHttpsUrl(elicitation.url)
@@ -9163,13 +9285,19 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           }, t('elicitation.cancel'))))
       }
 
-      const setField = (name, nextValue) => {
+      const markPageUnskipped = (pageId) => {
+        setSkippedPages(current => (current[pageId] === true ? { ...current, [pageId]: false } : current))
+      }
+
+      const setField = (name, nextValue, pageId) => {
         setLocalError(null)
+        if (pageId !== undefined) markPageUnskipped(pageId)
         setValues(current => ({ ...current, [name]: nextValue }))
       }
 
-      const toggleMulti = (name, optionValue) => {
+      const toggleMulti = (name, optionValue, pageId) => {
         setLocalError(null)
+        if (pageId !== undefined) markPageUnskipped(pageId)
         setValues(current => {
           const prev = Array.isArray(current[name]) ? current[name] : []
           const exists = prev.includes(optionValue)
@@ -9180,10 +9308,52 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         })
       }
 
+      const clearPageValues = (current, page) => {
+        const next = { ...current }
+        const resetOne = (field) => {
+          if (!field) return
+          if (field.kind === 'multi_select') next[field.name] = []
+          else if (field.kind === 'boolean') next[field.name] = null
+          else next[field.name] = ''
+        }
+        resetOne(page.field)
+        resetOne(page.otherField)
+        return next
+      }
+
+      const skipCurrentPage = () => {
+        if (disabled) return
+        if (pages.length <= 1) {
+          respond({ action: 'decline' })
+          return
+        }
+        const page = pages[safeIndex]
+        const nextValues = clearPageValues(values, page)
+        const nextSkipped = { ...skippedPages, [page.id]: true }
+        setValues(nextValues)
+        setSkippedPages(nextSkipped)
+        setLocalError(null)
+        const isPendingPage = (item) => nextSkipped[item.id] !== true && !pageAnswered(item, nextValues)
+        const nextPendingAfter = pages.findIndex((item, idx) => idx > safeIndex && isPendingPage(item))
+        if (nextPendingAfter >= 0) {
+          setActiveIndex(nextPendingAfter)
+          return
+        }
+        const firstPendingBefore = pages.findIndex((item, idx) => idx < safeIndex && isPendingPage(item))
+        if (firstPendingBefore >= 0) {
+          setActiveIndex(firstPendingBefore)
+          return
+        }
+        const hasOtherAnswer = pages.some((item, idx) => idx !== safeIndex && pageAnswered(item, nextValues))
+        if (hasOtherAnswer) return
+        respond({ action: 'decline' })
+      }
+
       const submitForm = () => {
         const content = {}
-        const failAt = (index) => {
-          setActiveIndex(index)
+        const failAt = (fieldName) => {
+          const pageIndex = pages.findIndex(page => page.field.name === fieldName || page.otherField?.name === fieldName)
+          if (pageIndex >= 0) setActiveIndex(pageIndex)
           setLocalError(t('error.elicitation-invalid'))
         }
         for (let i = 0; i < fields.length; i += 1) {
@@ -9191,49 +9361,53 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           const val = values[field.name]
           if (field.kind === 'single_select') {
             if (typeof val !== 'string' || val === '') {
-              if (field.required) { failAt(i); return }
+              if (field.required) { failAt(field.name); return }
               continue
             }
             content[field.name] = val
           } else if (field.kind === 'multi_select') {
             const selected = Array.isArray(val) ? val : []
             if (selected.length === 0 && (field.required || (field.minItems !== null && field.minItems > 0))) {
-              failAt(i)
+              failAt(field.name)
               return
             }
             if (field.minItems !== null && selected.length < field.minItems) {
-              failAt(i)
+              failAt(field.name)
               return
             }
             if (field.maxItems !== null && selected.length > field.maxItems) {
-              failAt(i)
+              failAt(field.name)
               return
             }
             if (selected.length > 0 || field.required) content[field.name] = selected
           } else if (field.kind === 'boolean') {
             if (typeof val !== 'boolean') {
-              if (field.required) { failAt(i); return }
+              if (field.required) { failAt(field.name); return }
               continue
             }
             content[field.name] = val
           } else if (field.kind === 'number' || field.kind === 'integer') {
             const raw = typeof val === 'number' ? String(val) : (typeof val === 'string' ? val.trim() : '')
             if (raw === '') {
-              if (field.required) { failAt(i); return }
+              if (field.required) { failAt(field.name); return }
               continue
             }
             const parsed = Number(raw)
             if (!Number.isFinite(parsed) || (field.kind === 'integer' && !Number.isInteger(parsed))) {
-              failAt(i)
+              failAt(field.name)
               return
             }
+            if (typeof field.minimum === 'number' && parsed < field.minimum) { failAt(field.name); return }
+            if (typeof field.maximum === 'number' && parsed > field.maximum) { failAt(field.name); return }
             content[field.name] = parsed
           } else if (field.kind === 'text') {
             const raw = typeof val === 'string' ? val : ''
             if (raw.trim() === '') {
-              if (field.required) { failAt(i); return }
+              if (field.required) { failAt(field.name); return }
               continue
             }
+            if (typeof field.minLength === 'number' && raw.length < field.minLength) { failAt(field.name); return }
+            if (typeof field.maxLength === 'number' && raw.length > field.maxLength) { failAt(field.name); return }
             content[field.name] = raw
           }
         }
@@ -9260,10 +9434,103 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           ? h('span', { className: 'dsh-agchat-qcard-option-desc' }, option.description)
           : null))
 
-      const renderField = (field) => {
+      const renderInlineOtherRow = (page) => {
+        const { field, otherField, otherOption } = page
+        if (otherField === null) return null
+        const rawText = typeof values[otherField.name] === 'string' ? values[otherField.name] : ''
+        const isSelected = rawText.trim() !== ''
+        const updateOtherText = (nextText) => {
+          const hasText = nextText.trim() !== ''
+          setLocalError(null)
+          markPageUnskipped(page.id)
+          setValues(curr => {
+            const next = { ...curr, [otherField.name]: nextText }
+            if (field.kind === 'single_select') {
+              if (otherOption !== null) {
+                if (hasText) next[field.name] = otherOption.value
+                else if (curr[field.name] === otherOption.value) next[field.name] = ''
+              } else if (hasText && !field.required) {
+                next[field.name] = ''
+              }
+            } else if (field.kind === 'multi_select' && otherOption !== null) {
+              const prev = Array.isArray(curr[field.name]) ? curr[field.name] : []
+              const hasOpt = prev.includes(otherOption.value)
+              if (hasText && !hasOpt) next[field.name] = [...prev, otherOption.value]
+              else if (!hasText && hasOpt) next[field.name] = prev.filter(item => item !== otherOption.value)
+            }
+            return next
+          })
+        }
+        return h('div', {
+          key: otherField.name,
+          className: 'dsh-agchat-qcard-custom-row',
+          'data-selected': isSelected ? 'true' : undefined,
+        },
+        h('button', {
+          type: 'button',
+          className: 'dsh-agchat-qcard-checkbox-btn',
+          'aria-label': t('question.customAria'),
+          'aria-pressed': isSelected ? 'true' : 'false',
+          disabled,
+          onClick: () => {
+            if (disabled) return
+            if (!isSelected) {
+              if (customInputRef.current && typeof customInputRef.current.focus === 'function') customInputRef.current.focus()
+              return
+            }
+            if (isSingleQuickCard) {
+              submitForm()
+            } else {
+              updateOtherText('')
+            }
+          },
+        },
+        h('span', { className: 'dsh-agchat-qcard-checkbox', 'aria-hidden': 'true' },
+          isSelected ? h(CheckIcon, { size: 11 }) : null)),
+        h('input', {
+          ref: customInputRef,
+          type: 'text',
+          className: 'dsh-agchat-qcard-input',
+          value: rawText,
+          placeholder: t('question.otherPlaceholder'),
+          'aria-label': otherField.title || t('question.otherPlaceholder'),
+          disabled,
+          onChange: (event) => updateOtherText(event.target.value),
+          onKeyDown: (event) => {
+            if (isComposingKey(event)) return
+            if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault()
+              if (event.repeat) return
+              if (isSingleQuickCard) {
+                if (rawText.trim() !== '') submitForm()
+              } else if (pages.length > 1 && safeIndex < pages.length - 1) {
+                setActiveIndex(safeIndex + 1)
+                setLocalError(null)
+              } else {
+                submitForm()
+              }
+            }
+          },
+        }),
+        isSingleQuickCard
+          ? h('button', {
+            type: 'button',
+            className: 'dsh-agchat-button dsh-agchat-qcard-other-send',
+            'data-variant': !disabled && isSelected ? 'primary' : undefined,
+            disabled: disabled || !isSelected,
+            onClick: submitForm,
+          }, h(SendIcon, { size: 12 }), t('question.otherSend'))
+          : null)
+      }
+
+      const renderPage = (page) => {
+        const { field, otherField, otherOption } = page
         const hint = field.kind === 'single_select'
           ? t('elicitation.selectHint')
           : field.kind === 'multi_select' ? t('elicitation.multiHint') : ''
+        const visibleOptions = otherOption !== null && Array.isArray(field.options)
+          ? field.options.filter(option => option.value !== otherOption.value)
+          : field.options
         return h('div', { key: field.name, className: 'dsh-agchat-qcard-field' },
           h('div', { className: 'dsh-agchat-qcard-field-label' },
             h('span', null, field.title),
@@ -9273,26 +9540,38 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             : null,
           field.kind === 'single_select'
             ? h('div', { className: 'dsh-agchat-qcard-list', role: 'radiogroup', 'aria-label': field.title },
-              field.options.map(option => renderOptionCard(
+              visibleOptions.map(option => renderOptionCard(
                 option,
                 values[field.name] === option.value,
                 'single',
                 () => {
+                  setLocalError(null)
+                  markPageUnskipped(page.id)
                   if (isSingleQuickCard) {
-                    setField(field.name, option.value)
+                    setValues(curr => ({
+                      ...curr,
+                      [field.name]: option.value,
+                      ...(otherField !== null ? { [otherField.name]: '' } : {}),
+                    }))
                     respond({ action: 'accept', content: { [field.name]: option.value } })
                   } else {
-                    setField(field.name, option.value)
-                    if (fields.length > 1 && safeIndex < fields.length - 1) setActiveIndex(safeIndex + 1)
+                    setValues(curr => ({
+                      ...curr,
+                      [field.name]: option.value,
+                      ...(otherField !== null ? { [otherField.name]: '' } : {}),
+                    }))
+                    if (pages.length > 1 && safeIndex < pages.length - 1) setActiveIndex(safeIndex + 1)
                   }
                 },
-              )))
+              )),
+              renderInlineOtherRow(page))
             : field.kind === 'multi_select'
               ? h('div', { className: 'dsh-agchat-qcard-list', role: 'group', 'aria-label': field.title },
-                field.options.map(option => {
+                visibleOptions.map(option => {
                   const selected = Array.isArray(values[field.name]) && values[field.name].includes(option.value)
-                  return renderOptionCard(option, selected, 'multi', () => toggleMulti(field.name, option.value))
-                }))
+                  return renderOptionCard(option, selected, 'multi', () => toggleMulti(field.name, option.value, page.id))
+                }),
+                renderInlineOtherRow(page))
               : field.kind === 'boolean'
                 ? h('div', { className: 'dsh-agchat-qcard-bool', role: 'radiogroup', 'aria-label': field.title },
                   [
@@ -9304,11 +9583,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                     'single',
                     () => {
                       if (isSingleQuickCard) {
-                        setField(field.name, option.value)
+                        setField(field.name, option.value, page.id)
                         respond({ action: 'accept', content: { [field.name]: option.value } })
                       } else {
-                        setField(field.name, option.value)
-                        if (fields.length > 1 && safeIndex < fields.length - 1) setActiveIndex(safeIndex + 1)
+                        setField(field.name, option.value, page.id)
+                        if (pages.length > 1 && safeIndex < pages.length - 1) setActiveIndex(safeIndex + 1)
                       }
                     },
                   )))
@@ -9320,17 +9599,24 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   placeholder: t('elicitation.otherPlaceholder'),
                   'aria-label': field.title,
                   disabled,
-                  onChange: (event) => setField(field.name, event.target.value),
+                  onChange: (event) => setField(field.name, event.target.value, page.id),
                   onKeyDown: (event) => {
+                    if (isComposingKey(event)) return
                     if (event.key === 'Enter' && !event.shiftKey) {
                       event.preventDefault()
-                      submitForm()
+                      if (event.repeat) return
+                      if (pages.length > 1 && safeIndex < pages.length - 1) {
+                        setActiveIndex(safeIndex + 1)
+                        setLocalError(null)
+                      } else {
+                        submitForm()
+                      }
                     }
                   },
                 }))
       }
 
-      const visibleField = fields.length > 1 ? fields[safeIndex] : null
+      const visiblePage = pages.length > 1 ? pages[safeIndex] : null
       return h('div', {
         className: 'dsh-agchat-elicitation',
         role: 'group',
@@ -9342,32 +9628,33 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           h('div', { className: 'dsh-agchat-qcard-title', role: 'status' }, titleText),
           showMessage ? h('div', { className: 'dsh-agchat-qcard-subtitle' }, elicitation.message) : null,
           elicitation.description ? h('div', { className: 'dsh-agchat-qcard-subtitle' }, elicitation.description) : null)),
-      fields.length > 1
+      pages.length > 1
         ? h('div', { className: 'dsh-agchat-qcard-tabs', role: 'tablist', 'aria-label': titleText },
-          fields.map((field, index) => h('button', {
-            key: field.name,
+          pages.map((page, index) => h('button', {
+            key: page.id,
             type: 'button',
             role: 'tab',
             className: 'dsh-agchat-qcard-tab',
             'data-active': index === safeIndex ? 'true' : undefined,
+            'data-skipped': skippedPages[page.id] === true && !pageAnswered(page) ? 'true' : undefined,
             'aria-selected': index === safeIndex ? 'true' : 'false',
             disabled,
             onClick: () => { setActiveIndex(index); setLocalError(null) },
           },
           h('span', { className: 'dsh-agchat-qcard-tab-num' }, String(index + 1)),
-          h('span', { className: 'dsh-agchat-qcard-tab-label' }, field.title),
-          fieldAnswered(field) ? h('span', { className: 'dsh-agchat-qcard-tab-done', 'aria-hidden': 'true' }, h(CheckIcon, { size: 11 })) : null)))
+          h('span', { className: 'dsh-agchat-qcard-tab-label' }, page.field.title),
+          pageAnswered(page) ? h('span', { className: 'dsh-agchat-qcard-tab-done', 'aria-hidden': 'true' }, h(CheckIcon, { size: 11 })) : null)))
         : null,
-      fields.length === 0
+      pages.length === 0
         ? null
         : h('div', { className: 'dsh-agchat-qcard-fields' },
-          visibleField !== null ? renderField(visibleField) : fields.map(renderField)),
+          visiblePage !== null ? renderPage(visiblePage) : pages.map(renderPage)),
       localError === null ? null : h('div', { className: 'dsh-agchat-qcard-error', role: 'alert' }, localError),
       h('div', { className: 'dsh-agchat-qcard-actions' },
-        fields.length > 1
-          ? h('span', { className: 'dsh-agchat-qcard-status' }, `${safeIndex + 1} / ${fields.length}`)
+        pages.length > 1
+          ? h('span', { className: 'dsh-agchat-qcard-status' }, `${safeIndex + 1} / ${pages.length}`)
           : null,
-        fields.length > 1 && safeIndex > 0
+        pages.length > 1 && safeIndex > 0
           ? h('button', {
             type: 'button',
             className: 'dsh-agchat-button',
@@ -9375,19 +9662,19 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             onClick: () => { setActiveIndex(i => Math.max(0, i - 1)); setLocalError(null) },
           }, t('question.prev'))
           : null,
-        fields.length > 1 && safeIndex < fields.length - 1
+        pages.length > 1 && safeIndex < pages.length - 1
           ? h('button', {
             type: 'button',
             className: 'dsh-agchat-button',
             disabled,
-            onClick: () => { setActiveIndex(i => Math.min(fields.length - 1, i + 1)); setLocalError(null) },
+            onClick: () => { setActiveIndex(i => Math.min(pages.length - 1, i + 1)); setLocalError(null) },
           }, t('question.next'))
           : null,
         h('button', {
           type: 'button',
           className: 'dsh-agchat-button',
           disabled,
-          onClick: () => respond({ action: 'decline' }),
+          onClick: skipCurrentPage,
         }, t('elicitation.decline')),
         h('button', {
           type: 'button',
@@ -9402,7 +9689,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             'data-variant': 'primary',
             disabled,
             onClick: submitForm,
-          }, fields.length === 0 ? t('elicitation.accept') : t('elicitation.submit'))
+          }, pages.length === 0 ? t('elicitation.accept') : t('elicitation.submit'))
           : null))
     }
 
@@ -9494,11 +9781,19 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         setSkipped(nextSkipped)
         setSelections(curr => ({ ...curr, [current.id]: [] }))
         setCustomChecked(curr => ({ ...curr, [current.id]: false }))
-        if (safeIndex < questions.length - 1) {
-          setActiveIndex(safeIndex + 1)
-        } else if (totalSelected - questionSelectedCount(current) <= 0) {
-          onDismiss()
+        const isPendingQuestion = (q, idx) => idx !== safeIndex && nextSkipped[q.id] !== true && questionSelectedCount(q) === 0
+        const nextPendingAfter = questions.findIndex((q, idx) => idx > safeIndex && isPendingQuestion(q, idx))
+        if (nextPendingAfter >= 0) {
+          setActiveIndex(nextPendingAfter)
+          return
         }
+        const firstPendingBefore = questions.findIndex((q, idx) => idx < safeIndex && isPendingQuestion(q, idx))
+        if (firstPendingBefore >= 0) {
+          setActiveIndex(firstPendingBefore)
+          return
+        }
+        if (totalSelected - questionSelectedCount(current) > 0) return
+        onDismiss()
       }
 
       const submitMulti = async () => {
@@ -9554,6 +9849,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             role: 'tab',
             className: 'dsh-agchat-qcard-tab',
             'data-active': index === safeIndex ? 'true' : undefined,
+            'data-skipped': skipped[q.id] === true && questionSelectedCount(q) === 0 ? 'true' : undefined,
             'aria-selected': index === safeIndex ? 'true' : 'false',
             disabled,
             onClick: () => setActiveIndex(index),

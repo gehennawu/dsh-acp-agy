@@ -643,3 +643,237 @@ test('client renders ElicitationCard and QuestionOptionsCard with square checkbo
   findAll(elTree, n => n.type === 'button' && n.children.includes('elicitation.submit'))[0].props.onClick()
   assert.deepEqual(JSON.parse(JSON.stringify(responses)), [{ action: 'accept', content: { theme: 'dark' } }])
 })
+
+test('ElicitationCard keeps companion other fields inline on the same page and skips only the current page', () => {
+  const h = (type, props, ...children) => ({
+    type,
+    props: props ?? {},
+    children: children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false),
+  })
+  const makeHarness = () => {
+    const states = []
+    let cursor = 0
+    return {
+      reset() { cursor = 0 },
+      useState(init) {
+        const idx = cursor++
+        if (idx >= states.length) states[idx] = typeof init === 'function' ? init() : init
+        return [states[idx], (next) => { states[idx] = typeof next === 'function' ? next(states[idx]) : next }]
+      },
+      useEffect() {},
+      useRef(init) { return { current: init } },
+    }
+  }
+  const regionStart = SOURCE.indexOf('function initialElicitationValues')
+  const regionEnd = SOURCE.indexOf('// #region timeline-pane')
+  const makeCard = () => {
+    const hooks = makeHarness()
+    const mod = runInNewContext(
+      `${SOURCE.slice(regionStart, regionEnd)}\n({ ElicitationCard, QuestionOptionsCard, groupElicitationPages })`,
+      {
+        h,
+        useState: hooks.useState,
+        useEffect: hooks.useEffect,
+        useRef: hooks.useRef,
+        QuestionIcon: () => h('svg', { 'data-icon': 'question' }),
+        CloseIcon: () => h('svg', { 'data-icon': 'close' }),
+        CheckIcon: () => h('svg', { 'data-icon': 'check' }),
+        SendIcon: () => h('svg', { 'data-icon': 'send' }),
+        isComposingKey: () => false,
+      },
+    )
+    return { ...mod, hooks }
+  }
+  const t = (key, params) => (params === undefined ? key : `${key}:${JSON.stringify(params)}`)
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out
+    if (pred(node)) out.push(node)
+    for (const c of node.children || []) findAll(c, pred, out)
+    return out
+  }
+
+  // 1) Grouping keeps other/custom text fields paired with their choice fields while preserving genuine separate text fields.
+  const { groupElicitationPages } = makeCard()
+  const groupedNonInterleaved = groupElicitationPages([
+    { name: 'q0', title: 'Q1', kind: 'single_select', required: false, options: [{ value: 'a', title: 'A', description: '' }] },
+    { name: 'q1', title: 'Q2', kind: 'multi_select', required: false, options: [{ value: 'b', title: 'B', description: '' }] },
+    { name: 'q0_other', title: 'other', kind: 'text', required: false, format: null },
+    { name: 'q1_other', title: 'Other', kind: 'text', required: false, format: null },
+  ])
+  assert.equal(groupedNonInterleaved.length, 2)
+  assert.equal(groupedNonInterleaved[0].otherField?.name, 'q0_other')
+  assert.equal(groupedNonInterleaved[1].otherField?.name, 'q1_other')
+
+  const groupedSeparateNote = groupElicitationPages([
+    { name: 'modules', title: 'Modules', kind: 'multi_select', required: true, options: [{ value: 'host', title: 'Host', description: '' }] },
+    { name: 'note', title: 'Extra note', kind: 'text', required: false, format: null },
+  ])
+  assert.equal(groupedSeparateNote.length, 2)
+  assert.equal(groupedSeparateNote[0].otherField, null)
+
+  // 2) Single question + companion `other` field renders as 1 page (no tabs) with inline custom input.
+  const singleCtx = makeCard()
+  const singleResponses = []
+  const singleEl = {
+    id: 'el-single-other',
+    title: '选择方案',
+    fields: [
+      {
+        name: 'answer',
+        title: '你倾向哪种方案？',
+        description: '',
+        kind: 'single_select',
+        required: false,
+        options: [
+          { value: 'a', title: '方案 A', description: '' },
+          { value: 'b', title: '方案 B', description: '' },
+        ],
+      },
+      { name: 'other', title: 'other', description: '', kind: 'text', required: false, format: null },
+    ],
+  }
+  const renderSingle = () => {
+    singleCtx.hooks.reset()
+    return singleCtx.ElicitationCard({ elicitation: singleEl, t, disabled: false, respond: (p) => singleResponses.push(p) })
+  }
+  let sTree = renderSingle()
+  assert.equal(findAll(sTree, n => n.props?.className === 'dsh-agchat-qcard-tab').length, 0, 'single question + other must not split into 2 tabs')
+  assert.equal(findAll(sTree, n => n.props?.className === 'dsh-agchat-qcard-option').length, 2)
+  assert.equal(findAll(sTree, n => n.props?.className === 'dsh-agchat-qcard-custom-row').length, 1)
+  findAll(sTree, n => n.props?.className === 'dsh-agchat-qcard-input')[0].props.onChange({ target: { value: '我的自定义方案' } })
+  sTree = renderSingle()
+  const sendOtherBtn = findAll(sTree, n => typeof n.props?.className === 'string' && n.props.className.includes('dsh-agchat-qcard-other-send'))[0]
+  assert.ok(sendOtherBtn && sendOtherBtn.props.disabled === false)
+  sendOtherBtn.props.onClick()
+  assert.deepEqual(JSON.parse(JSON.stringify(singleResponses)), [{ action: 'accept', content: { other: '我的自定义方案' } }])
+
+  // 2b) Explicit `other` sentinel option in enum syncs with inline custom row and hides duplicate button.
+  const sentinelCtx = makeCard()
+  const sentinelResponses = []
+  const sentinelEl = {
+    id: 'el-sentinel',
+    title: '选择框架',
+    fields: [
+      {
+        name: 'framework',
+        title: '框架',
+        description: '',
+        kind: 'single_select',
+        required: true,
+        options: [
+          { value: 'react', title: 'React', description: '' },
+          { value: 'vue', title: 'Vue', description: '' },
+          { value: 'other', title: 'Other', description: '' },
+        ],
+      },
+      { name: 'framework_other', title: 'Other', description: '', kind: 'text', required: false, format: null },
+    ],
+  }
+  const renderSentinel = () => {
+    sentinelCtx.hooks.reset()
+    return sentinelCtx.ElicitationCard({ elicitation: sentinelEl, t, disabled: false, respond: (p) => sentinelResponses.push(p) })
+  }
+  let sentTree = renderSentinel()
+  assert.equal(findAll(sentTree, n => n.props?.className === 'dsh-agchat-qcard-tab').length, 0)
+  assert.equal(findAll(sentTree, n => n.props?.className === 'dsh-agchat-qcard-option').length, 2, 'sentinel Other button is replaced by inline custom row')
+  findAll(sentTree, n => n.props?.className === 'dsh-agchat-qcard-input')[0].props.onChange({ target: { value: 'Svelte' } })
+  sentTree = renderSentinel()
+  findAll(sentTree, n => typeof n.props?.className === 'string' && n.props.className.includes('dsh-agchat-qcard-other-send'))[0].props.onClick()
+  assert.deepEqual(JSON.parse(JSON.stringify(sentinelResponses)), [{ action: 'accept', content: { framework: 'other', framework_other: 'Svelte' } }])
+
+  // 3) Multi-question form with `other` fields: 2 tabs (not 4), Skip skips only current page and advances.
+  const multiCtx = makeCard()
+  const multiResponses = []
+  const multiEl = {
+    id: 'el-multi-skip',
+    title: '多项确认',
+    fields: [
+      {
+        name: 'q0',
+        title: '主题风格',
+        description: '',
+        kind: 'single_select',
+        required: false,
+        options: [
+          { value: 'light', title: '浅色', description: '' },
+          { value: 'dark', title: '深色', description: '' },
+        ],
+      },
+      { name: 'q0_other', title: 'other', description: '', kind: 'text', required: false, format: null },
+      {
+        name: 'q1',
+        title: '附加特性',
+        description: '',
+        kind: 'multi_select',
+        required: false,
+        minItems: null,
+        maxItems: null,
+        options: [
+          { value: 'compact', title: '紧凑', description: '' },
+          { value: 'keys', title: '快捷键', description: '' },
+        ],
+      },
+      { name: 'q1_other', title: 'other', description: '', kind: 'text', required: false, format: null },
+    ],
+  }
+  const renderMultiEl = () => {
+    multiCtx.hooks.reset()
+    return multiCtx.ElicitationCard({ elicitation: multiEl, t, disabled: false, respond: (p) => multiResponses.push(p) })
+  }
+  let mElTree = renderMultiEl()
+  assert.equal(findAll(mElTree, n => n.props?.className === 'dsh-agchat-qcard-tab').length, 2, '2 questions with other fields produce 2 tabs, not 4')
+  assert.equal(findAll(mElTree, n => n.props?.className === 'dsh-agchat-qcard-custom-row').length, 1, 'other input is inline on page 1')
+  // Skip page 1 -> must NOT decline whole card; must advance to page 2.
+  findAll(mElTree, n => n.type === 'button' && n.children.includes('elicitation.decline'))[0].props.onClick()
+  assert.deepEqual(multiResponses, [], 'skipping page 1 must not decline the whole elicitation')
+  mElTree = renderMultiEl()
+  const tabsAfterSkip1 = findAll(mElTree, n => n.props?.className === 'dsh-agchat-qcard-tab')
+  assert.equal(tabsAfterSkip1[0].props['data-skipped'], 'true')
+  assert.equal(tabsAfterSkip1[1].props['data-active'], 'true')
+  // Answer page 2 with option + custom other text, then submit -> page 1 omitted, page 2 submitted.
+  findAll(mElTree, n => n.props?.className === 'dsh-agchat-qcard-option')[0].props.onClick()
+  mElTree = renderMultiEl()
+  findAll(mElTree, n => n.props?.className === 'dsh-agchat-qcard-input')[0].props.onChange({ target: { value: '自定义特性' } })
+  mElTree = renderMultiEl()
+  findAll(mElTree, n => n.type === 'button' && n.children.includes('elicitation.submit'))[0].props.onClick()
+  assert.deepEqual(JSON.parse(JSON.stringify(multiResponses)), [
+    { action: 'accept', content: { q1: ['compact'], q1_other: '自定义特性' } },
+  ])
+
+  // 4) Skipping last page when page 1 IS answered keeps page 1 intact (does not decline); skipping ALL pages declines.
+  const keepCtx = makeCard()
+  const keepResponses = []
+  const renderKeep = () => {
+    keepCtx.hooks.reset()
+    return keepCtx.ElicitationCard({ elicitation: multiEl, t, disabled: false, respond: (p) => keepResponses.push(p) })
+  }
+  let kTree = renderKeep()
+  // Answer page 1 -> auto-advances to page 2.
+  findAll(kTree, n => n.props?.className === 'dsh-agchat-qcard-option')[1].props.onClick()
+  kTree = renderKeep()
+  assert.equal(findAll(kTree, n => n.props?.className === 'dsh-agchat-qcard-tab')[1].props['data-active'], 'true')
+  // Skip page 2 -> must NOT decline because page 1 is answered.
+  findAll(kTree, n => n.type === 'button' && n.children.includes('elicitation.decline'))[0].props.onClick()
+  assert.deepEqual(keepResponses, [])
+  kTree = renderKeep()
+  findAll(kTree, n => n.type === 'button' && n.children.includes('elicitation.submit'))[0].props.onClick()
+  assert.deepEqual(JSON.parse(JSON.stringify(keepResponses)), [{ action: 'accept', content: { q0: 'dark' } }])
+
+  // 5) Jumping to page 2 first and skipping jumps back to unskipped page 1; skipping page 1 then declines.
+  const allSkipCtx = makeCard()
+  const allSkipResponses = []
+  const renderAllSkip = () => {
+    allSkipCtx.hooks.reset()
+    return allSkipCtx.ElicitationCard({ elicitation: multiEl, t, disabled: false, respond: (p) => allSkipResponses.push(p) })
+  }
+  let aTree = renderAllSkip()
+  findAll(aTree, n => n.props?.className === 'dsh-agchat-qcard-tab')[1].props.onClick()
+  aTree = renderAllSkip()
+  findAll(aTree, n => n.type === 'button' && n.children.includes('elicitation.decline'))[0].props.onClick()
+  assert.deepEqual(allSkipResponses, [], 'skipping page 2 while page 1 is unskipped moves to page 1')
+  aTree = renderAllSkip()
+  assert.equal(findAll(aTree, n => n.props?.className === 'dsh-agchat-qcard-tab')[0].props['data-active'], 'true')
+  // Now skip page 1 -> all pages are skipped with 0 answers, so it declines immediately without looping back to page 2.
+  findAll(aTree, n => n.type === 'button' && n.children.includes('elicitation.decline'))[0].props.onClick()
+  assert.deepEqual(JSON.parse(JSON.stringify(allSkipResponses)), [{ action: 'decline' }])
+})
