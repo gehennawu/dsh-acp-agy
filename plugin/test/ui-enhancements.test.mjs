@@ -196,6 +196,8 @@ test('all new UI enhancement locale keys exist in both EN and ZH dictionaries an
   assert.match(SOURCE, /className: 'dsh-agchat-history-group-count'/)
   assert.match(SOURCE, /className: 'dsh-agchat-start-actions'/)
   assert.match(SOURCE, /className: 'dsh-agchat-button dsh-agchat-start-button dsh-agchat-continue-button'/)
+  assert.match(SOURCE, /className: 'dsh-agchat-idle-session-actions'/)
+  assert.match(SOURCE, /onClick: \(\) => \{ void createNewSession\(idleSession\?\.directory \|\| selectedDirectory\) \}/)
   assert.match(SOURCE, /readLatestHistory\(/)
   assert.match(SOURCE, /\.dsh-agchat-md-checkbox\[data-state="in-progress"\]/)
   assert.match(SOURCE, /\.dsh-agchat-md a\[data-external="true"\]::after/)

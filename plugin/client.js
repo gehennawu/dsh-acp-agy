@@ -6785,6 +6785,7 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-idle-session { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; max-width:100%; padding:7px 10px; border:1px solid var(--dsw-alias-state-warn-primary); border-inline-start-width:3px; border-radius:10px; background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-primary); font-size:11.5px; line-height:1.45; }
 .dsh-agchat-idle-session-badge { flex:none; font-size:11px; font-weight:650; color: var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-idle-session-text { flex:1 1 200px; min-width:0; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-idle-session-actions { display:flex; align-items:center; gap:6px; flex:none; margin-inline-start:auto; }
 .dsh-agchat-idle-session button { flex:none; }
 .dsh-agchat-card[data-suspended="true"] { border-color: var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-card[data-dragging="true"] { border-color: var(--dsw-alias-state-business-primary); }
@@ -15015,6 +15016,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         localHistoryTokenRef.current += 1
         historyReturnScrollRef.current = null
         setLocalHistory(null)
+        setRecentHistory(null)
         setResumed(null)
         await run(
           async () => {
@@ -17986,6 +17988,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       const moreItems = [
+        ...(idleResumable ? [{
+          key: 'new-session',
+          icon: PlusIcon,
+          label: t('action.connect'),
+          disabled: pending || resumeBusy || historyViewBusy,
+          onClick: () => { closeMoreMenu(false); void createNewSession(idleSession?.directory || selectedDirectory) },
+        }] : []),
         ...(connected || connecting || viewing || selectedDirectory === '' ? [] : [{
           key: 'history',
           icon: HistoryIcon,
@@ -18963,13 +18972,21 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             ? h('div', { className: 'dsh-agchat-idle-session', role: 'status' },
               h('span', { className: 'dsh-agchat-idle-session-badge' }, t('idle.badge')),
               h('span', { className: 'dsh-agchat-idle-session-text' }, t('idle.banner')),
-              h('button', {
-                type: 'button',
-                className: 'dsh-agchat-button',
-                disabled: pending || resumeBusy || historyViewBusy,
-                'aria-busy': resumeBusy ? 'true' : undefined,
-                onClick: () => { void resumeIdleSession() },
-              }, resumeBusy ? t('history.resuming') : t('action.resumeIdle')))
+              h('div', { className: 'dsh-agchat-idle-session-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-button',
+                  disabled: pending || resumeBusy || historyViewBusy,
+                  'aria-busy': resumeBusy ? 'true' : undefined,
+                  onClick: () => { void resumeIdleSession() },
+                }, resumeBusy ? t('history.resuming') : t('action.resumeIdle')),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-button',
+                  'data-variant': 'primary',
+                  disabled: pending || resumeBusy || historyViewBusy,
+                  onClick: () => { void createNewSession(idleSession?.directory || selectedDirectory) },
+                }, t('action.connect'))))
             : null,
           renderForkConfirm(),
           renderHandoffConfirm(),
