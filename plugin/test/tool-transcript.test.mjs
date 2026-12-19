@@ -52,9 +52,9 @@ test('the streaming summary stays first and commands have a dedicated line below
     'the status and timer must not be drawn again below the same active turn')
 })
 
-test('inline tools appear only while streaming and collapse once the turn ends', () => {
-  assert.match(entry, /if \(entry\.streaming === true && item\.kind === 'tool' && index > firstText && index < lastText && toolById\.has\(item\.id\)\)/)
-  assert.match(entry, /onClick: \(\) => jumpToActivity\('tool', item\.id\)/)
+test('inline tools stay folded inside the activity disclosure during streaming and after turn end', () => {
+  assert.doesNotMatch(entry, /dsh-agchat-activity-jump/)
+  assert.doesNotMatch(entry, /item\.kind === 'tool'/)
   assert.match(entry, /setOpen\(true\)\s*setActivityJump\(\{ kind, target \}\)/)
   assert.match(entry, /entry\.streaming === true \? null : h\(EditedFilesCard, \{ tools, onActivityJump: jumpToActivity, t \}\)/)
   assert.match(tools, /onClick: \(\) => onActivityJump\('diff', target\)/)

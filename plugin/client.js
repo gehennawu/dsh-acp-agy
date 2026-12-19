@@ -11570,7 +11570,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const firstText = presentation.findIndex(item => item.kind === 'text')
       const lastText = presentation.findLastIndex(item => item.kind === 'text')
       const ordered = firstText !== -1 && (presentation.length > 1)
-      const toolById = ordered ? new Map(tools.map(tool => [tool.toolCallId, tool])) : null
       const resourceByIndex = ordered ? new Map(resources.map(resource => [resource.presentationIndex, resource])) : null
       const turnUsage = entry.streaming === true ? null : normalizeSessionTokenUsage(entry.usage)
       const turnUsageTitle = turnUsage === null
@@ -11618,24 +11617,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             h(ResourceCard, { resource: resourceByIndex.get(item.index), t }))
           if (item.kind === 'image' && images[item.index] !== undefined) return h('div', { key: index, className: 'dsh-agchat-images' },
             renderAnswerImage(images[item.index], item.index))
-          if (entry.streaming === true && item.kind === 'tool' && index > firstText && index < lastText && toolById.has(item.id)) {
-            const tool = toolById.get(item.id)
-            const title = tool.title || item.id
-            const status = typeof tool.status === 'string' ? tool.status.trim() : ''
-            const statusLabel = TOOL_STATUS_LABELS.get(status.toLowerCase())
-            const tone = toolStatusTone(status)
-            const duration = formatToolDuration(tool, entry.streaming && tone === 'running')
-            return h('button', {
-              key: index, type: 'button', className: 'dsh-agchat-activity-jump', 'data-tone': tone,
-              title: t('activity.openTool', { title }),
-              onClick: () => jumpToActivity('tool', item.id),
-            },
-            h('span', { 'aria-hidden': 'true' }, TOOL_KIND_MARKS.get(tool.kind) ?? TOOL_KIND_MARKS.get('other')),
-            statusLabel ? h('span', { className: 'dsh-agchat-activity-jump-status', 'aria-hidden': 'true' }, TOOL_STATUS_MARKS[statusLabel]) : null,
-            h('span', { className: 'dsh-agchat-activity-jump-label' }, title),
-            h('span', { className: 'dsh-agchat-sr' }, statusLabel ? t(`tools.status.${statusLabel}`) : status),
-            duration === null ? null : h('span', { className: 'dsh-agchat-tool-time' }, duration))
-          }
           return null
         }) : entry.text === ''
           ? null
