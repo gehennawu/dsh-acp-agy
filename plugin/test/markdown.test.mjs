@@ -401,8 +401,27 @@ test('parseFileRef parses local file:// paths, line ranges, Windows paths and re
       copyText: '/workspace/plugin/',
     },
   )
+  assert.deepEqual(
+    parseFileRef('file:///workspace/app/(dashboard)/page.tsx#L12'),
+    {
+      path: '/workspace/app/(dashboard)/page.tsx',
+      name: 'page.tsx',
+      line: '12',
+      copyText: '/workspace/app/(dashboard)/page.tsx:12',
+    },
+  )
+  assert.deepEqual(
+    parseFileRef('file:///workspace/notes%20(1).md'),
+    {
+      path: '/workspace/notes (1).md',
+      name: 'notes (1).md',
+      line: '',
+      copyText: '/workspace/notes (1).md',
+    },
+  )
   for (const rejected of [
     'file://evil.example.com/share/a.txt',
+    'file://C:/Users/dev/app.ts',
     'file:///workspace/a\nb.txt',
     'file:///workspace/a\u0000b.txt',
     'file:///workspace/\u001b[31ma.txt',
@@ -438,18 +457,24 @@ test('file:// links render as compact copyable pills without navigable file anch
       'See [client.js](file:///workspace/dsh-acp-agy/plugin/client.js#L4922-L5045),',
       '[client.js:4922-5045](file:///workspace/dsh-acp-agy/plugin/client.js#L4922-L5045),',
       '[file:///workspace/a.ts#L9](file:///workspace/a.ts#L9),',
+      '[page.tsx](file:///workspace/app/(dashboard)/page.tsx#L12),',
+      '[notes (1).md](file:///workspace/notes%20(1).md),',
       'and [remote](file://evil.example.com/a.txt).',
     ].join(' ')
     const nodes = render(md, { copyPathLabel: '点击复制路径' })
     assert.equal(elements(nodes).filter(el => el.type === 'a').length, 0, 'never emit <a href="file://...">')
     const buttons = elements(nodes).filter(el => el.type === 'button' && el.props.className === 'dsh-agchat-md-file')
-    assert.equal(buttons.length, 3)
+    assert.equal(buttons.length, 5)
 
     // Compact label + line suffix without duplicating when label already carries line range.
     assert.equal(textOf(buttons[0]), 'client.js:4922-5045')
     assert.equal(buttons[0].props.title, '/workspace/dsh-acp-agy/plugin/client.js:4922-5045 · 点击复制路径')
     assert.equal(textOf(buttons[1]), 'client.js:4922-5045')
     assert.equal(textOf(buttons[2]), 'a.ts:9')
+    assert.equal(textOf(buttons[3]), 'page.tsx:12')
+    assert.equal(buttons[3].props.title, '/workspace/app/(dashboard)/page.tsx:12 · 点击复制路径')
+    assert.equal(textOf(buttons[4]), 'notes (1).md')
+    assert.equal(buttons[4].props.title, '/workspace/notes (1).md · 点击复制路径')
 
     // Non-local file:// host stays literal text.
     const literals = elements(nodes).filter(el => el.props.className === 'dsh-agchat-md-link-literal')

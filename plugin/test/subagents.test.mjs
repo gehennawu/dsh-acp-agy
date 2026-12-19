@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { normalizeSubagentLaunch } from '../host/chat.js'
+import { normalizeSubagentLaunch, sanitizeSubagentText } from '../host/chat.js'
 
 const CLIENT = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 const HISTORY = readFileSync(new URL('../host/history-store.js', import.meta.url), 'utf8')
@@ -19,6 +19,26 @@ test('an invoke_subagent call keeps one bounded role and prompt', () => {
   assert.deepEqual(
     normalizeSubagentLaunch('invoke_subagent', { Role: 'research', Prompt: 'Find the tests.' }),
     { source: 'invoke', count: 1, role: 'research', prompt: 'Find the tests.' },
+  )
+  assert.deepEqual(
+    normalizeSubagentLaunch('invoke_subagent', {
+      TypeName: 'research',
+      Role: 'Codebase Researcher',
+      Prompt: 'Find the tests.',
+    }),
+    { source: 'invoke', count: 1, role: 'research: Codebase Researcher', prompt: 'Find the tests.' },
+  )
+  assert.deepEqual(
+    normalizeSubagentLaunch('invoke_subagent', {
+      TypeName: 'research',
+      Role: 'Research',
+      Prompt: 'Avoid duplicate type/role.',
+    }),
+    { source: 'invoke', count: 1, role: 'research', prompt: 'Avoid duplicate type/role.' },
+  )
+  assert.deepEqual(
+    normalizeSubagentLaunch('invoke_subagent', { TypeName: 'research' }),
+    { source: 'invoke', count: 1, role: 'research', prompt: '' },
   )
   assert.deepEqual(
     normalizeSubagentLaunch('Invoke subagent', { Role: 'self', Prompt: 'Continue.' }),
@@ -31,14 +51,36 @@ test('an invoke_subagent call keeps one bounded role and prompt', () => {
   )
 })
 
+test('subagent labels and prompts strip C0/C1 controls and Unicode bidi controls', () => {
+  assert.equal(
+    sanitizeSubagentText('  \u202eCode\u0007\u0085base\u2066 Researcher\u2069\u009b\u007f\u061c\u200f  ', 120),
+    'Code base Researcher',
+  )
+  assert.deepEqual(
+    normalizeSubagentLaunch('invoke_subagent', {
+      TypeName: 'research\u202e',
+      Role: 'Audit\u0085\u2066logs\u2069',
+      Prompt: 'Check\r\n\u200fheaders\u009bnow',
+    }),
+    { source: 'invoke', count: 1, role: 'research: Audit logs', prompt: 'Check headers now' },
+  )
+  const longCombined = normalizeSubagentLaunch('invoke_subagent', {
+    TypeName: 't'.repeat(80),
+    Role: 'r'.repeat(80),
+    Prompt: 'p',
+  })
+  assert.equal(longCombined.role.length, 120)
+  assert.ok(longCombined.role.startsWith(`${'t'.repeat(80)}: `))
+})
+
 test('an older Subagents batch counts every launch and caps the batch', () => {
   const batch = normalizeSubagentLaunch('invoke_subagent', {
     Subagents: [
-      { Role: 'first', Prompt: 'one' },
+      { TypeName: 'research', Role: 'first', Prompt: 'one' },
       { Role: 'second', Prompt: 'two' },
     ],
   })
-  assert.deepEqual(batch, { source: 'invoke', count: 2, role: 'first', prompt: 'one' })
+  assert.deepEqual(batch, { source: 'invoke', count: 2, role: 'research: first', prompt: 'one' })
 
   const huge = normalizeSubagentLaunch('invoke_subagent', {
     Subagents: Array.from({ length: 100 }, (_, index) => ({ Role: `r${index}`, Prompt: `p${index}` })),

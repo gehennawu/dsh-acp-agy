@@ -497,6 +497,22 @@ function toolTitleToken(title) {
 }
 
 /**
+ * Strip C0/C1 control characters and Unicode bidirectional controls from one
+ * single-line subagent display string, then bound its length.
+ * @param {unknown} value - agent-reported label, description or activity.
+ * @param {number} max - character cap.
+ * @returns {string} cleaned bounded text, or an empty string.
+ */
+export function sanitizeSubagentText(value, max) {
+  if (typeof value !== 'string') return ''
+  const cleaned = value
+    .replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, '')
+    .replace(/[\u0000-\u001f\u007f-\u009f]+/gu, ' ')
+    .trim()
+  return cleaned.length <= max ? cleaned : cleaned.slice(0, max)
+}
+
+/**
  * Read one bounded string field from a subagent launch input.
  * @param {object} value - candidate launch object.
  * @param {string[]} names - accepted field names, in preference order.
@@ -505,10 +521,24 @@ function toolTitleToken(title) {
  */
 function pickSubagentField(value, names, max) {
   for (const name of names) {
-    const text = boundedString(value[name], max)
-    if (text !== null) return text
+    const text = sanitizeSubagentText(value[name], max)
+    if (text !== '') return text
   }
   return ''
+}
+
+/**
+ * Combine optional agent type and role into one bounded display label
+ * (`type: role`), avoiding duplication when either is absent or identical.
+ * @param {string} type - optional subagent type name.
+ * @param {string} role - optional subagent role label.
+ * @param {number} max - character cap.
+ * @returns {string} bounded display label.
+ */
+function formatSubagentLabel(type, role, max) {
+  if (type === '') return role.slice(0, max)
+  if (role === '' || type.toLowerCase() === role.toLowerCase()) return type.slice(0, max)
+  return `${type}: ${role}`.slice(0, max)
 }
 
 /**
@@ -517,10 +547,10 @@ function pickSubagentField(value, names, max) {
  * This is the degraded view for an agent that does not expose ACP v1 child
  * sessions; the only in-band evidence is then the naming and raw input of a
  * tool call: `invoke_subagent`/`start_subagent` with
- * `{Role, Prompt}`, an older `{Subagents: [...]}` batch, or a `swarm` call with
- * `action: 'add'` and `{name, role, brief, n, tasks}`. The raw input is never
- * kept; only the bounded role, prompt preview and launch count survive. A
- * `define_subagent` call defines an agent without launching one, so it is not
+ * `{TypeName, Role, Prompt}`, an older `{Subagents: [...]}` batch, or a `swarm`
+ * call with `action: 'add'` and `{name, role, brief, n, tasks}`. The raw input
+ * is never kept; only the bounded role, prompt preview and launch count survive.
+ * A `define_subagent` call defines an agent without launching one, so it is not
  * counted here.
  * @param {unknown} title - agent-reported tool title.
  * @param {unknown} rawInput - `rawInput` from the same tool call or update.
@@ -541,10 +571,12 @@ export function normalizeSubagentLaunch(title, rawInput) {
       const first = typeof input.Subagents[0] === 'object' && input.Subagents[0] !== null
         ? input.Subagents[0]
         : {}
+      const type = pickSubagentField(first, ['TypeName', 'typeName', 'type'], MAX_SUBAGENT_ROLE)
+      const role = pickSubagentField(first, ['Role', 'role'], MAX_SUBAGENT_ROLE)
       return {
         source: invoke ? 'invoke' : 'swarm',
         count: Math.min(input.Subagents.length, MAX_SUBAGENT_BATCH),
-        role: pickSubagentField(first, ['Role', 'role'], MAX_SUBAGENT_ROLE),
+        role: formatSubagentLabel(type, role, MAX_SUBAGENT_ROLE),
         prompt: pickSubagentField(first, ['Prompt', 'prompt'], MAX_SUBAGENT_PROMPT),
       }
     }
@@ -564,16 +596,18 @@ export function normalizeSubagentLaunch(title, rawInput) {
         return {
           source: 'swarm',
           count,
-          role: name !== '' ? `@${name}${suffix}` : role,
+          role: (name !== '' ? `@${name}${suffix}` : role).slice(0, MAX_SUBAGENT_ROLE),
           prompt: brief !== '' ? brief : task,
         }
       }
       return null
     }
+    const type = pickSubagentField(input, ['TypeName', 'typeName', 'type'], MAX_SUBAGENT_ROLE)
     const role = pickSubagentField(input, ['Role', 'role'], MAX_SUBAGENT_ROLE)
+    const label = formatSubagentLabel(type, role, MAX_SUBAGENT_ROLE)
     const prompt = pickSubagentField(input, ['Prompt', 'prompt'], MAX_SUBAGENT_PROMPT)
-    if (role !== '' || prompt !== '') {
-      return { source: invoke ? 'invoke' : 'swarm', count: 1, role, prompt }
+    if (label !== '' || prompt !== '') {
+      return { source: invoke ? 'invoke' : 'swarm', count: 1, role: label, prompt }
     }
   }
   // An invoke call without a parseable input still proves one launch; a bare
@@ -5214,11 +5248,11 @@ export class AntigravityChat {
     }
     if (update.title === null) entry.title = ''
     else if (typeof update.title === 'string') {
-      entry.title = update.title.replace(/[\u0000-\u001f\u007f]+/gu, ' ').slice(0, MAX_SUBAGENT_TITLE)
+      entry.title = sanitizeSubagentText(update.title, MAX_SUBAGENT_TITLE)
     }
     if (update.description === null) entry.description = ''
     else if (typeof update.description === 'string') {
-      entry.description = update.description.replace(/[\u0000-\u001f\u007f]+/gu, ' ').slice(0, MAX_SUBAGENT_DESCRIPTION)
+      entry.description = sanitizeSubagentText(update.description, MAX_SUBAGENT_DESCRIPTION)
     }
     if (update.capabilities === null) entry.canCancel = false
     else if (typeof update.capabilities === 'object') {
@@ -5278,8 +5312,8 @@ export class AntigravityChat {
     const entry = typeof sessionId === 'string' ? this.#subagents.get(sessionId) : undefined
     if (entry === undefined) return
     if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return
-    const title = boundedString(update.title, MAX_SUBAGENT_ACTIVITY)
-    if (title !== null) entry.activity = title
+    const title = sanitizeSubagentText(update.title, MAX_SUBAGENT_ACTIVITY)
+    if (title !== '') entry.activity = title
     if (update.sessionUpdate === 'tool_call') entry.toolCalls = Math.min(entry.toolCalls + 1, 9999)
     entry.updatedAt = Date.now()
     this.#bump()

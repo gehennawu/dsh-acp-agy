@@ -305,6 +305,11 @@ test('announcements patch fields and preserve unrecognized state values', async 
   assert.equal(unknown.stopReason, 'custom_reason')
   assert.equal(unknown.cwd, null, 'a non-absolute cwd is refused')
   assert.equal(unknown.canCancel, false, 'omitted capabilities permit nothing')
+
+  const sanitized = snapshot.subagents.items.find(item => item.sessionId.endsWith(':sanitized-child'))
+  assert.equal(sanitized.title, 'research: Code base Reviewer')
+  assert.equal(sanitized.description, 'Checks diffs')
+  assert.equal(sanitized.activity, 'Read file')
 })
 
 test('a resume adopts child announcements that arrive before its response', async t => {

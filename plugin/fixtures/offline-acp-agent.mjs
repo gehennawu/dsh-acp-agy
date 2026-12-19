@@ -894,6 +894,20 @@ async function handlePrompt(id, params) {
       state: { state: 'custom_state', stopReason: 'custom_reason' },
       cwd: 'relative/path',
     })
+    const sanitizedId = `${sessionId}:sanitized-child`
+    sendSubagentUpdate(sessionId, {
+      sessionId: sanitizedId,
+      title: 'research:\u202e Code\u0085base\u2066 Reviewer\u2069',
+      description: 'Checks\u0007\u009b\u200fdiffs',
+      state: { state: 'running' },
+    })
+    sessionUpdate(sanitizedId, {
+      sessionUpdate: 'tool_call',
+      toolCallId: 'sanitized-call-1',
+      title: 'Read\u0085\u202efile\u2069',
+      kind: 'read',
+      status: 'in_progress',
+    })
     session.id = null
     respond(id, { stopReason: 'end_turn' })
     return
