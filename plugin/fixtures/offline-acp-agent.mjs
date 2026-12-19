@@ -34,6 +34,7 @@
  *   --fork-title=<text>  send session_info_update for the forked session
  *   --reject-fork        reject session/fork with -32602
  *   --fork-same-id       return the source sessionId from session/fork
+ *   --hide-list-additional-directories  omit additionalDirectories from session/list
  *   --unknown-session-32002  return -32002 (not -32602) for missing runtime sessions
  *   --audio                  advertise promptCapabilities.audio
  *   --reject-media-32602     reject prompts containing attachments with -32602
@@ -646,6 +647,26 @@ async function handlePrompt(id, params) {
     sessionUpdate(sessionId, { sessionUpdate: 'current_mode_update', currentModeId: mode })
     session.id = null
     respond(id, { stopReason: 'end_turn' })
+    return
+  }
+
+  if (promptText === '/fixture-huge-image') {
+    sessionUpdate(sessionId, {
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'image', mimeType: 'image/png', data: 'h'.repeat(900000) },
+    })
+    session.id = null
+    respond(id, {
+      stopReason: 'end_turn',
+      usage: {
+        inputTokens: 1200,
+        outputTokens: 84,
+        thoughtTokens: 16,
+        cachedReadTokens: 960,
+        cachedWriteTokens: 0,
+        totalTokens: 1300,
+      },
+    })
     return
   }
 
@@ -1731,7 +1752,9 @@ async function handleSessionList(id, params) {
       // Antigravity 1.5.17 reports percent-encoded cwds for paths with spaces
       // or non-ASCII characters; the stand-in reproduces that bug on purpose.
       cwd: encodeURI(record.cwd),
-      ...(argv.has('--additional-directories') ? { additionalDirectories: record.additionalDirectories ?? [] } : {}),
+      ...(argv.has('--additional-directories') && !argv.has('--hide-list-additional-directories')
+        ? { additionalDirectories: record.additionalDirectories ?? [] }
+        : {}),
       title: record.title,
       updatedAt: record.updatedAt,
     })),

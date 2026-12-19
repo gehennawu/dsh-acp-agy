@@ -51,6 +51,8 @@ export function installPageRefresh(ctx, chat, root, gate = hostAgentProcessGate(
   const hmr = ctx.get?.('hmr')
   const warn = message => ctx.logger?.warn?.(`agy refresh: ${message}`)
   let previous = hostRevision(root)
+  const imageChunk = join(root, 'client.images.js')
+  let images = existsSync(imageChunk) ? stamp(imageChunk) : null
   let markdown, running, closed = false
   const inputs = () => ['src/markdown.js', 'src/markdown-entry.js', 'scripts/build-markdown.mjs']
     .map(name => stamp(join(root, name))).join(':')
@@ -82,9 +84,12 @@ export function installPageRefresh(ctx, chat, root, gate = hostAgentProcessGate(
       const baseline = modules?.artifactBaseline(id)
       if (baseline) {
         const { mtimeMs, ctimeMs, size } = statSync(baseline.path)
-        if (mtimeMs !== baseline.mtimeMs || ctimeMs !== baseline.ctimeMs || size !== baseline.size) {
+        const nextImages = stamp(imageChunk)
+        if (images !== nextImages || mtimeMs !== baseline.mtimeMs || ctimeMs !== baseline.ctimeMs || size !== baseline.size) {
           execFileSync(process.execPath, ['--check', 'client.js'], options)
+          execFileSync(process.execPath, ['--check', 'client.images.js'], options)
           modules.rebuilt(id)
+          images = nextImages
         }
       }
     } catch { warn('client build failed; keeping previous generation') }

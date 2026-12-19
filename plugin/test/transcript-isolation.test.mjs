@@ -22,7 +22,7 @@ const MEMO_REGION = extractRegion('transcript-memo')
 const DIFF_REGION = extractRegion('diff-lines')
 
 const helpers = runInNewContext(
-  `${RECONCILE_REGION}\n${MEMO_REGION}\n({ jsonValueEqual, reconcileListById, reconcileTranscriptEntry, reconcileSnapshot, areTranscriptEntryPropsEqual })`,
+  `${RECONCILE_REGION}\n${MEMO_REGION}\n({ jsonValueEqual, reconcileListById, reconcileTranscriptEntry, reconcileSnapshot, areTranscriptEntryPropsEqual, createTranscriptEntryActions })`,
 )
 
 const diffHelpers = runInNewContext(
@@ -130,28 +130,37 @@ test('areTranscriptEntryPropsEqual isolates earlier turns from unrelated re-rend
     onPreviewImage: () => {},
   }
 
-  // Fresh inline callbacks and irrelevant disabled flips must not re-render a
-  // completed earlier entry.
+  // Stable callback identities and irrelevant disabled flips must not
+  // re-render a completed earlier entry.
   assert.equal(
     helpers.areTranscriptEntryPropsEqual(baseProps, {
       ...baseProps,
       forkDisabled: true,
       handoffDisabled: true,
       questionDisabled: true,
-      onForkMessage: () => {},
-      onHandoff: () => {},
-      onDismissQuestion: () => {},
-      onPreviewAttachment: () => {},
-      onPreviewImage: () => {},
     }),
     true,
   )
+
+  // Callback identity is compared too: a fresh inline handler fails closed
+  // instead of stranding a memoized entry with a stale closure.
+  for (const prop of [
+    'onForkMessage', 'onHandoff', 'onReuse', 'onResend', 'onAnswerQuestion',
+    'onDismissQuestion', 'onOpenRuntime', 'onOpenTimelineActivity', 'onRevealActivity',
+    'onPreviewAttachment', 'onPreviewImage',
+  ]) {
+    assert.equal(helpers.areTranscriptEntryPropsEqual(baseProps, { ...baseProps, [prop]: () => {} }), false,
+      `${prop} must trigger a re-render when its identity changes`)
+  }
 
   // Real changes must trigger re-render.
   assert.equal(helpers.areTranscriptEntryPropsEqual(baseProps, { ...baseProps, entry: { ...entry } }), false)
   assert.equal(helpers.areTranscriptEntryPropsEqual(baseProps, { ...baseProps, elapsed: 1200 }), false)
   assert.equal(helpers.areTranscriptEntryPropsEqual(baseProps, { ...baseProps, latest: true }), false)
   assert.equal(helpers.areTranscriptEntryPropsEqual(baseProps, { ...baseProps, onResend: null }), false)
+  assert.equal(helpers.areTranscriptEntryPropsEqual(baseProps, { ...baseProps, onPreviewImage: null }), false)
+  assert.equal(helpers.areTranscriptEntryPropsEqual(baseProps, { ...baseProps, sentImages: { name: 'a.png', src: 'data:image/png;base64,AA==' } }), false)
+  assert.equal(helpers.areTranscriptEntryPropsEqual(baseProps, { ...baseProps, markdown: () => [] }), false)
 
   // Conditional disabled flags matter when their corresponding UI is active.
   const forkProps = { ...baseProps, entry: forkableEntry, forkDisabled: false }
@@ -170,8 +179,44 @@ test('areTranscriptEntryPropsEqual isolates earlier turns from unrelated re-rend
   assert.equal(helpers.areTranscriptEntryPropsEqual(qProps, { ...qProps, questionDisabled: true }), false)
 })
 
+test('transcript action facades stay stable while dispatching to the latest handlers', () => {
+  const actions = helpers.createTranscriptEntryActions()
+  const names = ['forkMessage', 'handoff', 'dismissQuestion', 'previewAttachment', 'previewImage', 'revealActivity']
+  const stable = names.map(name => actions[name])
+  const seen = []
+  actions.update(Object.fromEntries(names.map(name => [name, (...args) => seen.push([name, 'old', ...args])])))
+  actions.forkMessage('message-1')
+  actions.previewImage({ mimeType: 'image/png', data: 'old' }, 0, [])
+  actions.update(Object.fromEntries(names.map(name => [name, (...args) => seen.push([name, 'new', ...args])])))
+  actions.forkMessage('message-2')
+  actions.previewImage({ mimeType: 'image/png', data: 'new' }, 1, [])
+  actions.update({})
+  assert.doesNotThrow(() => actions.dismissQuestion('entry-1'))
+
+  assert.deepEqual(seen, [
+    ['forkMessage', 'old', 'message-1'],
+    ['previewImage', 'old', { mimeType: 'image/png', data: 'old' }, 0, []],
+    ['forkMessage', 'new', 'message-2'],
+    ['previewImage', 'new', { mimeType: 'image/png', data: 'new' }, 1, []],
+  ])
+  assert.deepEqual(names.map(name => actions[name]), stable, 'entry callbacks keep identity across handler updates')
+})
+
 test('ChatPage wires React.memo, reconciled setSnapshot, and TimelinePane tab scroll reset', () => {
   assert.match(SOURCE, /TranscriptEntry = typeof React\.memo === 'function'\s*\n\s*\? React\.memo\(TranscriptEntry, areTranscriptEntryPropsEqual\)/)
   assert.match(SOURCE, /const setSnapshot = useCallback\(\(next\) => \{\s*setSnapshotRaw\(prev => reconcileSnapshot\(prev, next\)\)\s*\}, \[\]\)/)
   assert.match(SOURCE, /h\('div', \{ key: activeTab, className: 'dsh-agchat-timeline-scroll', role: 'tabpanel' \}/)
+  assert.match(SOURCE, /transcriptEntryActionsRef\.current = createTranscriptEntryActions\(\)/)
+  assert.match(SOURCE, /useLayoutEffect\(\(\) => \{\s*transcriptEntryActions\.update\(\{[\s\S]*?revealActivity: revealTranscriptNode/)
+  for (const [prop, method] of [
+    ['onRevealActivity', 'revealActivity'],
+    ['onForkMessage', 'forkMessage'],
+    ['onHandoff', 'handoff'],
+    ['onDismissQuestion', 'dismissQuestion'],
+    ['onPreviewAttachment', 'previewAttachment'],
+    ['onPreviewImage', 'previewImage'],
+  ]) {
+    assert.match(SOURCE, new RegExp(`${prop}:[^\\n]*transcriptEntryActions\\.${method}`),
+      `${prop} must use the stable entry action facade`)
+  }
 })

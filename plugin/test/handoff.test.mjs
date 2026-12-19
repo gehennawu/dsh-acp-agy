@@ -450,7 +450,8 @@ test('verification-required replies without a usable HTTPS link surface an inlin
 
   // UI wiring reuses the existing Linux-only handoff confirmation flow without adding routes.
   assert.match(source, /className: 'dsh-agchat-verify-handoff'/)
-  assert.match(source, /onHandoff: connected && snapshot\?\.platform === 'linux' \? \(\) => \{[\s\S]{0,160}setHandoffConfirm\(true\)/)
+  assert.match(source, /onHandoff: connected && snapshot\?\.platform === 'linux' \? transcriptEntryActions\.handoff : null/)
+  assert.match(source, /handoff: \(\) => \{[\s\S]{0,160}setHandoffConfirm\(true\)/)
   assert.match(source, /t\(onHandoff \? 'handoff\.verifyHint' : 'handoff\.verifyHintNoTerminal'\)/)
 })
 

@@ -665,6 +665,33 @@ test('GET /history?view=latest reads the newest conversation offline and disconn
   assert.equal(continued.value.transcript.some(entry => entry.kind === 'notice' && entry.text === 'disconnected'), false)
 })
 
+test('resuming a long archive trims serialized characters without changing stored history', async t => {
+  const root = fixtureRoot('dsh-acp-resume-chars-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const project = projectDirectory(root, 'alpha')
+  const { config } = offlineFixture(root)
+  const store = new ConversationStore()
+  const chat = new AntigravityChat(config, () => [{ path: project }], store)
+  const app = await startApp(chat, config)
+  t.after(() => app.close())
+  const connected = await app.post('connect', { directory: project })
+  const nativeSessionId = connected.value.sessionId
+  assert.equal((await app.post('disconnect', {})).ok, true)
+  // Escaped characters consume twice as much space on the wire as in text.
+  for (let i = 0; i < 16; i++) {
+    await store.appendUser({ project, nativeSessionId, text: `${i}:` + '\\'.repeat(30000) })
+  }
+  const id = await store.appendUser({ project, nativeSessionId, text: 'latest' })
+  assert.equal((await app.post('history/open', { id })).ok, true)
+  const resumed = await app.post('resume', { historyId: id })
+  assert.equal(resumed.ok, true)
+  const entries = resumed.value.transcript
+  assert.equal(entries.at(-1).text, 'latest')
+  assert.ok(entries.length > 1 && entries.length < 17)
+  assert.ok(entries.reduce((sum, entry) => sum + JSON.stringify(entry).length, 0) <= 800000)
+  assert.equal((await store.get(id)).messages.length, 17)
+})
+
 test('disconnecting an idle-suspended session preserves it as lastSession for continue', async t => {
   const root = fixtureRoot('dsh-acp-idle-disconnect-')
   t.after(() => rmSync(root, { recursive: true, force: true }))

@@ -63,6 +63,12 @@ const MAX_ENTRY_TEXT = 200000
 /** Total characters the live view retains before dropping the oldest entries. */
 const MAX_TRANSCRIPT_CHARS = 800000
 
+/** Prior transcript entries kept in the resumed view before dropping oldest. */
+const MAX_RESUMED_HISTORY_ENTRIES = 500
+
+/** Total characters the resumed-history prefix retains before dropping oldest. */
+const MAX_RESUMED_HISTORY_CHARS = 800000
+
 /** Agent output images the view keeps for one turn. */
 const MAX_TURN_IMAGES = 8
 
@@ -1956,6 +1962,8 @@ export class AntigravityChat {
   #historyTarget = null
   #liveTranscript = null
   #resumedHistory = []
+  /** Cumulative stats for the active conversation, including turns trimmed from both display arrays. */
+  #conversationStats = { tokenUsage: null, sessionStats: emptySessionStats() }
   #historyOperation = null
   #diagnostics
   #processGate
@@ -1966,9 +1974,10 @@ export class AntigravityChat {
   #updatedAt = Date.now()
   #stateListeners = new Set()
   #idleTimer = null
-  // Bind the private option snapshot to the exact idle marker. It isn't part
-  // of the public view or the stored conversation history.
-  #idleOptions = new WeakMap()
+  // Bind the private option snapshot to the exact suspended-session marker
+  // (idleSession, or the same record retained as lastSession after disconnect).
+  // It isn't part of the public view or the stored conversation history.
+  #suspendedOptions = new WeakMap()
   #resumeOptionsReview = null
   /** Live compaction entities by agent-owned id, mirroring their transcript rows. */
   #compactions = new Map()
@@ -2310,14 +2319,20 @@ export class AntigravityChat {
     return (this.#config.mode === 'real' ? this.#config.real.workingDirectory : null) ?? this.#config.sessionWorkingDirectory ?? process.cwd()
   }
 
-  #projects(defaultDirectory) {
+  #projects(defaultDirectory, { defaultFirst = false } = {}) {
     const projects = new Map()
-    for (const { path, title } of this.#listWorkspaces()) {
-      if (typeof path === 'string' && isAbsolute(path)) projects.set(path, { path, name: title || basename(path) || path })
+    const add = (path, title) => {
+      if (typeof path !== 'string' || !isAbsolute(path)) return
+      projects.set(path, { path, name: title || basename(path) || path })
     }
-    if (typeof defaultDirectory === 'string' && !projects.has(defaultDirectory)) {
-      projects.set(defaultDirectory, { path: defaultDirectory, name: basename(defaultDirectory) || defaultDirectory })
+    const addDefault = () => {
+      if (typeof defaultDirectory === 'string' && !projects.has(defaultDirectory)) {
+        projects.set(defaultDirectory, { path: defaultDirectory, name: basename(defaultDirectory) || defaultDirectory })
+      }
     }
+    if (defaultFirst) addDefault()
+    for (const { path, title } of this.#listWorkspaces()) add(path, title)
+    if (!defaultFirst) addDefault()
     return [...projects.values()]
   }
 
@@ -2985,6 +3000,7 @@ export class AntigravityChat {
       this.#state.idleSession = null
       this.#state.lastSession = null
       this.#resumedHistory = []
+      this.#conversationStats = { tokenUsage: null, sessionStats: emptySessionStats() }
       this.#state.transcript = []
       this.#compactions.clear()
       this.#clearSubagents()
@@ -3237,7 +3253,14 @@ export class AntigravityChat {
         const last = this.#state.lastSession
         const resumingIdle = viewed === null && idle?.directory === launch.cwd && idle?.sessionId === sessionId
         const resumingLast = viewed === null && !resumingIdle && last?.directory === launch.cwd && last?.sessionId === sessionId
-        const savedRoots = resumingIdle ? idle.additionalDirectories : viewed?.additionalDirectories
+        const suspended = resumingIdle
+          ? idle
+          : (resumingLast && this.#suspendedOptions.has(last) ? last : null)
+        const savedRoots = suspended !== null
+          ? suspended.additionalDirectories
+          : resumingLast && resumed.additionalDirectories === undefined
+            ? last.additionalDirectories
+            : viewed?.additionalDirectories
         const selection = additionalDirectories === undefined ? savedRoots : additionalDirectories
         const roots = this.#resolveAdditionalDirectories(selection, launch.cwd, this.#defaultDirectory())
         const reportedRoots = resumed.additionalDirectories
@@ -3265,9 +3288,9 @@ export class AntigravityChat {
         }
         const pendingOptions = op.pendingOptions
         const options = sessionOptions(Array.isArray(result.configOptions) ? result.configOptions : pendingOptions)
-        const wanted = resumingIdle ? this.#idleOptions.get(idle) ?? [] : []
-        const restored = resumingIdle ? await this.#restoreIdleOptions(op, connection, sessionId, options, wanted) : null
-        const configured = resumingIdle ? restored.options : await this.#applyDefaultMode(connection, sessionId, options)
+        const wanted = suspended === null ? [] : this.#suspendedOptions.get(suspended) ?? []
+        const restored = suspended !== null ? await this.#restoreIdleOptions(op, connection, sessionId, options, wanted) : null
+        const configured = suspended !== null ? restored.options : await this.#applyDefaultMode(connection, sessionId, options)
         if (!this.#operationCurrent(op)) return failure('not-connected', 'the session operation was cancelled')
         if (blockedByHistory()) throw new AcpError('busy', 'close the history view before continuing a session')
         if (!connection.live) throw new AcpError('connection-closed', connection.exitReason ?? 'the ACP process is not running')
@@ -3278,10 +3301,24 @@ export class AntigravityChat {
         const priorTranscript = viewed !== null
           ? this.#state.transcript
           : (this.#resumedHistory.length > 0 ? this.#resumedHistory.concat(this.#state.transcript) : this.#state.transcript)
-        this.#resumedHistory = viewed === null && !resumingIdle && !resumingLast ? [] : priorTranscript.filter(entry =>
-          entry.kind !== 'notice' || entry.text !== 'disconnected')
+        const keepResumedHistory = viewed !== null || resumingIdle || resumingLast
+        const resumedHistoryStats = keepResumedHistory
+          ? (viewed !== null ? this.#summarizeHistoryStats(priorTranscript) : { ...this.#conversationStats })
+          : { tokenUsage: null, sessionStats: emptySessionStats() }
+        const nextResumedHistory = keepResumedHistory
+          ? priorTranscript.filter(entry => entry.kind !== 'notice' || entry.text !== 'disconnected')
+          : []
+        trimTranscript(nextResumedHistory, {
+          maxEntries: MAX_RESUMED_HISTORY_ENTRIES,
+          maxChars: MAX_RESUMED_HISTORY_CHARS,
+          weight: serializedEntryWeight,
+          keepOne: false,
+        })
+        this.#resumedHistory = nextResumedHistory
+        this.#conversationStats = resumedHistoryStats
+        this.#state.tokenUsage = resumedHistoryStats.tokenUsage
+        this.#state.sessionStats = resumedHistoryStats.sessionStats
         if (viewed !== null) this.closeHistory()
-        this.#seedStatsFromHistory(this.#resumedHistory)
         this.#resumeOptionsReview = wanted.length > 0 ? { wanted, signature: null } : null
         this.#adoptResumedSession(connection, launch.cwd, sessionId, initialized, resumedOptions, op.pendingCommands, op.pendingSubagents, op.pendingChildUpdates)
         this.#state.additionalDirectories = roots
@@ -3465,9 +3502,7 @@ export class AntigravityChat {
     const wasActive = this.#state.phase !== 'idle' || this.#state.sessionId !== null
     const closing = this.#connection
     const closingSession = this.#state.sessionId
-    const closingDirectory = this.#state.directory
-    const closingTitle = this.#state.sessionTitle
-    const closingRoots = Array.isArray(this.#state.additionalDirectories) ? [...this.#state.additionalDirectories] : []
+    const closingRecord = resumableSessionOf(this.#state)
     const previousSession = this.#state.idleSession ?? this.#state.lastSession
     this.#state.directory = null
     this.#state.additionalDirectories = []
@@ -3484,14 +3519,7 @@ export class AntigravityChat {
     this.#state.sessionId = null
     this.#state.sessionTitle = null
     this.#state.idleSession = null
-    this.#state.lastSession = closingSession !== null && closingDirectory !== null
-      ? {
-        directory: closingDirectory,
-        sessionId: closingSession,
-        title: closingTitle,
-        ...(closingRoots.length > 0 ? { additionalDirectories: closingRoots } : {}),
-      }
-      : previousSession
+    this.#state.lastSession = closingRecord ?? previousSession
     this.#state.capabilities = null
     this.#state.sessionCapabilities = null
     this.#state.agentCapabilities = null
@@ -3727,6 +3755,7 @@ export class AntigravityChat {
     this.#pendingSessionTitle = null
     this.#agentTurn = null
     this.#resumedHistory = []
+    this.#conversationStats = { tokenUsage: null, sessionStats: emptySessionStats() }
     this.#state.transcript = []
     this.#compactions.clear()
     this.#clearSubagents()
@@ -4109,6 +4138,7 @@ export class AntigravityChat {
     }
     this.#liveTranscript = null
     this.#resumedHistory = []
+    this.#conversationStats = { tokenUsage: null, sessionStats: emptySessionStats() }
     this.#state.viewingHistory = null
     this.#state.usage = null
     this.#state.tokenUsage = null
@@ -4189,15 +4219,7 @@ export class AntigravityChat {
         return failure(error instanceof AcpError ? error.code : 'project-invalid', error instanceof Error ? error.message : 'invalid project')
       }
     } else {
-      const seen = new Set()
-      projects = []
-      const addProject = (path) => {
-        if (typeof path !== 'string' || path === '' || seen.has(path)) return
-        seen.add(path)
-        projects.push(path)
-      }
-      addProject(this.#defaultDirectory())
-      for (const item of this.#projects(null)) addProject(item?.path)
+      projects = this.#projects(this.#defaultDirectory(), { defaultFirst: true }).map(project => project.path)
     }
     try {
       let best = null
@@ -4438,11 +4460,11 @@ export class AntigravityChat {
   }
 
   /**
-   * Restore accumulated session stats and token usage from resumed history entries.
+   * Summarize accumulated session stats and token usage from history entries.
    * @param {Array<object>} entries - resumed transcript entries.
-   * @returns {void}
+   * @returns {{tokenUsage: object | null, sessionStats: object}} totals for the entries.
    */
-  #seedStatsFromHistory(entries) {
+  #summarizeHistoryStats(entries) {
     let tokenUsage = null
     let sessionStats = emptySessionStats()
     for (const entry of entries) {
@@ -4451,8 +4473,7 @@ export class AntigravityChat {
       const usage = normalizePromptUsage(entry.usage)
       if (usage !== null) tokenUsage = accumulateTokenUsage(tokenUsage, usage)
     }
-    this.#state.tokenUsage = tokenUsage
-    this.#state.sessionStats = sessionStats
+    return { tokenUsage, sessionStats }
   }
 
   /**
@@ -5577,21 +5598,11 @@ export class AntigravityChat {
     this.#pendingCommands = null
     this.#pendingSessionTitle = null
     this.#historyTarget = null
-    const exitingSession = this.#state.sessionId
-    const exitingDirectory = this.#state.directory
-    const exitingTitle = this.#state.sessionTitle
-    const exitingRoots = Array.isArray(this.#state.additionalDirectories) ? [...this.#state.additionalDirectories] : []
+    const exitingRecord = resumableSessionOf(this.#state)
     this.#state.sessionId = null
     this.#state.sessionTitle = null
     this.#state.idleSession = null
-    this.#state.lastSession = exitingSession !== null && exitingDirectory !== null
-      ? {
-        directory: exitingDirectory,
-        sessionId: exitingSession,
-        title: exitingTitle,
-        ...(exitingRoots.length > 0 ? { additionalDirectories: exitingRoots } : {}),
-      }
-      : null
+    this.#state.lastSession = exitingRecord
     this.#state.capabilities = null
     this.#state.sessionCapabilities = null
     this.#state.agentCapabilities = null
@@ -5627,6 +5638,7 @@ export class AntigravityChat {
         this.#state.tokenUsage = accumulateTokenUsage(this.#state.tokenUsage, turnUsage)
       }
       this.#state.sessionStats = accumulateSessionStats(this.#state.sessionStats, turn)
+      this.#conversationStats = { tokenUsage: this.#state.tokenUsage, sessionStats: this.#state.sessionStats }
     }
     this.#persistAssistantTurn(turn)
     this.#answerPermission(null, 'turn-ended')
@@ -5748,12 +5760,8 @@ export class AntigravityChat {
    * @returns {boolean} true when the session was suspended cleanly.
    */
   #suspendIdleSession() {
-    const pausedSession = {
-      sessionId: this.#state.sessionId,
-      directory: this.#state.directory,
-      title: this.#state.sessionTitle,
-      ...(this.#state.additionalDirectories.length > 0 ? { additionalDirectories: this.#state.additionalDirectories } : {}),
-    }
+    const pausedSession = resumableSessionOf(this.#state)
+    if (pausedSession === null) return false
     const options = ['model', 'mode'].flatMap(kind => {
       const previous = this.#resumeOptionsReview?.wanted.find(item => item.kind === kind)
       if (previous) return [previous]
@@ -5764,7 +5772,7 @@ export class AntigravityChat {
     })
     const stopped = this.disconnect()
     if (stopped.ok !== true) return false
-    this.#idleOptions.set(pausedSession, options)
+    this.#suspendedOptions.set(pausedSession, options)
     this.#state.idleSession = pausedSession
     this.#state.lastSession = null
     this.#bump()
@@ -5859,6 +5867,20 @@ function entryWeight(entry) {
 }
 
 /**
+ * Count the full JSON payload of a resumed entry so images, approvals and
+ * presentation records are budgeted as well as live text fields.
+ * @param {object} entry - resumed transcript entry.
+ * @returns {number} serialized characters, with the live estimate as fallback.
+ */
+function serializedEntryWeight(entry) {
+  try {
+    return JSON.stringify(entry)?.length ?? 0
+  } catch {
+    return entryWeight(entry)
+  }
+}
+
+/**
  * Keep one turn's tool, diff, plan and resource payloads within their budgets.
  *
  * The newest tool row is the current action, so count/character overflows drop
@@ -5915,19 +5937,42 @@ function boundTurn(turn) {
 }
 
 /**
- * Keep one transcript array within the live-view bounds.
+ * Snapshot the identity a later resume needs from a live or resumable state.
+ * @param {{sessionId: unknown, directory: unknown, sessionTitle: unknown, additionalDirectories?: unknown}} state - session fields.
+ * @returns {{directory: string, sessionId: string, title: string | null, additionalDirectories?: string[]} | null} resumable record, or null without an id and directory.
+ */
+function resumableSessionOf({ sessionId, directory, sessionTitle: title, additionalDirectories }) {
+  if (typeof sessionId !== 'string' || sessionId === '' || typeof directory !== 'string' || directory === '') return null
+  const roots = Array.isArray(additionalDirectories) ? [...additionalDirectories] : []
+  return {
+    directory,
+    sessionId,
+    title: typeof title === 'string' ? title : null,
+    ...(roots.length > 0 ? { additionalDirectories: roots } : {}),
+  }
+}
+
+/**
+ * Keep one transcript array within the requested entry and character bounds.
  * @param {Array<object>} transcript - entries to trim in place.
+ * @param {{maxEntries?: number, maxChars?: number, weight?: (entry: object) => number, keepOne?: boolean}} [options] - budget and weighting.
  * @returns {void}
  */
-function trimTranscript(transcript) {
-  if (transcript.length > MAX_TRANSCRIPT_ENTRIES) {
-    transcript.splice(0, transcript.length - MAX_TRANSCRIPT_ENTRIES)
+function trimTranscript(transcript, {
+  maxEntries = MAX_TRANSCRIPT_ENTRIES,
+  maxChars = MAX_TRANSCRIPT_CHARS,
+  weight = entryWeight,
+  keepOne = true,
+} = {}) {
+  if (transcript.length > maxEntries) {
+    transcript.splice(0, transcript.length - maxEntries)
   }
   let total = 0
-  for (const entry of transcript) total += entryWeight(entry)
-  while (total > MAX_TRANSCRIPT_CHARS && transcript.length > 1) {
+  for (const entry of transcript) total += weight(entry)
+  const minimum = keepOne ? 1 : 0
+  while (total > maxChars && transcript.length > minimum) {
     const dropped = transcript.shift()
-    total -= entryWeight(dropped)
+    total -= weight(dropped)
   }
 }
 
@@ -6024,21 +6069,29 @@ function normalizeAgentInfo(info) {
   }
 }
 
+/**
+ * Whether the initialized agent is an official Antigravity build at or above a minimum version.
+ * @param {{name?: unknown, version?: unknown} | null} agent - agentInfo from `initialize`.
+ * @param {string} minimum - inclusive semver floor.
+ * @returns {boolean} true only for an Antigravity build at or above the floor.
+ */
+function supportsAntigravityVersion(agent, minimum) {
+  if (agent?.name !== 'Antigravity ACP Server') return false
+  const comparison = compareSemver(agent.version, minimum)
+  return comparison !== null && comparison >= 0
+}
+
 // Ordinary fork support does not guarantee that the agent honors the anchor.
 // https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.28
 function supportsTurnFork({ agent, sessionCapabilities }) {
-  if (!sessionCapabilities?.fork || agent?.name !== 'Antigravity ACP Server') return false
-  const comparison = compareSemver(agent.version, '1.5.28')
-  return comparison !== null && comparison >= 0
+  return Boolean(sessionCapabilities?.fork) && supportsAntigravityVersion(agent, '1.5.28')
 }
 
 // Antigravity CLI 1.6.0 added `--no-server` so terminal handoff stays
 // standalone even when the user enabled `Shared Server` in `/config`.
 // https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.0
 function supportsNoServerHandoff(agent) {
-  if (agent?.name !== 'Antigravity ACP Server') return false
-  const comparison = compareSemver(agent.version, '1.6.0')
-  return comparison !== null && comparison >= 0
+  return supportsAntigravityVersion(agent, '1.6.0')
 }
 
 /** Whether an ACP JSON-RPC error specifically reports an unknown or missing session (`-32002`). */

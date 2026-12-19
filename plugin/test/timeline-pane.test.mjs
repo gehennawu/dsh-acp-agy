@@ -472,6 +472,7 @@ test('collectTimelineChanges aggregates session diffs by path and TimelinePane r
         {
           toolCallId: 't1',
           title: 'Edit client.js',
+          status: 'completed',
           diffs: [
             { path: '/workspace/plugin/client.js', oldText: 'a\nb', newText: 'a\nB\nc', truncated: false },
             { path: '/workspace/plugin/README.md', oldText: 'old', newText: 'new', truncated: false },
@@ -486,8 +487,25 @@ test('collectTimelineChanges aggregates session diffs by path and TimelinePane r
         {
           toolCallId: 't2',
           title: 'Polish client.js',
+          status: 'completed',
           diffs: [
             { path: '/workspace/plugin/client.js', oldText: 'c', newText: 'C', truncated: false },
+          ],
+        },
+        {
+          toolCallId: 't3',
+          title: 'Awaiting approval',
+          status: 'pending',
+          diffs: [
+            { path: '/workspace/plugin/pending-edit.js', oldText: 'proposed', newText: 'approved', truncated: false },
+          ],
+        },
+        {
+          toolCallId: 't4',
+          title: 'Failed attempt',
+          status: 'failed',
+          diffs: [
+            { path: '/workspace/plugin/failed-edit.js', oldText: 'before', newText: 'rejected', truncated: false },
           ],
         },
       ],
@@ -502,6 +520,10 @@ test('collectTimelineChanges aggregates session diffs by path and TimelinePane r
   assert.equal(changes.files[0].edits.length, 2)
   assert.equal(changes.files[1].name, 'README.md')
   assert.equal(changes.files[1].edits.length, 1)
+  assert.deepEqual(Array.from(changes.files, file => file.path), [
+    '/workspace/plugin/client.js',
+    '/workspace/plugin/README.md',
+  ], 'pending and failed tool diffs must not count as completed changes')
 
   const changesView = TimelinePane({
     open: true,
@@ -517,6 +539,8 @@ test('collectTimelineChanges aggregates session diffs by path and TimelinePane r
   assert.equal(fileCards.length, 2)
   assert.equal(byClass(fileCards[0], 'dsh-agchat-timeline-change-name').children[0], 'client.js')
   assert.equal(byClass(fileCards[0], 'dsh-agchat-timeline-change-edits').children[0], 'timeline.changes.edits:{"count":2}')
+  const summary = byClass(changesView, 'dsh-agchat-timeline-summary-top')
+  assert.deepEqual(summary.children[0].children, ['timeline.changes.files:{"count":2}'])
 
   const emptyView = TimelinePane({
     open: true,
@@ -526,4 +550,7 @@ test('collectTimelineChanges aggregates session diffs by path and TimelinePane r
     t: translate,
   })
   assert.ok(byClass(emptyView, 'dsh-agchat-timeline-empty') !== null)
+  assert.deepEqual(byClass(emptyView, 'dsh-agchat-timeline-empty').children[0].children, ['timeline.changes.empty'])
+  assert.match(SOURCE, /'timeline\.changes\.empty': '本会话暂无已完成的文件修改。'/)
+  assert.match(SOURCE, /'timeline\.changes\.files': '已完成 \{count\} 个文件的修改'/)
 })

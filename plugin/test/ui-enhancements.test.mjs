@@ -25,11 +25,15 @@ const linksHelpers = runInNewContext(
 const notifyHelpers = runInNewContext(
   `${extractRegion('browser-notify')}\n({ NOTIFY_STORAGE_KEY, readNotifyPreference, writeNotifyPreference, nextNotificationEvent })`,
 )
-const imageHelpers = runInNewContext(
-  `${extractRegion('image-compress')}\n({ IMAGE_COMPRESS_MAX_EDGE, COMPRESSIBLE_IMAGE_MIMES, computeScaledDimensions, replaceImageExtension, compressImageToBudget })`,
-)
+const imageHelpers = runInNewContext(readFileSync(new URL('../client.images.js', import.meta.url), 'utf8'), {
+  window: { __ModuleLoader__: { load({ id, chunk, factory }) {
+    assert.equal(id, 'dsh-acp-agy')
+    assert.equal(chunk, 'client.images.js')
+    return factory()
+  } } },
+})
 const continueHelpers = runInNewContext(
-  `${extractRegion('continue-session')}\n({ parseLatestHistoryEnvelope, resolveContinuableSession })`,
+  `${extractRegion('continue-session')}\n({ parseLatestHistoryEnvelope, resolveContinuableSession, normalizeSessionIdentity, sameSessionIdentity, resolveIdlePreview, resolveRecentHistoryRequest })`,
 )
 
 test('isQuotaReachedEntry identifies quota exhaustion without false positives on prose or streaming', () => {
@@ -159,7 +163,7 @@ test('compressImageToBudget skips within-budget images and scales oversized scre
           attempts.push({ w, h, mime, quality })
           const simulatedBytes = Math.round(w * h * quality * 0.08)
           const buf = new Uint8Array(Math.min(simulatedBytes, 300_000))
-          cb({ size: simulatedBytes, arrayBuffer: async () => buf.buffer })
+          cb({ type: mime, size: simulatedBytes, arrayBuffer: async () => buf.buffer })
         },
       }),
     },
@@ -167,9 +171,16 @@ test('compressImageToBudget skips within-budget images and scales oversized scre
   assert.equal(closed, true)
   assert.ok(compressed !== null)
   assert.equal(compressed.mimeType, 'image/jpeg')
+  assert.equal(compressed.originalSize, 900_000)
+  assert.equal(compressed.originalFormat, 'PNG')
   assert.equal(compressed.name, 'screen.jpg')
   assert.ok(compressed.size <= 200_000)
   assert.ok(attempts[0].w === 2000 && attempts[0].h === 1500)
+  const wrongFormat = await imageHelpers.compressImageToBudget({ size: 900_000 }, 'image/png', 'screen.png', 200_000, {
+    decodeImage: async () => ({ source: {}, width: 4000, height: 3000 }),
+    createCanvas: () => ({ getContext: () => ({ drawImage() {} }), toBlob: cb => cb(new Blob(['png'], { type: 'image/png' })) }),
+  })
+  assert.equal(wrongFormat, null, 'never label a fallback PNG as JPEG')
 })
 
 test('all new UI enhancement locale keys exist in both EN and ZH dictionaries and styles stay scoped', () => {
@@ -292,4 +303,186 @@ test('parseLatestHistoryEnvelope and resolveContinuableSession recover continuab
     connected: false, connecting: false, viewing: false, idleResumable: false,
     recentHistory: null, observedSession: null, selectedDirectory: '/proj/a',
   }), null)
+})
+
+test('resolveContinuableSession scopes every source to the selected workspace and waits for loading', () => {
+  const base = {
+    snapshot: {
+      phase: 'idle',
+      lastSession: { directory: '/proj/a', sessionId: 's-last', title: 'Last', additionalDirectories: ['/root/extra'] },
+    },
+    connected: false, connecting: false, viewing: false, idleResumable: false,
+    recentHistory: { id: 'h-b', project: '/proj/b', nativeSessionId: 's-recent-b', title: 'Recent B' },
+    observedSession: { directory: '/proj/a', sessionId: 's-obs', title: 'Observed' },
+    selectedDirectory: '/proj/b',
+  }
+  const fallbackB = continueHelpers.resolveContinuableSession(base)
+  assert.equal(fallbackB.source, 'recent', 'snapshot.lastSession from project A must not resume from project B')
+  assert.equal(fallbackB.sessionId, 's-recent-b')
+  assert.equal(continueHelpers.resolveContinuableSession({
+    ...base, recentHistory: { id: 'unscoped', nativeSessionId: 'unknown' },
+  }), null, 'a record without a confirmed project cannot be used to resume by history ID')
+  assert.equal(continueHelpers.resolveContinuableSession({
+    ...base,
+    recentHistory: { id: 'h-c', project: '/proj/c', nativeSessionId: 's-recent-c', title: 'Recent C' },
+  }), null, 'selected project B has neither in-memory nor preview session')
+  assert.equal(continueHelpers.resolveContinuableSession({
+    ...base,
+    snapshot: { phase: 'idle' },
+    selectedDirectory: '/proj/c',
+  }), null, 'observed session from project A must not resume from project C')
+  assert.equal(continueHelpers.resolveContinuableSession({
+    ...base,
+    snapshot: { phase: 'idle', lastSession: null },
+    selectedDirectory: '/proj/c',
+  }), null, 'recent preview from project B must not resume from project C')
+
+  const recentB = continueHelpers.resolveContinuableSession({
+    ...base,
+    snapshot: { phase: 'idle', lastSession: null },
+  })
+  assert.equal(recentB.source, 'recent')
+  assert.equal(recentB.historyId, 'h-b')
+  assert.equal(recentB.sessionId, 's-recent-b')
+  assert.equal(recentB.directory, '/proj/b')
+
+  assert.equal(continueHelpers.resolveContinuableSession({ ...base, recentHistoryLoading: true }), null,
+    'a preview being refreshed cannot be continued')
+
+  const identity = continueHelpers.normalizeSessionIdentity({
+    directory: '/proj/a', sessionId: 's-last', title: null, additionalDirectories: ['/root/extra', 7, ''],
+  })
+  assert.deepEqual({ ...identity }, {
+    directory: '/proj/a', sessionId: 's-last', title: '', additionalDirectories: ['/root/extra'],
+  })
+  assert.equal(continueHelpers.sameSessionIdentity(identity, {
+    directory: '/proj/a', sessionId: 's-last', title: '', additionalDirectories: ['/root/extra'],
+  }), true)
+  assert.equal(continueHelpers.sameSessionIdentity(identity, {
+    directory: '/proj/a', sessionId: 's-last', title: '', additionalDirectories: [],
+  }), false)
+})
+
+test('recent preview and request planning never show or reselect another workspace', () => {
+  const stale = { id: 'h-a', project: '/proj/a', transcript: [{ id: 'm1', kind: 'user', text: 'A' }] }
+  const hidden = continueHelpers.resolveIdlePreview({
+    isDisconnectedIdle: true,
+    snapshotTranscript: [{ id: 'snap-a', kind: 'user', text: 'A' }],
+    lastSession: { directory: '/proj/a', sessionId: 's-a' },
+    hostOwnsLastSession: true,
+    observedSession: null,
+    selectedDirectory: '/proj/b',
+    recentHistory: stale,
+    recentHistoryLoading: false,
+  })
+  assert.equal(hidden.transcript.length, 0)
+  assert.equal(hidden.needsRecentHistory, true)
+  assert.equal(hidden.showingRecentHistory, false)
+
+  const loading = continueHelpers.resolveIdlePreview({
+    isDisconnectedIdle: true,
+    snapshotTranscript: [],
+    lastSession: null,
+    hostOwnsLastSession: true,
+    observedSession: null,
+    selectedDirectory: '/proj/b',
+    recentHistory: { ...stale, project: '/proj/b' },
+    recentHistoryLoading: true,
+  })
+  assert.equal(loading.transcript.length, 0)
+  assert.equal(loading.showingRecentHistory, false)
+
+  const matching = continueHelpers.resolveIdlePreview({
+    isDisconnectedIdle: true,
+    snapshotTranscript: [],
+    lastSession: null,
+    hostOwnsLastSession: true,
+    observedSession: null,
+    selectedDirectory: '/proj/b',
+    recentHistory: { id: 'h-b', project: '/proj/b', transcript: [{ id: 'm2', kind: 'user', text: 'B' }] },
+    recentHistoryLoading: false,
+  })
+  assert.equal(matching.showingRecentHistory, true)
+  assert.equal(matching.transcript[0].id, 'm2')
+  assert.equal(matching.needsRecentHistory, true)
+
+  const unscoped = continueHelpers.resolveIdlePreview({
+    isDisconnectedIdle: true,
+    snapshotTranscript: [
+      { id: 'old-user', kind: 'user', text: 'Earlier project message' },
+      { id: 'exit-notice', kind: 'notice', level: 'error', text: 'agent-exited' },
+      { id: 'acp-error', kind: 'acp-notice', title: 'ACP error' },
+    ],
+    lastSession: null,
+    hostOwnsLastSession: true,
+    observedSession: null,
+    selectedDirectory: '/proj/b',
+    recentHistory: null,
+    recentHistoryLoading: true,
+  })
+  assert.deepEqual([...unscoped.transcript.map(entry => entry.id)], ['exit-notice', 'acp-error'],
+    'unscoped notices stay visible while no project-owned transcript exists')
+  assert.equal(unscoped.needsRecentHistory, true)
+  const unscopedWithPreview = continueHelpers.resolveIdlePreview({
+    isDisconnectedIdle: true,
+    snapshotTranscript: [
+      { id: 'old-user', kind: 'user', text: 'Earlier project message' },
+      { id: 'exit-notice', kind: 'notice', level: 'error', text: 'agent-exited' },
+      { id: 'acp-error', kind: 'acp-notice', title: 'ACP error' },
+    ],
+    lastSession: null,
+    hostOwnsLastSession: true,
+    observedSession: null,
+    selectedDirectory: '/proj/b',
+    recentHistory: { id: 'h-b', project: '/proj/b', transcript: [{ id: 'm2', kind: 'user', text: 'B' }] },
+    recentHistoryLoading: false,
+  })
+  assert.deepEqual([...unscopedWithPreview.transcript.map(entry => entry.id)], ['m2', 'exit-notice', 'acp-error'])
+
+  assert.deepEqual({ ...continueHelpers.resolveRecentHistoryRequest({
+    directoryChoice: null, autoSelectedDirectory: null, selectedDirectory: '/proj/default',
+  }) }, { manualProject: null, queryProject: null, canAutoSelect: true })
+  assert.deepEqual({ ...continueHelpers.resolveRecentHistoryRequest({
+    directoryChoice: '/proj/b', autoSelectedDirectory: '/proj/b', selectedDirectory: '/proj/b',
+  }) }, { manualProject: null, queryProject: '/proj/b', canAutoSelect: false })
+  assert.deepEqual({ ...continueHelpers.resolveRecentHistoryRequest({
+    directoryChoice: '/proj/c', autoSelectedDirectory: null, selectedDirectory: '/proj/c',
+  }) }, { manualProject: '/proj/c', queryProject: '/proj/c', canAutoSelect: false })
+  assert.deepEqual({ ...continueHelpers.resolveRecentHistoryRequest({
+    directoryChoice: '/proj/c', autoSelectedDirectory: '/proj/b', selectedDirectory: '/proj/c',
+  }) }, { manualProject: '/proj/c', queryProject: '/proj/c', canAutoSelect: false })
+})
+
+test('history continuation wiring clears stale previews, gates loading, and shares success handling', () => {
+  assert.match(SOURCE, /recentHistoryLoading,\s+observedSession,\s+selectedDirectory,/)
+
+  const selectStart = SOURCE.indexOf('const selectSessionProject =')
+  const selectEnd = SOURCE.indexOf('requestSessionHistory(path)', selectStart)
+  assert.ok(selectStart >= 0 && selectEnd > selectStart)
+  const selectBlock = SOURCE.slice(selectStart, selectEnd)
+  assert.match(selectBlock, /recentHistoryRequestRef\.current \+= 1/)
+  assert.match(selectBlock, /autoSelectedDirRef\.current = null/)
+  assert.match(selectBlock, /setRecentHistory\(null\)/)
+  assert.match(selectBlock, /setRecentHistoryLoading\(true\)/)
+  assert.match(selectBlock, /setRecentHistoryRevision\(n => n \+ 1\)/)
+
+  const loadStart = SOURCE.indexOf('const request = resolveRecentHistoryRequest')
+  const loadEnd = SOURCE.indexOf('const recentHistoryId =', loadStart)
+  assert.ok(loadStart >= 0 && loadEnd > loadStart)
+  const loadBlock = SOURCE.slice(loadStart, loadEnd)
+  assert.match(loadBlock, /setRecentHistory\(null\)/)
+  assert.match(loadBlock, /setRecentHistoryLoading\(true\)/)
+  assert.match(loadBlock, /setRecentHistoryLoading\(false\)/)
+  assert.match(loadBlock, /autoSelectedDirRef\.current = conversation\.project/)
+  assert.match(loadBlock, /recentHistoryRequestRef\.current !== requestVersion/)
+  assert.match(loadBlock, /isAutoChoice && recentHistoryLoading !== true/)
+  assert.match(SOURCE, /const initialSessionDirectory = isDisconnectedIdle\s+\? normalizeSessionIdentity\(snapshot\.lastSession\)\?\.directory \?\? null/)
+  assert.match(SOURCE, /const selectedDirectory = activeDirectoryChoice !== null && directoryPaths\.has\(activeDirectoryChoice\)/)
+
+  const continueStart = SOURCE.indexOf('const continueRecentSession = async')
+  const continueEnd = SOURCE.indexOf('const renderStartCard =', continueStart)
+  assert.ok(continueStart >= 0 && continueEnd > continueStart)
+  const continueBlock = SOURCE.slice(continueStart, continueEnd)
+  assert.match(SOURCE, /const acceptContinuedSession =/)
+  assert.equal(continueBlock.split('acceptContinuedSession(result.value, continuableSession.title)').length - 1, 2)
 })

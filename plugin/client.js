@@ -889,52 +889,39 @@ window.__ModuleLoader__.load({
         const newSet = new Set(newLines)
         const commonOld = []
         const commonNew = []
+        const oldIndices = []
+        const newIndices = []
         for (let i = 0; i < oldLines.length; i += 1) {
-          if (newSet.has(oldLines[i])) commonOld.push({ index: i, text: oldLines[i] })
+          if (newSet.has(oldLines[i])) {
+            oldIndices.push(i)
+            commonOld.push(oldLines[i])
+          }
         }
         for (let j = 0; j < newLines.length; j += 1) {
-          if (oldSet.has(newLines[j])) commonNew.push({ index: j, text: newLines[j] })
+          if (oldSet.has(newLines[j])) {
+            newIndices.push(j)
+            commonNew.push(newLines[j])
+          }
         }
         if (commonOld.length * commonNew.length > MAX_LCS_CELLS) return null
-        const anchors = []
-        if (commonOld.length > 0 && commonNew.length > 0) {
-          const width = commonNew.length + 1
-          const table = new Uint32Array((commonOld.length + 1) * width)
-          for (let i = commonOld.length - 1; i >= 0; i -= 1) {
-            for (let j = commonNew.length - 1; j >= 0; j -= 1) {
-              table[i * width + j] = commonOld[i].text === commonNew[j].text
-                ? table[(i + 1) * width + j + 1] + 1
-                : Math.max(table[(i + 1) * width + j], table[i * width + j + 1])
-            }
-          }
-          let i = 0
-          let j = 0
-          while (i < commonOld.length && j < commonNew.length) {
-            if (commonOld[i].text === commonNew[j].text) {
-              anchors.push([commonOld[i].index, commonNew[j].index])
-              i += 1
-              j += 1
-            } else if (table[(i + 1) * width + j] >= table[i * width + j + 1]) {
-              i += 1
-            } else {
-              j += 1
-            }
-          }
-        }
-        const rows = []
-        let oldCursor = 0
-        let newCursor = 0
-        for (const [oldIndex, newIndex] of anchors) {
-          for (; oldCursor < oldIndex; oldCursor += 1) rows.push({ kind: 'del', text: oldLines[oldCursor] })
-          for (; newCursor < newIndex; newCursor += 1) rows.push({ kind: 'add', text: newLines[newCursor] })
-          rows.push({ kind: 'same', text: oldLines[oldIndex] })
-          oldCursor = oldIndex + 1
-          newCursor = newIndex + 1
-        }
-        for (; oldCursor < oldLines.length; oldCursor += 1) rows.push({ kind: 'del', text: oldLines[oldCursor] })
-        for (; newCursor < newLines.length; newCursor += 1) rows.push({ kind: 'add', text: newLines[newCursor] })
-        return rows
+        const matches = lcsLineMatches(commonOld, commonNew)
+        const anchors = matches.map(([i, j]) => [oldIndices[i], newIndices[j]])
+        return rowsFromLineMatches(oldLines, newLines, anchors)
       }
+      return rowsFromLineMatches(oldLines, newLines, lcsLineMatches(oldLines, newLines))
+    }
+
+    /**
+     * Find longest-common-subsequence matches for two line arrays.
+     *
+     * The caller is responsible for the MAX_LCS_CELLS bound. Ties advance the
+     * old side first so a replacement still reads as a deletion then addition.
+     * @param {string[]} oldLines - removed side.
+     * @param {string[]} newLines - added side.
+     * @returns {Array<[number, number]>} matched index pairs in ascending order.
+     */
+    function lcsLineMatches(oldLines, newLines) {
+      if (oldLines.length === 0 || newLines.length === 0) return []
       const width = newLines.length + 1
       const table = new Uint32Array((oldLines.length + 1) * width)
       for (let i = oldLines.length - 1; i >= 0; i -= 1) {
@@ -944,24 +931,46 @@ window.__ModuleLoader__.load({
             : Math.max(table[(i + 1) * width + j], table[i * width + j + 1])
         }
       }
-      const rows = []
+      const matches = []
       let i = 0
       let j = 0
       while (i < oldLines.length && j < newLines.length) {
         if (oldLines[i] === newLines[j]) {
-          rows.push({ kind: 'same', text: oldLines[i] })
+          matches.push([i, j])
           i += 1
           j += 1
         } else if (table[(i + 1) * width + j] >= table[i * width + j + 1]) {
-          rows.push({ kind: 'del', text: oldLines[i] })
           i += 1
         } else {
-          rows.push({ kind: 'add', text: newLines[j] })
           j += 1
         }
       }
-      for (; i < oldLines.length; i += 1) rows.push({ kind: 'del', text: oldLines[i] })
-      for (; j < newLines.length; j += 1) rows.push({ kind: 'add', text: newLines[j] })
+      return matches
+    }
+
+    /**
+     * Reconstruct aligned rows around matched old/new line indices.
+     *
+     * Between matches every old line is emitted before every new line, keeping
+     * the same deletion-first ordering for replacements.
+     * @param {string[]} oldLines - removed side.
+     * @param {string[]} newLines - added side.
+     * @param {Array<[number, number]>} matches - ascending matched index pairs.
+     * @returns {Array<{kind: 'same'|'add'|'del', text: string}>} aligned rows.
+     */
+    function rowsFromLineMatches(oldLines, newLines, matches) {
+      const rows = []
+      let oldCursor = 0
+      let newCursor = 0
+      for (const [oldIndex, newIndex] of matches) {
+        for (; oldCursor < oldIndex; oldCursor += 1) rows.push({ kind: 'del', text: oldLines[oldCursor] })
+        for (; newCursor < newIndex; newCursor += 1) rows.push({ kind: 'add', text: newLines[newCursor] })
+        rows.push({ kind: 'same', text: oldLines[oldIndex] })
+        oldCursor = oldIndex + 1
+        newCursor = newIndex + 1
+      }
+      for (; oldCursor < oldLines.length; oldCursor += 1) rows.push({ kind: 'del', text: oldLines[oldCursor] })
+      for (; newCursor < newLines.length; newCursor += 1) rows.push({ kind: 'add', text: newLines[newCursor] })
       return rows
     }
 
@@ -1794,11 +1803,11 @@ window.__ModuleLoader__.load({
       'timeline.tab.plan': 'Plan',
       'timeline.tab.activity': 'Activity',
       'timeline.tab.changes': 'Changes',
-      'timeline.changes.empty': 'No file edits reported in this conversation yet.',
-      'timeline.changes.files': '{count} files changed',
-      'timeline.changes.filesOne': '1 file changed',
-      'timeline.changes.edits': '{count} edits',
-      'timeline.changes.editsOne': '1 edit',
+      'timeline.changes.empty': 'No completed file edits in this conversation yet.',
+      'timeline.changes.files': '{count} completed file changes',
+      'timeline.changes.filesOne': '1 completed file change',
+      'timeline.changes.edits': '{count} completed edits',
+      'timeline.changes.editsOne': '1 completed edit',
       'timeline.changes.viewActivity': 'View tools & subagents',
       'timeline.plan.progress': 'Progress',
       'timeline.plan.completedCount': '{done}/{total} steps completed',
@@ -1946,6 +1955,7 @@ window.__ModuleLoader__.load({
       'turnNav.turn': 'Turn {number}',
       'turnNav.prompt': 'Turn {number}: {prompt}',
       'attach.preview': 'Preview {name}',
+      'attach.compressed': 'Compressed: {format} {before} → JPEG {after}',
       'attach.answerImage': 'Agent image {index}',
       'attach.closePreview': 'Close preview',
       'attach.clear': 'Clear all',
@@ -2612,11 +2622,11 @@ window.__ModuleLoader__.load({
       'timeline.tab.plan': '计划',
       'timeline.tab.activity': '执行',
       'timeline.tab.changes': '变更',
-      'timeline.changes.empty': '本会话暂未记录文件修改。',
-      'timeline.changes.files': '已修改 {count} 个文件',
-      'timeline.changes.filesOne': '已修改 1 个文件',
-      'timeline.changes.edits': '{count} 次修改',
-      'timeline.changes.editsOne': '1 次修改',
+      'timeline.changes.empty': '本会话暂无已完成的文件修改。',
+      'timeline.changes.files': '已完成 {count} 个文件的修改',
+      'timeline.changes.filesOne': '已完成 1 个文件的修改',
+      'timeline.changes.edits': '{count} 次已完成的修改',
+      'timeline.changes.editsOne': '1 次已完成的修改',
       'timeline.changes.viewActivity': '查看工具与子代理',
       'timeline.plan.progress': '进度',
       'timeline.plan.completedCount': '{done}/{total} 项已完成',
@@ -2764,6 +2774,7 @@ window.__ModuleLoader__.load({
       'turnNav.turn': '第 {number} 轮',
       'turnNav.prompt': '第 {number} 轮：{prompt}',
       'attach.preview': '预览 {name}',
+      'attach.compressed': '已压缩：{format} {before} → JPEG {after}',
       'attach.answerImage': 'agent 图片 {index}',
       'attach.closePreview': '关闭预览',
       'attach.clear': '全部清空',
@@ -3135,6 +3146,136 @@ window.__ModuleLoader__.load({
     }
 
     // #region continue-session
+    const EMPTY_IDLE_TRANSCRIPT = Object.freeze([])
+
+    /**
+     * Normalize the directory/session facts shared by last, observed and
+     * reconnect-preview records. Invalid or incomplete identities are rejected.
+     * @param {unknown} raw - candidate session marker.
+     * @returns {{directory: string, sessionId: string, title: string, additionalDirectories: string[]} | null} normalized identity.
+     */
+    function normalizeSessionIdentity(raw) {
+      if (raw === null || typeof raw !== 'object') return null
+      if (typeof raw.directory !== 'string' || raw.directory.trim() === '') return null
+      if (typeof raw.sessionId !== 'string' || raw.sessionId.trim() === '') return null
+      return {
+        directory: raw.directory,
+        sessionId: raw.sessionId,
+        title: typeof raw.title === 'string' ? raw.title : '',
+        additionalDirectories: Array.isArray(raw.additionalDirectories)
+          ? raw.additionalDirectories.filter(path => typeof path === 'string' && path !== '')
+          : [],
+      }
+    }
+
+    /**
+     * Compare two normalized session identities without depending on object
+     * identity, so repeated polls can keep the previous observed-session state.
+     * @param {object | null} left - first identity.
+     * @param {object | null} right - second identity.
+     * @returns {boolean} true when both describe the same display identity.
+     */
+    function sameSessionIdentity(left, right) {
+      if (left === null || right === null) return left === right
+      if (left.directory !== right.directory || left.sessionId !== right.sessionId || left.title !== right.title) return false
+      const leftRoots = Array.isArray(left.additionalDirectories) ? left.additionalDirectories : []
+      const rightRoots = Array.isArray(right.additionalDirectories) ? right.additionalDirectories : []
+      return leftRoots.length === rightRoots.length && leftRoots.every((path, index) => path === rightRoots[index])
+    }
+
+    /**
+     * Whether one stored conversation belongs to the selected workspace.
+     * @param {unknown} conversation - preview record.
+     * @param {string} directory - selected workspace.
+     * @returns {boolean} true only for a matching project path.
+     */
+    function recentHistoryMatchesDirectory(conversation, directory) {
+      return directory !== '' && conversation !== null && typeof conversation === 'object'
+        && typeof conversation.project === 'string' && conversation.project === directory
+    }
+
+    /**
+     * Host lifecycle and ACP notices carry no conversation preview. They may
+     * still explain an error or exit when the snapshot has no session identity.
+     * @param {unknown} entry - candidate transcript entry.
+     * @returns {boolean} true for a notice entry.
+     */
+    function isIdleNoticeEntry(entry) {
+      return entry !== null && typeof entry === 'object'
+        && (entry.kind === 'notice' || entry.kind === 'acp-notice')
+    }
+
+    /**
+     * Choose the transcript shown in the disconnected idle view. A previous
+     * workspace's snapshot or preview must never appear under the selected
+     * project, and a refresh hides the previous preview while it loads.
+     * @param {{isDisconnectedIdle: boolean, snapshotTranscript: unknown, lastSession: unknown, hostOwnsLastSession: boolean, observedSession: unknown, selectedDirectory: string, recentHistory: unknown, recentHistoryLoading: boolean}} input - current page facts.
+     * @returns {{transcript: Array<object>, snapshotMatchesSelection: boolean, recentPreview: object | null, showingRecentHistory: boolean, needsRecentHistory: boolean}} preview decision.
+     */
+    function resolveIdlePreview(input) {
+      const snapshotTranscript = Array.isArray(input.snapshotTranscript)
+        ? input.snapshotTranscript
+        : EMPTY_IDLE_TRANSCRIPT
+      if (input.isDisconnectedIdle !== true) {
+        return {
+          transcript: snapshotTranscript,
+          snapshotMatchesSelection: true,
+          recentPreview: null,
+          showingRecentHistory: false,
+          needsRecentHistory: false,
+        }
+      }
+      const selectedDirectory = typeof input.selectedDirectory === 'string' ? input.selectedDirectory : ''
+      const last = normalizeSessionIdentity(input.lastSession)
+      const observed = input.hostOwnsLastSession === true ? null : normalizeSessionIdentity(input.observedSession)
+      const snapshotMatchesSelection = selectedDirectory !== '' && (
+        (last !== null && last.directory === selectedDirectory)
+        || (input.hostOwnsLastSession !== true && observed !== null && observed.directory === selectedDirectory)
+      )
+      const hasSnapshotPreview = snapshotMatchesSelection && snapshotTranscript.length > 0
+      const recentPreview = input.recentHistoryLoading !== true && !hasSnapshotPreview
+        && recentHistoryMatchesDirectory(input.recentHistory, selectedDirectory)
+        ? input.recentHistory
+        : null
+      const showingRecentHistory = recentPreview !== null
+        && Array.isArray(recentPreview.transcript)
+        && recentPreview.transcript.length > 0
+      const unscopedNotices = last === null && observed === null
+        ? snapshotTranscript.filter(isIdleNoticeEntry)
+        : EMPTY_IDLE_TRANSCRIPT
+      const transcript = showingRecentHistory
+        ? (unscopedNotices.length > 0 ? recentPreview.transcript.concat(unscopedNotices) : recentPreview.transcript)
+        : (snapshotMatchesSelection ? snapshotTranscript : unscopedNotices)
+      return {
+        transcript,
+        snapshotMatchesSelection,
+        recentPreview,
+        showingRecentHistory,
+        needsRecentHistory: !hasSnapshotPreview,
+      }
+    }
+
+    /**
+     * Scope the offline latest-history read. An initial request may search all
+     * registered projects and then adopt the newest project; an explicit
+     * project choice is always queried directly and is never auto-replaced.
+     * @param {{directoryChoice: string | null, autoSelectedDirectory: string | null, selectedDirectory: string}} input - project choice state.
+     * @returns {{manualProject: string | null, queryProject: string | null, canAutoSelect: boolean}} request plan.
+     */
+    function resolveRecentHistoryRequest(input) {
+      const isAutoChoice = input.directoryChoice !== null && input.directoryChoice === input.autoSelectedDirectory
+      const manualProject = input.directoryChoice !== null && !isAutoChoice ? input.directoryChoice : null
+      const selected = typeof input.selectedDirectory === 'string' && input.selectedDirectory !== ''
+        ? input.selectedDirectory
+        : null
+      const queryProject = manualProject !== null ? manualProject : (isAutoChoice ? selected : null)
+      return {
+        manualProject,
+        queryProject,
+        canAutoSelect: manualProject === null && !isAutoChoice,
+      }
+    }
+
     /**
      * Parse the `/history?view=latest` response, falling back cleanly when a
      * host that has not reloaded yet returns the legacy `listHistory` shape
@@ -3182,55 +3323,36 @@ window.__ModuleLoader__.load({
      * Resolve the session target for the disconnected "Continue session"
      * button, preferring `snapshot.lastSession`, then a tab-observed live
      * session when the host predates `lastSession`, and finally the latest
-     * resumable saved conversation for the project.
-     * @param {{snapshot: object | null, connected: boolean, connecting: boolean, viewing: boolean, idleResumable: boolean, recentHistory: object | null, observedSession: object | null, selectedDirectory: string}} input - current page state.
+     * resumable saved conversation for the selected project. A target from a
+     * different project and a preview that is still loading never qualify.
+     * @param {{snapshot: object | null, connected: boolean, connecting: boolean, viewing: boolean, idleResumable: boolean, recentHistory: object | null, recentHistoryLoading?: boolean, observedSession: object | null, selectedDirectory: string}} input - current page state.
      * @returns {object | null} continuable session descriptor, or null when none exists.
      */
     function resolveContinuableSession(input) {
       const { snapshot, connected, connecting, viewing, idleResumable, recentHistory, observedSession, selectedDirectory } = input
-      if (snapshot === null || connected || connecting || viewing || idleResumable) return null
+      if (snapshot === null || connected || connecting || viewing || idleResumable || input.recentHistoryLoading === true) return null
+      if (typeof selectedDirectory !== 'string' || selectedDirectory === '') return null
       const hostHasLastSession = Object.prototype.hasOwnProperty.call(snapshot, 'lastSession')
-      const lastSession = snapshot.lastSession !== null && typeof snapshot.lastSession === 'object'
-        && typeof snapshot.lastSession.sessionId === 'string' && snapshot.lastSession.sessionId !== ''
-        && typeof snapshot.lastSession.directory === 'string' && snapshot.lastSession.directory !== ''
-        ? snapshot.lastSession
-        : null
-      if (lastSession !== null) {
-        return {
-          source: 'last',
-          directory: lastSession.directory,
-          sessionId: lastSession.sessionId,
-          title: typeof lastSession.title === 'string' ? lastSession.title : '',
-          additionalDirectories: Array.isArray(lastSession.additionalDirectories) ? lastSession.additionalDirectories : [],
+      const lastSession = normalizeSessionIdentity(snapshot.lastSession)
+      if (lastSession !== null && lastSession.directory === selectedDirectory) {
+        return { source: 'last', ...lastSession }
+      }
+      if (!hostHasLastSession) {
+        const observed = normalizeSessionIdentity(observedSession)
+        if (observed !== null && observed.directory === selectedDirectory) {
+          return { source: 'last', ...observed }
         }
       }
-      if (!hostHasLastSession
-        && observedSession !== null && typeof observedSession === 'object'
-        && typeof observedSession.sessionId === 'string' && observedSession.sessionId !== ''
-        && typeof observedSession.directory === 'string' && observedSession.directory !== '') {
-        return {
-          source: 'last',
-          directory: observedSession.directory,
-          sessionId: observedSession.sessionId,
-          title: typeof observedSession.title === 'string' ? observedSession.title : '',
-          additionalDirectories: Array.isArray(observedSession.additionalDirectories) ? observedSession.additionalDirectories : [],
-        }
-      }
-      if (recentHistory !== null && typeof recentHistory === 'object'
-        && typeof recentHistory.id === 'string' && recentHistory.id !== ''
-        && typeof recentHistory.nativeSessionId === 'string' && recentHistory.nativeSessionId !== '') {
-        const directory = typeof recentHistory.project === 'string' && recentHistory.project !== ''
-          ? recentHistory.project
-          : (typeof selectedDirectory === 'string' ? selectedDirectory : '')
-        if (directory !== '') {
-          return {
-            source: 'recent',
-            historyId: recentHistory.id,
-            directory,
-            sessionId: recentHistory.nativeSessionId,
-            title: typeof recentHistory.title === 'string' ? recentHistory.title : '',
-            additionalDirectories: Array.isArray(recentHistory.additionalDirectories) ? recentHistory.additionalDirectories : [],
-          }
+      if (recentHistoryMatchesDirectory(recentHistory, selectedDirectory)
+        && typeof recentHistory.id === 'string' && recentHistory.id !== '') {
+        const identity = normalizeSessionIdentity({
+          directory: selectedDirectory,
+          sessionId: recentHistory.nativeSessionId,
+          title: recentHistory.title,
+          additionalDirectories: recentHistory.additionalDirectories,
+        })
+        if (identity !== null) {
+          return { source: 'recent', historyId: recentHistory.id, ...identity }
         }
       }
       return null
@@ -3725,6 +3847,17 @@ window.__ModuleLoader__.load({
     }
     // #endregion inline-links
 
+    function QuotaSwitchCard({ t, onSwitchModel, disabled }) {
+      return h('div', { className: 'dsh-agchat-quota-card', role: 'note' },
+        h('div', { className: 'dsh-agchat-quota-card-body' },
+          h('div', { className: 'dsh-agchat-quota-card-title' }, t('quotaCard.title')),
+          h('div', { className: 'dsh-agchat-quota-card-hint' }, t('quotaCard.hint'))),
+        h('button', {
+          type: 'button', className: 'dsh-agchat-button', 'data-variant': 'primary',
+          disabled, onClick: () => onSwitchModel(),
+        }, t('quotaCard.switchModel')))
+    }
+
     // #region browser-notify
     const NOTIFY_STORAGE_KEY = 'dsh-antigravity-chat:notifications:v1'
 
@@ -3813,137 +3946,65 @@ window.__ModuleLoader__.load({
     }
     // #endregion browser-notify
 
-    // #region image-compress
-    const IMAGE_COMPRESS_MAX_EDGE = 2000
-    const IMAGE_COMPRESS_QUALITIES = [0.88, 0.78, 0.66, 0.54]
-    const IMAGE_COMPRESS_SCALES = [1, 0.75, 0.55]
-    const COMPRESSIBLE_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/bmp'])
-
-    /**
-     * Scale dimensions proportionally so neither edge exceeds `maxEdge`.
-     * @param {number} width - natural width.
-     * @param {number} height - natural height.
-     * @param {number} [maxEdge] - maximum edge length in px.
-     * @returns {{width: number, height: number} | null} target dimensions, or null when invalid.
-     */
-    function computeScaledDimensions(width, height, maxEdge = IMAGE_COMPRESS_MAX_EDGE) {
-      if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null
-      const limit = Number.isFinite(maxEdge) && maxEdge > 0 ? maxEdge : IMAGE_COMPRESS_MAX_EDGE
-      const longest = Math.max(width, height)
-      if (longest <= limit) return { width: Math.round(width), height: Math.round(height) }
-      const ratio = limit / longest
-      return {
-        width: Math.max(1, Math.round(width * ratio)),
-        height: Math.max(1, Math.round(height * ratio)),
+    /** Own browser permission, persisted opt-in and per-panel event deduplication. */
+    function useBrowserNotifications({ connected, viewing, working, permission, elicitation, transcript, t, revokedRef, setFailure }) {
+      const [notifyEnabled, setNotifyEnabled] = useState(() => readNotifyPreference(historyPinStore))
+      const tracker = useRef({ working: false, permissionKey: null, elicitationKey: null, finishedEntryId: null })
+      const toggleBrowserNotifications = async () => {
+        const enabled = !notifyEnabled
+        if (enabled) {
+          if (typeof Notification !== 'function') return
+          let result = Notification.permission
+          if (result === 'default') {
+            try { result = await Notification.requestPermission() } catch { result = 'denied' }
+          }
+          if (revokedRef.current) return
+          if (result !== 'granted') {
+            setFailure({ code: 'notify-denied', message: t('notify.denied') })
+            return
+          }
+        }
+        setNotifyEnabled(enabled)
+        writeNotifyPreference(historyPinStore, enabled)
       }
+      const lastEntry = transcript.at(-1) ?? null
+      useEffect(() => {
+        const { state, event } = nextNotificationEvent(tracker.current, {
+          connected, viewing, working, permission, elicitation, lastEntry,
+          hidden: typeof document !== 'undefined' && document.hidden === true,
+        }, t)
+        tracker.current = state
+        if (event === null || !notifyEnabled || typeof Notification !== 'function' || Notification.permission !== 'granted') return
+        try {
+          const notification = new Notification(event.title, { body: event.body, tag: event.tag })
+          notification.onclick = () => {
+            try { window.focus() } catch {}
+            notification.close?.()
+          }
+        } catch {}
+      }, [notifyEnabled, connected, viewing, working, permission, elicitation, lastEntry, t])
+      return { notifyEnabled, toggleBrowserNotifications }
     }
 
-    /**
-     * Update an attachment filename extension after transcoding to JPEG so the
-     * displayed name matches the refreshed MIME type.
-     * @param {string} name - original filename.
-     * @param {string} mimeType - target MIME type.
-     * @returns {string} updated filename.
-     */
-    function replaceImageExtension(name, mimeType) {
-      if (mimeType !== 'image/jpeg' || typeof name !== 'string' || name.trim() === '') return name
-      const trimmed = name.trim()
-      if (/\.jpe?g$/i.test(trimmed)) return trimmed
-      if (/\.(?:png|webp|bmp)$/i.test(trimmed)) return trimmed.replace(/\.(?:png|webp|bmp)$/i, '.jpg')
-      return `${trimmed}.jpg`
-    }
-
-    /**
-     * Compress an oversized raster image on the client so pasted screenshots
-     * fit within `maxBytes`. Images already within budget are never re-encoded.
-     * Returns null when compression is unavailable or cannot reach the budget,
-     * letting the caller fall back to the ordinary `attachment-too-large` error.
-     * @param {File} file - candidate image file.
-     * @param {string} mimeType - resolved MIME type.
-     * @param {string} name - display filename.
-     * @param {number} maxBytes - target byte budget.
-     * @param {{decodeImage?: Function, createCanvas?: Function}} [deps] - test seams.
-     * @returns {Promise<{bytes: Uint8Array, size: number, mimeType: string, name: string} | null>} compressed image or null.
-     */
-    async function compressImageToBudget(file, mimeType, name, maxBytes, deps = {}) {
-      const lowerMime = typeof mimeType === 'string' ? mimeType.toLowerCase() : ''
-      if (!COMPRESSIBLE_IMAGE_MIMES.has(lowerMime)) return null
-      if (!Number.isFinite(maxBytes) || maxBytes <= 0 || typeof file?.size !== 'number' || file.size <= maxBytes) return null
-      const createCanvas = typeof deps.createCanvas === 'function'
-        ? deps.createCanvas
-        : (w, h) => {
-          if (typeof document === 'undefined') return null
-          const canvas = document.createElement('canvas')
-          canvas.width = w
-          canvas.height = h
-          return canvas
-        }
-      const decodeImage = typeof deps.decodeImage === 'function'
-        ? deps.decodeImage
-        : async (source) => {
-          if (typeof createImageBitmap === 'function') {
-            const bitmap = await createImageBitmap(source)
-            return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close?.() }
-          }
-          if (typeof Image === 'function' && typeof URL?.createObjectURL === 'function') {
-            const url = URL.createObjectURL(source)
-            try {
-              const img = await new Promise((resolve, reject) => {
-                const el = new Image()
-                el.onload = () => resolve(el)
-                el.onerror = reject
-                el.src = url
-              })
-              return { source: img, width: img.naturalWidth || img.width, height: img.naturalHeight || img.height, close: () => {} }
-            } finally {
-              URL.revokeObjectURL?.(url)
-            }
-          }
-          return null
-        }
-
-      let decoded = null
+    // #region image-compress
+    /** A missing or incompatible chunk must never send the oversized original. */
+    async function compressImageToBudget(file, mimeType, name, maxBytes) {
+      if (typeof require.async !== 'function' || !mimeType.startsWith('image/')) return null
       try {
-        decoded = await decodeImage(file)
-        if (decoded === null || decoded === undefined) return null
-        const base = computeScaledDimensions(decoded.width, decoded.height, IMAGE_COMPRESS_MAX_EDGE)
-        if (base === null) return null
-        for (const scale of IMAGE_COMPRESS_SCALES) {
-          const targetW = Math.max(1, Math.round(base.width * scale))
-          const targetH = Math.max(1, Math.round(base.height * scale))
-          const canvas = createCanvas(targetW, targetH)
-          if (canvas === null || typeof canvas.getContext !== 'function') return null
-          const ctx = canvas.getContext('2d')
-          if (ctx === null || ctx === undefined) return null
-          ctx.drawImage(decoded.source, 0, 0, targetW, targetH)
-          for (const quality of IMAGE_COMPRESS_QUALITIES) {
-            const blob = await new Promise(resolve => {
-              if (typeof canvas.toBlob === 'function') {
-                canvas.toBlob(result => resolve(result), 'image/jpeg', quality)
-              } else {
-                resolve(null)
-              }
-            })
-            if (blob === null || blob === undefined || typeof blob.size !== 'number' || blob.size <= 0) continue
-            if (blob.size <= maxBytes) {
-              const bytes = new Uint8Array(await blob.arrayBuffer())
-              if (bytes.byteLength > 0 && bytes.byteLength <= maxBytes) {
-                return {
-                  bytes,
-                  size: bytes.byteLength,
-                  mimeType: 'image/jpeg',
-                  name: replaceImageExtension(name, 'image/jpeg'),
-                }
-              }
-            }
-          }
-        }
-        return null
+        const images = await require.async('./client.images.js')
+        return await images.compressImageToBudget(file, mimeType, name, maxBytes)
       } catch {
         return null
-      } finally {
-        try { decoded?.close?.() } catch {}
       }
+    }
+
+    /** Local-only conversion information; never part of an ACP attachment. */
+    function compressionNotice(attachment, t) {
+      if (!attachment.originalFormat || !attachment.originalSize) return null
+      const size = bytes => bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KiB`
+      return t('attach.compressed', {
+        format: attachment.originalFormat, before: size(attachment.originalSize), after: size(attachment.size),
+      })
     }
     // #endregion image-compress
 
@@ -4765,6 +4826,9 @@ window.__ModuleLoader__.load({
         mimeType: raw.mimeType,
         size: raw.size,
         data: raw.data,
+        ...(raw.mimeType === 'image/jpeg' && Number.isSafeInteger(raw.originalSize) && raw.originalSize > raw.size
+          && typeof raw.originalFormat === 'string' && /^(PNG|JPEG|JPG|WEBP|BMP)$/.test(raw.originalFormat)
+          ? { originalSize: raw.originalSize, originalFormat: raw.originalFormat } : {}),
       }
     }
 
@@ -5954,6 +6018,8 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-attachment > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dsh-agchat-attachment button { border:0; background:transparent; color:inherit; cursor:pointer; padding:0 0 0 2px; font:inherit; line-height:1; }
 .dsh-agchat-draft-image { position:relative; display:inline-flex; flex:0 0 var(--dsh-agchat-draft-tile); max-width:100%; height:var(--dsh-agchat-draft-tile); }
+.dsh-agchat-compression { max-width:14ch; color:var(--dsw-alias-label-secondary); font-size:11px; line-height:15px; overflow-wrap:anywhere; }
+.dsh-agchat-compressed-image { display:inline-flex; align-items:center; gap:6px; max-width:100%; }
 .dsh-agchat-attachment-preview { display:block; box-sizing:border-box; width:100%; min-width:0; height:100%; padding:0; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 8px); background:var(--dsw-alias-card-fill); overflow:hidden; cursor:zoom-in; }
 .dsh-agchat-attachment-preview:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:1px; }
 .dsh-agchat-attachment-thumb { display:block; width:100%; height:100%; object-fit:contain; }
@@ -9232,6 +9298,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
       const pageAnswered = (page, currentValues = values) => isElicitationFieldAnswered(page.field, currentValues[page.field.name])
         || (page.otherField !== null && isElicitationFieldAnswered(page.otherField, currentValues[page.otherField.name]))
+      const fieldRequiresAnswer = (field) => {
+        if (field === null || field === undefined) return false
+        if (field.required === true) return true
+        return field.kind === 'multi_select' && typeof field.minItems === 'number' && field.minItems > 0
+      }
+      const pageRequiresAnswer = (page) => fieldRequiresAnswer(page?.field) || fieldRequiresAnswer(page?.otherField)
 
       if (elicitation.mode === 'url') {
         const href = elicitationHttpsUrl(elicitation.url)
@@ -9332,6 +9404,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           return
         }
         const page = pages[safeIndex]
+        if (page === undefined || pageRequiresAnswer(page)) return
         const nextValues = clearPageValues(values, page)
         const nextSkipped = { ...skippedPages, [page.id]: true }
         setValues(nextValues)
@@ -9621,6 +9694,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       const visiblePage = pages.length > 1 ? pages[safeIndex] : null
+      const canSkipCurrentPage = visiblePage === null || !pageRequiresAnswer(visiblePage)
       return h('div', {
         className: 'dsh-agchat-elicitation',
         role: 'group',
@@ -9674,12 +9748,14 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             onClick: () => { setActiveIndex(i => Math.min(pages.length - 1, i + 1)); setLocalError(null) },
           }, t('question.next'))
           : null,
-        h('button', {
-          type: 'button',
-          className: 'dsh-agchat-button',
-          disabled,
-          onClick: skipCurrentPage,
-        }, t('elicitation.decline')),
+        canSkipCurrentPage
+          ? h('button', {
+            type: 'button',
+            className: 'dsh-agchat-button',
+            disabled,
+            onClick: skipCurrentPage,
+          }, t('elicitation.decline'))
+          : null,
         h('button', {
           type: 'button',
           className: 'dsh-agchat-button',
@@ -10044,8 +10120,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
     }
 
     /**
-     * Aggregate all reported file diffs across the conversation grouped by path,
-     * preserving first-seen file order and cumulative line counts.
+     * Aggregate file diffs from completed tools across the conversation grouped
+     * by path, preserving first-seen file order and cumulative line counts.
+     * Pending, running, failed, and cancelled tools are excluded so proposed or
+     * unsuccessful edits never inflate the completed-change totals.
      * @param {Array<object>} transcript - live or stored transcript entries.
      * @returns {{files: Array<{path: string, name: string, edits: Array<{key: string, turnIndex: number, toolCallId: string, title: string, diff: object}>, added: number, removed: number, hasCounts: boolean, exact: boolean}>, totalEdits: number, totalAdded: number, totalRemoved: number, hasCounts: boolean, exact: boolean}} aggregated session diffs.
      */
@@ -10063,7 +10141,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         const tools = Array.isArray(entry.tools) ? entry.tools : []
         for (let toolIndex = 0; toolIndex < tools.length; toolIndex += 1) {
           const tool = tools[toolIndex]
-          if (tool === null || typeof tool !== 'object' || !Array.isArray(tool.diffs)) continue
+          const completed = tool !== null && typeof tool === 'object'
+            && typeof toolStatusTone === 'function' && toolStatusTone(tool.status) === 'done'
+          if (!completed || !Array.isArray(tool.diffs)) continue
           const toolCallId = typeof tool.toolCallId === 'string' && tool.toolCallId !== ''
             ? tool.toolCallId : `tool-${turnIndex}-${toolIndex}`
           const title = typeof tool.title === 'string' && tool.title.trim() !== '' ? tool.title.trim() : toolCallId
@@ -11439,17 +11519,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             : null)
         : null
       const quotaCard = quotaSwitchModel === true && typeof onSwitchModel === 'function'
-        ? h('div', { className: 'dsh-agchat-quota-card', role: 'note' },
-          h('div', { className: 'dsh-agchat-quota-card-body' },
-            h('div', { className: 'dsh-agchat-quota-card-title' }, t('quotaCard.title')),
-            h('div', { className: 'dsh-agchat-quota-card-hint' }, t('quotaCard.hint'))),
-          h('button', {
-            type: 'button',
-            className: 'dsh-agchat-button',
-            'data-variant': 'primary',
-            disabled: switchModelDisabled === true,
-            onClick: () => onSwitchModel(),
-          }, t('quotaCard.switchModel')))
+        ? h(QuotaSwitchCard, { t, onSwitchModel, disabled: switchModelDisabled === true })
         : null
       if (entry.kind === 'acp-notice') {
         return verificationCard === null && quotaCard === null
@@ -11554,7 +11624,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             className: 'dsh-agchat-image',
             title: label,
             'aria-label': label,
-            onClick: () => onPreviewImage(image, index),
+            onClick: () => onPreviewImage(image, index, entry.images),
           }, img)
           : h('span', { key, className: 'dsh-agchat-image' }, img)
       }
@@ -11663,7 +11733,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             t,
             disabled: questionDisabled === true,
             onSend: onAnswerQuestion,
-            onDismiss: onDismissQuestion,
+            onDismiss: typeof onDismissQuestion === 'function' ? () => onDismissQuestion(entry.id) : undefined,
           })
           : null,
         suppressError || entry.error === null || entry.error === undefined
@@ -11800,43 +11870,57 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
     // #region transcript-memo
     /**
+     * Stable callback facade for one mounted transcript. Callers replace the
+     * current implementations each render with `update`; the returned functions
+     * keep their identity while always dispatching to the latest render's
+     * handlers, so memoized entries cannot retain stale closures.
+     * @returns {object} stable actions plus an `update` method.
+     */
+    function createTranscriptEntryActions() {
+      let handlers = {}
+      const dispatch = name => (...args) => handlers[name]?.(...args)
+      return {
+        update(next) {
+          handlers = next !== null && typeof next === 'object' ? next : {}
+        },
+        forkMessage: dispatch('forkMessage'),
+        handoff: dispatch('handoff'),
+        dismissQuestion: dispatch('dismissQuestion'),
+        previewAttachment: dispatch('previewAttachment'),
+        previewImage: dispatch('previewImage'),
+        revealActivity: dispatch('revealActivity'),
+      }
+    }
+
+    const TRANSCRIPT_ENTRY_CONDITIONAL_PROPS = new Set([
+      'forkDisabled', 'handoffDisabled', 'switchModelDisabled', 'questionDisabled',
+    ])
+
+    /**
      * Custom memo comparator for `TranscriptEntry` so completed earlier turns do
      * not re-render on streamed tokens, elapsed-time ticks, or composer edits.
-     * Callbacks are checked by presence because ChatPage backs mutable handlers
-     * with a render-synced ref or stable React state setters.
+     * Every prop is compared automatically, including callback identity, so an
+     * unstable handler fails closed by re-rendering. Disabled flags are
+     * compared only when the UI they affect is present.
      * @param {object} prev - previous props.
      * @param {object} next - next props.
      * @returns {boolean} true when the entry output is guaranteed unchanged.
      */
     function areTranscriptEntryPropsEqual(prev, next) {
-      if (prev.entry !== next.entry) return false
-      if (prev.anchorId !== next.anchorId) return false
-      if (prev.latest !== next.latest) return false
-      if (prev.t !== next.t) return false
-      if (prev.markdown !== next.markdown) return false
-      if (prev.isUsageReply !== next.isUsageReply) return false
-      if (prev.suspendedNotice !== next.suspendedNotice) return false
-      if (prev.disconnectedUnavailable !== next.disconnectedUnavailable) return false
-      if (prev.suppressError !== next.suppressError) return false
-      if (prev.elapsed !== next.elapsed) return false
-      if (prev.waiting !== next.waiting) return false
-      if (prev.approvalTool !== next.approvalTool) return false
-      if (prev.verificationHandoff !== next.verificationHandoff) return false
-      if (prev.quotaSwitchModel !== next.quotaSwitchModel) return false
-      if (prev.sentImages !== next.sentImages) return false
-      if (prev.questionOptions !== next.questionOptions && !jsonValueEqual(prev.questionOptions, next.questionOptions)) return false
-      if (Boolean(prev.onForkMessage) !== Boolean(next.onForkMessage)) return false
-      if (Boolean(prev.onHandoff) !== Boolean(next.onHandoff)) return false
-      if (Boolean(prev.onSwitchModel) !== Boolean(next.onSwitchModel)) return false
-      if (Boolean(prev.onReuse) !== Boolean(next.onReuse)) return false
-      if (Boolean(prev.onResend) !== Boolean(next.onResend)) return false
-      if (Boolean(prev.onAnswerQuestion) !== Boolean(next.onAnswerQuestion)) return false
-      if (Boolean(prev.onDismissQuestion) !== Boolean(next.onDismissQuestion)) return false
-      if (Boolean(prev.onOpenRuntime) !== Boolean(next.onOpenRuntime)) return false
-      if (Boolean(prev.onOpenTimelineActivity) !== Boolean(next.onOpenTimelineActivity)) return false
-      if (Boolean(prev.onRevealActivity) !== Boolean(next.onRevealActivity)) return false
-      if (Boolean(prev.onPreviewAttachment) !== Boolean(next.onPreviewAttachment)) return false
-      if (Boolean(prev.onPreviewImage) !== Boolean(next.onPreviewImage)) return false
+      const prevKeys = Object.keys(prev)
+      const nextKeys = Object.keys(next)
+      for (const key of prevKeys) {
+        if (TRANSCRIPT_ENTRY_CONDITIONAL_PROPS.has(key)) continue
+        if (key === 'questionOptions') {
+          if (!jsonValueEqual(prev[key], next[key])) return false
+          continue
+        }
+        if (!Object.is(prev[key], next[key])) return false
+      }
+      for (const key of nextKeys) {
+        if (Object.prototype.hasOwnProperty.call(prev, key) || TRANSCRIPT_ENTRY_CONDITIONAL_PROPS.has(key)) continue
+        if (!Object.is(prev[key], next[key])) return false
+      }
       const hasFork = Boolean(next.onForkMessage) && next.entry?.kind === 'agent'
         && typeof next.entry?.forkMessageId === 'string' && next.entry.forkMessageId !== ''
       if (hasFork && prev.forkDisabled !== next.forkDisabled) return false
@@ -11890,17 +11974,62 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         setSnapshotRaw(prev => reconcileSnapshot(prev, next))
       }, [])
       const transcriptHandlersRef = useRef(null)
+      const transcriptEntryActionsRef = useRef(null)
+      if (transcriptEntryActionsRef.current === null) transcriptEntryActionsRef.current = createTranscriptEntryActions()
+      const transcriptEntryActions = transcriptEntryActionsRef.current
+      useLayoutEffect(() => {
+        transcriptEntryActions.update({
+          forkMessage: (messageId) => {
+            setHandoffConfirm(false)
+            setForkMessageId(messageId)
+            setForkConfirm(true)
+          },
+          handoff: () => {
+            setForkConfirm(false)
+            setForkMessageId(null)
+            setHandoffConfirm(true)
+          },
+          dismissQuestion: (entryId) => setDismissedQuestions(current => ({ ...current, [entryId]: true })),
+          previewAttachment: (image, index, images, trigger) => {
+            if (image === null || typeof image !== 'object' || typeof image.src !== 'string') return
+            const group = Array.isArray(images) && images.length > 0 ? images : [{ name: image.name, src: image.src }]
+            const activeIndex = Number.isInteger(index) && index >= 0 && index < group.length ? index : 0
+            openPreviewImage({ ...group[activeIndex], images: group, index: activeIndex }, trigger)
+          },
+          previewImage: (image, index, images) => {
+            if (image === null || typeof image !== 'object'
+              || typeof image.mimeType !== 'string' || typeof image.data !== 'string') return
+            // Every image of this reply forms one gallery, so the
+            // lightbox can step between the answer's screenshots.
+            const group = Array.isArray(images) ? images : []
+            const previews = []
+            let activeIndex = -1
+            group.forEach((candidate, candidateIndex) => {
+              if (candidate === null || typeof candidate !== 'object'
+                || typeof candidate.mimeType !== 'string' || typeof candidate.data !== 'string') return
+              if (candidateIndex === index) activeIndex = previews.length
+              previews.push({
+                name: t('attach.answerImage', { index: candidateIndex + 1 }),
+                src: `data:${candidate.mimeType};base64,${candidate.data}`,
+              })
+            })
+            if (activeIndex < 0) return
+            openPreviewImage({ ...previews[activeIndex], images: previews, index: activeIndex })
+          },
+          revealActivity: revealTranscriptNode,
+        })
+      })
       const openRuntime = useCallback(() => transcriptHandlersRef.current?.openRuntime(), [])
       const stableOpenTimelineActivity = useCallback(() => transcriptHandlersRef.current?.toggleTimeline('activity'), [])
       const stableInsertIntoComposer = useCallback((...args) => transcriptHandlersRef.current?.insertIntoComposer(...args), [])
       const stableSendQuestionReply = useCallback((...args) => transcriptHandlersRef.current?.sendQuestionReply(...args), [])
       const stableOpenQuotaModelPicker = useCallback(() => transcriptHandlersRef.current?.openQuotaModelPicker(), [])
-      const [notifyEnabled, setNotifyEnabled] = useState(() => readNotifyPreference(historyPinStore))
-      const notifyTrackerRef = useRef({ working: false, permissionKey: null, elicitationKey: null, finishedEntryId: null })
       const [recentHistory, setRecentHistory] = useState(null)
+      const [recentHistoryLoading, setRecentHistoryLoading] = useState(false)
       const [recentHistoryRevision, setRecentHistoryRevision] = useState(0)
       const [observedSession, setObservedSession] = useState(null)
       const autoSelectedDirRef = useRef(null)
+      const recentHistoryRequestRef = useRef(0)
       const [failure, setFailure] = useState(null)
       const [pollError, setPollError] = useState(null)
       const [syncPaused, setSyncPaused] = useState(false)
@@ -12646,27 +12775,27 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const configOptions = snapshot === null ? [] : normalizeConfigOptions(snapshot.options)
       const directoryOptions = buildDirectoryOptions(projects, defaultDirectory, t)
       const directoryPaths = new Set(directoryOptions.map(option => option.path))
-      const selectedDirectory = directoryChoice !== null && directoryPaths.has(directoryChoice)
-        ? directoryChoice
-        : (defaultDirectory !== '' ? defaultDirectory : (directoryOptions.length > 0 ? directoryOptions[0].path : ''))
-       const registeredAdditional = normalizeProjects(snapshot?.additionalWorkspaceOptions)
-       const additionalFor = (directory, choices = additionalChoices) => (choices.get(directory) ?? [])
-         .filter(path => path !== directory && registeredAdditional.some(project => project.path === path))
-       const chosenAdditional = additionalFor(selectedDirectory)
-      const snapshotTranscript = snapshot === null || !Array.isArray(snapshot.transcript) ? EMPTY_TRANSCRIPT : snapshot.transcript
       const isDisconnectedIdle = snapshot !== null
         && snapshot.mode !== 'setup'
         && !connected
         && !connecting
         && (snapshot.viewingHistory === null || snapshot.viewingHistory === undefined)
         && (snapshot.idleSession === null || snapshot.idleSession === undefined)
-      const hostOwnsLastSession = snapshot !== null && Object.prototype.hasOwnProperty.call(snapshot, 'lastSession')
-      const snapshotLastSession = isDisconnectedIdle
-        && snapshot.lastSession !== null && typeof snapshot.lastSession === 'object'
-        && typeof snapshot.lastSession.sessionId === 'string' && snapshot.lastSession.sessionId !== ''
-        && typeof snapshot.lastSession.directory === 'string' && snapshot.lastSession.directory !== ''
-        ? snapshot.lastSession
+      const initialSessionDirectory = isDisconnectedIdle
+        ? normalizeSessionIdentity(snapshot.lastSession)?.directory ?? null
         : null
+      const activeDirectoryChoice = directoryChoice !== null && directoryPaths.has(directoryChoice)
+        ? directoryChoice
+        : initialSessionDirectory
+      const selectedDirectory = activeDirectoryChoice !== null && directoryPaths.has(activeDirectoryChoice)
+        ? activeDirectoryChoice
+        : (defaultDirectory !== '' ? defaultDirectory : (directoryOptions.length > 0 ? directoryOptions[0].path : ''))
+      const registeredAdditional = normalizeProjects(snapshot?.additionalWorkspaceOptions)
+      const additionalFor = (directory, choices = additionalChoices) => (choices.get(directory) ?? [])
+        .filter(path => path !== directory && registeredAdditional.some(project => project.path === path))
+      const chosenAdditional = additionalFor(selectedDirectory)
+      const snapshotTranscript = snapshot === null || !Array.isArray(snapshot.transcript) ? EMPTY_TRANSCRIPT : snapshot.transcript
+      const hostOwnsLastSession = snapshot !== null && Object.prototype.hasOwnProperty.call(snapshot, 'lastSession')
       const liveSessionId = connected && typeof snapshot?.sessionId === 'string' && snapshot.sessionId !== '' ? snapshot.sessionId : null
       const liveSessionTitle = connected && typeof snapshot?.sessionTitle === 'string' ? snapshot.sessionTitle : ''
       const liveSessionRoots = connected && Array.isArray(snapshot?.additionalDirectories) ? snapshot.additionalDirectories : EMPTY_TRANSCRIPT
@@ -12676,66 +12805,86 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           return
         }
         if (liveSessionId !== null && connectedDirectory !== null) {
-          setObservedSession(prev => (prev !== null
-            && prev.sessionId === liveSessionId
-            && prev.directory === connectedDirectory
-            && prev.title === liveSessionTitle
-            && jsonValueEqual(prev.additionalDirectories, liveSessionRoots)
-            ? prev
-            : {
-              directory: connectedDirectory,
-              sessionId: liveSessionId,
-              title: liveSessionTitle,
-              additionalDirectories: liveSessionRoots.length > 0 ? [...liveSessionRoots] : [],
-            }))
+          const next = normalizeSessionIdentity({
+            directory: connectedDirectory,
+            sessionId: liveSessionId,
+            title: liveSessionTitle,
+            additionalDirectories: liveSessionRoots,
+          })
+          if (next !== null) setObservedSession(prev => sameSessionIdentity(prev, next) ? prev : next)
           return
         }
         const paused = snapshot !== null && phase === 'idle' ? normalizeIdleSession(snapshot.idleSession) : null
         if (paused !== null) {
-          const pausedRoots = Array.isArray(paused.additionalDirectories) ? paused.additionalDirectories : []
-          setObservedSession(prev => (prev !== null
-            && prev.sessionId === paused.sessionId
-            && prev.directory === paused.directory
-            && prev.title === (paused.title ?? '')
-            && jsonValueEqual(prev.additionalDirectories, pausedRoots)
-            ? prev
-            : {
-              directory: paused.directory,
-              sessionId: paused.sessionId,
-              title: paused.title ?? '',
-              additionalDirectories: pausedRoots.length > 0 ? [...pausedRoots] : [],
-            }))
+          const next = normalizeSessionIdentity({
+            directory: paused.directory,
+            sessionId: paused.sessionId,
+            title: paused.title ?? '',
+            additionalDirectories: paused.additionalDirectories,
+          })
+          if (next !== null) setObservedSession(prev => sameSessionIdentity(prev, next) ? prev : next)
         }
       }, [hostOwnsLastSession, connecting, liveSessionId, connectedDirectory, liveSessionTitle, liveSessionRoots, phase, snapshot?.idleSession])
-      const isIdleEmpty = isDisconnectedIdle && snapshotTranscript.length === 0
-      const needsRecentHistory = isIdleEmpty || (isDisconnectedIdle && snapshotLastSession === null)
-      const showingRecentHistory = isIdleEmpty
-        && recentHistory !== null
-        && Array.isArray(recentHistory.transcript)
-        && recentHistory.transcript.length > 0
-      const transcript = showingRecentHistory ? recentHistory.transcript : snapshotTranscript
+      const idlePreview = useMemo(() => resolveIdlePreview({
+        isDisconnectedIdle,
+        snapshotTranscript,
+        lastSession: snapshot?.lastSession,
+        hostOwnsLastSession,
+        observedSession,
+        selectedDirectory,
+        recentHistory,
+        recentHistoryLoading,
+      }), [isDisconnectedIdle, snapshotTranscript, snapshot?.lastSession, hostOwnsLastSession,
+        observedSession, selectedDirectory, recentHistory, recentHistoryLoading])
+      const needsRecentHistory = idlePreview.needsRecentHistory
+      const showingRecentHistory = idlePreview.showingRecentHistory
+      const transcript = idlePreview.transcript
       const turns = useMemo(() => transcriptTurns(transcript), [transcript])
 
-      // When disconnected without an in-memory `lastSession`, load the latest
-      // saved conversation offline (never starting `agy`) so the panel can
-      // preview it when empty and keep "Continue session" usable.
+      // When the selected project has no matching in-memory transcript, load
+      // its latest saved conversation offline (never starting `agy`). Clear the
+      // previous preview first so a project switch never flashes stale content.
       useEffect(() => {
         if (!needsRecentHistory) {
-          if (recentHistory !== null) setRecentHistory(null)
+          setRecentHistoryLoading(false)
+          setRecentHistory(current => (current === null ? current : null))
           return undefined
         }
-        const manualProject = directoryChoice !== null && directoryChoice !== autoSelectedDirRef.current
-          ? directoryChoice
-          : null
-        const queryProject = isIdleEmpty ? manualProject : (selectedDirectory !== '' ? selectedDirectory : null)
+        const request = resolveRecentHistoryRequest({
+          directoryChoice: activeDirectoryChoice,
+          autoSelectedDirectory: autoSelectedDirRef.current,
+          selectedDirectory,
+        })
+        const isAutoChoice = directoryChoice !== null && directoryChoice === autoSelectedDirRef.current
+        if (isAutoChoice && recentHistoryLoading !== true
+          && recentHistoryMatchesDirectory(recentHistory, selectedDirectory)) {
+          // The initial all-project read already selected this project; its
+          // preview is current, so adopting it requires no second fetch.
+          return undefined
+        }
+        const requestVersion = recentHistoryRequestRef.current + 1
+        recentHistoryRequestRef.current = requestVersion
         const controller = new AbortController()
         let cancelled = false
+        setRecentHistory(null)
+        setRecentHistoryLoading(true)
         void (async () => {
-          const result = await readLatestHistory(queryProject, controller.signal)
-          if (cancelled || revokedRef.current || result.ok !== true) return
+          const result = await readLatestHistory(request.queryProject, controller.signal)
+          if (cancelled || revokedRef.current || recentHistoryRequestRef.current !== requestVersion) return
+          if (result.ok !== true) {
+            setRecentHistoryLoading(false)
+            return
+          }
           const conversation = result.conversation
+          if (request.queryProject !== null && conversation !== null
+            && typeof conversation.project === 'string' && conversation.project !== ''
+            && conversation.project !== request.queryProject) {
+            setRecentHistoryLoading(false)
+            return
+          }
+          setRecentHistoryLoading(false)
           setRecentHistory(conversation)
-          if (isIdleEmpty && manualProject === null && conversation !== null
+          if (request.canAutoSelect && conversation !== null
             && typeof conversation.project === 'string' && conversation.project !== ''
             && directoryPaths.has(conversation.project)) {
             autoSelectedDirRef.current = conversation.project
@@ -12745,8 +12894,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         return () => {
           cancelled = true
           controller.abort()
+          if (recentHistoryRequestRef.current === requestVersion) recentHistoryRequestRef.current += 1
         }
-      }, [needsRecentHistory, isIdleEmpty, directoryChoice, selectedDirectory, recentHistoryRevision])
+      }, [needsRecentHistory, directoryChoice, selectedDirectory, recentHistoryRevision, activeDirectoryChoice])
 
       const recentHistoryId = showingRecentHistory ? recentHistory.id : null
       useLayoutEffect(() => {
@@ -15214,11 +15364,18 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         sessionMenuQueryRef.current = ''
         setSessionMenuQuery('')
         focusProjectSearchRef.current = false
-        if (!connected && !connecting && !viewing && path !== selectedDirectory) {
+        if (!connected && !connecting && !viewing) {
           localHistoryTokenRef.current += 1
           historyReturnScrollRef.current = null
           setLocalHistory(null)
+          // This is an explicit choice: never let a late auto-selection query
+          // replace it, and drop the old project's preview before reloading.
+          recentHistoryRequestRef.current += 1
+          autoSelectedDirRef.current = null
+          setRecentHistory(null)
+          setRecentHistoryLoading(true)
           setDirectoryChoice(path)
+          setRecentHistoryRevision(n => n + 1)
         }
         requestSessionHistory(path)
       }
@@ -17115,12 +17272,15 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
        * @returns {string | null} stable error code, or null when acceptable.
        */
       const attachmentRejection = (file, mimeType) => {
-        if (file.size > limits.maxAttachmentBytes) return 'attachment-too-large'
-        if (!connected || snapshot === null || typeof snapshot.capabilities !== 'object' || snapshot.capabilities === null) return null
-        const capabilities = snapshot.capabilities
-        if (mimeType.startsWith('image/')) return capabilities.image === true ? null : 'attachment-image-unsupported'
-        if (mimeType.startsWith('audio/')) return capabilities.audio === true ? null : 'attachment-audio-unsupported'
-        return capabilities.embeddedContext === true ? null : 'attachment-embed-unsupported'
+        const capabilities = connected ? snapshot?.capabilities : null
+        if (capabilities && typeof capabilities === 'object') {
+          if (mimeType.startsWith('image/')) {
+            if (capabilities.image !== true) return 'attachment-image-unsupported'
+          } else if (mimeType.startsWith('audio/')) {
+            if (capabilities.audio !== true) return 'attachment-audio-unsupported'
+          } else if (capabilities.embeddedContext !== true) return 'attachment-embed-unsupported'
+        }
+        return file.size > limits.maxAttachmentBytes ? 'attachment-too-large' : null
       }
 
       /**
@@ -17148,26 +17308,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           const next = []
           const rejected = []
           for (const file of candidates) {
-            let mimeType = file.type === '' ? 'application/octet-stream' : file.type
-            let name = attachmentName(file, mimeType)
-            let bytes = null
-            let size = file.size
+            const mimeType = file.type === '' ? 'application/octet-stream' : file.type
+            const name = attachmentName(file, mimeType)
             let rejection = attachmentRejection(file, mimeType)
-            if (rejection === 'attachment-too-large' && COMPRESSIBLE_IMAGE_MIMES.has(mimeType.toLowerCase())) {
-              const capRejection = connected && snapshot !== null && typeof snapshot.capabilities === 'object' && snapshot.capabilities !== null
-                && snapshot.capabilities.image !== true ? 'attachment-image-unsupported' : null
-              if (capRejection !== null) {
-                rejection = capRejection
-              } else {
-                const compressed = await compressImageToBudget(file, mimeType, name, limits.maxAttachmentBytes)
-                if (compressed !== null) {
-                  bytes = compressed.bytes
-                  size = compressed.size
-                  mimeType = compressed.mimeType
-                  name = compressed.name
-                  rejection = null
-                }
-              }
+            let conversion = null
+            if (rejection === 'attachment-too-large') {
+              conversion = await compressImageToBudget(file, mimeType, name, limits.maxAttachmentBytes)
+              if (conversion !== null) rejection = null
             }
             if (rejection !== null) {
               rejected.push({ name, code: rejection })
@@ -17175,17 +17322,18 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             }
             let data
             try {
-              data = toBase64(bytes ?? new Uint8Array(await file.arrayBuffer()))
+              data = toBase64(conversion?.bytes ?? new Uint8Array(await file.arrayBuffer()))
             } catch {
               rejected.push({ name, code: 'attachment-invalid' })
               continue
             }
             next.push({
               key: `${Date.now()}-${name}-${next.length}`,
-              name,
-              mimeType,
-              size,
+              name: conversion?.name ?? name,
+              mimeType: conversion?.mimeType ?? mimeType,
+              size: conversion?.size ?? file.size,
               data,
+              ...(conversion ? { originalSize: conversion.originalSize, originalFormat: conversion.originalFormat } : {}),
             })
           }
           if (revokedRef.current) return
@@ -18370,35 +18518,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       // Secondary header actions live in one menu instead of a row of buttons:
       // the saved-history page (offline only), the terminal handoff and ending
       // the session. Each keeps the exact disabled rule its button had.
-      const toggleBrowserNotifications = async () => {
-        if (notifyEnabled) {
-          setNotifyEnabled(false)
-          writeNotifyPreference(historyPinStore, false)
-          return
-        }
-        if (typeof Notification !== 'function') return
-        if (Notification.permission === 'granted') {
-          setNotifyEnabled(true)
-          writeNotifyPreference(historyPinStore, true)
-          return
-        }
-        if (Notification.permission === 'denied') {
-          setFailure({ code: 'notify-denied', message: t('notify.denied') })
-          return
-        }
-        try {
-          const result = await Notification.requestPermission()
-          if (revokedRef.current) return
-          if (result === 'granted') {
-            setNotifyEnabled(true)
-            writeNotifyPreference(historyPinStore, true)
-          } else {
-            setFailure({ code: 'notify-denied', message: t('notify.denied') })
-          }
-        } catch {
-          if (!revokedRef.current) setFailure({ code: 'notify-denied', message: t('notify.denied') })
-        }
-      }
+      const { notifyEnabled, toggleBrowserNotifications } = useBrowserNotifications({
+        connected, viewing, working, permission, elicitation, transcript, t, revokedRef, setFailure,
+      })
 
       const jumpToWaitingCard = () => {
         scrollToBottom()
@@ -18408,29 +18530,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           target.focus({ preventScroll: true })
         }
       }
-
-      useEffect(() => {
-        const lastEntry = transcript.length > 0 ? transcript[transcript.length - 1] : null
-        const hidden = typeof document !== 'undefined' && document.hidden === true
-        const { state: nextState, event } = nextNotificationEvent(notifyTrackerRef.current, {
-          connected,
-          viewing,
-          working,
-          permission,
-          elicitation,
-          lastEntry,
-          hidden,
-        }, t)
-        notifyTrackerRef.current = nextState
-        if (event === null || !notifyEnabled || typeof Notification !== 'function' || Notification.permission !== 'granted') return
-        try {
-          const notification = new Notification(event.title, { body: event.body, tag: event.tag })
-          notification.onclick = () => {
-            try { window.focus() } catch {}
-            notification.close?.()
-          }
-        } catch {}
-      }, [notifyEnabled, connected, viewing, working, permission, elicitation, transcript, t])
 
       const canSwitchQuotaModel = !viewing && connected && modelOption !== null && modelOption.choices.length > 1
 
@@ -18759,9 +18858,20 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           viewing,
           idleResumable,
           recentHistory,
+          recentHistoryLoading,
           observedSession,
           selectedDirectory,
         })
+        const acceptContinuedSession = (view, title) => {
+          advanceStateEpoch()
+          setSnapshot(view)
+          setRecentHistory(null)
+          setRecentHistoryLoading(false)
+          setPollError(null)
+          setResumed({ id: view.sessionId, title: title || t('history.untitled') })
+          stickRef.current = true
+          focusComposerRef.current = true
+        }
 
         const continueRecentSession = async () => {
           if (continuableSession === null || viewing || pending || resumeBusy || historyViewBusy || resumeInFlightRef.current) return
@@ -18797,13 +18907,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                 }
                 return
               }
-              advanceStateEpoch()
-              setSnapshot(result.value)
-              setRecentHistory(null)
-              setPollError(null)
-              setResumed({ id: result.value.sessionId, title: continuableSession.title || t('history.untitled') })
-              stickRef.current = true
-              focusComposerRef.current = true
+              acceptContinuedSession(result.value, continuableSession.title)
               return
             }
             const payload = {
@@ -18824,13 +18928,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                 : result.error)
               return
             }
-            advanceStateEpoch()
-            setSnapshot(result.value)
-            setRecentHistory(null)
-            setPollError(null)
-            setResumed({ id: result.value.sessionId, title: continuableSession.title || t('history.untitled') })
-            stickRef.current = true
-            focusComposerRef.current = true
+            acceptContinuedSession(result.value, continuableSession.title)
           } finally {
             continuingRecentRef.current = false
             resumeInFlightRef.current = false
@@ -19229,19 +19327,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                    elapsed: entry.streaming ? workingElapsedMs : null,
                    waiting: !viewing && (permission?.turnId === entry.id || elicitation?.turnId === entry.id),
                    approvalTool: !viewing && permission?.turnId === entry.id ? permission?.toolCall : null,
-                   onRevealActivity: revealTranscriptNode,
-                   onForkMessage: connected && forkSupported && !forkMultiRoot ? (messageId) => {
-                     setHandoffConfirm(false)
-                     setForkMessageId(messageId)
-                     setForkConfirm(true)
-                   } : null,
+                   onRevealActivity: transcriptEntryActions.revealActivity,
+                   onForkMessage: connected && forkSupported && !forkMultiRoot ? transcriptEntryActions.forkMessage : null,
                    forkDisabled: !forkAvailable || pending,
                    verificationHandoff,
-                   onHandoff: connected && snapshot?.platform === 'linux' ? () => {
-                     setForkConfirm(false)
-                     setForkMessageId(null)
-                     setHandoffConfirm(true)
-                   } : null,
+                   onHandoff: connected && snapshot?.platform === 'linux' ? transcriptEntryActions.handoff : null,
                    handoffDisabled: !handoffAvailable || pending,
                    quotaSwitchModel,
                    onSwitchModel: canSwitchQuotaModel ? stableOpenQuotaModelPicker : null,
@@ -19253,38 +19343,14 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                      && !elicitationWaiting && resumeOptionsWarning === null && queued === null && !hasPendingConfigs
                      ? stableSendQuestionReply : null,
                    onAnswerQuestion: stableSendQuestionReply,
-                  onDismissQuestion: () => setDismissedQuestions(current => ({ ...current, [entry.id]: true })),
+                   onDismissQuestion: transcriptEntryActions.dismissQuestion,
                    onOpenRuntime: openRuntime,
-                  onOpenTimelineActivity: stableOpenTimelineActivity,
-                  sentImages: !viewing && entry.kind === 'user' && Array.isArray(entry.attachments) && entry.attachments.length > 0
-                    ? sentImageCache.getForEntry(entry)
-                    : null,
-                  onPreviewAttachment: (image, index, images, trigger) => {
-                    if (image === null || typeof image !== 'object' || typeof image.src !== 'string') return
-                    const group = Array.isArray(images) && images.length > 0 ? images : [{ name: image.name, src: image.src }]
-                    const activeIndex = Number.isInteger(index) && index >= 0 && index < group.length ? index : 0
-                    openPreviewImage({ ...group[activeIndex], images: group, index: activeIndex }, trigger)
-                  },
-                  onPreviewImage: (image, index) => {
-                    if (image === null || typeof image !== 'object'
-                      || typeof image.mimeType !== 'string' || typeof image.data !== 'string') return
-                    // Every image of this reply forms one gallery, so the
-                    // lightbox can step between the answer's screenshots.
-                    const group = Array.isArray(entry.images) ? entry.images : []
-                    const images = []
-                    let activeIndex = -1
-                    group.forEach((candidate, candidateIndex) => {
-                      if (candidate === null || typeof candidate !== 'object'
-                        || typeof candidate.mimeType !== 'string' || typeof candidate.data !== 'string') return
-                      if (candidateIndex === index) activeIndex = images.length
-                      images.push({
-                        name: t('attach.answerImage', { index: candidateIndex + 1 }),
-                        src: `data:${candidate.mimeType};base64,${candidate.data}`,
-                      })
-                    })
-                    if (activeIndex < 0) return
-                    openPreviewImage({ ...images[activeIndex], images, index: activeIndex })
-                  },
+                   onOpenTimelineActivity: stableOpenTimelineActivity,
+                   sentImages: !viewing && entry.kind === 'user' && Array.isArray(entry.attachments) && entry.attachments.length > 0
+                     ? sentImageCache.getForEntry(entry)
+                     : null,
+                   onPreviewAttachment: transcriptEntryActions.previewAttachment,
+                   onPreviewImage: transcriptEntryActions.previewImage,
                 })
               })
             })(),
@@ -19466,11 +19532,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             }, attachments.map(attachment => {
               const isImage = attachment.mimeType.startsWith('image/')
               const src = isImage ? `data:${attachment.mimeType};base64,${attachment.data}` : null
-              return h(AttachmentChip, {
+              const notice = compressionNotice(attachment, t)
+              const chip = h(AttachmentChip, {
                 key: attachment.key,
                 label: `${isImage ? '' : '📄 '}${attachment.name}`,
                 previewSrc: src,
-                previewLabel: isImage ? t('attach.preview', { name: attachment.name }) : undefined,
+                previewLabel: isImage ? [t('attach.preview', { name: attachment.name }), notice].filter(Boolean).join(' · ') : undefined,
                 onPreview: src === null ? undefined : (event) => {
                   const images = draftImages.map(image => ({
                     name: image.name,
@@ -19488,6 +19555,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                 },
                 disabled: pending || resumeBusy || historyViewBusy,
               })
+              return notice === null ? chip : h('span', { key: attachment.key, className: 'dsh-agchat-compressed-image' },
+                chip, h('span', { className: 'dsh-agchat-compression', role: 'status' }, notice))
             }),
             h('span', {
               className: 'dsh-agchat-draft-room',

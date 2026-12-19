@@ -25,6 +25,7 @@
     "index.js",
     "host",
     "client.js",
+    "client.images.js",
     "client.markdown.js",
     "LICENSES",
     "fixtures",

@@ -29,6 +29,7 @@ test('only an owner boot publishes the new client before graph capture and coale
   put('scripts/build-markdown.mjs', `import fs from 'node:fs';fs.copyFileSync('src/markdown.js','client.markdown.js');fs.appendFileSync('client.js',';')`)
   const path = join(root, 'client.js')
   put('client.js', 'void 0')
+  put('client.images.js', 'void 0')
   let baseline = { path, ...statSync(path) }, render, count = 0, reloads = 0
   const modules = { artifactBaseline: () => baseline, rebuilt() { baseline = { path, ...statSync(path) }; count++ } }
   const hmr = { runExclusive: fn => fn(), reconcileProfile() { reloads++; return applied } }
@@ -57,10 +58,14 @@ test('only an owner boot publishes the new client before graph capture and coale
   assert.equal(count, 2)
   render('owner')
   await t.waitFor(() => reloads === 1)
+  put('client.images.js', 'void 12345')
+  render('owner')
+  render('owner')
+  assert.equal(count, 3, 'changing only the image chunk publishes one new client generation')
   stop()
   put('client.js', 'void 1234')
   render('owner')
-  assert.equal(count, 2)
+  assert.equal(count, 3)
 })
 
 test('development reload defers for a connected offline child and retries after exit', async t => {

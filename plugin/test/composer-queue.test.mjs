@@ -520,6 +520,32 @@ test('unsupported files are rejected by kind before reading while idle drafts de
   assert.equal(reject({ size: 9 }, 'audio/wav'), 'attachment-audio-unsupported')
   assert.equal(reject({ size: 1 }, 'text/plain'), 'attachment-embed-unsupported')
   assert.equal(check(false, null, limits)({ size: 5 }, 'audio/wav'), null)
+  assert.equal(check(true, { capabilities: { image: false } }, limits)({ size: 500 }, 'image/png'), 'attachment-image-unsupported')
+})
+
+test('compressed drafts describe the actual conversion and keep the notice when restored', async () => {
+  const image = SOURCE.slice(SOURCE.indexOf('// #region image-compress'), SOURCE.indexOf('// #endregion image-compress'))
+  const restore = SOURCE.slice(SOURCE.indexOf('function sanitizePersistedAttachment('), SOURCE.indexOf('function sanitizePersistedQueued('))
+  const loader = {}
+  const { compressImageToBudget, compressionNotice, sanitizePersistedAttachment } = new Function('require',
+    `${image}\n${restore}\nreturn { compressImageToBudget, compressionNotice, sanitizePersistedAttachment }`,
+  )(loader)
+  const convert = () => compressImageToBudget({ size: 4096 }, 'image/png', 'sample.png', 2048)
+  assert.equal(await convert(), null)
+  loader.async = async () => { throw new Error('chunk unavailable') }
+  assert.equal(await convert(), null)
+  loader.async = async path => {
+    assert.equal(path, './client.images.js')
+    return { compressImageToBudget: async file => ({ originalSize: file.size, originalFormat: 'PNG', size: 1024, name: 'sample.jpg', mimeType: 'image/jpeg' }) }
+  }
+  const result = await convert()
+  const restored = sanitizePersistedAttachment({ ...result, key: 'one', data: 'AA==' })
+  const t = (key, vars) => ({ key, ...vars })
+  assert.deepEqual(compressionNotice(restored, t), { key: 'attach.compressed', format: 'PNG', before: '4.0 KiB', after: '1.0 KiB' })
+  assert.equal(compressionNotice({ size: 123 }, t), null)
+  assert.equal(compressionNotice(sanitizePersistedAttachment({ ...restored, originalFormat: 'unknown' }), t), null)
+  assert.match(SOURCE, /const notice = compressionNotice\(attachment, t\)/)
+  assert.equal(SOURCE.split("'attach.compressed':").length - 1, 2)
 })
 
 test('rejected files are named one by one with their own reason', () => {
@@ -531,9 +557,9 @@ test('rejected files are named one by one with their own reason', () => {
   assert.match(read, /code: 'attachment-files'/)
   // The pre-read capability split mirrors the Host, so a refusal can name the
   // media kind instead of failing the whole message on Send.
-  assert.match(read, /capabilities\.image === true \? null : 'attachment-image-unsupported'/)
-  assert.match(read, /capabilities\.audio === true \? null : 'attachment-audio-unsupported'/)
-  assert.match(read, /capabilities\.embeddedContext === true \? null : 'attachment-embed-unsupported'/)
+  assert.match(read, /capabilities\.image !== true\) return 'attachment-image-unsupported'/)
+  assert.match(read, /capabilities\.audio !== true\) return 'attachment-audio-unsupported'/)
+  assert.match(read, /capabilities\.embeddedContext !== true\) return 'attachment-embed-unsupported'/)
   assert.match(SOURCE, /t\('attach\.fileReason'/)
   assert.match(SOURCE, /errorText\(t, \{ code: file\.code, message: file\.name \}\)/)
   assert.match(SOURCE, /'data-files': Array\.isArray\(failure\.files\)/)
@@ -601,10 +627,10 @@ test('answer images open the existing lightbox and stay safe without a handler',
   assert.match(transcript, /onPreviewImage/)
   assert.match(transcript, /typeof onPreviewImage === 'function'/)
   assert.match(transcript, /className: 'dsh-agchat-image'/)
-  assert.match(transcript, /onClick: \(\) => onPreviewImage\(image, index\)/)
+  assert.match(transcript, /onClick: \(\) => onPreviewImage\(image, index, entry\.images\)/)
   assert.match(transcript, /h\('span', \{ key, className: 'dsh-agchat-image' \}, img\)/, 'no-handler snapshots render a plain image')
-  assert.match(SOURCE, /onPreviewImage: \(image, index\) => \{/)
-  assert.match(SOURCE, /openPreviewImage\(\{ \.\.\.images\[activeIndex\], images, index: activeIndex \}\)/)
+  assert.match(SOURCE, /previewImage: \(image, index, images\) => \{/)
+  assert.match(SOURCE, /openPreviewImage\(\{ \.\.\.previews\[activeIndex\], images: previews, index: activeIndex \}\)/)
   assert.match(SOURCE, /name: t\('attach\.answerImage', \{ index: candidateIndex \+ 1 \}\)/)
   assert.match(SOURCE, /className: 'dsh-agchat-lightbox'/)
   assert.match(SOURCE, /className: 'dsh-agchat-lightbox-frame'/)
@@ -910,7 +936,7 @@ test('sent user image attachments wire into AttachmentChip, lightbox preview, an
   assert.match(submitBody, /await postPrompt\(body\)/)
 
   assert.match(SOURCE, /sentImages: !viewing && entry\.kind === 'user'/)
-  assert.match(SOURCE, /onPreviewAttachment: \(image, index, images, trigger\) =>/)
+  assert.match(SOURCE, /previewAttachment: \(image, index, images, trigger\) =>/)
   assert.match(cssRule('.dsh-agchat-attachments'), /--dsh-agchat-draft-tile:68px;/)
   assert.match(cssRule('.dsh-agchat-attachments'), /align-items:center;/)
   assert.match(cssRule('.dsh-agchat-attachment-preview:focus-visible'), /focus-ring-color/)

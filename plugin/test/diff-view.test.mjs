@@ -107,6 +107,22 @@ test('the alignment falls back instead of guessing when its budget is exceeded',
   assert.deepEqual(diff.alignDiffLines([], ['b']), [{ kind: 'add', text: 'b' }])
 })
 
+test('repeated lines keep exact matches and deletion-first replacements', () => {
+  assert.deepEqual(diff.alignDiffLines(['a', 'b', 'a'], ['a', 'c', 'a']), [
+    { kind: 'same', text: 'a' },
+    { kind: 'del', text: 'b' },
+    { kind: 'add', text: 'c' },
+    { kind: 'same', text: 'a' },
+  ])
+  assert.deepEqual(diff.alignDiffLines(['x', 'a', 'y', 'a'], ['a', 'z', 'a']), [
+    { kind: 'del', text: 'x' },
+    { kind: 'same', text: 'a' },
+    { kind: 'del', text: 'y' },
+    { kind: 'add', text: 'z' },
+    { kind: 'same', text: 'a' },
+  ])
+})
+
 test('an unchanged run longer than six lines folds to three context lines each side', () => {
   const before = Array.from({ length: 20 }, (_, index) => `l${index + 1}`)
   const after = [...before.slice(0, 10), 'changed', ...before.slice(10)]

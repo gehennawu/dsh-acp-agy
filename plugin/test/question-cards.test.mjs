@@ -877,3 +877,145 @@ test('ElicitationCard keeps companion other fields inline on the same page and s
   findAll(aTree, n => n.type === 'button' && n.children.includes('elicitation.decline'))[0].props.onClick()
   assert.deepEqual(JSON.parse(JSON.stringify(allSkipResponses)), [{ action: 'decline' }])
 })
+
+test('ElicitationCard hides skip on required pages while keeping required validation and optional page skipping', () => {
+  const h = (type, props, ...children) => ({
+    type,
+    props: props ?? {},
+    children: children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false),
+  })
+  const states = []
+  let cursor = 0
+  const hooks = {
+    reset() { cursor = 0 },
+    useState(init) {
+      const idx = cursor++
+      if (idx >= states.length) states[idx] = typeof init === 'function' ? init() : init
+      return [states[idx], (next) => { states[idx] = typeof next === 'function' ? next(states[idx]) : next }]
+    },
+    useEffect() {},
+    useRef(init) { return { current: init } },
+  }
+  const regionStart = SOURCE.indexOf('function initialElicitationValues')
+  const regionEnd = SOURCE.indexOf('// #region timeline-pane')
+  const { ElicitationCard } = runInNewContext(
+    `${SOURCE.slice(regionStart, regionEnd)}\n({ ElicitationCard })`,
+    {
+      h,
+      useState: hooks.useState,
+      useEffect: hooks.useEffect,
+      useRef: hooks.useRef,
+      QuestionIcon: () => h('svg', { 'data-icon': 'question' }),
+      CloseIcon: () => h('svg', { 'data-icon': 'close' }),
+      CheckIcon: () => h('svg', { 'data-icon': 'check' }),
+      SendIcon: () => h('svg', { 'data-icon': 'send' }),
+      isComposingKey: () => false,
+    },
+  )
+  const t = (key, params) => (params === undefined ? key : `${key}:${JSON.stringify(params)}`)
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out
+    if (pred(node)) out.push(node)
+    for (const c of node.children || []) findAll(c, pred, out)
+    return out
+  }
+  const el = {
+    id: 'el-required-pages',
+    title: 'Required setup',
+    fields: [
+      {
+        name: 'theme',
+        title: 'Theme',
+        description: '',
+        kind: 'single_select',
+        required: true,
+        options: [
+          { value: 'light', title: 'Light', description: '' },
+          { value: 'dark', title: 'Dark', description: '' },
+        ],
+      },
+      {
+        name: 'note',
+        title: 'Optional note',
+        description: '',
+        kind: 'text',
+        required: false,
+        format: null,
+      },
+    ],
+  }
+  const responses = []
+  const render = () => {
+    hooks.reset()
+    return ElicitationCard({ elicitation: el, t, disabled: false, respond: (payload) => responses.push(payload) })
+  }
+  const skipButtons = tree => findAll(tree, n => n.type === 'button' && n.children.includes('elicitation.decline'))
+  const submitButton = tree => findAll(tree, n => n.type === 'button' && n.children.includes('elicitation.submit'))[0]
+  const nextButton = tree => findAll(tree, n => n.type === 'button' && n.children.includes('question.next'))[0]
+
+  let tree = render()
+  assert.equal(findAll(tree, n => n.props?.className === 'dsh-agchat-qcard-tab').length, 2)
+  assert.equal(skipButtons(tree).length, 0, 'required pages must not offer skip')
+
+  // Advancing without answering a required page is allowed, but Submit must
+  // run required validation and jump back to that page without responding.
+  nextButton(tree).props.onClick()
+  tree = render()
+  assert.equal(findAll(tree, n => n.props?.className === 'dsh-agchat-qcard-tab')[1].props['data-active'], 'true')
+  assert.equal(skipButtons(tree).length, 1, 'optional pages keep skip')
+  submitButton(tree).props.onClick()
+  assert.deepEqual(responses, [])
+  tree = render()
+  assert.equal(findAll(tree, n => n.props?.className === 'dsh-agchat-qcard-tab')[0].props['data-active'], 'true')
+  assert.equal(
+    findAll(tree, n => n.props?.className === 'dsh-agchat-qcard-error')[0].children[0],
+    'error.elicitation-invalid',
+  )
+  assert.equal(skipButtons(tree).length, 0)
+
+  // Answer the required page, skip the optional page, then submit only the
+  // completed answer so skipped optional fields stay omitted.
+  findAll(tree, n => n.props?.className === 'dsh-agchat-qcard-option')[0].props.onClick()
+  tree = render()
+  assert.equal(skipButtons(tree).length, 1)
+  skipButtons(tree)[0].props.onClick()
+  tree = render()
+  submitButton(tree).props.onClick()
+  assert.deepEqual(JSON.parse(JSON.stringify(responses)), [{ action: 'accept', content: { theme: 'light' } }])
+
+  // A field made mandatory through minItems (not `required`) is equally
+  // non-skippable because empty input fails validation.
+  hooks.reset()
+  states.length = 0
+  const minItemsResponses = []
+  const minItemsTree = ElicitationCard({
+    elicitation: {
+      id: 'el-min-items',
+      title: 'Pick at least one',
+      fields: [
+        {
+          name: 'tags',
+          title: 'Tags',
+          description: '',
+          kind: 'multi_select',
+          required: false,
+          minItems: 1,
+          maxItems: null,
+          options: [{ value: 'a', title: 'A', description: '' }],
+        },
+        {
+          name: 'note',
+          title: 'Optional note',
+          description: '',
+          kind: 'text',
+          required: false,
+          format: null,
+        },
+      ],
+    },
+    t,
+    disabled: false,
+    respond: payload => minItemsResponses.push(payload),
+  })
+  assert.equal(skipButtons(minItemsTree).length, 0)
+})

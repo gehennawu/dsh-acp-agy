@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { AntigravityChat } from '../host/chat.js'
 import { normalizeConfig } from '../host/config.js'
+import { ConversationStore } from '../host/history-store.js'
 import { registerChatRoutes, ROUTE_BASE } from '../host/routes.js'
 import { MAX_LISTED_SESSIONS, MAX_LIST_PAGES } from '../host/session-history.js'
 
@@ -862,4 +863,232 @@ test('missing and rejected idle options block prompts until current settings are
   assert.equal(sent.ok, true, JSON.stringify(sent))
   assert.equal(sent.value.resumeOptionsWarning, null)
   await waitFor(() => tracedRequests(trace).some(entry => entry.method === 'session/prompt'))
+})
+
+test('idle option restoration survives a manual disconnect after idle suspension', async t => {
+  const root = fixtureRoot('dsh-acp-idle-last-options-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const project = projectDirectory(root, 'alpha')
+  const { config, state, trace } = offlineFixture(root)
+  config.idleTimeoutMs = 150
+  config.defaultMode = 'accept-edits'
+  const chat = new AntigravityChat(config, workspaces([{ path: project }]))
+  const app = await startApp(chat, config)
+  t.after(() => app.close())
+
+  assert.equal((await chat.connect(project)).ok, true)
+  const { sessionId } = chat.getSnapshot()
+  assert.equal((await app.post('config-option', { configId: 'model', value: 'Fixture B' })).ok, true)
+  assert.equal((await app.post('config-option', { configId: 'mode', value: 'plan' })).ok, true)
+  await waitFor(() => chat.getSnapshot().idleSession !== null)
+  await waitFor(() => tracedProcesses(trace).some(entry => entry.event === 'exit'))
+
+  const stored = JSON.parse(readFileSync(state, 'utf8'))
+  Object.assign(stored.sessions[sessionId], { model: 'Fixture A', mode: 'default' })
+  writeFileSync(state, JSON.stringify(stored))
+
+  const parked = await app.post('disconnect', {})
+  assert.equal(parked.ok, true, JSON.stringify(parked))
+  assert.equal(parked.value.idleSession, null)
+  assert.equal(parked.value.lastSession?.sessionId, sessionId)
+
+  const resumed = await app.post('resume', { directory: project, sessionId })
+  assert.equal(resumed.ok, true, JSON.stringify(resumed))
+  assert.equal(resumed.value.options.find(option => option.kind === 'model').currentValue, 'Fixture B')
+  assert.equal(resumed.value.options.find(option => option.kind === 'mode').currentValue, 'plan')
+  assert.equal(resumed.value.resumeOptionsWarning, null)
+})
+
+test('missing idle options still require review after idle suspension becomes lastSession', async t => {
+  const root = fixtureRoot('dsh-acp-idle-last-review-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const project = projectDirectory(root, 'alpha')
+  const { config, state, trace } = offlineFixture(root, ['--hide-resumed-model-b', '--reject-resumed-mode'])
+  config.idleTimeoutMs = 150
+  const chat = new AntigravityChat(config, workspaces([{ path: project }]))
+  const app = await startApp(chat, config)
+  t.after(() => app.close())
+
+  assert.equal((await chat.connect(project)).ok, true)
+  const { sessionId } = chat.getSnapshot()
+  assert.equal((await app.post('config-option', { configId: 'model', value: 'Fixture B' })).ok, true)
+  assert.equal((await app.post('config-option', { configId: 'mode', value: 'plan' })).ok, true)
+  await waitFor(() => chat.getSnapshot().idleSession !== null)
+  await waitFor(() => tracedProcesses(trace).some(entry => entry.event === 'exit'))
+  const stored = JSON.parse(readFileSync(state, 'utf8'))
+  Object.assign(stored.sessions[sessionId], { model: 'Fixture A', mode: 'default' })
+  writeFileSync(state, JSON.stringify(stored))
+
+  const parked = await app.post('disconnect', {})
+  assert.equal(parked.ok, true, JSON.stringify(parked))
+  assert.equal(parked.value.idleSession, null)
+  const resumed = await app.post('resume', { directory: project, sessionId })
+  assert.equal(resumed.ok, true, JSON.stringify(resumed))
+  assert.deepEqual(resumed.value.resumeOptionsWarning?.changes, [
+    { kind: 'model', previous: 'Fixture B', current: 'Fixture A' },
+    { kind: 'mode', previous: 'plan', current: 'default' },
+  ])
+  const blocked = await app.post('send', { text: 'keep this draft' })
+  assert.equal(blocked.error?.code, 'resume-options-changed')
+  assert.equal(tracedRequests(trace).some(entry => entry.method === 'session/prompt'), false)
+})
+
+test('repeated resume bounds prior history without losing cumulative usage stats', async t => {
+  const root = fixtureRoot('dsh-acp-resumed-bounds-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const project = projectDirectory(root, 'alpha')
+  const { config, trace } = offlineFixture(root)
+  const store = new ConversationStore()
+  const chat = new AntigravityChat(config, workspaces([{ path: project }]), store)
+  const app = await startApp(chat, config)
+  t.after(() => app.close())
+
+  assert.equal((await chat.connect(project)).ok, true)
+  const { sessionId } = chat.getSnapshot()
+  assert.equal((await chat.disconnect()).ok, true)
+  const usage = {
+    totalTokens: 10,
+    inputTokens: 6,
+    uncachedInputTokens: 4,
+    outputTokens: 4,
+    thoughtTokens: 0,
+    cachedReadTokens: 2,
+    cachedWriteTokens: 0,
+  }
+  for (let index = 0; index < 250; index += 1) {
+    await store.appendUser({ project, nativeSessionId: sessionId, text: `seed user ${index}` })
+    await store.appendAssistant({
+      project,
+      nativeSessionId: sessionId,
+      text: `seed assistant ${index}`,
+      usage,
+      durationMs: 1,
+    })
+  }
+  const listed = await chat.listHistory(project)
+  assert.equal(listed.ok, true)
+  assert.equal(listed.value.conversations[0].messageCount, 500)
+  assert.equal((await chat.openHistory(listed.value.conversations[0].id)).ok, true)
+
+  const first = await chat.resumeSession(undefined, undefined, listed.value.conversations[0].id)
+  assert.equal(first.ok, true, JSON.stringify(first))
+  assert.equal(chat.getSnapshot().transcript.length, 500)
+  assert.equal(chat.getSnapshot().sessionStats.turns, 250)
+  assert.equal(chat.getSnapshot().tokenUsage.totalTokens, 2500)
+
+  assert.equal(chat.send({ text: 'live turn before parking' }).ok, true)
+  const answered = new Set()
+  await waitFor(() => {
+    const snapshot = chat.getSnapshot()
+    if (snapshot.permission !== null && !answered.has(snapshot.permission.id)) {
+      answered.add(snapshot.permission.id)
+      assert.equal(chat.choosePermission(snapshot.permission.options?.[0]?.optionId ?? 'allow-once', snapshot.permission.id).ok, true)
+    }
+    return snapshot.phase === 'ready'
+      && snapshot.transcript.some(entry => entry.kind === 'agent' && entry.streaming !== true && entry.text.includes('Permission was granted'))
+  }, 15000)
+  assert.equal(chat.disconnect().ok, true)
+
+  const second = await chat.resumeSession(project, sessionId)
+  assert.equal(second.ok, true, JSON.stringify(second))
+  const resumed = chat.getSnapshot()
+  assert.equal(resumed.transcript.length, 500)
+  assert.equal(resumed.transcript[0].text, 'seed user 1')
+  assert.equal(resumed.sessionStats.turns, 251)
+  assert.equal(resumed.tokenUsage.totalTokens, 3800)
+  assert.equal(tracedRequests(trace).some(entry => entry.method === 'session/resume'), true)
+})
+
+test('lastSession resumes with saved additional roots when session/list omits them', async t => {
+  const root = fixtureRoot('dsh-acp-last-roots-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const primary = projectDirectory(root, 'alpha')
+  const extra = projectDirectory(root, 'beta')
+  const { config, trace } = offlineFixture(root, ['--additional-directories', '--hide-list-additional-directories'])
+  const chat = new AntigravityChat(config, workspaces([{ path: primary }, { path: extra }]))
+  const app = await startApp(chat, config)
+  t.after(() => app.close())
+
+  const connected = await app.post('connect', { directory: primary, additionalDirectories: [extra] })
+  assert.equal(connected.ok, true, JSON.stringify(connected))
+  assert.deepEqual(connected.value.additionalDirectories, [extra])
+  const { sessionId } = chat.getSnapshot()
+  const parked = await app.post('disconnect', {})
+  assert.equal(parked.ok, true, JSON.stringify(parked))
+  assert.deepEqual(parked.value.lastSession?.additionalDirectories, [extra])
+
+  const resumed = await app.post('resume', { directory: primary, sessionId })
+  assert.equal(resumed.ok, true, JSON.stringify(resumed))
+  assert.deepEqual(resumed.value.additionalDirectories, [extra])
+  const resumeRequest = tracedRequests(trace).filter(entry => entry.method === 'session/resume').at(-1)
+  assert.deepEqual(resumeRequest.params.additionalDirectories, [extra])
+})
+
+test('live rolling transcript trim preserves cumulative stats through resume', async t => {
+  const root = fixtureRoot('dsh-acp-live-trim-stats-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const project = projectDirectory(root, 'alpha')
+  const { config } = offlineFixture(root)
+  const chat = new AntigravityChat(config, workspaces([{ path: project }]))
+  const app = await startApp(chat, config)
+  t.after(() => app.close())
+
+  assert.equal((await chat.connect(project)).ok, true)
+  const { sessionId } = chat.getSnapshot()
+  for (let index = 0; index < 5; index += 1) {
+    assert.equal(chat.send({ text: 'x'.repeat(200000) }).ok, true)
+    const answered = new Set()
+    await waitFor(() => {
+      const snapshot = chat.getSnapshot()
+      if (snapshot.permission !== null && !answered.has(snapshot.permission.id)) {
+        answered.add(snapshot.permission.id)
+        assert.equal(chat.choosePermission(snapshot.permission.options?.[0]?.optionId ?? 'allow-once', snapshot.permission.id).ok, true)
+      }
+      const latest = snapshot.transcript.at(-1)
+      return snapshot.phase === 'ready' && latest?.kind === 'agent' && latest.streaming !== true
+    }, 15000)
+  }
+  const live = chat.getSnapshot()
+  assert.ok(live.transcript.length < 10, `rolling trim should drop old live entries, got ${live.transcript.length}`)
+  assert.equal(live.sessionStats.turns, 5)
+  assert.equal(live.tokenUsage.totalTokens, 6500)
+  assert.equal(chat.disconnect().ok, true)
+
+  const resumed = await chat.resumeSession(project, sessionId)
+  assert.equal(resumed.ok, true, JSON.stringify(resumed))
+  const snapshot = chat.getSnapshot()
+  assert.ok(snapshot.transcript.length < 10)
+  assert.equal(snapshot.sessionStats.turns, 5)
+  assert.equal(snapshot.tokenUsage.totalTokens, 6500)
+})
+
+test('resumed history enforces its character budget on a single oversized entry', async t => {
+  const root = fixtureRoot('dsh-acp-resumed-single-entry-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const project = projectDirectory(root, 'alpha')
+  const { config } = offlineFixture(root)
+  const chat = new AntigravityChat(config, workspaces([{ path: project }]))
+  const app = await startApp(chat, config)
+  t.after(() => app.close())
+
+  assert.equal((await chat.connect(project)).ok, true)
+  const { sessionId } = chat.getSnapshot()
+  assert.equal(chat.send({ text: '/fixture-huge-image' }).ok, true)
+  await waitFor(() => {
+    const snapshot = chat.getSnapshot()
+    const latest = snapshot.transcript.at(-1)
+    return snapshot.phase === 'ready' && latest?.kind === 'agent' && latest.streaming !== true
+  }, 15000)
+  const live = chat.getSnapshot()
+  assert.equal(live.transcript.find(entry => entry.kind === 'agent')?.images?.length, 1)
+  assert.equal(live.sessionStats.turns, 1)
+  assert.equal(live.tokenUsage.totalTokens, 1300)
+  assert.equal(chat.disconnect().ok, true)
+
+  const resumed = await chat.resumeSession(project, sessionId)
+  assert.equal(resumed.ok, true, JSON.stringify(resumed))
+  const snapshot = chat.getSnapshot()
+  assert.equal(snapshot.transcript.length, 0)
+  assert.equal(snapshot.sessionStats.turns, 1)
+  assert.equal(snapshot.tokenUsage.totalTokens, 1300)
 })
