@@ -193,3 +193,22 @@ test('CSS and markup wire bidirectional handles without breaking right sidebar o
   assert.match(SOURCE, /renderHandle\('right'\)/)
   assert.match(SOURCE, /if \(inRightSidebar \|\| !chatWidthBounds\.resizable\) return null/)
 })
+
+test('history list, history preview and continuing recent sessions keep the configured chat width', () => {
+  assert.match(cssRule('.dsh-agchat-local-history'), /width:100%/)
+  assert.doesNotMatch(cssRule('.dsh-agchat-local-history'), /820px/)
+
+  const previewRule = cssRule(".dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true']")
+  assert.match(previewRule, /width:100%/)
+  assert.match(previewRule, /height:calc\(100dvh - var\(--dsh-agchat-top-chrome\) - 80px\)/)
+  assert.match(previewRule, /max-height:calc\(100dvh - var\(--dsh-agchat-top-chrome\) - 80px\)/)
+
+  const composerPreviewRule = cssRule(".dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='composer']")
+  assert.match(composerPreviewRule, /height:calc\(100dvh - var\(--dsh-agchat-top-chrome\) - 160px\)/)
+
+  assert.match(SOURCE, /const mainWidthStyle = useMemo\(/)
+  assert.match(SOURCE, /style: mainWidthStyle/)
+  assert.match(SOURCE, /const continuingRecentRef = useRef\(false\)/)
+  assert.match(SOURCE, /continuingRecentRef\.current && result\.value\?\.viewingHistory != null/)
+  assert.match(SOURCE, /continuingRecentRef\.current = true\s*\n\s*advanceStateEpoch\(\)\s*\n\s*const opened = await postAction\('\/history\/open'/)
+})

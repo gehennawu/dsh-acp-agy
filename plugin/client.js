@@ -6473,7 +6473,7 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-history-list { display:flex; flex-direction:column; gap:6px; overscroll-behavior:contain; list-style:none; margin:0; padding:0; }
 .dsh-agchat-history-row { display:flex; align-items:center; gap:10px; min-width:0; padding:6px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background: var(--dsw-alias-bg-base); }
 .dsh-agchat-history-row-continue { flex:none; }
-.dsh-agchat-local-history { align-self:center; box-sizing:border-box; width:min(100%, 820px); gap:12px; padding:clamp(8px, 1.5vw, 14px) 0; border:0; border-radius:0; background:transparent; }
+.dsh-agchat-local-history { align-self:center; box-sizing:border-box; width:100%; gap:12px; padding:clamp(8px, 1.5vw, 14px) 0; border:0; border-radius:0; background:transparent; }
 .dsh-agchat-local-history .dsh-agchat-history-title { margin:0; font-size:16px; }
 .dsh-agchat-local-filter { display:flex; align-items:center; gap:8px; min-width:0; }
 .dsh-agchat-local-filter input { height:36px; }
@@ -6551,6 +6551,8 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-session-popover { position:absolute; top:calc(100% + 6px); left:auto; right:0; z-index:30; display:flex; flex-direction:column; width:min(100%, 280px); max-height:min(70dvh, 440px); padding:4px; border:0; --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); border-radius:10px; background: var(--dsw-specific-menu); backdrop-filter: var(--dsw-menu-backdrop-filter); box-shadow: var(--dsw-elevation-prominent); --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); overflow:hidden; }
 .dsh-agchat-session-popover[data-project-open='true'] { width:min(100%, 620px); }
 .dsh-agchat-session-popover[data-history-preview='true'] { height:min(62dvh, 420px); }
+.dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'] { width:100%; height:calc(100dvh - var(--dsh-agchat-top-chrome) - 80px); max-height:calc(100dvh - var(--dsh-agchat-top-chrome) - 80px); }
+.dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='composer'] { height:calc(100dvh - var(--dsh-agchat-top-chrome) - 160px); max-height:calc(100dvh - var(--dsh-agchat-top-chrome) - 160px); }
 .dsh-agchat-session-popover { box-sizing:border-box; container:dsh-agchat-sessions / inline-size; }
 .dsh-agchat-session-popover:focus { outline:none; }
 /* Secondary action menu under the More button: right-aligned, never wider
@@ -7156,6 +7158,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-start { gap:6px; }
   .dsh-agchat-start-project { max-width:58%; }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='composer'] { position:absolute; top:auto; bottom:calc(100% + 6px); left:0; right:0; width:100%; max-height:min(60dvh, 440px); }
+  .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='header'] { height:min(70dvh, 440px); max-height:min(70dvh, 440px); }
+  .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='composer'] { height:min(60dvh, 440px); max-height:min(60dvh, 440px); }
   .dsh-agchat-scroll { gap:10px; }
   .dsh-agchat-menu { max-height:min(320px, 50dvh, var(--dsh-agchat-menu-room, 50dvh)); }
   .dsh-agchat-composer { gap:6px; }
@@ -12052,6 +12056,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const localHistoryTriggerRef = useRef(null)
       const focusLocalSearchRef = useRef(false)
       const localOpenInFlightRef = useRef(false)
+      const continuingRecentRef = useRef(false)
       const sessionMenuQueryRef = useRef('')
       const sessionMenuSearchTimerRef = useRef(null)
       const sessionSearchRef = useRef(null)
@@ -12326,9 +12331,17 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           request = null
           if (epoch === stateEpochRef.current) {
             if (result.ok === true) {
-              cursor = result.cursor ?? null
-              setPollError(null)
-              setSnapshot(result.value)
+              // While continuing a recent conversation, `/history/open` is an
+              // internal step before `/resume`; ignore its transient
+              // `viewingHistory` snapshot so the chat never flashes into the
+              // preview window during startup.
+              if (continuingRecentRef.current && result.value?.viewingHistory != null) {
+                cursor = null
+              } else {
+                cursor = result.cursor ?? null
+                setPollError(null)
+                setSnapshot(result.value)
+              }
             } else {
               cursor = null
               setPollError(result.error)
@@ -13214,6 +13227,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const isSetupMode = snapshot?.mode === 'setup'
       const chatWidthBounds = chatWidthBoundsFor(mainWidth)
       const effectiveChatWidth = effectiveChatWidthFor(chatWidth, mainWidth)
+      const mainWidthStyle = useMemo(
+        () => (!inRightSidebar && !isSetupMode && chatWidth !== null
+          ? { '--dsh-chat-content-width': `${chatWidth}px` }
+          : undefined),
+        [inRightSidebar, isSetupMode, chatWidth],
+      )
       const hasTurnRail = !inRightSidebar && !viewing && turns.length > 0 && localHistory === null
       const syncTurnGutter = (width, container = mainWidth) => {
         const pane = readingPaneRef.current
@@ -18774,6 +18793,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           wakeSync()
           try {
             if (continuableSession.source === 'recent') {
+              continuingRecentRef.current = true
+              advanceStateEpoch()
               const opened = await postAction('/history/open', { id: continuableSession.historyId })
               if (revokedRef.current) return
               if (opened.ok !== true) {
@@ -18830,6 +18851,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             stickRef.current = true
             focusComposerRef.current = true
           } finally {
+            continuingRecentRef.current = false
             resumeInFlightRef.current = false
             if (!revokedRef.current) setResumeBusy(false)
           }
@@ -19020,6 +19042,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           h('div', {
             className: 'dsh-agchat-main',
             ref: mainRef,
+            style: mainWidthStyle,
             'data-resizing': resizingSide ?? undefined,
           }, ...columns, renderWidthHandles()),
           renderTimelinePane()))
