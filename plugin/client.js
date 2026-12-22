@@ -5967,7 +5967,7 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-start-project:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-start-project svg { flex:none; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-start-project-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dsh-agchat-start-button { flex:none; height:32px; padding:0 16px; }
+.dsh-agchat-start-button { flex:none; }
 .dsh-agchat-start-actions { display:flex; align-items:center; gap:8px; flex:none; min-width:0; }
 .dsh-agchat-continue-button, .dsh-agchat-idle-session-actions button { min-width:0; }
 .dsh-agchat-button .dsh-agchat-start-project-label { max-width:12ch; }
@@ -7030,6 +7030,7 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-idle-session-text { flex:1 1 200px; min-width:0; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .dsh-agchat-idle-session-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; max-width:100%; margin-inline-start:auto; }
 .dsh-agchat-idle-session button { flex:none; }
+:is(.dsh-agchat-start-actions, .dsh-agchat-idle-session-actions) > .dsh-agchat-button { box-sizing:border-box; height:32px; padding:0 14px; border-radius:999px; corner-shape:round; font-weight:550; justify-content:center; }
 /* The card carries no border (the elevation shadow draws the hairline), so
    suspended and dragging states read through a same-size inset outline. */
 .dsh-agchat-card[data-suspended="true"] { outline:1px solid var(--dsw-alias-state-warn-primary); outline-offset:-1px; }
