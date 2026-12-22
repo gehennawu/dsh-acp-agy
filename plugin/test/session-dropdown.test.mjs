@@ -369,14 +369,15 @@ test('client converts the top session pill into a dropdown with new-session crea
   assert.match(CLIENT_SOURCE, /'aria-controls': sessionMenuOpen && sessionMenuAnchor === 'header' \? SESSION_MENU_ID : undefined/)
   assert.match(CLIENT_SOURCE, /renderSessionMenu\(\)/)
 
-  // Creating a new session uses POST /connect with replace: true and keeps draft/attachments untouched.
+  // Creating a new session uses POST /connect with the caller-controlled replace flag and keeps draft/attachments untouched.
   const createStart = CLIENT_SOURCE.indexOf('const createNewSession = async (')
   const createEnd = CLIENT_SOURCE.indexOf('const openSessionHistory =', createStart)
   assert.ok(createStart >= 0 && createEnd > createStart)
   const createBlock = CLIENT_SOURCE.slice(createStart, createEnd)
   assert.match(createBlock, /postAction\('\/history\/close', \{\}\)/)
   assert.match(createBlock, /postAction\('\/connect', payload\)/)
-  assert.match(createBlock, /replace: true/)
+  assert.match(createBlock, /const createNewSession = async \(targetDirectory, replace = connected \|\| idleResumable\)/)
+  assert.match(createBlock, /const payload = targetDirectory === '' \? \{ replace \} : \{ directory: targetDirectory, replace \}/)
   assert.match(createBlock, /additionalFor\(targetDirectory\)/)
   assert.match(createBlock, /focusComposerRef\.current = true/)
   assert.doesNotMatch(createBlock, /setText\(|setAttachments\(/)
@@ -393,12 +394,15 @@ test('client converts the top session pill into a dropdown with new-session crea
 
 test('additional workspaces are configured in the project popover, not under the composer row', () => {
   const popover = CLIENT_SOURCE.slice(CLIENT_SOURCE.indexOf('const renderSessionMenu ='), CLIENT_SOURCE.indexOf('const closeDiagnostics ='))
-  const start = CLIENT_SOURCE.slice(CLIENT_SOURCE.indexOf('const renderStartCard ='), CLIENT_SOURCE.indexOf('const renderQueueActions ='))
+  const controls = CLIENT_SOURCE.slice(CLIENT_SOURCE.indexOf('const renderResumeRow ='), CLIENT_SOURCE.indexOf('const renderQueueActions ='))
+  const picker = controls.slice(controls.indexOf('const renderProjectPicker ='), controls.indexOf('const renderStartCard ='))
   assert.match(popover, /sessionMenuAnchor === 'composer'\s*\? renderAdditionalWorkspaces\(currentProject,/)
-  assert.doesNotMatch(start, /renderAdditionalWorkspaces\(/)
-  assert.match(start, /additionalDirectories: chosenAdditional/)
-  assert.match(start, /`\+\$\{chosenAdditional.length\}`/)
-  assert.match(start, /'aria-label': `\$\{projectPickerLabel\}/)
+  assert.match(controls, /sessionMenuAnchor === 'composer' \? renderSessionMenu\(\) : null/)
+  assert.doesNotMatch(controls, /renderAdditionalWorkspaces\(/)
+  assert.match(CLIENT_SOURCE, /additionalDirectories: chosenAdditional/)
+  assert.match(picker, /`\+\$\{chosenAdditional.length\}`/)
+  assert.match(picker, /'aria-label': `\$\{projectPickerLabel\}/)
+  assert.match(picker, /onClick: \(\) => toggleSessionMenu\('composer'\)/)
   assert.match(CLIENT_SOURCE, /\(choices\.get\(directory\) \?\? \[\]\)/)
   assert.match(CLIENT_SOURCE, /updated\.set\(primary, next\)/)
 })

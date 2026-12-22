@@ -12,13 +12,13 @@ In DSH Web, open **Plugins → Add plugin** and enter `dsh-acp-agy@0.2.0` (or `d
 
 1. Open **Antigravity** in the left sidebar to use the main area, or open it from the right sidebar's **+** menu to keep your DSH conversation visible. Both entries share the same Antigravity session. Opening a panel does not start a session.
 2. On a fresh setup, confirm the detected CLI path or enter the absolute path manually, then select **Save and enable CLI**. If no executable is found, follow the [official installation guide][install] on the Linux or Windows DSH Host, sign in (for example with `agy login`, or `agy login --no-browser` over SSH/headless), and check again. Detection and saving do not start the CLI.
-3. **New session** defaults to the active DSH conversation's workspace, then the last project you picked in this browser, then the configured default. Pick a project to override it for this launch. **Continue session** keeps the previewed conversation's original project, even if different. Switching DSH workspaces never moves a running Antigravity session. If the agent supports multiple roots, you can include other registered workspaces. The plugin stops rather than silently dropping requested roots when that capability is unavailable.
+3. A new chat defaults to the active DSH workspace, then the last workspace actually used by Antigravity in this browser, then the configured default. Pick a project to override it for this launch. If the agent supports multiple roots, you can include other registered workspaces. The plugin stops rather than silently dropping requested roots when that capability is unavailable.
 4. Type a message and press **Enter** to send or **Shift+Enter** for a newline. Use **+ → Add attachment**, drag a file into the composer, or paste an image. Attachments require the corresponding agent capability and are rejected if unsupported.
 5. To stop a response, select **Cancel turn**. Use **More → End session** to close the connection.
 
-When disconnected, the main panel shows the latest conversation across projects. The right sidebar follows the active DSH workspace and shows a welcome screen if it has no history. Changing workspaces never starts an agent or switches a live conversation. The folder beside **New session** changes only the new chat's destination. Use the session menu at the top to browse other projects' history.
+When disconnected, the main panel opens a blank composer. The right sidebar previews the active DSH workspace's latest conversation, or opens a blank composer if there is no workspace or history. In a blank composer, choose the folder inside the input and send the first message to create a session.
 
-If another project is suspended, select **View** in the right sidebar to show it without restarting the agent, or **Back to current workspace** to return. Sending from the suspended conversation resumes its original project. **More → End session** leaves suspension without restarting the agent or deleting history.
+Both entries show the same running or suspended session, even after a workspace switch. **Resume session** or **Continue session** inside the composer reopens the displayed chat without sending; sending directly reopens it and submits the draft. The folder and **New session** above the input apply only to a separate new chat. While connected, use **+** in the header to end the current session and choose a project for a fresh chat. This action is unavailable during a turn.
 
 Fresh installations do not fall back to a stand-in. The bundled stand-in remains available to tests and advanced profiles that explicitly set `mode: offline`.
 
@@ -75,7 +75,7 @@ These owner-only management actions run on the Host, not through ACP. Saving edi
 
 ## Stored history
 
-When the disconnected panel opens with no current transcript or explicit project selection, it can preview the newest saved conversation across registered workspaces and the default directory, selecting its project. Choosing a workspace scopes the preview and **Continue session** to that project. Previewing does not start the CLI. **New session** starts a separate conversation.
+The sidebar's automatic preview is scoped to the active DSH workspace. Use the session menu in the header to browse saved conversations in other projects. Previewing does not start the CLI.
 
 Search within the current project to see matching excerpts. Opening a result moves to the first match in the rendered messages; use the arrows or **Alt+↑/↓** to move between matches. Title-only results may have no message matches. Returning to the list retains the filter and scroll position. Pins are stored locally in this browser, not in the native conversation.
 

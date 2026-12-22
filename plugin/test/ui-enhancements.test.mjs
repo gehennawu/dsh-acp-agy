@@ -46,10 +46,13 @@ test('launch preference remains separate from automatic history and validates ea
   assert.equal(resolveNewSessionDirectory({}, '', new Set()), '')
   assert.match(SOURCE, /directory: launchDirectory/)
   assert.match(SOURCE, /chosenAdditional = additionalFor\(launchDirectory\)/)
-  assert.doesNotMatch(SOURCE.slice(SOURCE.indexOf('const request = resolveRecentHistoryRequest'), SOURCE.indexOf('const selectSessionProject =')), /workspaceSource\.remember\(/)
+  const loadStart = SOURCE.indexOf('const requestVersion = recentHistoryRequestRef.current + 1')
+  const loadEnd = SOURCE.indexOf('const recentHistoryId =', loadStart)
+  assert.ok(loadStart >= 0 && loadEnd > loadStart)
+  assert.doesNotMatch(SOURCE.slice(loadStart, loadEnd), /workspaceSource\.(remember|choose)\(/)
 })
 
-test('both panels follow the main workspace without retaining sessions or overwriting explicit memory', () => {
+test('both panels follow the main workspace while choose and remember stay distinct', () => {
   const callbacks = new Set()
   const store = value => ({ getSnapshot: () => value, subscribe(fn) { callbacks.add(fn); return () => callbacks.delete(fn) } })
   const refresh = () => callbacks.forEach(fn => fn())
@@ -61,11 +64,24 @@ test('both panels follow the main workspace without retaining sessions or overwr
   const stop = source.observe(store({ byId: rows }), store({ items: [{ sessionIds: ['a'], path: '/registered' }] }), store(panel))
   assert.equal(source.getSnapshot().active, '/registered')
   assert.equal(data.size, 0)
-  source.remember('/last')
-  assert.equal(source.getSnapshot().explicit, '/last')
+  source.choose('/manual')
+  assert.equal(source.getSnapshot().explicit, '/manual')
+  assert.equal(source.getSnapshot().remembered, null)
+  assert.equal(source.getSnapshot().active, '/registered')
+  assert.equal(data.size, 0, 'choosing a launch project has not used it yet')
+  source.remember('/manual')
+  assert.equal(source.getSnapshot().remembered, '/manual')
+  assert.equal(source.getSnapshot().explicit, null)
+  assert.equal([...data.values()][0], '/manual')
+  source.choose('/other')
+  assert.equal(source.getSnapshot().explicit, '/other')
+  assert.equal(source.getSnapshot().remembered, '/manual')
+  source.remember('/manual', false)
+  assert.equal(source.getSnapshot().explicit, '/other', 'a passive remember keeps an explicit new-session choice')
+  assert.equal(source.getSnapshot().remembered, '/manual')
   source.clearChoice()
   assert.equal(source.getSnapshot().explicit, null)
-  assert.equal(source.getSnapshot().remembered, '/last')
+  assert.equal(source.getSnapshot().remembered, '/manual')
   panel.activePanelId = 'agy'
   rows.a.retainedBy.mainView = 0
   refresh()
@@ -76,17 +92,21 @@ test('both panels follow the main workspace without retaining sessions or overwr
   rows.b.retainedBy = { mainView: 1 }
   refresh()
   assert.equal(source.getSnapshot().active, '/b')
-  assert.equal(createWorkspaceSource(storage).getSnapshot().remembered, '/last')
+  assert.equal(createWorkspaceSource(storage).getSnapshot().remembered, '/manual')
   stop()
   assert.equal(callbacks.size, 0)
   assert.equal(source.getSnapshot().active, null)
   const blocked = createWorkspaceSource({ getItem() { throw Error() }, setItem() { throw Error() } })
+  blocked.choose('/manual')
+  assert.equal(blocked.getSnapshot().explicit, '/manual')
+  assert.equal(blocked.getSnapshot().remembered, null)
   blocked.remember('/manual')
   assert.equal(blocked.getSnapshot().remembered, '/manual')
+  assert.equal(blocked.getSnapshot().explicit, null)
 })
 
 const continueHelpers = runInNewContext(
-  `${extractRegion('continue-session')}\n({ resolvePreviewScope, needsDraftTransfer, parseLatestHistoryEnvelope, resolveContinuableSession, normalizeSessionIdentity, sameSessionIdentity, resolveIdlePreview, resolveRecentHistoryRequest })`,
+  `${extractRegion('continue-session')}\n({ resolvePreviewDirectory, needsDraftTransfer, parseLatestHistoryEnvelope, resolveContinuableSession, normalizeSessionIdentity, sameSessionIdentity, resolveIdlePreview })`,
 )
 
 test('cross-project starts and history resumes require consent before carrying the shared draft', () => {
@@ -96,40 +116,48 @@ test('cross-project starts and history resumes require consent before carrying t
   assert.equal(needsDraftTransfer('/a', '/a', draft), false)
   assert.equal(needsDraftTransfer('/a', '/b', { text: '', attachments: [{}] }), true)
   assert.equal(needsDraftTransfer('/a', '/b', { text: '', attachments: [] }), false)
-  for (const target of ['targetDirectory || defaultDirectory', 'launchDirectory', 'continuableSession.directory', 'viewingHistory.project']) {
-    assert.ok(SOURCE.includes(`if (!allowDraftTransfer(${target})) return`))
-  }
+  assert.match(SOURCE, /if \(!allowDraftTransfer\(viewingHistory\.project\)\) return/)
+  assert.match(SOURCE, /if \(!allowDraftTransfer\(targetDirectory \|\| defaultDirectory\)\) return/)
+  assert.match(SOURCE, /if \(!allowDraftTransfer\(destination, true\)\) return/)
+  assert.match(SOURCE, /if \(!sending && !allowDraftTransfer\(continuableSession\.directory\)\) return/)
+  assert.match(SOURCE, /t\(sending \? 'idle\.sendDraft' : 'idle\.moveDraft'/)
 })
 
-test('global and project previews isolate suspended send targets and reject stale View identities', () => {
-  const { resolvePreviewScope, resolveIdlePreview, resolveContinuableSession, resolveRecentHistoryRequest } = continueHelpers
-  const paused = { directory: '/a', sessionId: 'original' }
+test('preview directory scopes only the right pane and idle reads never leave it', () => {
+  const { resolvePreviewDirectory, resolveIdlePreview, resolveContinuableSession } = continueHelpers
   const paths = new Set(['/a', '/b', '/empty'])
-  const scope = (right, active, inspected = null) => resolvePreviewScope(right, active, paths, paused, inspected)
-  assert.equal(scope(false, '/b').idleSession, paused)
-  assert.equal(scope(false, '/b').project, null)
-  assert.equal(scope(true, '/a').idleSession, paused)
-  const other = scope(true, '/b')
-  assert.equal(other.foreign, true)
-  assert.equal(other.idleSession, null)
-  assert.equal(scope(true, '/b', paused).idleSession, paused)
-  assert.equal(scope(true, '/b', { ...paused, sessionId: 'different' }).idleSession, null)
-  assert.equal(scope(true, '/b', { ...paused, directory: '/other' }).idleSession, null)
+  assert.equal(resolvePreviewDirectory(false, '/b', paths), '', 'the main panel never auto-opens a workspace preview')
+  assert.equal(resolvePreviewDirectory(true, '/b', paths), '/b')
+  assert.equal(resolvePreviewDirectory(true, '/a', paths), '/a')
+  assert.equal(resolvePreviewDirectory(true, '/removed', paths), '', 'an unregistered workspace never falls back to global history')
+  assert.equal(resolvePreviewDirectory(true, null, paths), '')
   const recentHistory = { id: 'store-b', project: '/b', nativeSessionId: 'native-b', transcript: [{ text: 'B' }] }
   const input = {
     projectOnly: true, isDisconnectedIdle: true, snapshot: { lastSession: null },
     snapshotTranscript: [{ kind: 'user', text: 'A' }, { kind: 'notice', text: 'disconnected' }],
-    hostOwnsLastSession: true, selectedDirectory: other.project, recentHistory,
+    hostOwnsLastSession: true, selectedDirectory: resolvePreviewDirectory(true, '/b', paths), recentHistory,
   }
-  assert.equal(resolveRecentHistoryRequest(input).queryProject, '/b')
-  assert.equal(resolveRecentHistoryRequest(input).canAutoSelect, false)
-  assert.equal(resolveIdlePreview(input).transcript, recentHistory.transcript)
+  const preview = resolveIdlePreview(input)
+  assert.equal(preview.transcript, recentHistory.transcript)
+  assert.equal(preview.needsRecentHistory, true)
+  assert.equal(preview.showingRecentHistory, true)
   assert.equal(resolveContinuableSession(input).sessionId, 'native-b')
-  for (const active of ['/empty', '/removed', null]) {
-    const next = { ...input, selectedDirectory: scope(true, active).project }
-    assert.equal(resolveIdlePreview(next).transcript.length, 0)
-    assert.equal(resolveIdlePreview(next).needsRecentHistory, active === '/empty')
-    assert.equal(resolveContinuableSession(next), null)
+
+  const empty = { ...input, selectedDirectory: resolvePreviewDirectory(true, '/empty', paths), recentHistory: null }
+  const emptyPreview = resolveIdlePreview(empty)
+  assert.equal(emptyPreview.transcript.length, 0)
+  assert.equal(emptyPreview.showingRecentHistory, false)
+  assert.equal(emptyPreview.needsRecentHistory, true, 'a registered empty workspace still asks for its latest history')
+  assert.equal(resolveContinuableSession(empty), null)
+
+  for (const active of ['/removed', null]) {
+    const selectedDirectory = resolvePreviewDirectory(true, active, paths)
+    assert.equal(selectedDirectory, '')
+    const unscoped = { ...input, selectedDirectory, recentHistory: null }
+    assert.equal(resolveIdlePreview(unscoped).transcript.length, 0)
+    assert.equal(resolveIdlePreview(unscoped).needsRecentHistory, false,
+      'no valid workspace means no history read')
+    assert.equal(resolveContinuableSession(unscoped), null)
   }
   assert.equal(resolveIdlePreview({ ...input, isDisconnectedIdle: false }).transcript, input.snapshotTranscript)
 })
@@ -298,6 +326,9 @@ test('all new UI enhancement locale keys exist in both EN and ZH dictionaries an
     'notify.doneTitle',
     'notify.doneBody',
     'action.continue',
+    'action.resume',
+    'idle.sendDraft',
+    'session.startFresh',
     'notice.disconnectedUnavailable',
     'notice.recentHistory',
   ]) {
@@ -310,7 +341,7 @@ test('all new UI enhancement locale keys exist in both EN and ZH dictionaries an
   assert.match(sessionButtons, /border-radius:8px; corner-shape:round;/)
   assert.match(sessionButtons, /height:32px; padding:0 14px;/)
   assert.match(sessionButtons, /font-weight:550;/)
-  assert.equal(SOURCE.match(/void createNewSession\(launchDirectory\)/g)?.length, 2)
+  assert.equal(SOURCE.match(/void createNewSession\(launchDirectory\b/g)?.length, 2)
   assert.match(SOURCE, /readLatestHistory\(/)
   assert.match(SOURCE, /\.dsh-agchat-md-checkbox\[data-state="in-progress"\]/)
   assert.match(SOURCE, /\.dsh-agchat-md a\[data-external="true"\]::after/)
@@ -461,7 +492,7 @@ test('resolveContinuableSession scopes every source to the selected workspace an
   }), false)
 })
 
-test('recent preview and request planning never show or reselect another workspace', () => {
+test('recent preview stays inside the requested workspace and never fetches without one', () => {
   const stale = { id: 'h-a', project: '/proj/a', transcript: [{ id: 'm1', kind: 'user', text: 'A' }] }
   const hidden = continueHelpers.resolveIdlePreview({
     isDisconnectedIdle: true,
@@ -537,78 +568,138 @@ test('recent preview and request planning never show or reselect another workspa
   })
   assert.deepEqual([...unscopedWithPreview.transcript.map(entry => entry.id)], ['m2', 'exit-notice', 'acp-error'])
 
-  assert.deepEqual({ ...continueHelpers.resolveRecentHistoryRequest({
-    directoryChoice: null, autoSelectedDirectory: null, selectedDirectory: '/proj/default',
-  }) }, { manualProject: null, queryProject: null, canAutoSelect: true })
-  assert.deepEqual({ ...continueHelpers.resolveRecentHistoryRequest({
-    directoryChoice: '/proj/b', autoSelectedDirectory: '/proj/b', selectedDirectory: '/proj/b',
-  }) }, { manualProject: null, queryProject: '/proj/b', canAutoSelect: false })
-  assert.deepEqual({ ...continueHelpers.resolveRecentHistoryRequest({
-    directoryChoice: '/proj/c', autoSelectedDirectory: null, selectedDirectory: '/proj/c',
-  }) }, { manualProject: '/proj/c', queryProject: '/proj/c', canAutoSelect: false })
-  assert.deepEqual({ ...continueHelpers.resolveRecentHistoryRequest({
-    directoryChoice: '/proj/c', autoSelectedDirectory: '/proj/b', selectedDirectory: '/proj/c',
-  }) }, { manualProject: '/proj/c', queryProject: '/proj/c', canAutoSelect: false })
+  for (const selectedDirectory of ['', null, undefined]) {
+    const unscoped = continueHelpers.resolveIdlePreview({
+      isDisconnectedIdle: true,
+      snapshotTranscript: [],
+      lastSession: { directory: '/proj/a', sessionId: 's-a' },
+      hostOwnsLastSession: true,
+      observedSession: null,
+      selectedDirectory,
+      recentHistory: stale,
+      recentHistoryLoading: false,
+    })
+    assert.equal(unscoped.transcript.length, 0, 'no workspace preview falls back to another project')
+    assert.equal(unscoped.showingRecentHistory, false)
+    assert.equal(unscoped.needsRecentHistory, false, 'an empty preview directory never issues a history request')
+  }
 })
 
-test('choosing a launch project never reads history or changes the resume target', () => {
+test('choosing a launch project records only the composer choice and never reads history', () => {
   const select = SOURCE.slice(SOURCE.indexOf('const selectSessionProject ='), SOURCE.indexOf('requestSessionHistory(path)') + 'requestSessionHistory(path)'.length)
   for (const idleResumable of [true, false]) {
     const calls = []
     const workspaceSource = createWorkspaceSource(null)
     const choose = runInNewContext(`${select}\n}\nselectSessionProject`, {
       pending: false, resumeBusy: false, historyViewBusy: false, localOpenInFlightRef: { current: false },
-      idleResumable, sessionMenuAnchor: 'composer', directoryPaths: new Set(['/other']),
-      props: { workspaceSource }, closeSessionMenu: focus => calls.push(focus),
+      idleResumable, sessionMenuAnchor: 'composer', sessionMenu: { directory: '/previous' }, directoryPaths: new Set(['/other']),
+      props: { workspaceSource }, closeSessionMenu: focus => calls.push(['close', focus]),
+      clearSessionSearch: () => calls.push(['clear']), sessionMenuQueryRef: { current: '' },
+      setSessionMenuQuery: value => calls.push(['query', value]), sessionFolderPathRef: { current: '' },
+      sessionHistoryRowRef: { current: null }, focusProjectSearchRef: { current: false },
       requestSessionHistory: () => assert.fail('launch selection must not request history'),
     })
     choose('/other')
     assert.equal(workspaceSource.getSnapshot().explicit, '/other')
-    assert.deepEqual(calls, [true])
+    assert.equal(workspaceSource.getSnapshot().remembered, null, 'choosing a new-session project does not mark it used')
+    assert.deepEqual(calls, [['close', true]])
+    calls.length = 0
     choose('/unregistered')
     assert.equal(workspaceSource.getSnapshot().explicit, '/other')
+    assert.deepEqual(calls, [['close', true]])
   }
+  const calls = []
+  const workspaceSource = createWorkspaceSource(null)
+  const browse = runInNewContext(`${select}\n}\nselectSessionProject`, {
+    pending: false, resumeBusy: false, historyViewBusy: false, localOpenInFlightRef: { current: false },
+    idleResumable: false, sessionMenuAnchor: 'header', sessionMenu: { directory: '/previous' }, directoryPaths: new Set(['/other']),
+    props: { workspaceSource }, closeSessionMenu: () => assert.fail('browsing history must not close the menu'),
+    clearSessionSearch: () => calls.push(['clear']), sessionMenuQueryRef: { current: '' },
+    setSessionMenuQuery: value => calls.push(['query', value]), sessionFolderPathRef: { current: '' },
+    sessionHistoryRowRef: { current: null }, focusProjectSearchRef: { current: false },
+    requestSessionHistory: path => calls.push(['history', path]),
+  })
+  browse('/other')
+  assert.equal(workspaceSource.getSnapshot().explicit, null)
+  assert.equal(workspaceSource.getSnapshot().remembered, null)
+  assert.deepEqual(calls, [['clear'], ['query', ''], ['history', '/other']])
 })
 
-test('suspended and disconnected cards share independent continue and launch rows', () => {
-  const card = SOURCE.slice(SOURCE.indexOf('const renderStartCard ='), SOURCE.indexOf('const renderQueueActions ='))
+test('suspended and history previews keep resume inside the card and new-session controls outside', () => {
+  const controls = SOURCE.slice(SOURCE.indexOf('const renderResumeRow ='), SOURCE.indexOf('const renderQueueActions ='))
   assert.match(SOURCE, /const resumeTarget = idleResumable \? idleSession : continuableSession/)
-  assert.match(card, /resumeTarget === null \? null : h\(React.Fragment,[\s\S]*title: resumeTarget.directory[\s\S]*t\('action.continue'\)/)
-  assert.match(card, /toggleSessionMenu\('composer'\)[\s\S]*createNewSession\(launchDirectory\)/)
-  assert.equal(SOURCE.match(/renderStartCard\(\)/g)?.length, 2)
-  assert.match(card, /sessionMenuAnchor === 'composer' \? renderSessionMenu\(\)/)
+  assert.match(SOURCE, /const resumeLabel = t\(idleResumable \? 'action\.resume' : 'action\.continue'\)/)
+  assert.match(controls, /const renderResumeRow = \(\) => h\('div', \{ className: 'dsh-agchat-start' \},[\s\S]*?className: 'dsh-agchat-resume-project'[\s\S]*?h\(HistoryIcon, \{ size: 14 \}\)[\s\S]*?'data-variant': 'primary'[\s\S]*?'aria-label': `\$\{resumeLabel\}: \$\{resumeTarget\.directory\}`[\s\S]*?onClick: \(\) => \{ void continueSession\(\) \}/)
+  assert.match(controls, /const renderProjectPicker = \(\) => h\(React\.Fragment, null,[\s\S]*?sessionMenuAnchor === 'composer' \? renderSessionMenu\(\) : null,[\s\S]*?onClick: \(\) => toggleSessionMenu\('composer'\)/)
+  const start = controls.slice(controls.indexOf('const renderStartCard ='))
+  assert.match(start, /const renderStartCard = \(\) => h\('div', \{ className: 'dsh-agchat-start' \},\s+renderProjectPicker\(\),\s+h\('button', \{[\s\S]*?'aria-label': `\$\{t\('action\.connect'\)\}: \$\{launchDirectory \|\| selectedProjectName\}`[\s\S]*?onClick: \(\) => \{ void createNewSession\(launchDirectory, idleResumable\) \}/)
+  assert.doesNotMatch(start, /resume-project|action\.continue|action\.resume|continueSession/)
+  const createBlock = SOURCE.slice(SOURCE.indexOf('const createNewSession = async'), SOURCE.indexOf('const openSessionHistory ='))
+  assert.match(createBlock, /const createNewSession = async \(targetDirectory, replace = connected \|\| idleResumable\)/)
+  assert.match(createBlock, /const payload = targetDirectory === '' \? \{ replace \} : \{ directory: targetDirectory, replace \}/,
+    'history previews must not replace another page\'s live session')
+  const outer = SOURCE.slice(SOURCE.indexOf('renderPlanDock()'), SOURCE.indexOf("className: 'dsh-agchat-card'"))
+  assert.match(outer, /resumeTarget !== null \? renderStartCard\(\) : null/)
+  const card = SOURCE.slice(SOURCE.indexOf("className: 'dsh-agchat-card'"), SOURCE.indexOf("className: 'dsh-agchat-toolbar'"))
+  assert.match(card, /resumeTarget !== null \? renderResumeRow\(\) : null/)
+  const toolbar = SOURCE.slice(SOURCE.indexOf("className: 'dsh-agchat-toolbar'"), SOURCE.indexOf('ref: fileRef'))
+  assert.match(toolbar, /isDisconnectedIdle && !resumeTarget && !previewPending \? renderProjectPicker\(\) : null/)
+  assert.equal(SOURCE.match(/renderStartCard\(\)/g)?.length, 1)
+  assert.equal(SOURCE.match(/renderResumeRow\(\)/g)?.length, 1)
+  assert.equal(SOURCE.match(/renderProjectPicker\(\)/g)?.length, 2)
+  assert.doesNotMatch(SOURCE, /showStartCard/)
 })
 
 test('history continuation wiring clears stale previews, gates loading, and shares success handling', () => {
-  assert.match(SOURCE, /recentHistoryLoading,\s+observedSession,\s+selectedDirectory,/)
+  assert.match(SOURCE, /const previewDirectory = resolvePreviewDirectory\(inRightSidebar && !freshChat, workspace\.active, directoryPaths\)/)
+  assert.match(SOURCE, /const selectedDirectory = previewDirectory \|\| launchDirectory/)
+  assert.match(SOURCE, /if \(connected \|\| idleSession\) setFreshChat\(false\)/)
+  assert.match(SOURCE, /if \(usedDirectory\) props\.workspaceSource\.remember\(usedDirectory(?:, connected)?\)/)
+  const idlePreviewStart = SOURCE.indexOf('const idlePreview = useMemo(')
+  const idlePreviewEnd = SOURCE.indexOf('const needsRecentHistory =', idlePreviewStart)
+  assert.ok(idlePreviewStart >= 0 && idlePreviewEnd > idlePreviewStart)
+  const idlePreviewBlock = SOURCE.slice(idlePreviewStart, idlePreviewEnd)
+  assert.match(idlePreviewBlock, /observedSession,/)
+  assert.match(idlePreviewBlock, /selectedDirectory: previewDirectory,/)
+  assert.match(idlePreviewBlock, /recentHistoryLoading,/)
 
   const selectStart = SOURCE.indexOf('const selectSessionProject =')
   const selectEnd = SOURCE.indexOf('requestSessionHistory(path)', selectStart)
   assert.ok(selectStart >= 0 && selectEnd > selectStart)
   const selectBlock = SOURCE.slice(selectStart, selectEnd)
-  assert.match(selectBlock, /recentHistoryRequestRef\.current \+= 1/)
-  assert.match(selectBlock, /autoSelectedDirRef\.current = null/)
-  assert.match(selectBlock, /setRecentHistory\(null\)/)
-  assert.match(selectBlock, /setRecentHistoryLoading\(true\)/)
-  assert.match(selectBlock, /setRecentHistoryRevision\(n => n \+ 1\)/)
+  const composerBranch = selectBlock.slice(0, selectBlock.indexOf("if (sessionMenu?.directory === path) return"))
+  assert.match(composerBranch, /if \(sessionMenuAnchor === 'composer'\) \{\s+if \(directoryPaths\.has\(path\)\) props\.workspaceSource\.choose\(path\)\s+closeSessionMenu\(true\)\s+return\s+\}/)
+  assert.doesNotMatch(composerBranch, /setRecentHistory|setRecentHistoryLoading|recentHistoryRequestRef|workspaceSource\.(remember|clearChoice)/,
+    'a new-session project choice must not touch the automatic preview')
 
-  const loadStart = SOURCE.indexOf('const request = resolveRecentHistoryRequest')
+  assert.match(SOURCE, /if \(!needsRecentHistory \|\| !visible \|\| !previewDirectory\) \{\s+setRecentResult\(null\)\s+setRecentHistoryLoading\(false\)/)
+  const loadStart = SOURCE.indexOf('const requestVersion = recentHistoryRequestRef.current + 1')
   const loadEnd = SOURCE.indexOf('const recentHistoryId =', loadStart)
   assert.ok(loadStart >= 0 && loadEnd > loadStart)
   const loadBlock = SOURCE.slice(loadStart, loadEnd)
   assert.match(loadBlock, /setRecentHistory\(null\)/)
   assert.match(loadBlock, /setRecentHistoryLoading\(true\)/)
   assert.match(loadBlock, /setRecentHistoryLoading\(false\)/)
-  assert.match(loadBlock, /autoSelectedDirRef\.current = conversation\.project/)
-  assert.match(loadBlock, /recentHistoryRequestRef\.current !== requestVersion/)
-  assert.match(loadBlock, /isAutoChoice && recentHistoryLoading !== true/)
-  assert.match(SOURCE, /const initialSessionDirectory = isDisconnectedIdle\s+\? normalizeSessionIdentity\(snapshot\.lastSession\)\?\.directory \?\? null/)
-  assert.match(SOURCE, /const selectedDirectory = activeDirectoryChoice !== null && directoryPaths\.has\(activeDirectoryChoice\)/)
+  assert.match(loadBlock, /const result = await readLatestHistory\(previewDirectory, controller\.signal\)/)
+  assert.match(loadBlock, /cancelled \|\| revokedRef\.current \|\| recentHistoryRequestRef\.current !== requestVersion/)
+  assert.match(loadBlock, /conversation\.project !== previewDirectory/)
+  assert.doesNotMatch(loadBlock, /autoSelect|setDirectoryChoice|workspaceSource\.(choose|remember)/)
+  assert.match(SOURCE, /const acceptContinuedSession =/)
 
   const continueStart = SOURCE.indexOf('const continueRecentSession = async')
-  const continueEnd = SOURCE.indexOf('const renderStartCard =', continueStart)
+  const continueEnd = SOURCE.indexOf('const startDraftSession = async', continueStart)
   assert.ok(continueStart >= 0 && continueEnd > continueStart)
   const continueBlock = SOURCE.slice(continueStart, continueEnd)
-  assert.match(SOURCE, /const acceptContinuedSession =/)
   assert.equal(continueBlock.split('acceptContinuedSession(result.value, continuableSession.title)').length - 1, 2)
+  assert.match(continueBlock, /if \(!sending && !allowDraftTransfer\(continuableSession\.directory\)\) return/)
+  const draftStart = continueEnd
+  const draftEnd = SOURCE.indexOf('const resumeTarget =', draftStart)
+  assert.ok(draftStart >= 0 && draftEnd > draftStart)
+  const draftBlock = SOURCE.slice(draftStart, draftEnd)
+  assert.match(draftBlock, /if \(continuableSession !== null\) return continueRecentSession\(true\)/)
+  assert.match(draftBlock, /postAction\('\/connect', \{/)
+  assert.match(draftBlock, /directory: launchDirectory/)
+  assert.match(draftBlock, /additionalDirectories: chosenAdditional/)
+  assert.match(SOURCE, /const view = await startDraftSession\(\)/)
+  assert.doesNotMatch(SOURCE, /resolvePreviewScope|resolveRecentHistoryRequest|directoryChoice|autoSelectedDirRef|showStartCard/)
 })

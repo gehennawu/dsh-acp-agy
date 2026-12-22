@@ -413,7 +413,8 @@ test('initial loading, connecting, error and connected-empty copy stay truthful'
   assert.match(SOURCE, /const initialLoading = snapshot === null && pollError === null/)
   assert.match(SOURCE, /const startupFailed = snapshot === null && pollError !== null/)
   assert.match(SOURCE, /initialLoading\s*\n\s*\? t\('status\.loading'\)/)
-  assert.match(SOURCE, /const showStartCard = snapshot !== null &&/, 'no start card before the first view')
+  assert.match(SOURCE, /resumeTarget !== null \? renderStartCard\(\) : null,/, 'the new-session row only appears once a session can be resumed')
+  assert.match(SOURCE, /isDisconnectedIdle && !resumeTarget && !previewPending \? renderProjectPicker\(\) : null/, 'the welcome picker lives inside the composer once the view is ready')
   assert.match(SOURCE, /t\('empty\.loading'\)/)
   assert.match(SOURCE, /t\('empty\.connecting'\)/)
   assert.match(SOURCE, /t\('empty\.greeting'\)/)
@@ -676,7 +677,7 @@ test('saved history uses a read-only store and never starts an agent', () => {
   assert.match(SOURCE, /'history\.closeView'/)
   assert.match(SOURCE, /hidden: viewing[\s\S]*?historyBody\)\)\),\s*viewing \? renderHistoryPreview\(\) : null/,
     'the same dialog swaps the visible list for the preview, preserving the list underneath')
-  const preview = SOURCE.slice(SOURCE.indexOf('const renderHistoryPreview'), SOURCE.indexOf('const showStartCard'))
+  const preview = SOURCE.slice(SOURCE.indexOf('const renderHistoryPreview'), SOURCE.indexOf('const statusTextVisible ='))
   assert.match(preview, /transcript\.map\(\(entry, entryIndex\) => h\(TranscriptEntry, \{[^}]*onRevealActivity: revealTranscriptNode/,
     'saved tool and diff links must be able to reveal the target')
   assert.match(SOURCE, /const revealTranscriptNode = \(target\) => \{\s*const region = viewing \? historyPreviewScrollRef\.current : scrollRef\.current/)
@@ -719,7 +720,7 @@ test('saved-history transitions own a busy window and drop stale replies', () =>
 
   // Every control the old race exposed is disabled while the transition runs.
   assert.match(SOURCE, /className: 'dsh-agchat-start-project',\s*\n\s*disabled: viewing \|\| pending \|\| resumeBusy \|\| historyViewBusy,/)
-  assert.match(SOURCE, /'data-variant': 'primary',\s*\n\s*disabled: viewing \|\| pending \|\| resumeBusy \|\| historyViewBusy,/, 'Start session')
+  assert.match(SOURCE, /'data-variant': 'primary',\s*\n\s*disabled: viewing \|\| pending \|\| resumeBusy \|\| historyViewBusy,/, 'Resume or continue session')
   assert.match(SOURCE, /disabled: pending \|\| resumeBusy \|\| historyViewBusy,\s*\n\s*onClick: \(\) => \{ closeMoreMenu\(false\); toggleLocalHistory\(\) \}/, 'saved-history trigger')
   assert.match(SOURCE, /disabled: viewing \|\| historyViewBusy,/, 'the "+" trigger')
   assert.match(SOURCE, /disabled: !connected \|\| viewing \|\| historyViewBusy,/, 'the model pill')
@@ -727,7 +728,7 @@ test('saved-history transitions own a busy window and drop stale replies', () =>
   assert.match(SOURCE, /'aria-busy': localHistory\.status === 'loading' \|\| localHistory\.searching === true \|\| localHistory\.openingId !== null \|\| historyViewBusy/)
   assert.match(SOURCE, /historyViewBusy \? t\('history\.local\.busy'\) : t\('menu\.open'\)/, 'the disabled trigger explains itself')
   assert.match(SOURCE, /canSend = viewing === false && historyViewBusy === false/, 'Send is disabled while the transition runs')
-  assert.match(SOURCE, /disabled: \(!connected && !idleResumable\) \|\| viewing \|\| historyViewBusy/, 'the textarea cannot accept "/" or Enter')
+  assert.match(SOURCE, /disabled: \(!connected && !idleResumable && !canStartFromDraft\) \|\| viewing \|\| historyViewBusy/, 'the textarea cannot accept "/" or Enter')
   assert.match(SOURCE, /if \(viewing \|\| historyViewBusy\) return/, 'the composer shortcut guard covers the window')
 })
 
@@ -1061,21 +1062,25 @@ test('idle sync pause stops /state on inactivity or hidden tab and offers manual
   assert.match(SOURCE, /if \(!visible \|\| syncPaused\) return undefined/)
   assert.match(SOURCE, /className: 'dsh-agchat-iconbtn dsh-agchat-sync-paused'/)
   assert.match(SOURCE, /onClick: resumeSync/)
-  assert.match(SOURCE, /className: 'dsh-agchat-idle-session'/)
+  assert.match(SOURCE, /resumeTarget !== null \? renderResumeRow\(\) : null/)
+  assert.match(SOURCE, /const resumeLabel = t\(idleResumable \? 'action\.resume' : 'action\.continue'\)/)
   assert.match(SOURCE, /idleResumable \? resumeIdleSession : continueRecentSession/)
   assert.match(SOURCE, /postAction\('\/resume', \{\s*directory: target\.directory,\s*sessionId: target\.sessionId,/)
   assert.match(SOURCE, /wakeSync\(\)/)
   assert.ok(cssRule('.dsh-agchat-iconbtn').includes('cursor:pointer'))
-  assert.ok(cssRule('.dsh-agchat-idle-session').includes('border-radius:10px'))
+  assert.ok(cssRule('.dsh-agchat-start > .dsh-agchat-button').includes('border-radius:8px'))
+  assert.ok(cssRule('.dsh-agchat-card > .dsh-agchat-start').includes('border-bottom:1px solid'))
 })
 
-test('suspended sessions can end without resuming and the launch picker cannot replace the preview', () => {
+test('suspended sessions can end without resuming and the launch picker only chooses a new project', () => {
   const end = SOURCE.slice(SOURCE.indexOf('const moreItems ='), SOURCE.indexOf('const renderConfigPicker ='))
-  assert.match(end, /if \(connected \|\| connecting \|\| idleResumable \|\| \(previewScope.foreign && !viewing\)\) \{\s+moreItems.push\(\{\s+key: 'disconnect'/)
+  assert.match(end, /if \(connected \|\| connecting \|\| idleResumable\) \{\s+moreItems.push\(\{\s+key: 'disconnect'/)
   assert.match(end.slice(end.indexOf("key: 'disconnect'")), /disabled: pending \|\| resumeBusy \|\| historyViewBusy,[\s\S]*postAction\('\/disconnect', \{\}\)/)
-  const picker = SOURCE.slice(SOURCE.indexOf('const selectSessionProject ='), SOURCE.indexOf('requestSessionHistory(path)'))
-  assert.match(picker, /if \(sessionMenuAnchor === 'composer'\) \{[^{}]*workspaceSource.remember\(path\)[^{}]*closeSessionMenu\(true\)\s+return\s+\}/)
-  assert.ok(picker.indexOf('workspaceSource.remember') < picker.indexOf('setDirectoryChoice(path)'))
+  assert.match(end, /key: 'new-session'[\s\S]*?void createNewSession\(launchDirectory\)/)
+  const picker = SOURCE.slice(SOURCE.indexOf('const selectSessionProject ='), SOURCE.indexOf('const requestSessionHistory ='))
+  assert.match(picker, /if \(sessionMenuAnchor === 'composer'\) \{\s+if \(directoryPaths\.has\(path\)\) props\.workspaceSource\.choose\(path\)\s+closeSessionMenu\(true\)\s+return\s+\}/)
+  assert.doesNotMatch(picker, /workspaceSource\.remember|setDirectoryChoice|recentHistoryRequestRef|setRecentHistory/)
+  assert.match(SOURCE, /const renderResumeRow = \(\) =>[\s\S]*?title: resumeTarget\.directory[\s\S]*?void continueSession\(\)/)
 })
 
 test('config pickers show the option description and group names, and resources stay display-only', () => {
@@ -1113,7 +1118,7 @@ test('copy buttons show transient visual confirmation, header session popover al
 })
 
 test('suspended sessions show clear statusbar, header, transcript, diagnostics and composer cues', () => {
-  for (const key of ['status.suspended', 'idle.badge', 'idle.banner', 'session.suspendedTitle', 'session.suspendedNamed', 'notice.idleSuspended']) {
+  for (const key of ['status.suspended', 'action.resume', 'idle.sendDraft', 'session.startFresh', 'session.suspendedTitle', 'session.suspendedNamed', 'notice.idleSuspended']) {
     assert.ok(typeof en[key] === 'string' && en[key].trim() !== '', `missing EN key ${key}`)
     assert.ok(typeof zh[key] === 'string' && zh[key].trim() !== '', `missing ZH key ${key}`)
   }
@@ -1139,8 +1144,9 @@ test('suspended sessions show clear statusbar, header, transcript, diagnostics a
   assert.match(SOURCE, /statusTextVisible = .*statusState === 'suspended'/)
   assert.match(cssRule('.dsh-agchat-status[data-state="suspended"]'), /--dsw-alias-state-warn-primary/)
   assert.match(cssRule('.dsh-agchat-card[data-suspended="true"]'), /--dsw-alias-state-warn-primary/)
-  assert.match(cssRule('.dsh-agchat-idle-session'), /border:1px solid var\(--dsw-alias-state-warn-primary\)/)
-  assert.match(SOURCE, /className: 'dsh-agchat-idle-session-badge'/)
+  assert.match(cssRule('.dsh-agchat-card > .dsh-agchat-start'), /border-bottom:1px solid var\(--dsw-alias-border-l2\)/)
+  assert.match(cssRule('.dsh-agchat-start > .dsh-agchat-button'), /border-radius:8px/)
+  assert.match(SOURCE, /idleResumable \? h\('span', \{ 'aria-hidden': 'true' \}, 'Ⅱ'\) : h\(HistoryIcon, \{ size: 14 \}\)/)
   assert.match(SOURCE, /'data-suspended': idleResumable \? 'true' : undefined/)
   assert.match(SOURCE, /suspendedNotice === true && entry\.text === 'disconnected' \? 'idleSuspended' : entry\.text/)
   assert.match(SOURCE, /suspendedNotice: idleResumable && entryIndex === lastEntryIndex/)

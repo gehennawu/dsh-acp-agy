@@ -1,8 +1,55 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { runInNewContext } from 'node:vm'
 
 const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+
+// Run the actual client handoff against offline route replies, without a DOM.
+async function sendFirst(continuableSession, overrides = {}, remembered = null) {
+  const calls = []
+  const noop = () => {}
+  const view = { phase: 'ready', sessionId: 's1', directory: '/a', sendFence: 'new', ...overrides }
+  const dispatch = source.slice(source.indexOf('const dispatchPrompt = async'), source.indexOf('const visibleSendError ='))
+  const start = source.slice(source.indexOf('const acceptContinuedSession ='), source.indexOf('const resumeTarget = idleResumable'))
+  const result = await runInNewContext(`${start}\n${dispatch}\ndispatchPrompt('hello', [], promptAttemptRef)`, {
+    promptAttemptRef: { current: remembered }, sameSubmissionAttempt: attempt => !!attempt,
+    submissionFingerprint: () => [], newSubmissionKey: () => 'key', t: key => key,
+    connected: false, idleSession: null, canStartFromDraft: true, launchDirectory: '/a', chosenAdditional: ['/b'],
+    continuableSession, viewing: false, pending: false, resumeBusy: false, historyViewBusy: false,
+    revokedRef: {}, resumeInFlightRef: {}, localHistoryTokenRef: { current: 0 }, historyReturnScrollRef: {},
+    continuingRecentRef: {}, stickRef: {}, focusComposerRef: {}, isChatView: value => !!value.phase,
+    advanceStateEpoch: noop, setSnapshot: noop, setRecentHistory: noop, setRecentHistoryLoading: noop,
+    setPollError: noop, setResumed: noop, setLocalHistory: noop, setResumeBusy: noop, setFailure: noop,
+    wakeSync: noop, setAdditionalChoices: noop,
+    postAction: async (path, body) => { calls.push([path, body]); return { ok: true, value: view } },
+    postPrompt: async body => { calls.push(['/prompt', body]); return { ok: true } },
+  })
+  return { result, calls: JSON.parse(JSON.stringify(calls)) }
+}
+
+test('first send connects once, includes additional roots and uses the returned send fence', async () => {
+  const { result, calls } = await sendFirst(null)
+  assert.equal(result.ok, true)
+  assert.deepEqual(calls, [
+    ['/connect', { directory: '/a', additionalDirectories: ['/b'] }],
+    ['/prompt', { requestKey: 'key', sendFence: 'new', text: 'hello', attachments: [], expectSessionId: 's1', expectDirectory: '/a' }],
+  ])
+})
+
+test('first send resumes the displayed conversation; mismatches, warnings and uncertain retries never send', async () => {
+  const recent = { source: 'recent', historyId: 'h1', sessionId: 's1', directory: '/a' }
+  const last = { ...recent, source: 'last', additionalDirectories: [] }
+  assert.deepEqual((await sendFirst(recent)).calls.map(([path]) => path), ['/history/open', '/resume', '/prompt'])
+  assert.deepEqual((await sendFirst(last)).calls.map(([path]) => path), ['/resume', '/prompt'])
+  for (const [target, reply] of [[recent, { sessionId: 's2' }], [last, { resumeOptionsWarning: {} }],
+    [null, { directory: '/b' }], [null, { phase: 'working' }], [null, { sendFence: '' }]]) {
+    const { result, calls } = await sendFirst(target, reply)
+    assert.equal(result.ok, false)
+    assert.ok(!calls.some(([path]) => path === '/prompt'))
+  }
+  assert.deepEqual((await sendFirst(null, {}, { key: 'old', fence: 'old' })).calls, [])
+})
 
 test('approvals sit in the composer and submit the displayed request ID', () => {
   const composer = source.indexOf("className: 'dsh-agchat-composer', ref: composerRef")
@@ -21,7 +68,7 @@ test('working turns allow drafting, and Enter queues instead of sending', () => 
   assert.match(keydown, /if \(working\) \{\s*queueDraft\(\)/)
   assert.match(keydown, /if \(canSend\) void send\(\)/)
   assert.match(keydown, /canSend = [\s\S]*?phase === 'ready'[\s\S]*?hasDraft/)
-  assert.match(source, /disabled: \(!connected && !idleResumable\) \|\| viewing \|\| historyViewBusy,\s*placeholder:/)
+  assert.match(source, /disabled: \(!connected && !idleResumable && !canStartFromDraft\) \|\| viewing \|\| historyViewBusy,\s*placeholder:/)
   assert.match(source, /setText\(current => current === text \? '' : current\)/)
   assert.match(source, /const queueHint = readingFiles > 0/)
   assert.match(source, /queueHint === ''\s*\n\s*\? null\s*\n\s*: h\('div', \{\s*\n\s*id: draftWaitingId/)
