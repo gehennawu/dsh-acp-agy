@@ -692,6 +692,37 @@ test('resuming a long archive trims serialized characters without changing store
   assert.equal((await store.get(id)).messages.length, 17)
 })
 
+test('sidebar latest in B leaves A suspended until explicit continuation of B', async t => {
+  const root = fixtureRoot('dsh-acp-cross-project-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const a = projectDirectory(root, 'alpha')
+  const b = projectDirectory(root, 'beta')
+  const { config, trace } = offlineFixture(root)
+  config.idleTimeoutMs = 120
+  const store = new ConversationStore({ table: new MemoryKvTable() })
+  const chat = new AntigravityChat(config, () => [{ path: a }, { path: b }], store)
+  const app = await startApp(chat, config)
+  t.after(() => app.close())
+  const first = await app.post('connect', { directory: b })
+  const id = await store.appendUser({ project: b, nativeSessionId: first.value.sessionId, text: 'beta only' })
+  assert.equal((await app.post('disconnect', {})).ok, true)
+  await waitFor(() => traced(trace).some(entry => entry.event === 'exit'))
+  assert.equal((await app.post('connect', { directory: a })).ok, true)
+  await waitFor(() => chat.getSnapshot().idleSession?.directory === a && traced(trace).filter(e => e.event === 'exit').length === 2)
+  const before = traced(trace).length
+  const recent = await app.get(`history?view=latest&directory=${encodeURIComponent(b)}`)
+  assert.equal(recent.value.conversation.id, id)
+  assert.equal(chat.getSnapshot().idleSession.directory, a)
+  assert.equal(chat.getSnapshot().viewingHistory, null)
+  assert.equal(traced(trace).length, before)
+  assert.equal((await app.post('history/open', { id })).ok, true)
+  const resumed = await app.post('resume', { historyId: id })
+  assert.equal(resumed.ok, true, JSON.stringify(resumed))
+  assert.equal(resumed.value.directory, b)
+  assert.equal(resumed.value.idleSession, null)
+  assert.equal(resumed.value.transcript[0].text, 'beta only')
+})
+
 test('disconnecting an idle-suspended session preserves it as lastSession for continue', async t => {
   const root = fixtureRoot('dsh-acp-idle-disconnect-')
   t.after(() => rmSync(root, { recursive: true, force: true }))

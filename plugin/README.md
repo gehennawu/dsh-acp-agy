@@ -16,7 +16,9 @@ In DSH Web, open **Plugins → Add plugin** and enter `dsh-acp-agy@0.2.0` (or `d
 4. Type a message and press **Enter** to send or **Shift+Enter** for a newline. Use **+ → Add attachment**, drag a file into the composer, or paste an image. Attachments require the corresponding agent capability and are rejected if unsupported.
 5. To stop a response, select **Cancel turn**. Use **More → End session** to close the connection.
 
-When a session is suspended, its project appears beside **Continue session**. Sending a message also resumes that project. The folder beside **New session** changes only the new chat's destination. Use the session menu at the top to browse other projects' history. **More → End session** leaves suspension without restarting the agent or deleting history.
+When disconnected, the main panel shows the latest conversation across projects. The right sidebar follows the active DSH workspace and shows a welcome screen if it has no history. Changing workspaces never starts an agent or switches a live conversation. The folder beside **New session** changes only the new chat's destination. Use the session menu at the top to browse other projects' history.
+
+If another project is suspended, select **View** in the right sidebar to show it without restarting the agent, or **Back to current workspace** to return. Sending from the suspended conversation resumes its original project. **More → End session** leaves suspension without restarting the agent or deleting history.
 
 Fresh installations do not fall back to a stand-in. The bundled stand-in remains available to tests and advanced profiles that explicitly set `mode: offline`.
 

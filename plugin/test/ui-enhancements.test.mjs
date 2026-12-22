@@ -86,8 +86,53 @@ test('both panels follow the main workspace without retaining sessions or overwr
 })
 
 const continueHelpers = runInNewContext(
-  `${extractRegion('continue-session')}\n({ parseLatestHistoryEnvelope, resolveContinuableSession, normalizeSessionIdentity, sameSessionIdentity, resolveIdlePreview, resolveRecentHistoryRequest })`,
+  `${extractRegion('continue-session')}\n({ resolvePreviewScope, needsDraftTransfer, parseLatestHistoryEnvelope, resolveContinuableSession, normalizeSessionIdentity, sameSessionIdentity, resolveIdlePreview, resolveRecentHistoryRequest })`,
 )
+
+test('cross-project starts and history resumes require consent before carrying the shared draft', () => {
+  const { needsDraftTransfer } = continueHelpers
+  const draft = { text: 'A only', attachments: [] }
+  assert.equal(needsDraftTransfer('/a', '/b', draft), true)
+  assert.equal(needsDraftTransfer('/a', '/a', draft), false)
+  assert.equal(needsDraftTransfer('/a', '/b', { text: '', attachments: [{}] }), true)
+  assert.equal(needsDraftTransfer('/a', '/b', { text: '', attachments: [] }), false)
+  for (const target of ['targetDirectory || defaultDirectory', 'launchDirectory', 'continuableSession.directory', 'viewingHistory.project']) {
+    assert.ok(SOURCE.includes(`if (!allowDraftTransfer(${target})) return`))
+  }
+})
+
+test('global and project previews isolate suspended send targets and reject stale View identities', () => {
+  const { resolvePreviewScope, resolveIdlePreview, resolveContinuableSession, resolveRecentHistoryRequest } = continueHelpers
+  const paused = { directory: '/a', sessionId: 'original' }
+  const paths = new Set(['/a', '/b', '/empty'])
+  const scope = (right, active, inspected = null) => resolvePreviewScope(right, active, paths, paused, inspected)
+  assert.equal(scope(false, '/b').idleSession, paused)
+  assert.equal(scope(false, '/b').project, null)
+  assert.equal(scope(true, '/a').idleSession, paused)
+  const other = scope(true, '/b')
+  assert.equal(other.foreign, true)
+  assert.equal(other.idleSession, null)
+  assert.equal(scope(true, '/b', paused).idleSession, paused)
+  assert.equal(scope(true, '/b', { ...paused, sessionId: 'different' }).idleSession, null)
+  assert.equal(scope(true, '/b', { ...paused, directory: '/other' }).idleSession, null)
+  const recentHistory = { id: 'store-b', project: '/b', nativeSessionId: 'native-b', transcript: [{ text: 'B' }] }
+  const input = {
+    projectOnly: true, isDisconnectedIdle: true, snapshot: { lastSession: null },
+    snapshotTranscript: [{ kind: 'user', text: 'A' }, { kind: 'notice', text: 'disconnected' }],
+    hostOwnsLastSession: true, selectedDirectory: other.project, recentHistory,
+  }
+  assert.equal(resolveRecentHistoryRequest(input).queryProject, '/b')
+  assert.equal(resolveRecentHistoryRequest(input).canAutoSelect, false)
+  assert.equal(resolveIdlePreview(input).transcript, recentHistory.transcript)
+  assert.equal(resolveContinuableSession(input).sessionId, 'native-b')
+  for (const active of ['/empty', '/removed', null]) {
+    const next = { ...input, selectedDirectory: scope(true, active).project }
+    assert.equal(resolveIdlePreview(next).transcript.length, 0)
+    assert.equal(resolveIdlePreview(next).needsRecentHistory, active === '/empty')
+    assert.equal(resolveContinuableSession(next), null)
+  }
+  assert.equal(resolveIdlePreview({ ...input, isDisconnectedIdle: false }).transcript, input.snapshotTranscript)
+})
 
 test('isQuotaReachedEntry identifies quota exhaustion without false positives on prose or streaming', () => {
   assert.equal(linksHelpers.isQuotaReachedEntry({ kind: 'agent', streaming: false, text: 'Model quota reached for Gemini.' }), true)

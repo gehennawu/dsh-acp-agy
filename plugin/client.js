@@ -1492,6 +1492,16 @@ window.__ModuleLoader__.load({
       'placeholder.idleResumable': 'Type to resume the session…',
       'idle.badge': 'Suspended',
       'idle.banner': 'Send a message to resume the original session.',
+      'idle.other': '{project} is suspended',
+      'idle.show': 'View',
+      'idle.return': 'Back to current workspace',
+      'idle.savedDraft': 'Draft preserved',
+      'idle.inspecting': 'Viewing suspended session · {project}',
+      'idle.moveDraft': 'Bring the unsent draft and any attachments from {from} to {to}? Nothing will be sent automatically.',
+      'idle.noMessages': 'The recent session in {project} has no saved messages.',
+      'idle.noProject': 'No active workspace. Choose a project to start a chat.',
+      'idle.noHistory': 'No recent conversation in {project}',
+      'idle.readFailed': 'Could not load the recent conversation for {project}',
       'placeholder.loading': 'Waiting for the chat service…',
       'placeholder.unavailable': 'The chat service is not reachable.',
       'placeholder.working': 'Draft your next message…',
@@ -2309,6 +2319,16 @@ window.__ModuleLoader__.load({
       'placeholder.idleResumable': '发消息即恢复会话…',
       'idle.badge': '已挂起',
       'idle.banner': '发送消息即可恢复原会话',
+      'idle.other': '{project} 已挂起',
+      'idle.show': '查看',
+      'idle.return': '返回当前工作区',
+      'idle.savedDraft': '草稿已保留',
+      'idle.inspecting': '正在查看挂起会话 · {project}',
+      'idle.moveDraft': '将 {from} 的未发送草稿和附件带到 {to} 吗？不会自动发送。',
+      'idle.noMessages': '{project} 的最近会话没有保存的消息',
+      'idle.noProject': '暂无可用的当前工作区，可选择项目创建会话',
+      'idle.noHistory': '{project} 暂无最近会话',
+      'idle.readFailed': '无法读取 {project} 的最近会话',
       'placeholder.loading': '正在等待聊天服务…',
       'placeholder.unavailable': '无法访问聊天服务。',
       'placeholder.working': '写下一条消息…',
@@ -3262,6 +3282,19 @@ window.__ModuleLoader__.load({
         && (entry.kind === 'notice' || entry.kind === 'acp-notice')
     }
 
+    // null means global; an empty sidebar scope must never become a global read.
+    function resolvePreviewScope(right, active, paths, suspended, inspected) {
+      const project = right ? (paths.has(active) ? active : '') : null
+      const foreign = right && suspended !== null && suspended.directory !== project
+      const inspecting = foreign && inspected?.sessionId === suspended.sessionId
+        && inspected.directory === suspended.directory
+      return { project, foreign, inspecting, idleSession: foreign && !inspecting ? null : suspended }
+    }
+
+    function needsDraftTransfer(from, to, draft) {
+      return Boolean(from && to && from !== to && (draft.text !== '' || draft.attachments.length > 0))
+    }
+
     /**
      * Choose the transcript shown in the disconnected idle view. A previous
      * workspace's snapshot or preview must never appear under the selected
@@ -3297,7 +3330,7 @@ window.__ModuleLoader__.load({
       const showingRecentHistory = recentPreview !== null
         && Array.isArray(recentPreview.transcript)
         && recentPreview.transcript.length > 0
-      const unscopedNotices = last === null && observed === null
+      const unscopedNotices = !input.projectOnly && last === null && observed === null
         ? snapshotTranscript.filter(isIdleNoticeEntry)
         : EMPTY_IDLE_TRANSCRIPT
       const transcript = showingRecentHistory
@@ -3308,7 +3341,7 @@ window.__ModuleLoader__.load({
         snapshotMatchesSelection,
         recentPreview,
         showingRecentHistory,
-        needsRecentHistory: !hasSnapshotPreview,
+        needsRecentHistory: !hasSnapshotPreview && (!input.projectOnly || selectedDirectory !== ''),
       }
     }
 
@@ -3320,6 +3353,9 @@ window.__ModuleLoader__.load({
      * @returns {{manualProject: string | null, queryProject: string | null, canAutoSelect: boolean}} request plan.
      */
     function resolveRecentHistoryRequest(input) {
+      if (input.projectOnly) {
+        return { manualProject: null, queryProject: input.selectedDirectory, canAutoSelect: false }
+      }
       const isAutoChoice = input.directoryChoice !== null && input.directoryChoice === input.autoSelectedDirectory
       const manualProject = input.directoryChoice !== null && !isAutoChoice ? input.directoryChoice : null
       const selected = typeof input.selectedDirectory === 'string' && input.selectedDirectory !== ''
@@ -5985,7 +6021,7 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-empty-badge { display:grid; place-items:center; width:56px; height:56px; border-radius:18px; border:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-primary); margin-bottom:2px; box-shadow: var(--dsw-shadow-lv1); }
 .dsh-agchat[data-surface='right'] .dsh-agchat-empty-badge { width:36px; height:36px; border-radius:10px; }
 .dsh-agchat-empty h2 { margin:0; font-size:20px; font-weight:650; letter-spacing:-0.01em; }
-.dsh-agchat-empty p { margin:0; font-size:13px; line-height:1.65; color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-empty p { margin:0; max-width:100%; overflow-wrap:anywhere; font-size:13px; line-height:1.65; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-empty-mode { font-size:11.5px; line-height:18px; padding:0 8px; border-radius:999px; corner-shape:round; border:1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-row { display:flex; flex-direction:column; gap:8px; min-width:0; max-width:100%; }
 .dsh-agchat-row[data-kind="user"] { align-items:flex-end; }
@@ -7016,6 +7052,9 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-idle-session { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; max-width:100%; padding:7px 10px; border:1px solid var(--dsw-alias-state-warn-primary); border-inline-start-width:3px; border-radius:10px; background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-primary); font-size:11.5px; line-height:1.45; }
 .dsh-agchat-idle-session-badge { flex:none; font-size:11px; font-weight:650; color: var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-idle-session-text { flex:1; min-width:0; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-other-session { display:flex; align-items:center; gap:8px; padding:4px var(--dsh-agchat-safe-right) 4px var(--dsh-agchat-safe-left); font-size:12px; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-other-session > span { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dsh-agchat-other-session > button { flex:none; white-space:nowrap; }
 .dsh-agchat-start > .dsh-agchat-button { grid-column:2; box-sizing:border-box; height:32px; padding:0 14px; border-radius:8px; corner-shape:round; font-weight:550; justify-content:center; }
 /* The card carries no border (the elevation shadow draws the hairline), so
    suspended and dragging states read through a same-size inset outline. */
@@ -7390,7 +7429,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 .dsh-agchat[data-surface='right'] .dsh-agchat-lightbox-img { min-height:0; max-height:100%; }
 @media (min-width: 601px) {
 @container dsh-agchat-pane (max-width: 560px) {
-  .dsh-agchat[data-surface='right'] > :is(.dsh-agchat-header, .dsh-agchat-reading-pane, .dsh-agchat-composer) { --dsh-agchat-pad-inline:10px; --dsh-agchat-pad-block:10px; --dsh-agchat-safe-left:var(--dsh-agchat-pad-inline); --dsh-agchat-safe-right:var(--dsh-agchat-pad-inline); }
+  .dsh-agchat[data-surface='right'] > :is(.dsh-agchat-header, .dsh-agchat-other-session, .dsh-agchat-reading-pane, .dsh-agchat-composer) { --dsh-agchat-pad-inline:10px; --dsh-agchat-pad-block:10px; --dsh-agchat-safe-left:var(--dsh-agchat-pad-inline); --dsh-agchat-safe-right:var(--dsh-agchat-pad-inline); }
   .dsh-agchat[data-surface='right'] :is(.dsh-agchat-heading, .dsh-agchat-head-sep, .dsh-agchat-composer-hint) { display:none; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-chip-title { max-width:100%; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-history-row { flex-wrap:wrap; }
@@ -12118,6 +12157,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const stableOpenQuotaModelPicker = useCallback(() => transcriptHandlersRef.current?.openQuotaModelPicker(), [])
       const [recentHistory, setRecentHistory] = useState(null)
       const [recentHistoryLoading, setRecentHistoryLoading] = useState(false)
+      const [recentResult, setRecentResult] = useState(null)
+      const [inspectedSuspension, setInspectedSuspension] = useState(null)
       const [recentHistoryRevision, setRecentHistoryRevision] = useState(0)
       const [observedSession, setObservedSession] = useState(null)
       const autoSelectedDirRef = useRef(null)
@@ -12868,21 +12909,39 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const configOptions = snapshot === null ? [] : normalizeConfigOptions(snapshot.options)
       const directoryOptions = buildDirectoryOptions(projects, defaultDirectory, t)
       const directoryPaths = new Set(directoryOptions.map(option => option.path))
+      const suspended = phase === 'idle' ? normalizeIdleSession(snapshot?.idleSession) : null
+      // Only pin a draft which was already being edited in this pane. A
+      // shared draft from the other mount must not reveal a foreign session.
+      const [editingSession, setEditingSession] = useState(null)
+      const protectDraft = visible && (text !== '' || attachments.length > 0 || readingFiles > 0 || queueEdit !== null)
+      const previewScope = resolvePreviewScope(inRightSidebar, workspace.active, directoryPaths, suspended,
+        inspectedSuspension ?? (protectDraft ? editingSession : null))
+      // Keep the host suspension available to View, but out of every send and
+      // automatic resume path while a different project's transcript is shown.
+      const idleSession = previewScope.idleSession
+      useLayoutEffect(() => {
+        if (!inRightSidebar) return
+        if (protectDraft && connected && connectedDirectory && snapshot?.sessionId) {
+          setEditingSession({ directory: connectedDirectory, sessionId: snapshot.sessionId })
+        } else if (!protectDraft || !idleSession) setEditingSession(null)
+        else if (!previewScope.foreign) setEditingSession({ directory: idleSession.directory, sessionId: idleSession.sessionId })
+      }, [inRightSidebar, protectDraft, connected, connectedDirectory, snapshot?.sessionId, idleSession?.directory, idleSession?.sessionId, previewScope.foreign])
+      useEffect(() => {
+        if (!previewScope.inspecting && inspectedSuspension !== null) setInspectedSuspension(null)
+      }, [previewScope.inspecting, inspectedSuspension])
       const isDisconnectedIdle = snapshot !== null
         && snapshot.mode !== 'setup'
         && !connected
         && !connecting
         && (snapshot.viewingHistory === null || snapshot.viewingHistory === undefined)
-        && (snapshot.idleSession === null || snapshot.idleSession === undefined)
+        && idleSession === null
       const initialSessionDirectory = isDisconnectedIdle
         ? normalizeSessionIdentity(snapshot.lastSession)?.directory ?? null
         : null
-      const activeDirectoryChoice = directoryChoice !== null && directoryPaths.has(directoryChoice)
-        ? directoryChoice
-        : initialSessionDirectory
+      const activeDirectoryChoice = previewScope.project ?? (directoryChoice !== null && directoryPaths.has(directoryChoice)
+        ? directoryChoice : initialSessionDirectory)
       const selectedDirectory = activeDirectoryChoice !== null && directoryPaths.has(activeDirectoryChoice)
-        ? activeDirectoryChoice
-        : (defaultDirectory !== '' ? defaultDirectory : (directoryOptions.length > 0 ? directoryOptions[0].path : ''))
+        ? activeDirectoryChoice : (inRightSidebar ? '' : (defaultDirectory || directoryOptions[0]?.path || ''))
       const registeredAdditional = normalizeProjects(snapshot?.additionalWorkspaceOptions)
       const additionalFor = (directory, choices = additionalChoices) => (choices.get(directory) ?? [])
         .filter(path => path !== directory && registeredAdditional.some(project => project.path === path))
@@ -12890,7 +12949,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const launchDirectory = resolveNewSessionDirectory(workspace, defaultDirectory, directoryPaths)
       const chosenAdditional = additionalFor(launchDirectory)
       useEffect(() => {
-        if (connected) props.workspaceSource.clearChoice()
+        if (connected) {
+          props.workspaceSource.clearChoice()
+          autoSelectedDirRef.current = null
+          setDirectoryChoice(null)
+        }
       }, [connected, props.workspaceSource])
       const snapshotTranscript = snapshot === null || !Array.isArray(snapshot.transcript) ? EMPTY_TRANSCRIPT : snapshot.transcript
       const hostOwnsLastSession = snapshot !== null && Object.prototype.hasOwnProperty.call(snapshot, 'lastSession')
@@ -12925,6 +12988,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }, [hostOwnsLastSession, connecting, liveSessionId, connectedDirectory, liveSessionTitle, liveSessionRoots, phase, snapshot?.idleSession])
       const idlePreview = useMemo(() => resolveIdlePreview({
         isDisconnectedIdle,
+        projectOnly: inRightSidebar,
         snapshotTranscript,
         lastSession: snapshot?.lastSession,
         hostOwnsLastSession,
@@ -12932,7 +12996,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         selectedDirectory,
         recentHistory,
         recentHistoryLoading,
-      }), [isDisconnectedIdle, snapshotTranscript, snapshot?.lastSession, hostOwnsLastSession,
+      }), [isDisconnectedIdle, inRightSidebar, snapshotTranscript, snapshot?.lastSession, hostOwnsLastSession,
         observedSession, selectedDirectory, recentHistory, recentHistoryLoading])
       const needsRecentHistory = idlePreview.needsRecentHistory
       const showingRecentHistory = idlePreview.showingRecentHistory
@@ -12943,17 +13007,19 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       // its latest saved conversation offline (never starting `agy`). Clear the
       // previous preview first so a project switch never flashes stale content.
       useEffect(() => {
-        if (!needsRecentHistory) {
+        if (!needsRecentHistory || !visible) {
+          setRecentResult(null)
           setRecentHistoryLoading(false)
           setRecentHistory(current => (current === null ? current : null))
           return undefined
         }
         const request = resolveRecentHistoryRequest({
+          projectOnly: inRightSidebar,
           directoryChoice: activeDirectoryChoice,
           autoSelectedDirectory: autoSelectedDirRef.current,
           selectedDirectory,
         })
-        const isAutoChoice = directoryChoice !== null && directoryChoice === autoSelectedDirRef.current
+        const isAutoChoice = !inRightSidebar && directoryChoice !== null && directoryChoice === autoSelectedDirRef.current
         if (isAutoChoice && recentHistoryLoading !== true
           && recentHistoryMatchesDirectory(recentHistory, selectedDirectory)) {
           // The initial all-project read already selected this project; its
@@ -12964,23 +13030,26 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         recentHistoryRequestRef.current = requestVersion
         const controller = new AbortController()
         let cancelled = false
+        setRecentResult(null)
         setRecentHistory(null)
         setRecentHistoryLoading(true)
         void (async () => {
           const result = await readLatestHistory(request.queryProject, controller.signal)
           if (cancelled || revokedRef.current || recentHistoryRequestRef.current !== requestVersion) return
           if (result.ok !== true) {
+            setRecentResult({ project: request.queryProject, failed: true })
             setRecentHistoryLoading(false)
             return
           }
           const conversation = result.conversation
           if (request.queryProject !== null && conversation !== null
-            && typeof conversation.project === 'string' && conversation.project !== ''
             && conversation.project !== request.queryProject) {
+            setRecentResult({ project: request.queryProject, failed: true })
             setRecentHistoryLoading(false)
             return
           }
           setRecentHistoryLoading(false)
+          setRecentResult({ project: request.queryProject, failed: false })
           setRecentHistory(conversation)
           if (request.canAutoSelect && conversation !== null
             && typeof conversation.project === 'string' && conversation.project !== ''
@@ -12994,7 +13063,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           controller.abort()
           if (recentHistoryRequestRef.current === requestVersion) recentHistoryRequestRef.current += 1
         }
-      }, [needsRecentHistory, directoryChoice, selectedDirectory, recentHistoryRevision, activeDirectoryChoice])
+      }, [needsRecentHistory, visible, inRightSidebar, directoryChoice, selectedDirectory, recentHistoryRevision, activeDirectoryChoice])
 
       const recentHistoryId = showingRecentHistory ? recentHistory.id : null
       useLayoutEffect(() => {
@@ -13156,7 +13225,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       // plan while it runs, and a finished checklist only once every step is
       // done. Older turns and a stored history view never dock a plan.
       const canSelectConfig = connected && !viewing && !historyViewBusy
-      const idleSession = snapshot !== null && phase === 'idle' ? normalizeIdleSession(snapshot.idleSession) : null
       const resumeOptionsWarning = snapshot?.resumeOptionsWarning ?? null
       const idleResumable = idleSession !== null && !viewing && !historyViewBusy
       const liveAdditionalCount = connected && Array.isArray(snapshot?.additionalDirectories)
@@ -13302,7 +13370,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
       useLayoutEffect(() => {
         syncTextareaHeight()
-      }, [text, connected, viewing])
+      }, [text, connected, viewing, idleResumable])
       useLayoutEffect(() => {
         const card = cardRef.current
         if (card === null || typeof ResizeObserver !== 'function') return undefined
@@ -13318,7 +13386,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
       // Context usage rides the ordinary snapshot poll; the runtime panel only
       // reads it, so opening or closing that panel adds no request.
-      const contextUsage = snapshot !== null && typeof snapshot.usage === 'object' && snapshot.usage !== null
+      const contextUsage = !isDisconnectedIdle && snapshot !== null && typeof snapshot.usage === 'object' && snapshot.usage !== null
         ? snapshot.usage
         : null
       const contextInfo = contextMetrics(contextUsage)
@@ -13327,18 +13395,19 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const contextTitle = contextInfo === null
         ? ''
         : `${contextInfo.label}${contextInfo.cost === null ? '' : ` · ${contextInfo.cost}`}`
+      const offlinePreview = showingRecentHistory || (inRightSidebar && isDisconnectedIdle && !idlePreview.snapshotMatchesSelection)
       const viewingDerived = useMemo(
-        () => (viewing || showingRecentHistory ? deriveTranscriptStats(transcript) : null),
-        [viewing, showingRecentHistory, transcript],
+        () => (viewing || offlinePreview ? deriveTranscriptStats(transcript) : null),
+        [viewing, offlinePreview, transcript],
       )
-      const sessionStats = viewing || showingRecentHistory
+      const sessionStats = viewing || offlinePreview
         ? viewingDerived.sessionStats
         : {
           turns: nonNegIntOrNull(snapshot?.sessionStats?.turns) ?? 0,
           toolCalls: nonNegIntOrNull(snapshot?.sessionStats?.toolCalls) ?? 0,
           durationMs: nonNegIntOrNull(snapshot?.sessionStats?.durationMs) ?? 0,
         }
-      const sessionTokenUsage = viewing || showingRecentHistory
+      const sessionTokenUsage = viewing || offlinePreview
         ? viewingDerived.tokenUsage
         : normalizeSessionTokenUsage(snapshot?.tokenUsage)
       const handoffAvailable = connected
@@ -14155,7 +14224,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       const timelineNow = timelineOpen && timelineStreaming ? timelineTick : Date.now()
-      const timelineSubagents = mergeSubagentRows(transcript, viewing ? null : snapshot?.subagents, timelineNow)
+      const timelineSubagents = mergeSubagentRows(transcript, viewing || offlinePreview ? null : snapshot?.subagents, timelineNow)
       const hasTimelineData = timelinePlans.length > 0
         || timelineActivity.totalTools > 0
         || timelineChanges.files.length > 0
@@ -15042,7 +15111,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           closeLocalHistory(true)
           return
         }
-        if (pending || resumeBusy || connected || connecting || viewing || selectedDirectory === '') return
+        if (pending || resumeBusy || connected || connecting || viewing || (!idleSession && selectedDirectory === '')) return
         setMenu(null)
         setLocalHistoryQuery('')
         setLocalHistoryActionsId(null)
@@ -15283,11 +15352,20 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         }
       }
 
+      // The draft store is shared across mounts. Confirm before carrying a
+      // hidden draft into a different workspace, before changing Host state.
+      const allowDraftTransfer = to => {
+        const from = suspended?.directory ?? connectedDirectory ?? snapshot?.lastSession?.directory
+        if (!needsDraftTransfer(from, to, draftStore.getSnapshot())) return true
+        return window.confirm(t('idle.moveDraft', { from, to }))
+      }
+
       /** Continue the native session only after the user asks from its preview. */
       const resumeViewedHistory = async (replace = false) => {
         const isLive = connected || connecting
         if (!viewingHistory?.canResume || resumeInFlightRef.current || historyViewBusy
-          || pending || (isLive && replace !== true)) return
+           || pending || (isLive && replace !== true)) return
+        if (!allowDraftTransfer(viewingHistory.project)) return
         setResumeConfirm(false)
         resumeInFlightRef.current = true
         setResumeBusy(true)
@@ -15470,7 +15548,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         sessionMenuQueryRef.current = ''
         setSessionMenuQuery('')
         focusProjectSearchRef.current = false
-        if (!connected && !connecting && !viewing && !idleResumable) {
+        if (!inRightSidebar && !connected && !connecting && !viewing && !idleResumable) {
           localHistoryTokenRef.current += 1
           historyReturnScrollRef.current = null
           setLocalHistory(null)
@@ -15727,12 +15805,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
        */
        const createNewSession = async (targetDirectory, fromPicker = false) => {
         if (pending || resumeBusy || historyViewBusy || localOpenInFlightRef.current) return
+        if (!allowDraftTransfer(targetDirectory || defaultDirectory)) return
         setResumeConfirm(false)
         closeSessionMenu(false)
         localHistoryTokenRef.current += 1
         historyReturnScrollRef.current = null
         setLocalHistory(null)
-        setRecentHistory(null)
         setObservedSession(null)
         setResumed(null)
         await run(
@@ -18662,7 +18740,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           disabled: pending || resumeBusy || historyViewBusy,
           onClick: () => { closeMoreMenu(false); void createNewSession(launchDirectory) },
         }] : []),
-        ...(connected || connecting || viewing || selectedDirectory === '' ? [] : [{
+        ...(connected || connecting || viewing || (!idleSession && selectedDirectory === '') ? [] : [{
           key: 'history',
           icon: HistoryIcon,
           label: t('history.local.open'),
@@ -18708,11 +18786,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           },
         })
       }
-      if (connected || connecting || idleResumable) {
+      if (connected || connecting || idleResumable || (previewScope.foreign && !viewing)) {
         moreItems.push({
           key: 'disconnect',
           icon: PowerIcon,
-          label: t('action.disconnect'),
+          label: previewScope.foreign ? `${t('action.disconnect')} · ${baseName(suspended.directory)}` : t('action.disconnect'),
           tone: 'danger',
           disabled: pending || resumeBusy || historyViewBusy,
           onClick: () => {
@@ -18995,6 +19073,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
         const continueRecentSession = async () => {
           if (continuableSession === null || viewing || pending || resumeBusy || historyViewBusy || resumeInFlightRef.current) return
+          if (!allowDraftTransfer(continuableSession.directory)) return
           localHistoryTokenRef.current += 1
           historyReturnScrollRef.current = null
           setLocalHistory(null)
@@ -19103,12 +19182,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                 void createNewSession(launchDirectory)
                 return
               }
+              if (!allowDraftTransfer(launchDirectory)) return
               // Starting a new session replaces any open history list; the
               // draft and attachments stay in the composer.
               localHistoryTokenRef.current += 1
               historyReturnScrollRef.current = null
               setLocalHistory(null)
-              setRecentHistory(null)
               setObservedSession(null)
               setResumed(null)
               void run(
@@ -19382,6 +19461,22 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             }, h(MoreIcon, { size: 16 })),
           renderMoreMenu(),
           h('span', { className: 'dsh-agchat-sr', role: 'status', 'aria-live': 'polite' }, statusLabel)))),
+        previewScope.foreign && !viewing && localHistory === null
+          ? h('div', { className: 'dsh-agchat-other-session' },
+            h('span', { title: suspended.directory, role: 'status' }, t(previewScope.inspecting ? 'idle.inspecting' : 'idle.other', { project: projectLabel(suspended.directory) }),
+              protectDraft && !previewScope.inspecting ? ` · ${t('idle.savedDraft')}` : null),
+            h('button', {
+              type: 'button', className: 'dsh-agchat-button',
+              'aria-label': previewScope.inspecting ? t('idle.return') : `${t('idle.show')}: ${suspended.directory}`,
+              disabled: pending || resumeBusy || historyViewBusy,
+              onClick: () => {
+                closeSessionMenu(false)
+                setEditingSession(null)
+                setInspectedSuspension(previewScope.inspecting ? null : suspended)
+                stickRef.current = true
+              },
+            }, t(previewScope.inspecting ? 'idle.return' : 'idle.show')))
+          : null,
         h('div', {
           className: 'dsh-agchat-reading-pane',
           ref: readingPaneRef,
@@ -19505,6 +19600,14 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   : h('div', { className: 'dsh-agchat-empty' },
                     h('div', { className: 'dsh-agchat-empty-badge dsh-agchat-welcome-logo', 'aria-hidden': 'true' }, h(ColorPanelIcon, { size: inRightSidebar ? 28 : 32 })),
                     h('h2', null, t('panel')),
+                    inRightSidebar && isDisconnectedIdle
+                      ? h('p', { role: 'status', title: selectedDirectory }, selectedDirectory === ''
+                        ? t('idle.noProject')
+                        : continuableSession !== null ? t('idle.noMessages', { project: projectLabel(selectedDirectory) })
+                        : recentHistoryLoading || recentResult?.project !== selectedDirectory
+                          ? t('empty.loading')
+                          : t(recentResult.failed ? 'idle.readFailed' : 'idle.noHistory', { project: projectLabel(selectedDirectory) }))
+                      : null,
                     // Only the offline stand-in needs an explicit label here.
                     snapshot.mode === 'offline'
                       ? h('span', { className: 'dsh-agchat-empty-mode' }, t('mode.offline'))
@@ -19567,7 +19670,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               role: 'status',
               'aria-live': 'polite',
             }, queueHint),
-          queued === null
+          queued === null || (previewScope.foreign && !previewScope.inspecting)
             ? null
             : h('div', {
               className: 'dsh-agchat-queued',
