@@ -223,8 +223,8 @@ test('PlanDock switches to a split-pane toggle button when onOpenTimeline is pas
   const button = splitDock.children[0]
   assert.equal(button.type, 'button')
   assert.equal(button.props['aria-expanded'], true)
-  assert.equal(byClass(button, 'dsh-agchat-plan-dock-percent').children[0], '50%')
-  assert.equal(byClass(button, 'dsh-agchat-plan-dock-count').children[0], '1/2')
+  assert.equal(byClass(button, 'dsh-agchat-plan-dock-percent').children[0], '50.00%')
+  assert.equal(byClass(button, 'dsh-agchat-plan-dock-count'), null, 'the split row shows percent only, like the Host dock')
   assert.ok(byClass(button, 'dsh-agchat-plan-dock-expand') !== null)
   button.props.onClick()
   assert.equal(toggled, 1)

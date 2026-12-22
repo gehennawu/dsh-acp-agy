@@ -165,8 +165,10 @@ test('the dock is one compact row with progress that unfolds into the checklist'
   assert.equal(row.props.className, 'dsh-agchat-plan-dock-row')
   assert.equal(row.props.title, 'plan.dock.expand')
   assert.equal(byClass(row, 'dsh-agchat-plan-dock-title').children[0], 'plan.dock.current:Add the dock')
-  assert.equal(byClass(row, 'dsh-agchat-plan-dock-count').children[0], '1/2')
-  assert.equal(byClass(row, 'dsh-agchat-plan-dock-fill').props.style.width, '50%')
+  assert.equal(byClass(row, 'dsh-agchat-plan-dock-count'), null, 'the row keeps only percent, like the Host dock')
+  assert.equal(byClass(row, 'dsh-agchat-plan-dock-percent').children[0], '50.00%')
+  assert.equal(byClass(row, 'dsh-agchat-plan-dock-part').props.style.width, '50%', 'the done segment leads the bar')
+  assert.equal(byClass(row, 'dsh-agchat-plan-dock-glow').props.style.width, '50%', 'the flow overlay spans finished and active work')
   assert.equal(byClass(row, 'dsh-agchat-plan-dock-bar').props['aria-hidden'], 'true')
   assert.equal(byClass(row, 'dsh-agchat-sr').children[0], 'plan.dock.progress:1/2', 'screen readers still hear the counts')
 
@@ -183,7 +185,8 @@ test('a finished checklist docks complete and a document docks without a counter
   assert.equal(complete.props['data-complete'], 'true')
   assert.equal(complete.props['data-streaming'], undefined)
   assert.equal(byClass(complete, 'dsh-agchat-plan-dock-title').children[0], 'plan.dock.complete')
-  assert.equal(byClass(complete, 'dsh-agchat-plan-dock-fill').props.style.width, '100%')
+  assert.equal(byClass(complete, 'dsh-agchat-plan-dock-percent').children[0], '100.00%')
+  assert.equal(byClass(complete, 'dsh-agchat-plan-dock-part').props.style.width, '100%', 'a finished checklist fills the done segment')
 
   const document = PlanDock({ plan: DOCUMENT, progress: planProgressOf(DOCUMENT), streaming: false, t: translate })
   assert.equal(document.props['data-type'], 'markdown')
@@ -213,9 +216,9 @@ test('the dock styles stay scoped and both dictionaries translate the row', () =
     'dsh-agchat-plan-dock',
     'dsh-agchat-plan-dock-row',
     'dsh-agchat-plan-dock-title',
-    'dsh-agchat-plan-dock-count',
+    'dsh-agchat-plan-dock-percent',
     'dsh-agchat-plan-dock-bar',
-    'dsh-agchat-plan-dock-fill',
+    'dsh-agchat-plan-dock-part',
   ]) {
     assert.ok(SOURCE.includes(`.${className}`), `${className} has a style`)
   }
@@ -224,8 +227,12 @@ test('the dock styles stay scoped and both dictionaries translate the row', () =
     /\.dsh-agchat-plan-dock\[open\] > \.dsh-agchat-plan-dock-row \.dsh-agchat-plan-chevron \{ transform: rotate\(90deg\); \}/,
     'the row turns its chevron when opened',
   )
-  assert.match(SOURCE, /\.dsh-agchat-plan-dock-bar \{ [^}]*background: var\(--dsw-alias-border-l2\)/)
-  assert.match(SOURCE, /\.dsh-agchat-plan-dock-fill \{ [^}]*background: var\(--dsw-alias-state-business-primary\)/)
+  assert.match(SOURCE, /\.dsh-agchat-plan-dock-bar \{ [^}]*height:8px/)
+  assert.match(SOURCE, /\.dsh-agchat-plan-dock-bar \{ [^}]*background: var\(--dsw-alias-bg-layer-1\)/)
+  assert.match(SOURCE, /\.dsh-agchat-plan-dock-part\[data-part="active"\] \{ background: var\(--dsw-alias-state-business-primary\)/)
+  assert.match(SOURCE, /\.dsh-agchat-plan-dock-part\[data-part="done"\] \{ background: var\(--dsw-alias-state-success-primary\)/)
+  assert.match(SOURCE, /\.dsh-agchat-plan-dock \{ [^}]*height:36px/, 'the dock matches the Host timeline-dock-bar height')
+  assert.match(SOURCE, /\.dsh-agchat-plan-dock \{ [^}]*box-shadow: var\(--dsw-elevation-panel\)/)
   for (const key of ['plan.dock.progress', 'plan.dock.expand', 'plan.dock.hoverProgress', 'plan.dock.hoverComplete']) {
     assert.equal(SOURCE.split(`'${key}':`).length - 1, 2, `${key} exists in both dictionaries`)
   }

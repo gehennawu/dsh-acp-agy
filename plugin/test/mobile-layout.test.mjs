@@ -217,10 +217,10 @@ test('touch controls are at least 44px and form text is 16px', () => {
   assert.match(search, /min-height:44px/, 'the filter is a touch control too')
   // The desktop density stays untouched until a coarse pointer asks for it.
   const input = rule(CSS, '.dsh-agchat-input')
-  assert.match(input, /font-size:14px/)
-  assert.match(input, /line-height:22px/)
-  assert.match(input, /min-height:44px/)
-  assert.match(input, /max-height:120px/)
+  assert.match(input, /font-size: var\(--dsh-content-font-size, 14px\)/)
+  assert.match(input, /line-height: calc\(24px \+ var\(--dsh-content-font-delta, 0px\)\)/)
+  assert.match(input, /min-height:36px/)
+  assert.match(input, /max-height:336px/)
   assert.match(input, /resize:none/)
   assert.match(input, /border:0/)
   assert.match(rule(CSS, '.dsh-agchat-menu-search'), /font-size:12px/)
@@ -258,10 +258,10 @@ test('narrow panels and short keyboards recompute space instead of hiding the co
   assert.match(narrow, /\.dsh-agchat-model::after \{ inset:-8px 0; \}/)
   assert.match(narrow, /\.dsh-agchat-mode::after \{ inset:-8px 0; \}/)
 
-  assert.match(short, /\.dsh-agchat-input \{ min-height:44px; max-height:120px; \}/)
+  assert.match(short, /\.dsh-agchat-input \{ min-height:36px; max-height:120px; \}/)
 
-  assert.match(shorter, /\.dsh-agchat-input \{ min-height:40px; max-height:88px; \}/)
-  assert.match(shorter, /\.dsh-agchat-input \{ min-height:40px; max-height:88px; \}/)
+  assert.match(shorter, /\.dsh-agchat-input \{ min-height:36px; max-height:88px; \}/)
+  assert.match(shorter, /\.dsh-agchat-input \{ min-height:36px; max-height:88px; \}/)
 
   // The base composer is one flex child: the scroll region absorbs the rest.
   const composer = rule(CSS, '.dsh-agchat-composer')
@@ -424,7 +424,7 @@ test('the keyboard and narrow layouts compact the composer but keep options reac
   )
   assert.match(
     CSS,
-    new RegExp(`${keyboard.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\.dsh-agchat-input \\{ height:44px; min-height:40px; max-height:96px; \\}`),
+    new RegExp(`${keyboard.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\.dsh-agchat-input \\{ height:44px; min-height:36px; max-height:96px; \\}`),
     'an explicit height can shrink a rows=3 textarea',
   )
   assert.match(
@@ -460,8 +460,8 @@ test('mobile markup keeps the send action visible and the desktop flow intact', 
   assert.match(SOURCE, /className: 'dsh-agchat-send'/)
   const send = rule(CSS, '.dsh-agchat-send')
   assert.match(send, /flex:none/, 'Send keeps its seat while the pill truncates')
-  assert.match(send, /width:28px/)
-  assert.match(send, /height:28px/)
+  assert.match(send, /width:32px/, 'the send circle keeps the Host 32px control')
+  assert.match(send, /height:32px/)
   assert.match(send, /background: var\(--dsw-alias-button-info-fill\)/)
   assert.match(SOURCE, /enterKeyHint: working \? 'enter' : 'send'/, 'the touch keyboard offers a line break while drafting')
   assert.match(SOURCE, /h\('div', \{\s*className: 'dsh-agchat',\s*ref: pageRef,/)

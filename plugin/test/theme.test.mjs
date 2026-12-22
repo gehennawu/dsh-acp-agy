@@ -91,7 +91,7 @@ test('cards, markdown code blocks, diffs and rings use tokens that separate surf
     /background:var\(--dsw-alias-card-fill-hover\)/,
   )
   assert.match(cssRule('.dsh-agchat-context-ring-track'), /stroke: var\(--dsw-alias-border-l3\)/)
-  assert.match(cssRule(".dsh-agchat:not([data-surface='right']) .dsh-agchat-card"), /background: var\(--dsw-specific-input-major\)/)
-  assert.match(cssRule(".dsh-agchat:not([data-surface='right']) .dsh-agchat-card"), /box-shadow: var\(--dsw-shadow-lv2\)/)
+  assert.match(cssRule('.dsh-agchat-card'), /background: var\(--dsw-specific-input-major\)/)
+  assert.match(cssRule('.dsh-agchat-card'), /box-shadow: var\(--dsw-elevation-soft\)/)
   assert.match(cssRule('.dsh-agchat-permission'), /box-shadow: var\(--dsw-shadow-lv2\)/)
 })
