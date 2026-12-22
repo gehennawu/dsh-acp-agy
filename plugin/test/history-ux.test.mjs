@@ -114,7 +114,7 @@ test('the preview offers a named way back to the chat and confirms current and t
 
 test('the project picker searches the current workspace and exposes openProjectSearch', () => {
   assert.match(SOURCE, /const openProjectSearch = \(\) =>/)
-  assert.match(SOURCE, /const directory = connectedDirectory \?\? selectedDirectory/)
+  assert.match(SOURCE, /const directory = connectedDirectory \?\? idleSession\?\.directory \?\? selectedDirectory/)
   assert.match(SOURCE, /focusProjectSearchRef\.current = true/)
   assert.match(SOURCE, /requestSessionHistory\(directory\)/)
   assert.match(SOURCE, /const updateSessionQuery = \(value\) =>/)

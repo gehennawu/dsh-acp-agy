@@ -253,7 +253,6 @@ test('all new UI enhancement locale keys exist in both EN and ZH dictionaries an
     'notify.doneTitle',
     'notify.doneBody',
     'action.continue',
-    'action.continueUnavailable',
     'notice.disconnectedUnavailable',
     'notice.recentHistory',
   ]) {
@@ -262,10 +261,7 @@ test('all new UI enhancement locale keys exist in both EN and ZH dictionaries an
   assert.match(SOURCE, /className: 'dsh-agchat-needs-you'/)
   assert.match(SOURCE, /className: 'dsh-agchat-quota-card'/)
   assert.match(SOURCE, /className: 'dsh-agchat-history-group-count'/)
-  assert.match(SOURCE, /className: 'dsh-agchat-start-actions'/)
-  assert.match(SOURCE, /className: 'dsh-agchat-button dsh-agchat-start-button dsh-agchat-continue-button'/)
-  assert.match(SOURCE, /className: 'dsh-agchat-idle-session-actions'/)
-  const sessionButtons = SOURCE.match(/:is\(\.dsh-agchat-start-actions, \.dsh-agchat-idle-session-actions\) > \.dsh-agchat-button \{([^}]+)\}/)?.[1] ?? ''
+  const sessionButtons = SOURCE.match(/\.dsh-agchat-start > \.dsh-agchat-button \{([^}]+)\}/)?.[1] ?? ''
   assert.match(sessionButtons, /border-radius:8px; corner-shape:round;/)
   assert.match(sessionButtons, /height:32px; padding:0 14px;/)
   assert.match(sessionButtons, /font-weight:550;/)
@@ -508,6 +504,34 @@ test('recent preview and request planning never show or reselect another workspa
   assert.deepEqual({ ...continueHelpers.resolveRecentHistoryRequest({
     directoryChoice: '/proj/c', autoSelectedDirectory: '/proj/b', selectedDirectory: '/proj/c',
   }) }, { manualProject: '/proj/c', queryProject: '/proj/c', canAutoSelect: false })
+})
+
+test('choosing a launch project never reads history or changes the resume target', () => {
+  const select = SOURCE.slice(SOURCE.indexOf('const selectSessionProject ='), SOURCE.indexOf('requestSessionHistory(path)') + 'requestSessionHistory(path)'.length)
+  for (const idleResumable of [true, false]) {
+    const calls = []
+    const workspaceSource = createWorkspaceSource(null)
+    const choose = runInNewContext(`${select}\n}\nselectSessionProject`, {
+      pending: false, resumeBusy: false, historyViewBusy: false, localOpenInFlightRef: { current: false },
+      idleResumable, sessionMenuAnchor: 'composer', directoryPaths: new Set(['/other']),
+      props: { workspaceSource }, closeSessionMenu: focus => calls.push(focus),
+      requestSessionHistory: () => assert.fail('launch selection must not request history'),
+    })
+    choose('/other')
+    assert.equal(workspaceSource.getSnapshot().explicit, '/other')
+    assert.deepEqual(calls, [true])
+    choose('/unregistered')
+    assert.equal(workspaceSource.getSnapshot().explicit, '/other')
+  }
+})
+
+test('suspended and disconnected cards share independent continue and launch rows', () => {
+  const card = SOURCE.slice(SOURCE.indexOf('const renderStartCard ='), SOURCE.indexOf('const renderQueueActions ='))
+  assert.match(SOURCE, /const resumeTarget = idleResumable \? idleSession : continuableSession/)
+  assert.match(card, /resumeTarget === null \? null : h\(React.Fragment,[\s\S]*title: resumeTarget.directory[\s\S]*t\('action.continue'\)/)
+  assert.match(card, /toggleSessionMenu\('composer'\)[\s\S]*createNewSession\(launchDirectory\)/)
+  assert.equal(SOURCE.match(/renderStartCard\(\)/g)?.length, 2)
+  assert.match(card, /sessionMenuAnchor === 'composer' \? renderSessionMenu\(\)/)
 })
 
 test('history continuation wiring clears stale previews, gates loading, and shares success handling', () => {

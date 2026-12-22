@@ -1062,11 +1062,20 @@ test('idle sync pause stops /state on inactivity or hidden tab and offers manual
   assert.match(SOURCE, /className: 'dsh-agchat-iconbtn dsh-agchat-sync-paused'/)
   assert.match(SOURCE, /onClick: resumeSync/)
   assert.match(SOURCE, /className: 'dsh-agchat-idle-session'/)
-  assert.match(SOURCE, /onClick: \(\) => \{ void resumeIdleSession\(\) \}/)
+  assert.match(SOURCE, /idleResumable \? resumeIdleSession : continueRecentSession/)
   assert.match(SOURCE, /postAction\('\/resume', \{\s*directory: target\.directory,\s*sessionId: target\.sessionId,/)
   assert.match(SOURCE, /wakeSync\(\)/)
   assert.ok(cssRule('.dsh-agchat-iconbtn').includes('cursor:pointer'))
   assert.ok(cssRule('.dsh-agchat-idle-session').includes('border-radius:10px'))
+})
+
+test('suspended sessions can end without resuming and the launch picker cannot replace the preview', () => {
+  const end = SOURCE.slice(SOURCE.indexOf('const moreItems ='), SOURCE.indexOf('const renderConfigPicker ='))
+  assert.match(end, /if \(connected \|\| connecting \|\| idleResumable\) \{\s+moreItems.push\(\{\s+key: 'disconnect'/)
+  assert.match(end.slice(end.indexOf("key: 'disconnect'")), /disabled: pending \|\| resumeBusy \|\| historyViewBusy,[\s\S]*postAction\('\/disconnect', \{\}\)/)
+  const picker = SOURCE.slice(SOURCE.indexOf('const selectSessionProject ='), SOURCE.indexOf('requestSessionHistory(path)'))
+  assert.match(picker, /if \(sessionMenuAnchor === 'composer'\) \{[^{}]*workspaceSource.remember\(path\)[^{}]*closeSessionMenu\(true\)\s+return\s+\}/)
+  assert.ok(picker.indexOf('workspaceSource.remember') < picker.indexOf('setDirectoryChoice(path)'))
 })
 
 test('config pickers show the option description and group names, and resources stay display-only', () => {

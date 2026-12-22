@@ -1477,8 +1477,6 @@ window.__ModuleLoader__.load({
       'meta.protocol': 'ACP v{version}',
       'action.connect': 'New session',
       'action.continue': 'Continue session',
-      'action.continueUnavailable': 'No recent session available to continue',
-      'action.resumeIdle': 'Resume now',
       'action.disconnect': 'End session',
       'action.cancel': 'Cancel turn',
       'action.stopping': 'Stopping…',
@@ -1493,7 +1491,7 @@ window.__ModuleLoader__.load({
       'placeholder.ready': 'Describe what you want to build; / for commands',
       'placeholder.idleResumable': 'Type to resume the session…',
       'idle.badge': 'Suspended',
-      'idle.banner': 'Session suspended after inactivity — send a message or resume to continue',
+      'idle.banner': 'Send a message to resume the original session.',
       'placeholder.loading': 'Waiting for the chat service…',
       'placeholder.unavailable': 'The chat service is not reachable.',
       'placeholder.working': 'Draft your next message…',
@@ -2057,8 +2055,8 @@ window.__ModuleLoader__.load({
       'error.internal': 'The chat service failed.',
       'error.idle': 'The agent is not answering.',
       'project.label': 'Project',
-      'project.choose': 'Project and saved conversations',
-      'project.chooseWithAdditional': 'Project, additional workspaces and saved conversations',
+      'project.choose': 'Choose a project for the new session',
+      'project.chooseWithAdditional': 'Choose a project and additional workspaces for the new session',
       'project.additional': 'Additional workspaces',
       'project.additionalCount': '+{count} workspaces',
       'project.additionalOne': '+1 workspace',
@@ -2296,8 +2294,6 @@ window.__ModuleLoader__.load({
       'meta.protocol': 'ACP v{version}',
       'action.connect': '创建会话',
       'action.continue': '继续会话',
-      'action.continueUnavailable': '暂无可继续的最近会话',
-      'action.resumeIdle': '立即恢复',
       'action.disconnect': '结束会话',
       'action.cancel': '取消本轮',
       'action.stopping': '正在停止…',
@@ -2312,7 +2308,7 @@ window.__ModuleLoader__.load({
       'placeholder.ready': '描述你想要构建的内容，/调用指令',
       'placeholder.idleResumable': '发消息即恢复会话…',
       'idle.badge': '已挂起',
-      'idle.banner': '原会话长时间未操作已挂起，发送消息或点击恢复即可继续',
+      'idle.banner': '发送消息即可恢复原会话',
       'placeholder.loading': '正在等待聊天服务…',
       'placeholder.unavailable': '无法访问聊天服务。',
       'placeholder.working': '写下一条消息…',
@@ -2876,8 +2872,8 @@ window.__ModuleLoader__.load({
       'error.internal': '聊天服务出错。',
       'error.idle': 'agent 当前没有在回答。',
       'project.label': '项目',
-      'project.choose': '项目与保存的对话',
-      'project.chooseWithAdditional': '项目、附加工作区与保存的对话',
+      'project.choose': '选择新会话的项目',
+      'project.chooseWithAdditional': '选择新会话的项目和附加工作区',
       'project.additional': '附加工作区',
       'project.additionalCount': '+{count} 个工作区',
       'project.additionalOne': '+1 个工作区',
@@ -5949,10 +5945,11 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-chip[data-state="error"] { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
 .dsh-agchat-chip[data-state="stale"] { color: var(--dsw-alias-state-warn-primary); border-color: var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-chip[data-state="ready"] { color: var(--dsw-alias-label-secondary); border-color: var(--dsw-alias-border-l2); }
-/* Disconnected composer: a compact project pill on the left, Start where the
-   send button sits. The pill hugs its label instead of stretching a border
-   across the whole card. */
-.dsh-agchat-start { display:flex; align-items:center; gap:8px; min-width:0; max-width:100%; }
+/* Each action stays beside its own project, even in a narrow right pane. */
+.dsh-agchat-start { position:relative; display:grid; grid-template-columns:minmax(0, 1fr) max-content; align-items:center; gap:6px 8px; min-width:0; width:100%; }
+.dsh-agchat-card > .dsh-agchat-start { padding-bottom:8px; }
+.dsh-agchat-resume-project { display:flex; align-items:center; gap:6px; min-width:0; padding-inline-start:12px; font-size:13px; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-resume-project svg { flex:none; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-additional-workspaces { flex:none; padding:4px; color:var(--dsw-alias-label-secondary); font-size:12px; }
 .dsh-agchat-additional-workspaces summary { cursor:pointer; padding:4px; }
 .dsh-agchat-additional-workspaces summary:focus-visible { outline:2px solid var(--dsw-focus-ring-color); }
@@ -5961,22 +5958,13 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 @media (pointer: coarse) {
   .dsh-agchat-additional-workspaces summary, .dsh-agchat-additional-workspaces label { box-sizing:border-box; min-height:44px; }
 }
-.dsh-agchat-start-project { display:inline-flex; align-items:center; gap:6px; flex:0 1 auto; min-width:0; max-width:min(60%, 320px); height:32px; padding:0 10px 0 12px; border:0; border-radius:999px; corner-shape:round; background: var(--dsw-specific-selector); color: var(--dsw-alias-label-primary); font:inherit; font-size:13px; line-height:20px; cursor:pointer; transition: background .15s ease; }
+.dsh-agchat-start-project { display:inline-flex; align-items:center; gap:6px; justify-self:start; min-width:0; max-width:min(100%, 320px); height:32px; padding:0 10px 0 12px; border:0; border-radius:999px; corner-shape:round; background: var(--dsw-specific-selector); color: var(--dsw-alias-label-primary); font:inherit; font-size:13px; line-height:20px; cursor:pointer; transition: background .15s ease; }
 .dsh-agchat-start-project:hover:not(:disabled), .dsh-agchat-start-project[aria-expanded="true"] { background: var(--dsw-alias-interactive-bg-hover-solid); }
 .dsh-agchat-start-project:disabled { opacity:.5; cursor:default; }
 .dsh-agchat-start-project:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-start-project svg { flex:none; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-start-project-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dsh-agchat-start-button { flex:none; }
-.dsh-agchat-start-actions { display:flex; align-items:center; gap:8px; flex:none; min-width:0; }
-.dsh-agchat-continue-button, .dsh-agchat-idle-session-actions button { min-width:0; }
-.dsh-agchat-button .dsh-agchat-start-project-label { max-width:12ch; }
 .dsh-agchat-more-item > span { overflow:hidden; text-overflow:ellipsis; }
-@container dsh-agchat-pane (max-width: 560px) {
-  .dsh-agchat-start { flex-wrap:wrap; }
-  .dsh-agchat-start-actions { max-width:100%; margin-inline-start:auto; }
-  .dsh-agchat-start-actions .dsh-agchat-continue-button { flex-shrink:1; }
-}
 /* Opened from the composer, the session list rises from the card instead of
    dropping from the header. */
 .dsh-agchat-session-popover[data-anchor='composer'] { top:auto; bottom:calc(100% + 6px); left:0; right:auto; }
@@ -6742,7 +6730,7 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-session-item[data-active="true"]:disabled { opacity:1; }
 .dsh-agchat-session-item:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:-2px; }
 .dsh-agchat-session-item-title { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; line-height:18px; }
-.dsh-agchat-session-project > svg:last-child { transform:rotate(-90deg); }
+.dsh-agchat-session-project[aria-expanded] > svg:last-child { transform:rotate(-90deg); }
 .dsh-agchat-session-project[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-session-project[data-selected="true"] > svg:first-child { color:var(--dsw-alias-state-business-primary); }
 .dsh-agchat-session-item-meta { flex:0 1 auto; min-width:0; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; line-height:15px; color:var(--dsw-alias-label-tertiary); }
@@ -7027,10 +7015,8 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-queued-remove[data-armed="true"] { border-color: var(--dsw-alias-state-warn-primary); font-weight:600; }
 .dsh-agchat-idle-session { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; max-width:100%; padding:7px 10px; border:1px solid var(--dsw-alias-state-warn-primary); border-inline-start-width:3px; border-radius:10px; background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-primary); font-size:11.5px; line-height:1.45; }
 .dsh-agchat-idle-session-badge { flex:none; font-size:11px; font-weight:650; color: var(--dsw-alias-state-warn-primary); }
-.dsh-agchat-idle-session-text { flex:1 1 200px; min-width:0; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
-.dsh-agchat-idle-session-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; max-width:100%; margin-inline-start:auto; }
-.dsh-agchat-idle-session button { flex:none; }
-:is(.dsh-agchat-start-actions, .dsh-agchat-idle-session-actions) > .dsh-agchat-button { box-sizing:border-box; height:32px; padding:0 14px; border-radius:8px; corner-shape:round; font-weight:550; justify-content:center; }
+.dsh-agchat-idle-session-text { flex:1; min-width:0; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-start > .dsh-agchat-button { grid-column:2; box-sizing:border-box; height:32px; padding:0 14px; border-radius:8px; corner-shape:round; font-weight:550; justify-content:center; }
 /* The card carries no border (the elevation shadow draws the hairline), so
    suspended and dragging states read through a same-size inset outline. */
 .dsh-agchat-card[data-suspended="true"] { outline:1px solid var(--dsw-alias-state-warn-primary); outline-offset:-1px; }
@@ -7304,7 +7290,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-diag { position:fixed; top:calc(var(--dsh-agchat-top-chrome) + 8px); left:8px; right:8px; width:auto; max-height:min(560px, 80dvh, calc(100dvh - var(--dsh-agchat-top-chrome) - 16px - env(safe-area-inset-bottom, 0px))); }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='header'] { position:fixed; top:calc(var(--dsh-agchat-top-chrome) + 8px); left:8px; right:8px; width:auto; max-height:min(70dvh, 440px); }
   .dsh-agchat-start { gap:6px; }
-  .dsh-agchat-start-project { max-width:58%; }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='composer'] { position:absolute; top:auto; bottom:calc(100% + 6px); left:0; right:0; width:100%; max-height:min(60dvh, 440px); }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='header'] { height:min(70dvh, 440px); max-height:min(70dvh, 440px); }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='composer'] { height:min(60dvh, 440px); max-height:min(60dvh, 440px); }
@@ -7362,7 +7347,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-composer { gap:6px; }
 }
 @media (max-height: 460px) {
-  .dsh-agchat-sub, .dsh-agchat:not([data-viewing='true']) .dsh-agchat-chip-title { display:none; }
+  .dsh-agchat-sub { display:none; }
   .dsh-agchat-statusbar { padding-top:calc(4px + var(--dsh-agchat-top-chrome)); padding-bottom:2px; }
   .dsh-agchat-input { min-height:36px; max-height:88px; }
   .dsh-agchat-empty h2 { display:none; }
@@ -7423,15 +7408,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat[data-surface='right'] .dsh-agchat-composer-context-text { display:none; }
   .dsh-agchat[data-surface='right'] :is(.dsh-agchat-send, .dsh-agchat-send-group) { margin-inline-start:auto; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-handoff-command { flex-wrap:wrap; }
-  .dsh-agchat[data-surface='right'] .dsh-agchat-start { flex-wrap:wrap; }
-  .dsh-agchat[data-surface='right'] .dsh-agchat-start-actions { flex:1 1 100%; }
-  .dsh-agchat[data-surface='right'] .dsh-agchat-start-button { flex:1 1 0; }
+  .dsh-agchat[data-surface='right'] .dsh-agchat-start > .dsh-agchat-button { padding-inline:8px; }
 }
 }
 @container dsh-agchat-pane (max-height: 460px) {
   .dsh-agchat[data-surface='right'] .dsh-agchat-statusbar { padding-block:4px; }
-  .dsh-agchat[data-surface='right'] :is(.dsh-agchat-sub, .dsh-agchat-composer-dock, .dsh-agchat-composer-context),
-  .dsh-agchat[data-surface='right']:not([data-viewing='true']) .dsh-agchat-chip-title { display:none; }
+  .dsh-agchat[data-surface='right'] :is(.dsh-agchat-sub, .dsh-agchat-composer-dock, .dsh-agchat-composer-context) { display:none; }
+  .dsh-agchat[data-surface='right'] .dsh-agchat-session-popover[data-anchor='composer'] { bottom:0; max-height:min(60cqh, 320px); overflow-y:auto; }
   .dsh-agchat[data-surface='right'] :is(.dsh-agchat-handoff, .dsh-agchat-handoff-confirm, .dsh-agchat-permission, .dsh-agchat-elicitation, .dsh-agchat-attachments) { max-height:24cqh; overflow:auto; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-draft-attachments { --dsh-agchat-draft-room:30cqh; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-composer { padding-top:4px; gap:4px; }
@@ -15066,7 +15049,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         localHistoryRestoreScrollRef.current = null
         focusLocalSearchRef.current = false
         if (scrollRef.current !== null) historyReturnScrollRef.current = scrollRef.current.scrollTop
-        requestLocalHistory(selectedDirectory)
+        requestLocalHistory(idleSession?.directory ?? selectedDirectory)
       }
 
       const cancelLocalHistoryDelete = () => {
@@ -15473,14 +15456,21 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
        * @returns {void}
        */
       const selectSessionProject = (path) => {
-        if (pending || historyViewBusy || localOpenInFlightRef.current || sessionMenu?.directory === path) return
+        if (pending || resumeBusy || historyViewBusy || localOpenInFlightRef.current) return
+        // A launch choice must not replace the recent preview or the suspended target.
+        if (sessionMenuAnchor === 'composer') {
+          if (directoryPaths.has(path)) props.workspaceSource.remember(path)
+          closeSessionMenu(true)
+          return
+        }
+        if (sessionMenu?.directory === path) return
         sessionHistoryRowRef.current = null
         sessionFolderPathRef.current = path
         clearSessionSearch()
         sessionMenuQueryRef.current = ''
         setSessionMenuQuery('')
         focusProjectSearchRef.current = false
-        if (!connected && !connecting && !viewing) {
+        if (!connected && !connecting && !viewing && !idleResumable) {
           localHistoryTokenRef.current += 1
           historyReturnScrollRef.current = null
           setLocalHistory(null)
@@ -15491,10 +15481,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           setRecentHistory(null)
           setRecentHistoryLoading(true)
           setDirectoryChoice(path)
-          // Header navigation is for browsing history, not picking a launch root.
-          if (sessionMenuAnchor === 'composer' && directoryPaths.has(path)) {
-            props.workspaceSource.remember(path)
-          }
           setRecentHistoryRevision(n => n + 1)
         }
         requestSessionHistory(path)
@@ -15603,7 +15589,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const openProjectSearch = () => {
         if (viewing || historyViewBusy || localOpenInFlightRef.current || pending || resumeBusy) return false
         if (snapshot === null) return false
-        const directory = connectedDirectory ?? selectedDirectory
+        const directory = connectedDirectory ?? idleSession?.directory ?? selectedDirectory
         if (directory === '') return false
         closeDiagnostics(false)
         setMenu(null)
@@ -15630,7 +15616,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         if (viewing || historyViewBusy || localOpenInFlightRef.current) return
         if (sessionMenuOpen) {
           if (sessionMenuAnchor === anchor) closeSessionMenu(true)
-          else setSessionMenuAnchor(anchor)
+          else {
+            closeSessionProject()
+            setSessionMenuAnchor(anchor)
+          }
           return
         }
         if (snapshot === null) return
@@ -15921,8 +15910,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               : null)
           historyBody = h(React.Fragment, null, failureBanner, busyNote, listContent, truncatedNote)
         }
-        const currentProject = viewingHistory?.project || (connected || connecting ? connectedDirectory : null)
-          || (sessionMenuAnchor === 'composer' ? launchDirectory : selectedDirectory)
+        const pickingLaunch = sessionMenuAnchor === 'composer' && !viewing
+        const currentProject = pickingLaunch ? launchDirectory
+          : viewingHistory?.project || connectedDirectory || idleSession?.directory || selectedDirectory
         const directoryRows = [...directoryOptions]
         for (const path of [currentProject, connected ? connectedDirectory : null, projectPath]) {
           if (typeof path !== 'string' || directoryRows.some(option => option.path === path)) continue
@@ -15943,15 +15933,16 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               className: 'dsh-agchat-session-item dsh-agchat-session-project',
               'data-project-path': option.path,
               'data-selected': option.path === currentProject ? 'true' : undefined,
-              'aria-expanded': expanded,
+              'aria-expanded': pickingLaunch ? undefined : expanded,
+              'aria-pressed': pickingLaunch ? option.path === currentProject : undefined,
               'aria-controls': expanded ? SESSION_PROJECT_ID : undefined,
-              disabled: pending || historyViewBusy,
+              disabled: pending || resumeBusy || historyViewBusy,
               title: option.path || option.name,
               onClick: () => selectSessionProject(option.path),
             },
             h(FolderIcon, { size: 16 }),
-            h('span', { className: 'dsh-agchat-session-item-title' }, option.name),
-            h(ChevronDownIcon, { size: 12 })))
+            h('span', { className: 'dsh-agchat-session-item-title' }, projectLabel(option.path)),
+            pickingLaunch ? (option.path === currentProject ? h(CheckIcon, { size: 14 }) : null) : h(ChevronDownIcon, { size: 12 })))
         }))
         return h('div', {
           id: SESSION_MENU_ID,
@@ -15979,7 +15970,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             id: SESSION_MENU_TITLE_ID,
             className: 'dsh-agchat-session-title',
             title: viewing ? viewingHistory.title : undefined,
-          }, viewing ? viewingHistory.title || t('history.untitled') : t('project.label')),
+          }, viewing ? viewingHistory.title || t('history.untitled') : pickingLaunch ? t('project.choose') : t('project.label')),
           viewing ? h('span', { className: 'dsh-agchat-session-preview-mark' }, t('history.viewing')) : null,
           h('button', {
             type: 'button',
@@ -18320,7 +18311,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           else {
             focusNewChatRef.current = true
             toggleSessionMenu('header')
-            requestSessionHistory(connectedDirectory ?? selectedDirectory)
+            requestSessionHistory(connectedDirectory ?? idleSession?.directory ?? selectedDirectory)
           }
           return
         }
@@ -18717,16 +18708,20 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           },
         })
       }
-      if (connected || connecting) {
+      if (connected || connecting || idleResumable) {
         moreItems.push({
           key: 'disconnect',
           icon: PowerIcon,
           label: t('action.disconnect'),
           tone: 'danger',
-          disabled: pending,
+          disabled: pending || resumeBusy || historyViewBusy,
           onClick: () => {
             closeMoreMenu(false)
-            void run(() => postAction('/disconnect', {}), () => { setResumed(null) })
+            void run(() => postAction('/disconnect', {}), () => {
+              setResumed(null)
+              autoSelectedDirRef.current = null
+              setDirectoryChoice(null)
+            })
           },
         })
       }
@@ -18939,14 +18934,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         ? `${snapshot.agent.title === null || snapshot.agent.title === undefined ? snapshot.agent.name : snapshot.agent.title}${snapshot.agent.version === null || snapshot.agent.version === undefined ? '' : ` · ${snapshot.agent.version}`}`
         : t('panel')
 
-      /**
-       * Render the disconnected composer: the project picker and the one
-       * primary action share a row, replacing a disabled textarea and a
-       * toolbar that could do nothing.
-       * @returns {object} the start row.
-       */
-       const selectedProjectName = directoryOptions.find(option => option.path === launchDirectory)?.name
-         ?? (launchDirectory === '' ? t('project.label') : (baseName(launchDirectory) || launchDirectory))
+       const projectLabel = path => {
+         const name = directoryOptions.find(option => option.path === path)?.name || baseName(path) || t('project.label')
+         if (!directoryOptions.some(option => option.path !== path && option.name === name)) return name
+         const parent = baseName(path.replace(/[\\/][^\\/]+[\\/]*$/, ''))
+         return parent ? `${parent}/${name}` : path
+       }
+       const selectedProjectName = projectLabel(launchDirectory)
        const renderAdditionalWorkspaces = (primary, disabled) => {
           const options = registeredAdditional.filter(project => project.path !== primary)
           const choices = additionalFor(primary)
@@ -19062,7 +19056,23 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           }
         }
 
+        const resumeTarget = idleResumable ? idleSession : continuableSession
+        const continueSession = idleResumable ? resumeIdleSession : continueRecentSession
         const renderStartCard = () => h('div', { className: 'dsh-agchat-start' },
+        sessionMenuAnchor === 'composer' ? renderSessionMenu() : null,
+        resumeTarget === null ? null : h(React.Fragment, null,
+          h('div', { className: 'dsh-agchat-resume-project', title: resumeTarget.directory },
+            h(FolderIcon, { size: 14 }),
+            h('span', { className: 'dsh-agchat-start-project-label' }, projectLabel(resumeTarget.directory))),
+          h('button', {
+            type: 'button',
+            className: 'dsh-agchat-button dsh-agchat-start-button',
+            disabled: viewing || pending || resumeBusy || historyViewBusy,
+            'aria-busy': resumeBusy,
+            'aria-label': `${t('action.continue')}: ${resumeTarget.directory}`,
+            title: resumeTarget.directory,
+            onClick: () => { void continueSession() },
+          }, resumeBusy ? t('history.resuming') : t('action.continue'))),
         directoryOptions.length === 0 && registeredAdditional.length === 0
           ? null
           : h('button', {
@@ -19081,22 +19091,18 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           h('span', { className: 'dsh-agchat-start-project-label' }, selectedProjectName),
           additionalCountLabel === '' ? null : h('span', { 'aria-hidden': 'true', title: additionalCountLabel }, `+${chosenAdditional.length}`),
           h(ChevronDownIcon, { size: 12 })),
-        h('span', { className: 'dsh-agchat-spacer' }),
-        h('div', { className: 'dsh-agchat-start-actions' },
-          h('button', {
-            type: 'button',
-            className: 'dsh-agchat-button dsh-agchat-start-button dsh-agchat-continue-button',
-            disabled: viewing || pending || resumeBusy || historyViewBusy || continuableSession === null,
-            title: continuableSession === null ? t('action.continueUnavailable') : `${t('action.continue')}: ${continuableSession.directory}`,
-            onClick: () => { void continueRecentSession() },
-          }, t('action.continue'), continuableSession && continuableSession.directory !== launchDirectory
-            ? h('span', { className: 'dsh-agchat-start-project-label' }, ` · ${baseName(continuableSession.directory)}`) : null),
           h('button', {
             type: 'button',
             className: 'dsh-agchat-button dsh-agchat-start-button',
+            title: launchDirectory,
+            'aria-label': `${t('action.connect')}: ${launchDirectory || selectedProjectName}`,
             'data-variant': 'primary',
             disabled: viewing || pending || resumeBusy || historyViewBusy,
             onClick: () => {
+              if (idleResumable) {
+                void createNewSession(launchDirectory)
+                return
+              }
               // Starting a new session replaces any open history list; the
               // draft and attachments stay in the composer.
               localHistoryTokenRef.current += 1
@@ -19113,7 +19119,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                  () => { props.workspaceSource.clearChoice(); stickRef.current = true; setAdditionalChoices(new Map()) },
               )
             },
-           }, t('action.connect'))))
+           }, t('action.connect')))
 
       /**
        * Render the queued chip's action buttons: Save/Cancel while the inline
@@ -19608,25 +19614,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             h('span', { className: 'dsh-agchat-spacer' }),
             ...renderQueueActions()),
           idleResumable
-            ? h('div', { className: 'dsh-agchat-idle-session', role: 'status' },
+            ? h('div', { className: 'dsh-agchat-idle-session' },
               h('span', { className: 'dsh-agchat-idle-session-badge' }, t('idle.badge')),
-              h('span', { className: 'dsh-agchat-idle-session-text' }, t('idle.banner')),
-              h('div', { className: 'dsh-agchat-idle-session-actions' },
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-agchat-button',
-                  disabled: pending || resumeBusy || historyViewBusy,
-                  'aria-busy': resumeBusy ? 'true' : undefined,
-                  onClick: () => { void resumeIdleSession() },
-                }, resumeBusy ? t('history.resuming') : t('action.resumeIdle')),
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-agchat-button',
-                  'data-variant': 'primary',
-                  disabled: pending || resumeBusy || historyViewBusy,
-                  title: launchDirectory,
-                  onClick: () => { void createNewSession(launchDirectory) },
-                }, t('action.connect'), h('span', { className: 'dsh-agchat-start-project-label' }, ` · ${selectedProjectName}`))))
+              h('span', { className: 'dsh-agchat-idle-session-text', role: 'status' }, t('idle.banner')),
+              renderStartCard())
             : null,
           renderForkConfirm(),
           renderHandoffConfirm(),
@@ -19647,9 +19638,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               : null,
             // Disconnected, the card is just the way in: project + Start.
             showStartCard
-              ? h(React.Fragment, null,
-                sessionMenuAnchor === 'composer' ? renderSessionMenu() : null,
-                renderStartCard())
+              ? renderStartCard()
               : h(React.Fragment, null,
             renderMenu(),
             attachments.length === 0 || viewing ? null : h('div', {
