@@ -3335,6 +3335,27 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Resolve the authoritative in-memory session identity for the selected
+     * workspace, preferring `lastSession` and falling back to a tab-observed
+     * session only when the host predates `lastSession`.
+     * @param {unknown} lastSession - host `snapshot.lastSession`.
+     * @param {boolean} hostOwnsLastSession - whether the host includes `lastSession`.
+     * @param {unknown} observedSession - tab-observed fallback for older hosts.
+     * @param {string} selectedDirectory - workspace being previewed/continued.
+     * @returns {{directory: string, sessionId: string, title: string, additionalDirectories: string[]} | null} matching identity.
+     */
+    function resolveMatchingSnapshotSession(lastSession, hostOwnsLastSession, observedSession, selectedDirectory) {
+      if (typeof selectedDirectory !== 'string' || selectedDirectory === '') return null
+      const last = normalizeSessionIdentity(lastSession)
+      if (last !== null && last.directory === selectedDirectory) return last
+      if (!hostOwnsLastSession) {
+        const observed = normalizeSessionIdentity(observedSession)
+        if (observed !== null && observed.directory === selectedDirectory) return observed
+      }
+      return null
+    }
+
+    /**
      * Choose the transcript shown in the disconnected idle view. A previous
      * workspace's snapshot or preview must never appear under the selected
      * project, and a refresh hides the previous preview while it loads.
@@ -3357,12 +3378,19 @@ window.__ModuleLoader__.load({
       const selectedDirectory = typeof input.selectedDirectory === 'string' ? input.selectedDirectory : ''
       const last = normalizeSessionIdentity(input.lastSession)
       const observed = input.hostOwnsLastSession === true ? null : normalizeSessionIdentity(input.observedSession)
-      const snapshotMatchesSelection = selectedDirectory !== '' && (
-        (last !== null && last.directory === selectedDirectory)
-        || (input.hostOwnsLastSession !== true && observed !== null && observed.directory === selectedDirectory)
+      const snapshotIdentity = resolveMatchingSnapshotSession(
+        input.lastSession,
+        input.hostOwnsLastSession === true,
+        input.observedSession,
+        selectedDirectory,
       )
+      const snapshotMatchesSelection = snapshotIdentity !== null
       const hasSnapshotPreview = snapshotMatchesSelection && snapshotTranscript.length > 0
+      const recentMatchesSnapshot = !snapshotMatchesSelection
+        || (typeof input.recentHistory?.nativeSessionId === 'string'
+          && input.recentHistory.nativeSessionId === snapshotIdentity.sessionId)
       const recentPreview = input.recentHistoryLoading !== true && !hasSnapshotPreview
+        && recentMatchesSnapshot
         && recentHistoryMatchesDirectory(input.recentHistory, selectedDirectory)
         ? input.recentHistory
         : null
@@ -3380,7 +3408,7 @@ window.__ModuleLoader__.load({
         snapshotMatchesSelection,
         recentPreview,
         showingRecentHistory,
-        needsRecentHistory: !hasSnapshotPreview && selectedDirectory !== '',
+        needsRecentHistory: !snapshotMatchesSelection && selectedDirectory !== '',
       }
     }
 
@@ -3441,15 +3469,14 @@ window.__ModuleLoader__.load({
       if (snapshot === null || connected || connecting || viewing || idleResumable || input.recentHistoryLoading === true) return null
       if (typeof selectedDirectory !== 'string' || selectedDirectory === '') return null
       const hostHasLastSession = Object.prototype.hasOwnProperty.call(snapshot, 'lastSession')
-      const lastSession = normalizeSessionIdentity(snapshot.lastSession)
-      if (lastSession !== null && lastSession.directory === selectedDirectory) {
-        return { source: 'last', ...lastSession }
-      }
-      if (!hostHasLastSession) {
-        const observed = normalizeSessionIdentity(observedSession)
-        if (observed !== null && observed.directory === selectedDirectory) {
-          return { source: 'last', ...observed }
-        }
+      const snapshotIdentity = resolveMatchingSnapshotSession(
+        snapshot.lastSession,
+        hostHasLastSession,
+        observedSession,
+        selectedDirectory,
+      )
+      if (snapshotIdentity !== null) {
+        return { source: 'last', ...snapshotIdentity }
       }
       if (recentHistoryMatchesDirectory(recentHistory, selectedDirectory)
         && typeof recentHistory.id === 'string' && recentHistory.id !== '') {
@@ -4031,7 +4058,7 @@ window.__ModuleLoader__.load({
         && next.lastEntry?.kind === 'agent'
         && next.lastEntry.streaming !== true
         && !next.lastEntry.error
-        && next.lastEntry.stopReason !== 'cancelled'
+        && next.lastEntry.stopReason === 'end_turn'
         && typeof next.lastEntry.id === 'string'
         && next.lastEntry.id !== ''
         && next.lastEntry.id !== prev.finishedEntryId) {
@@ -5165,6 +5192,7 @@ window.__ModuleLoader__.load({
         queued: initialQueued,
         pendingConfigs: null,
       }
+      let directory = null
       let queueSeed = queueSeedFloor(initialQueued)
       let autoQueueId = null
       // Panels share this store, so an open queue editor must pause auto-send
@@ -5175,6 +5203,14 @@ window.__ModuleLoader__.load({
       const listeners = new Set()
       const emit = () => {
         for (const listener of [...listeners]) listener()
+      }
+      const hasContent = (text, attachments) => text !== '' || attachments.length > 0
+      const syncDirectory = (wasEmpty, nextText, nextAttachments, originDirectory) => {
+        if (!hasContent(nextText, nextAttachments)) {
+          directory = null
+        } else if (wasEmpty && typeof originDirectory === 'string' && originDirectory !== '') {
+          directory = originDirectory
+        }
       }
       // Reload may skip React cleanup entirely. Persist a manual-review copy
       // while an editor or removal confirmation owns the live slot.
@@ -5191,23 +5227,35 @@ window.__ModuleLoader__.load({
       }
       return {
         getSnapshot: () => state,
+        getDirectory: () => directory,
+        setDirectory(nextDirectory) {
+          if (!hasContent(state.text, state.attachments)) {
+            directory = null
+            return
+          }
+          directory = typeof nextDirectory === 'string' && nextDirectory !== '' ? nextDirectory : null
+        },
         subscribe(listener) {
           listeners.add(listener)
           return () => listeners.delete(listener)
         },
-        setText(nextOrUpdater) {
+        setText(nextOrUpdater, originDirectory) {
           const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(state.text) : nextOrUpdater
           const normalized = typeof next === 'string' ? next : ''
           if (normalized === state.text) return
+          const wasEmpty = !hasContent(state.text, state.attachments)
           state = { ...state, text: normalized }
+          syncDirectory(wasEmpty, state.text, state.attachments, originDirectory)
           writePersistedDraftText(storage, normalized)
           emit()
         },
-        setAttachments(nextOrUpdater) {
+        setAttachments(nextOrUpdater, originDirectory) {
           const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(state.attachments) : nextOrUpdater
           const normalized = Array.isArray(next) ? next : []
           if (normalized === state.attachments) return
+          const wasEmpty = !hasContent(state.text, state.attachments)
           state = { ...state, attachments: normalized }
+          syncDirectory(wasEmpty, state.text, state.attachments, originDirectory)
           emit()
         },
         setQueued(nextOrUpdater) {
@@ -5300,11 +5348,6 @@ window.__ModuleLoader__.load({
     /** Per-tab storage shared by the composer, its queue and the quota cache. */
     const sessionStore = resolveSessionStorage()
     const draftStore = createDraftStore(sessionStore)
-    let draftDirectory = null
-    draftStore.subscribe(() => {
-      const draft = draftStore.getSnapshot()
-      if (!draft.text && !draft.attachments.length) draftDirectory = null
-    })
     // #endregion draft-store
 
     /** Durable browser storage for the locally pinned saved conversations. */
@@ -12161,8 +12204,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const [draftState, setDraftState] = useState(() => draftStore.getSnapshot())
       const [, setSentImageRevision] = useState(() => sentImageCache.getRevision())
       const { text, attachments, queued } = draftState
-      const setText = draftStore.setText
-      const setAttachments = draftStore.setAttachments
+      const draftOriginRef = useRef('')
+      const setText = (nextOrUpdater, origin) => draftStore.setText(nextOrUpdater, origin ?? draftOriginRef.current)
+      const setAttachments = (nextOrUpdater, origin) => draftStore.setAttachments(nextOrUpdater, origin ?? draftOriginRef.current)
       const setQueued = draftStore.setQueued
       const [dragging, setDragging] = useState(false)
       const [pageDragging, setPageDragging] = useState(false)
@@ -12911,11 +12955,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const launchDirectory = resolveNewSessionDirectory(workspace, defaultDirectory, directoryPaths)
       const selectedDirectory = previewDirectory || launchDirectory
       const chosenAdditional = additionalFor(launchDirectory)
-      const usedDirectory = connected ? connectedDirectory : idleSession?.directory ?? snapshot?.lastSession?.directory
       useEffect(() => {
         if (connected || idleSession) setFreshChat(false)
-        if (usedDirectory) props.workspaceSource.remember(usedDirectory, connected)
-      }, [connected, idleSession?.sessionId, usedDirectory, props.workspaceSource])
+      }, [connected, idleSession?.sessionId])
       useEffect(() => { setFreshChat(false) }, [workspace.active, visible])
       const snapshotTranscript = snapshot === null || !Array.isArray(snapshot.transcript) ? EMPTY_TRANSCRIPT : snapshot.transcript
       const hostOwnsLastSession = snapshot !== null && Object.prototype.hasOwnProperty.call(snapshot, 'lastSession')
@@ -15236,12 +15278,25 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         }
       }
 
-      // Both panes edit the same draft. Remember where typing began, not
+      // Both panes edit the same draft. Remember where drafting began, not
       // whichever DSH workspace happens to be selected at send time.
       const allowDraftTransfer = (to, sending = false) => {
-        const from = draftDirectory ?? idleSession?.directory ?? connectedDirectory ?? continuableSession?.directory ?? snapshot?.lastSession?.directory
+        const from = draftStore.getDirectory() ?? idleSession?.directory ?? connectedDirectory ?? continuableSession?.directory ?? snapshot?.lastSession?.directory
         if (!needsDraftTransfer(from, to, draftStore.getSnapshot())) return true
         return window.confirm(t(sending ? 'idle.sendDraft' : 'idle.moveDraft', { from, to }))
+      }
+
+      /**
+       * Record a session workspace this browser explicitly started or resumed:
+       * re-home any carried draft so sending does not prompt twice, and update
+       * this browser's remembered launch workspace.
+       * @param {string | null | undefined} directory - adopted workspace path.
+       * @returns {void}
+       */
+      const adoptSessionWorkspace = (directory) => {
+        if (typeof directory !== 'string' || directory === '') return
+        draftStore.setDirectory(directory)
+        props.workspaceSource.remember(directory, true)
       }
 
       /** Continue the native session only after the user asks from its preview. */
@@ -15271,6 +15326,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           advanceStateEpoch()
           setSnapshot(result.value)
           setPollError(null)
+          adoptSessionWorkspace(result.value.directory || viewingHistory.project)
           setResumed({ id: result.value.sessionId, title: viewingHistory.title || t('history.untitled') })
           closeSessionMenu(false)
           historyReturnScrollRef.current = null
@@ -15319,6 +15375,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         if (!idleResumable || pending || connected || connecting) return
         if (!allowDraftTransfer(idleSession.directory)) return
         const resumedView = await resumeSessionTarget(idleSession, { focusAfter: true })
+        if (resumedView !== null) {
+          adoptSessionWorkspace(resumedView.directory || idleSession.directory)
+        }
         if (resumedView !== null && !revokedRef.current && resumedView.transcript?.length === 0) {
           setResumed({
             id: resumedView.sessionId,
@@ -15714,8 +15773,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             return postAction('/connect', payload)
           },
           () => {
-            if (draftDirectory) draftDirectory = targetDirectory || defaultDirectory
-            props.workspaceSource.clearChoice()
+            const adopted = targetDirectory || defaultDirectory
+            if (adopted) adoptSessionWorkspace(adopted)
+            else props.workspaceSource.clearChoice()
             stickRef.current = true
             focusComposerRef.current = true
             setAdditionalChoices(new Map())
@@ -17560,6 +17620,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           settleSubmission(questionAttemptRef, result)
           if (revokedRef.current) return
           if (result.ok === true) {
+            if (connectedDirectory) props.workspaceSource.remember(connectedDirectory, true)
             if (typeof result.value === 'object' && result.value !== null) {
               advanceStateEpoch()
               setSnapshot(result.value)
@@ -17605,6 +17666,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         if (resumeOptionsWarning !== null && resumeOptionsAck !== resumeOptionsWarning.id) return
         const destination = connected ? connectedDirectory : idleSession?.directory ?? continuableSession?.directory ?? launchDirectory
         if (!allowDraftTransfer(destination, true)) return
+        if (destination) draftStore.setDirectory(destination)
         wakeSync()
         const payload = attachments.map(attachment => ({
           name: attachment.name,
@@ -17618,6 +17680,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           const result = await dispatchPrompt(text, payload, promptAttemptRef, resumeOptionsAck)
           settleSubmission(promptAttemptRef, result)
           if (result.ok === true) {
+            if (destination) props.workspaceSource.remember(destination, true)
             // Clear the shared draft even if this pane unmounted mid-flight,
             // keeping any newer typing or pasting that overlapped the response.
             setText(current => current === text ? '' : current)
@@ -17798,6 +17861,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             setQueued(current => current !== null && current.id === item.id ? null : current)
             queueAutoRef.current = null
             draftStore.clearAutoQueue(item.id)
+            if (item.directory) props.workspaceSource.remember(item.directory, true)
             if (revokedRef.current) return
             if (typeof result.value === 'object' && result.value !== null) {
               advanceStateEpoch()
@@ -17841,7 +17905,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         queueHoldRef.current = null
         setQueueRemoveArmed(false)
         setQueued(null)
-        setAttachments(nextAttachments)
+        setAttachments(nextAttachments, item.directory)
         // Attachments are never dropped on undo. If the merge exceeds the
         // message cap, keep them all and explain why Send stays disabled.
         if (nextAttachments.length > limits.maxAttachments) {
@@ -17853,7 +17917,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           setFailure(null)
         }
         if (nextText !== text) {
-          setText(nextText)
+          setText(nextText, item.directory)
           caretRef.current = nextText.length
           lastCaretRef.current = nextText.length
         }
@@ -18201,9 +18265,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
       const onComposerChange = (event) => {
         const { value, selectionStart, selectionEnd } = event.currentTarget
-        if (value && !text && !attachments.length) {
-          draftDirectory = connected ? connectedDirectory : idleSession?.directory ?? continuableSession?.directory ?? launchDirectory
-        }
         setText(value)
         if (!composerMenu) {
           // Use the actual text edit, not a keydown, so software keyboards
@@ -18418,6 +18479,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         recentHistory, recentHistoryLoading, observedSession,
         selectedDirectory: previewDirectory,
       })
+      draftOriginRef.current = connected ? connectedDirectory : idleSession?.directory ?? continuableSession?.directory ?? launchDirectory
       const previewPending = needsRecentHistory && (recentHistoryLoading || recentResult?.project !== previewDirectory)
       const canSend = viewing === false && historyViewBusy === false && pending === false
         && resumeBusy === false && readingFiles === 0 && phase === 'ready'
@@ -18834,6 +18896,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           setRecentHistory(null)
           setRecentHistoryLoading(false)
           setPollError(null)
+          adoptSessionWorkspace(view.directory || continuableSession?.directory || '')
           setResumed({ id: view.sessionId, title: title || t('history.untitled') })
           stickRef.current = true
           focusComposerRef.current = true

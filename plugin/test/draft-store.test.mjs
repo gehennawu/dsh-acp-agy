@@ -374,3 +374,33 @@ test('deferred config flush waits until configurable and runs before auto-sendin
     'queued follow-up waits for pending config switches before evaluating auto-send',
   )
 })
+
+test('draftStore binds origin workspace on attachment-first and text-first drafts, clears on empty, and re-homes on transfer', () => {
+  const store = storeApi.createDraftStore(null)
+  assert.equal(store.getDirectory(), null)
+  store.setDirectory('/ignored-when-empty')
+  assert.equal(store.getDirectory(), null)
+
+  // Attachment added before any text binds the draft origin immediately.
+  const img = { key: 'a1', name: 'shot.png', mimeType: 'image/png', size: 8, data: 'AAAA' }
+  store.setAttachments([img], '/proj/a')
+  assert.equal(store.getDirectory(), '/proj/a')
+
+  // Later typing in another workspace must not overwrite the original draft owner.
+  store.setText('follow-up note', '/proj/b')
+  assert.equal(store.getDirectory(), '/proj/a')
+
+  // Explicit cross-project adoption re-homes the non-empty draft so send does not prompt twice.
+  store.setDirectory('/proj/b')
+  assert.equal(store.getDirectory(), '/proj/b')
+
+  // Clearing text while attachment remains keeps ownership; clearing both resets it.
+  store.setText('', '/proj/c')
+  assert.equal(store.getDirectory(), '/proj/b')
+  store.setAttachments([], '/proj/c')
+  assert.equal(store.getDirectory(), null)
+
+  // Text-first entry on an empty draft also binds origin cleanly.
+  store.setText('fresh draft', '/proj/c')
+  assert.equal(store.getDirectory(), '/proj/c')
+})

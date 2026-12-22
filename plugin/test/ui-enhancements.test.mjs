@@ -121,6 +121,15 @@ test('cross-project starts and history resumes require consent before carrying t
   assert.match(SOURCE, /if \(!allowDraftTransfer\(destination, true\)\) return/)
   assert.match(SOURCE, /if \(!sending && !allowDraftTransfer\(continuableSession\.directory\)\) return/)
   assert.match(SOURCE, /t\(sending \? 'idle\.sendDraft' : 'idle\.moveDraft'/)
+  assert.match(SOURCE, /const from = draftStore\.getDirectory\(\)/)
+  assert.match(SOURCE, /const setText = \(nextOrUpdater, origin\) => draftStore\.setText\(nextOrUpdater, origin \?\? draftOriginRef\.current\)/)
+  assert.match(SOURCE, /const setAttachments = \(nextOrUpdater, origin\) => draftStore\.setAttachments\(nextOrUpdater, origin \?\? draftOriginRef\.current\)/)
+  assert.match(SOURCE, /setAttachments\(nextAttachments, item\.directory\)/)
+  assert.match(SOURCE, /setText\(nextText, item\.directory\)/)
+  assert.match(SOURCE, /const adoptSessionWorkspace = \(directory\) => \{\s+if \(typeof directory !== 'string' \|\| directory === ''\) return\s+draftStore\.setDirectory\(directory\)\s+props\.workspaceSource\.remember\(directory, true\)\s+\}/)
+  assert.match(SOURCE, /adoptSessionWorkspace\(result\.value\.directory \|\| viewingHistory\.project\)/)
+  assert.match(SOURCE, /adoptSessionWorkspace\(resumedView\.directory \|\| idleSession\.directory\)/)
+  assert.match(SOURCE, /adoptSessionWorkspace\(view\.directory \|\| continuableSession\?\.directory \|\| ''\)/)
 })
 
 test('preview directory scopes only the right pane and idle reads never leave it', () => {
@@ -236,6 +245,15 @@ test('nextNotificationEvent deduplicates permissions, questions, and background 
     t,
   )
   assert.equal(rCancel.event, null)
+
+  for (const stopReason of ['refusal', 'max_tokens', 'unknown', undefined]) {
+    const rAbnormal = notifyHelpers.nextNotificationEvent(
+      { working: true, permissionKey: null, elicitationKey: null, finishedEntryId: null },
+      { connected: true, viewing: false, working: false, permission: null, elicitation: null, lastEntry: { ...doneEntry, id: `a-${String(stopReason)}`, stopReason }, hidden: true },
+      t,
+    )
+    assert.equal(rAbnormal.event, null, `stopReason=${String(stopReason)} must not fire a normal completion notification`)
+  }
 
   // Preference storage helpers fail soft and round-trip cleanly.
   const map = new Map()
@@ -535,6 +553,42 @@ test('recent preview stays inside the requested workspace and never fetches with
   assert.equal(matching.transcript[0].id, 'm2')
   assert.equal(matching.needsRecentHistory, true)
 
+  // Empty lastSession B must never display an older history A while Continue targets B.
+  const mismatchedEmpty = {
+    isDisconnectedIdle: true,
+    projectOnly: true,
+    snapshot: { phase: 'idle', lastSession: { directory: '/proj/a', sessionId: 'B' } },
+    snapshotTranscript: [],
+    lastSession: { directory: '/proj/a', sessionId: 'B' },
+    hostOwnsLastSession: true,
+    observedSession: null,
+    selectedDirectory: '/proj/a',
+    recentHistory: {
+      id: 'h-a',
+      project: '/proj/a',
+      nativeSessionId: 'A',
+      transcript: [{ id: 'm-a', kind: 'user', text: 'from A' }],
+    },
+    recentHistoryLoading: false,
+    connected: false,
+    connecting: false,
+    viewing: false,
+    idleResumable: false,
+  }
+  const mismatchedPreview = continueHelpers.resolveIdlePreview(mismatchedEmpty)
+  assert.equal(mismatchedPreview.showingRecentHistory, false)
+  assert.equal(mismatchedPreview.transcript.length, 0)
+  assert.equal(mismatchedPreview.needsRecentHistory, false)
+  assert.equal(continueHelpers.resolveContinuableSession(mismatchedEmpty)?.sessionId, 'B')
+
+  // When recentHistory belongs to the same native session B, preview and continue stay aligned.
+  const sameNativePreview = continueHelpers.resolveIdlePreview({
+    ...mismatchedEmpty,
+    recentHistory: { ...mismatchedEmpty.recentHistory, nativeSessionId: 'B' },
+  })
+  assert.equal(sameNativePreview.showingRecentHistory, true)
+  assert.equal(sameNativePreview.transcript[0].id, 'm-a')
+
   const unscoped = continueHelpers.resolveIdlePreview({
     isDisconnectedIdle: true,
     snapshotTranscript: [
@@ -662,7 +716,8 @@ test('history continuation wiring clears stale previews, gates loading, and shar
   assert.match(SOURCE, /const previewDirectory = resolvePreviewDirectory\(inRightSidebar && !freshChat, workspace\.active, directoryPaths\)/)
   assert.match(SOURCE, /const selectedDirectory = previewDirectory \|\| launchDirectory/)
   assert.match(SOURCE, /if \(connected \|\| idleSession\) setFreshChat\(false\)/)
-  assert.match(SOURCE, /if \(usedDirectory\) props\.workspaceSource\.remember\(usedDirectory(?:, connected)?\)/)
+  assert.doesNotMatch(SOURCE, /const usedDirectory =|props\.workspaceSource\.remember\(usedDirectory/,
+    'passive snapshot polls must not overwrite this browser\'s remembered launch workspace')
   const idlePreviewStart = SOURCE.indexOf('const idlePreview = useMemo(')
   const idlePreviewEnd = SOURCE.indexOf('const needsRecentHistory =', idlePreviewStart)
   assert.ok(idlePreviewStart >= 0 && idlePreviewEnd > idlePreviewStart)
