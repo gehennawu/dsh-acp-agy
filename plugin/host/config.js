@@ -21,7 +21,7 @@ import { isAbsolute, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** Plugin version sent as ACP client metadata; `scripts/build.mjs` keeps it equal to package.json. */
-export const PLUGIN_VERSION = '0.2.0'
+export const PLUGIN_VERSION = '0.3.0'
 
 /** Default cap for one attachment payload. */
 const DEFAULT_MAX_ATTACHMENT_BYTES = 262144
