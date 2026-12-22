@@ -794,6 +794,10 @@ test('the composer is one rounded card with a single toolbar row', () => {
   assert.match(toolbar, /padding:4px 0 8px/)
   const send = cssRule('.dsh-agchat-send')
   assert.match(send, /width:32px; height:32px/, 'the send circle matches the Host 32px control')
+  // Host rhythm: composerStack gap 6px (timeline dock ↔ card), stats dock 4px
+  // under the card (InputBar .dock padding-top, pulled back through the gap).
+  assert.match(cssRule('.dsh-agchat-composer'), /gap:6px/)
+  assert.match(cssRule('.dsh-agchat-card + .dsh-agchat-composer-dock'), /margin-top:-2px/)
   assert.match(cssRule('.dsh-agchat-config-pickers'), /gap:3px/)
   assert.match(cssRule('.dsh-agchat-composer-dock'), /justify-content:center/)
   assert.match(cssRule('.dsh-agchat-composer-dock'), /gap:12px/)

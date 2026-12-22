@@ -167,8 +167,8 @@ test('every viewport edge uses at most one safe inset', () => {
   const composer = rule(CSS, '.dsh-agchat-composer')
   assert.match(
     composer,
-    /padding:10px var\(--dsh-agchat-safe-right\) max\(12px, env\(safe-area-inset-bottom, 0px\), var\(--dsh-agchat-keyboard-inset, 0px\)\) var\(--dsh-agchat-safe-left\)/,
-    'bottom padding is one max(), so base, safe area and keyboard never stack',
+    /padding:10px var\(--dsh-agchat-safe-right\) max\(4px, env\(safe-area-inset-bottom, 0px\), var\(--dsh-agchat-keyboard-inset, 0px\)\) var\(--dsh-agchat-safe-left\)/,
+    'bottom padding is one max() (Host 4px floor), so base, safe area and keyboard never stack',
   )
   // No `+ env(safe-area-inset-*)`: an additive edge would count twice when the
   // Host also opts into edge-to-edge drawing.

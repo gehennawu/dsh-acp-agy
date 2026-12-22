@@ -6855,7 +6855,7 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-handoff-command { display:flex; align-items:flex-start; gap:8px; min-width:0; }
 .dsh-agchat-handoff-code { flex:1 1 auto; min-width:0; margin:0; padding:6px 8px; border-radius:8px; background: var(--dsw-alias-markdown-code-block); font-family: var(--ds-font-family-code, monospace); font-size:12px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; user-select:all; }
 .dsh-agchat-handoff-guide { margin:0; font-size:11.5px; line-height:1.5; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
-.dsh-agchat-composer { position:relative; flex:none; min-width:0; max-width:100%; border-top:0; background: transparent; padding:10px var(--dsh-agchat-safe-right) max(12px, env(safe-area-inset-bottom, 0px), var(--dsh-agchat-keyboard-inset, 0px)) var(--dsh-agchat-safe-left); display:flex; flex-direction:column; gap:8px; }
+.dsh-agchat-composer { position:relative; flex:none; min-width:0; max-width:100%; border-top:0; background: transparent; padding:10px var(--dsh-agchat-safe-right) max(4px, env(safe-area-inset-bottom, 0px), var(--dsh-agchat-keyboard-inset, 0px)) var(--dsh-agchat-safe-left); display:flex; flex-direction:column; gap:6px; }
 .dsh-agchat:not([data-surface='right']) .dsh-agchat-composer > :not(.dsh-agchat-scroll-bottom) { width:100%; max-width:min(var(--dsh-chat-content-width, 760px), 100%); margin-inline:auto; }
 .dsh-agchat-card { position:relative; display:flex; flex-direction:column; gap:12px; min-width:0; max-width:100%; padding:8px 8px 0; border:0; border-radius: var(--dsw-radius-panel); background: var(--dsw-specific-input-major); box-shadow: var(--dsw-elevation-soft); --dsw-elevation-stroke-color: var(--dsw-alias-border-l2); --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); transition: box-shadow .15s ease; }
 .dsh-agchat-menu { position:absolute; z-index:20; left:0; right:0; bottom:calc(100% + 6px); display:flex; flex-direction:column; max-height:min(340px, 52vh); max-height:min(340px, 52dvh); max-height:min(340px, 52dvh, var(--dsh-agchat-menu-room, 52dvh)); padding:4px; border:0; --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); border-radius:10px; background: var(--dsw-specific-menu); backdrop-filter: var(--dsw-menu-backdrop-filter); box-shadow: var(--dsw-elevation-prominent); --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); overflow:hidden; }
@@ -6968,7 +6968,12 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-drop-hint { position:absolute; inset:0; z-index:2; display:flex; align-items:center; justify-content:center; padding:12px; border:2px dashed var(--dsw-alias-state-business-primary); border-radius: var(--dsw-radius-panel); background: var(--dsw-alias-bg-base); opacity:.95; color: var(--dsw-alias-state-business-primary); font-size:12.5px; font-weight:600; pointer-events:none; }
 .dsh-agchat-page-drop { position:absolute; inset:0; z-index:12; display:flex; align-items:flex-end; justify-content:center; padding:16px; border:2px dashed var(--dsw-alias-state-business-primary); border-radius:16px; background: var(--dsw-alias-bg-mask-3); pointer-events:none; }
 .dsh-agchat-page-drop > span { padding:6px 12px; border:1px solid var(--dsw-alias-state-business-primary); border-radius:999px; background: var(--dsw-alias-card-fill); color: var(--dsw-alias-state-business-primary); font-size:12.5px; font-weight:600; }
-.dsh-agchat-composer-dock { position:relative; display:flex; align-items:center; justify-content:center; flex-wrap:nowrap; gap:12px; min-width:0; max-width:100%; padding-top:2px; }
+.dsh-agchat-composer-dock { position:relative; display:flex; align-items:center; justify-content:center; flex-wrap:nowrap; gap:12px; min-width:0; max-width:100%; padding-top:0; }
+/* Host rhythm: the composer stack gap is 6px (timeline dock ↔ card) while the
+   stats dock rides InputBar's own 4px padding-top under the card, so pull
+   the stats row back 2px instead of spending the column gap on it. */
+.dsh-agchat-card + .dsh-agchat-composer-dock { margin-top:-2px; }
+.dsh-agchat[data-keyboard-open='true'] .dsh-agchat-composer-dock { margin-top:0; }
 .dsh-agchat-stat-anchor { display:inline-flex; min-width:0; font-size:12px; line-height:18px; }
 .dsh-agchat-stat-pill { box-sizing:border-box; display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:1px 8px; border:0; border-radius:var(--dsw-radius-sm, 6px); background:transparent; color: var(--dsw-alias-label-tertiary); font:inherit; font-variant-numeric:tabular-nums; line-height:inherit; white-space:nowrap; }
 .dsh-agchat-stat-pill svg { flex:none; width:14px; height:14px; }
@@ -7255,7 +7260,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-config-pickers .dsh-agchat-model[data-picker='effort']:only-of-type { max-width:min(140px, 44vw); }
   .dsh-agchat-mode-chevron, .dsh-agchat-model-chevron { display:inline-flex; align-items:center; }
   .dsh-agchat-mode-chevron svg, .dsh-agchat-model-chevron svg { width:10px; height:10px; }
-  .dsh-agchat-composer-dock { gap:4px; padding-top:1px; }
+  .dsh-agchat-composer-dock { gap:4px; padding-top:0; }
   .dsh-agchat-stat-anchor { font-size:11px; line-height:16px; }
   .dsh-agchat-stat-pill { gap:3px; padding:1px 4px; }
   .dsh-agchat-stat-pill svg { width:13px; height:13px; }
