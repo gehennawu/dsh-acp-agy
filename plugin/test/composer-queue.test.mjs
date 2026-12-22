@@ -382,7 +382,7 @@ test('fenced sends are bound to their session, workspace and connection fence', 
   assert.match(dispatch, /expectDirectory: target\.directory/)
   assert.match(dispatch, /remembered\.fence !== target\.sendFence/)
   assert.match(dispatch, /code: 'possibly-sent'/)
-  assert.match(dispatch, /const idleTry = await postPrompt\(bodyFor\(idleTarget\)\)/)
+  assert.match(dispatch, /if \(!connected\) \{\s*if \(remembered !== null\) return fenceChanged/)
   assert.match(dispatch, /viewingHistory !== null/)
   assert.match(dispatch, /recovered\.sessionId !== target\.sessionId \|\| recovered\.directory !== target\.directory/)
   assert.match(dispatch, /remember\(resumedTarget\.sendFence\)/)

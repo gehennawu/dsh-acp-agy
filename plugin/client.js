@@ -1497,6 +1497,7 @@ window.__ModuleLoader__.load({
       'idle.moveDraft': 'Bring the unsent draft and any attachments from {from} to {to}? Nothing will be sent automatically.',
       'idle.noMessages': 'The recent session in {project} has no saved messages.',
       'idle.readFailed': 'Could not load the recent conversation for {project}',
+      'idle.draftPreserved': 'Unsent draft preserved — resume to keep editing.',
       'placeholder.loading': 'Waiting for the chat service…',
       'placeholder.unavailable': 'The chat service is not reachable.',
       'placeholder.working': 'Draft your next message…',
@@ -1988,7 +1989,7 @@ window.__ModuleLoader__.load({
       'drop.outside': 'Drop files on the message box to attach them.',
       'notice.disconnected': 'Session ended — continue this session or create a new one',
       'notice.disconnectedUnavailable': 'Session ended — create a new session',
-      'notice.recentHistory': 'Recent conversation — send a message to continue',
+      'notice.recentHistory': 'Recent conversation — continue the session to reply',
       'notice.idleSuspended': 'Session suspended after inactivity — send a message or click Resume session to continue',
       'notice.forked': 'Inherited conversation context; prior messages are not replayed in this branch.',
       'notice.prompt-failed': 'The agent request failed.',
@@ -2319,6 +2320,7 @@ window.__ModuleLoader__.load({
       'idle.moveDraft': '将 {from} 的未发送草稿和附件带到 {to} 吗？不会自动发送。',
       'idle.noMessages': '{project} 的最近会话没有保存的消息',
       'idle.readFailed': '无法读取 {project} 的最近会话',
+      'idle.draftPreserved': '已保留未发送草稿，恢复后可继续编辑',
       'placeholder.loading': '正在等待聊天服务…',
       'placeholder.unavailable': '无法访问聊天服务。',
       'placeholder.working': '写下一条消息…',
@@ -2810,7 +2812,7 @@ window.__ModuleLoader__.load({
       'drop.outside': '请将文件拖到输入框以添加附件。',
       'notice.disconnected': '会话已结束，可继续当前会话或创建新会话',
       'notice.disconnectedUnavailable': '会话已结束，可创建新会话',
-      'notice.recentHistory': '最近会话，发送消息即可继续',
+      'notice.recentHistory': '最近会话，点击「继续会话」后即可回复',
       'notice.idleSuspended': '会话因长时间未操作已挂起，发消息或点击「恢复会话」即可继续原会话',
       'notice.forked': '已继承上下文，旧消息不在分支中重放',
       'notice.prompt-failed': 'agent 请求失败。',
@@ -5958,6 +5960,9 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-launch-card > .dsh-agchat-start { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .dsh-agchat-launch-card .dsh-agchat-start-project { flex:1 1 140px; max-width:100%; }
 .dsh-agchat-launch-card .dsh-agchat-start-button { flex:0 0 auto; }
+.dsh-agchat-resume-card { box-sizing:border-box; display:flex; flex-direction:column; gap:6px; min-width:0; max-width:100%; padding:8px; border-radius:var(--dsw-radius-panel, 12px); background:var(--dsw-specific-input-major); box-shadow:var(--dsw-elevation-soft); --dsw-elevation-stroke-color:var(--dsw-alias-border-l2); }
+.dsh-agchat-resume-card[data-suspended="true"] { outline:1px solid var(--dsw-alias-state-warn-primary); outline-offset:-1px; }
+.dsh-agchat-resume-draft-note { padding-inline:6px; font-size:11.5px; line-height:1.45; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-start-strip { padding:2px 2px 0; }
 .dsh-agchat-start-strip .dsh-agchat-start-project { height:28px; padding:0 8px; background:transparent; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
 .dsh-agchat-start-strip .dsh-agchat-start-project:hover:not(:disabled), .dsh-agchat-start-strip .dsh-agchat-start-project[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
@@ -17224,31 +17229,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           : (raceChanged(outcome.error) ? fenceChanged : { ...outcome, uncertain: true })
 
         let target
-        if (!connected && idleSession === null) {
+        if (!connected) {
           if (remembered !== null) return fenceChanged
-          if (!canContinueFromDraft || continuableSession === null || attemptRef !== promptAttemptRef) return { ok: false, handled: true }
-          const view = await continueRecentSession(true)
-          if (!view || revokedRef.current || view.resumeOptionsWarning != null) return { ok: false, handled: true }
-          target = targetFrom(view)
-          if (view.phase !== 'ready' || !sameTarget(target, continuableSession)) {
-            return { ok: false, error: { code: 'session-changed', message: t('error.session-changed') } }
-          }
-        } else if (!connected) {
-          if (remembered !== null) {
-            // The idle close retains the previous fence and ledger. Try it
-            // first: it either answers duplicate/conflict, or proves with a
-            // definitive not-connected that this key never landed.
-            const idleTarget = targetFrom({ ...idleSession, sendFence: snapshot === null ? null : snapshot.sendFence })
-            if (!usable(idleTarget) || remembered.fence !== idleTarget.sendFence) return fenceChanged
-            const idleTry = await postPrompt(bodyFor(idleTarget))
-            if (idleTry.ok === true || revokedRef.current) return idleTry
-            if (idleTry.error?.code !== 'not-connected') return refusal(idleTry)
-          }
-          const resumedView = await resumeSessionTarget(idleSession)
-          if (resumedView === null || revokedRef.current) return { ok: false, handled: true }
-          if (resumedView.resumeOptionsWarning != null) return { ok: false, handled: true }
-          target = targetFrom(resumedView)
-          if (!sameTarget(target, idleSession)) return { ok: false, error: { code: 'session-changed', message: t('error.session-changed') } }
+          return { ok: false, handled: true }
         } else {
           target = targetFrom(snapshot)
           if (remembered !== null && remembered.fence !== target.sendFence) return fenceChanged
@@ -18169,14 +18152,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         selectedDirectory: previewDirectory,
       })
       const previewPending = needsRecentHistory && (recentHistoryLoading || recentResult?.project !== previewDirectory)
-      const canContinueFromDraft = isDisconnectedIdle && !previewPending && continuableSession !== null
-      const canSendIdle = viewing === false && historyViewBusy === false && pending === false
-        && resumeBusy === false && readingFiles === 0
-        && (idleResumable || canContinueFromDraft) && pollError === null && withinAttachmentLimit && hasDraft
       const canSend = viewing === false && historyViewBusy === false && pending === false
         && resumeBusy === false && readingFiles === 0 && phase === 'ready'
         && !permissionWaiting && pollError === null && !elicitationWaiting && withinAttachmentLimit && hasDraft
-        || canSendIdle
       const canQueue = connected && viewing === false && historyViewBusy === false && pending === false
         && readingFiles === 0 && phase === 'working' && pollError === null && cancelRequested === false
         && withinAttachmentLimit && hasDraft && queued === null
@@ -18661,7 +18639,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         const resumeTarget = idleResumable ? idleSession : continuableSession
         const continueSession = idleResumable ? resumeIdleSession : continueRecentSession
         const resumeLabel = t(idleResumable ? 'action.resume' : 'action.continue')
-        const renderResumeRow = () => h('div', { className: 'dsh-agchat-start' },
+        const renderResumeRow = () => h('div', {
+          className: 'dsh-agchat-resume-card',
+          'data-suspended': idleResumable ? 'true' : undefined,
+        },
+        h('div', { className: 'dsh-agchat-start' },
           h('div', { className: 'dsh-agchat-resume-project', title: resumeTarget.directory },
             idleResumable ? h('span', { className: 'dsh-agchat-resume-mark', 'aria-hidden': 'true' }, 'Ⅱ') : h(HistoryIcon, { size: 14 }),
             h('span', { className: 'dsh-agchat-start-project-label' }, projectLabel(resumeTarget.directory))),
@@ -18674,7 +18656,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             'aria-label': `${resumeLabel}: ${resumeTarget.directory}`,
             title: resumeTarget.directory,
             onClick: () => { void continueSession() },
-          }, resumeBusy ? t('history.resuming') : resumeLabel))
+          }, resumeBusy ? t('history.resuming') : resumeLabel)),
+        hasDraft ? h('div', { className: 'dsh-agchat-resume-draft-note', role: 'status' }, t('idle.draftPreserved')) : null)
         const renderProjectPicker = () => h(React.Fragment, null,
           sessionMenuAnchor === 'composer' ? renderSessionMenu() : null,
           directoryOptions.length === 0 && registeredAdditional.length === 0
@@ -19082,7 +19065,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                    switchModelDisabled: !canSelectConfig || pending,
                    questionOptions,
                    questionDisabled: pending || stale || resumeBusy || historyViewBusy || resumeOptionsWarning !== null,
-                   onReuse: !viewing && !historyViewBusy && !pending && (connected || idleResumable) ? stableInsertIntoComposer : null,
+                   onReuse: !viewing && !historyViewBusy && !pending && connected ? stableInsertIntoComposer : null,
                    onResend: connected && phase === 'ready' && !stale && !resumeBusy && !permissionWaiting
                      && !elicitationWaiting && resumeOptionsWarning === null && queued === null && !hasPendingConfigs
                      ? stableSendQuestionReply : null,
@@ -19236,10 +19219,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           renderHandoffPanel(),
            renderPlanDock()),
           isDisconnectedIdle && resumeTarget === null && !welcomeLaunchMounted && !previewPending ? renderStartCard('welcome') : null,
-          isDisconnectedIdle && resumeTarget === null ? null : h('div', {
+          resumeTarget !== null ? renderResumeRow() : null,
+          !connected ? null : h('div', {
             className: 'dsh-agchat-card',
             ref: cardRef,
-            'data-suspended': idleResumable ? 'true' : undefined,
             'data-dragging': dragging ? 'true' : undefined,
             onDragEnter: onComposerDragEnter,
             onDragOver: onComposerDragOver,
@@ -19249,7 +19232,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             dragging
               ? h('div', { className: 'dsh-agchat-drop-hint', 'aria-hidden': 'true' }, attachReason ?? t('drop.hint'))
               : null,
-            resumeTarget !== null ? renderResumeRow() : null,
             h(React.Fragment, null,
             renderMenu(),
             attachments.length === 0 || viewing ? null : h('div', {
@@ -19311,20 +19293,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               value: text,
               rows: 1,
               spellCheck: false,
-              disabled: (!connected && !idleResumable && !canContinueFromDraft) || viewing || historyViewBusy,
+              disabled: !connected || viewing || historyViewBusy,
               placeholder: viewing
                 ? t('placeholder.viewing')
-                : initialLoading
-                ? t('placeholder.loading')
-                : startupFailed
-                  ? t('placeholder.unavailable')
-                  : working
+                : working
                   ? t('placeholder.working')
-                  : connected ? t('placeholder.ready')
-                  : idleResumable ? t('placeholder.idleResumable')
-                  : previewPending ? t('empty.loading')
-                  : continuableSession ? t('placeholder.continue')
-                  : t('placeholder.loading'),
+                  : t('placeholder.ready'),
               'aria-label': t('composer.label'),
               title: t('reuse.keys'),
               'aria-keyshortcuts': '/ ArrowUp Control+K Meta+K Control+; Meta+; Control+Enter Meta+Enter',

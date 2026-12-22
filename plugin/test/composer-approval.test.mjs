@@ -36,18 +36,18 @@ test('a draft without an existing session cannot connect or send, even if invoke
   assert.doesNotMatch(source, /startDraftSession|prepareConfig|placeholder\.fresh/)
 })
 
-test('first send resumes the displayed conversation; mismatches, warnings and uncertain retries never send', async () => {
+test('disconnected drafts never implicitly connect, resume, or send', async () => {
   const recent = { source: 'recent', historyId: 'h1', sessionId: 's1', directory: '/a' }
   const last = { ...recent, source: 'last', additionalDirectories: [] }
-  assert.deepEqual((await sendFirst(recent)).calls.map(([path]) => path), ['/history/open', '/resume', '/prompt'])
-  assert.deepEqual((await sendFirst(last)).calls.map(([path]) => path), ['/resume', '/prompt'])
-  for (const [target, reply] of [[recent, { sessionId: 's2' }], [last, { resumeOptionsWarning: {} }],
-    [recent, { directory: '/b' }], [recent, { phase: 'working' }], [last, { sendFence: '' }]]) {
-    const { result, calls } = await sendFirst(target, reply)
+  for (const target of [recent, last]) {
+    const { result, calls } = await sendFirst(target)
     assert.equal(result.ok, false)
-    assert.ok(!calls.some(([path]) => path === '/prompt'))
+    assert.deepEqual(calls, [])
   }
-  assert.deepEqual((await sendFirst(null, {}, { key: 'old', fence: 'old' })).calls, [])
+  const remembered = await sendFirst(recent, {}, { key: 'old', fence: 'old' })
+  assert.equal(remembered.result.ok, false)
+  assert.equal(remembered.result.error?.code, 'send-uncertain')
+  assert.deepEqual(remembered.calls, [])
 })
 
 test('approvals sit in the composer and submit the displayed request ID', () => {
@@ -67,7 +67,7 @@ test('working turns allow drafting, and Enter queues instead of sending', () => 
   assert.match(keydown, /if \(working\) \{\s*queueDraft\(\)/)
   assert.match(keydown, /if \(canSend\) void send\(\)/)
   assert.match(keydown, /canSend = [\s\S]*?phase === 'ready'[\s\S]*?hasDraft/)
-  assert.match(source, /disabled: \(!connected && !idleResumable && !canContinueFromDraft\) \|\| viewing \|\| historyViewBusy,\s*placeholder:/)
+  assert.match(source, /disabled: !connected \|\| viewing \|\| historyViewBusy,\s*placeholder:/)
   assert.match(source, /setText\(current => current === text \? '' : current\)/)
   assert.match(source, /const queueHint = readingFiles > 0/)
   assert.match(source, /queueHint === ''\s*\n\s*\? null\s*\n\s*: h\('div', \{\s*\n\s*id: draftWaitingId/)

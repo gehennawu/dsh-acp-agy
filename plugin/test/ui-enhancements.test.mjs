@@ -625,11 +625,11 @@ test('choosing a launch project records only the composer choice and never reads
   assert.deepEqual(calls, [['clear'], ['query', ''], ['history', '/other']])
 })
 
-test('empty states center the primary launch card, while previews and suspended chats put resume inside the card and a lightweight strip below', () => {
+test('empty states center the primary launch card, while previews and suspended chats show a compact resume card with no composer until connected', () => {
   const controls = SOURCE.slice(SOURCE.indexOf('const renderResumeRow ='), SOURCE.indexOf('const renderQueueActions ='))
   assert.match(SOURCE, /const resumeTarget = idleResumable \? idleSession : continuableSession/)
   assert.match(SOURCE, /const resumeLabel = t\(idleResumable \? 'action\.resume' : 'action\.continue'\)/)
-  assert.match(controls, /const renderResumeRow = \(\) => h\('div', \{ className: 'dsh-agchat-start' \},[\s\S]*?className: 'dsh-agchat-resume-project'[\s\S]*?h\(HistoryIcon, \{ size: 14 \}\)[\s\S]*?'data-variant': 'primary'[\s\S]*?'aria-label': `\$\{resumeLabel\}: \$\{resumeTarget\.directory\}`[\s\S]*?onClick: \(\) => \{ void continueSession\(\) \}/)
+  assert.match(controls, /const renderResumeRow = \(\) => h\('div', \{\s*className: 'dsh-agchat-resume-card',[\s\S]*?className: 'dsh-agchat-resume-project'[\s\S]*?h\(HistoryIcon, \{ size: 14 \}\)[\s\S]*?'data-variant': 'primary'[\s\S]*?'aria-label': `\$\{resumeLabel\}: \$\{resumeTarget\.directory\}`[\s\S]*?onClick: \(\) => \{ void continueSession\(\) \}[\s\S]*?t\('idle\.draftPreserved'\)/)
   assert.match(controls, /const renderProjectPicker = \(\) => h\(React\.Fragment, null,[\s\S]*?sessionMenuAnchor === 'composer' \? renderSessionMenu\(\) : null,[\s\S]*?onClick: \(\) => toggleSessionMenu\('composer'\)/)
   const start = controls.slice(controls.indexOf('const renderStartCard ='))
   assert.match(start, /const renderStartCard = \(variant = 'welcome'\) => \{[\s\S]*?className: isWelcome \? 'dsh-agchat-start' : 'dsh-agchat-start dsh-agchat-start-strip'[\s\S]*?renderProjectPicker\(\),[\s\S]*?'data-variant': isWelcome \? 'primary' : undefined,[\s\S]*?'aria-label': `\$\{t\('action\.connect'\)\}: \$\{launchDirectory \|\| selectedProjectName\}`[\s\S]*?onClick: \(\) => \{ void createNewSession\(launchDirectory, idleResumable\) \}[\s\S]*?className: 'dsh-agchat-launch-card'/)
@@ -642,8 +642,8 @@ test('empty states center the primary launch card, while previews and suspended 
   assert.match(welcome, /welcomeLaunchMounted \? renderStartCard\('welcome'\) : null/)
   const outer = SOURCE.slice(SOURCE.indexOf('renderPlanDock()'), SOURCE.indexOf("className: 'dsh-agchat-card'"))
   assert.match(outer, /isDisconnectedIdle && resumeTarget === null && !welcomeLaunchMounted && !previewPending \? renderStartCard\('welcome'\) : null/)
-  const card = SOURCE.slice(SOURCE.indexOf("className: 'dsh-agchat-card'"), SOURCE.indexOf("className: 'dsh-agchat-toolbar'"))
-  assert.match(card, /resumeTarget !== null \? renderResumeRow\(\) : null/)
+  assert.match(outer, /resumeTarget !== null \? renderResumeRow\(\) : null/)
+  assert.match(outer, /!connected \? null : h\('div', \{/)
   const belowCard = SOURCE.slice(SOURCE.indexOf("h(SendIcon, { size: 16 })"), SOURCE.indexOf('renderComposerDock()'))
   assert.match(belowCard, /resumeTarget !== null \? renderStartCard\('secondary'\) : null/)
   const toolbar = SOURCE.slice(SOURCE.indexOf("className: 'dsh-agchat-toolbar'"), SOURCE.indexOf('ref: fileRef'))
@@ -701,6 +701,5 @@ test('history continuation wiring clears stale previews, gates loading, and shar
   assert.equal(continueBlock.split('acceptContinuedSession(result.value, continuableSession.title)').length - 1, 2)
   assert.match(continueBlock, /if \(!sending && !allowDraftTransfer\(continuableSession\.directory\)\) return/)
   assert.doesNotMatch(continueBlock, /\/connect/)
-  assert.match(SOURCE, /const view = await continueRecentSession\(true\)/)
   assert.doesNotMatch(SOURCE, /resolvePreviewScope|resolveRecentHistoryRequest|directoryChoice|autoSelectedDirRef|showStartCard/)
 })

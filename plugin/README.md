@@ -18,7 +18,7 @@ In DSH Web, open **Plugins → Add plugin** and enter `dsh-acp-agy@0.2.0` (or `d
 
 When disconnected with no conversation to continue, both entries show a centered launch card with a project picker and **New session**. The right sidebar previews the active DSH workspace's latest conversation when one exists. Choosing a folder never starts the agent. Creating a session does not send a draft.
 
-Both entries show the same running or suspended session, even after a workspace switch. **Resume session** or **Continue session** inside the composer reopens the displayed chat without sending; sending directly reopens it and submits the draft. A quiet secondary strip below the composer lets you pick a project and start a separate new chat. While connected, use **+** in the header and confirm inline to end the current session and choose a project for a fresh chat. This action is unavailable during a turn.
+Both entries show the same running or suspended session, even after a workspace switch. The message composer appears only once `agy` is connected, so you always see the live model, thinking level, and permission mode before sending. Use **Resume session** or **Continue session** to reopen the displayed chat (any unsent draft is preserved until you resume), or use the secondary strip below it to start a separate new chat. While connected, use **+** in the header and confirm inline to end the current session and choose a project for a fresh chat. This action is unavailable during a turn.
 
 Fresh installations do not fall back to a stand-in. The bundled stand-in remains available to tests and advanced profiles that explicitly set `mode: offline`.
 

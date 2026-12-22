@@ -406,7 +406,7 @@ test('initial loading, connecting, error and connected-empty copy stay truthful'
   assert.match(SOURCE, /const startupFailed = snapshot === null && pollError !== null/)
   assert.match(SOURCE, /initialLoading\s*\n\s*\? t\('status\.loading'\)/)
   assert.match(SOURCE, /welcomeLaunchMounted \? renderStartCard\('welcome'\) : null/, 'show the centered launch card when idle')
-  assert.match(SOURCE, /isDisconnectedIdle && resumeTarget === null \? null : h\('div', \{\s+className: 'dsh-agchat-card'/, 'no message input before creating a session')
+  assert.match(SOURCE, /!connected \? null : h\('div', \{\s+className: 'dsh-agchat-card'/, 'no message input until agy is connected')
   assert.match(SOURCE, /t\('empty\.loading'\)/)
   assert.match(SOURCE, /t\('empty\.connecting'\)/)
   assert.match(SOURCE, /t\('empty\.greeting'\)/)
@@ -418,7 +418,6 @@ test('initial loading, connecting, error and connected-empty copy stay truthful'
   assert.match(SOURCE, /phase === 'ready' && !permissionWaiting && pollError === null/, 'Send is disabled while the view is stale')
   assert.match(SOURCE, /if \(working\) \{\s*queueDraft\(\)/, 'Enter queues a message while a turn is running')
   assert.match(SOURCE, /if \(canSend\) void send\(\)/, 'Enter cannot send while the view is stale')
-  assert.match(SOURCE, /t\('placeholder\.unavailable'\)/, 'startup failure has its own placeholder')
   assert.match(SOURCE, /resumed === null\s*\n\s*\? h\('div', \{ className: 'dsh-agchat-empty' \}/, 'resumed sessions do not repeat the connected empty copy')
 })
 
@@ -720,7 +719,7 @@ test('saved-history transitions own a busy window and drop stale replies', () =>
   assert.match(SOURCE, /'aria-busy': sessionMenu\.searching/)
   assert.match(SOURCE, /historyViewBusy \? t\('history\.local\.busy'\) : !connected \? \(attachReason \?\? t\('menu\.open'\)\) : t\('menu\.open'\)/, 'the disabled trigger explains itself')
   assert.match(SOURCE, /canSend = viewing === false && historyViewBusy === false/, 'Send is disabled while the transition runs')
-  assert.match(SOURCE, /disabled: \(!connected && !idleResumable && !canContinueFromDraft\) \|\| viewing \|\| historyViewBusy/, 'the textarea cannot accept "/" or Enter')
+  assert.match(SOURCE, /disabled: !connected \|\| viewing \|\| historyViewBusy/, 'the textarea cannot accept "/" or Enter')
   assert.match(SOURCE, /if \(viewing \|\| historyViewBusy\) return/, 'the composer shortcut guard covers the window')
 })
 
