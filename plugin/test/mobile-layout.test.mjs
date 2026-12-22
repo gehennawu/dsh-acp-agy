@@ -28,7 +28,7 @@ const mathStart = SOURCE.indexOf('// #region mobile-layout-math')
 const mathEnd = SOURCE.indexOf('// #endregion mobile-layout-math')
 assert.ok(mathStart >= 0 && mathEnd > mathStart, 'client.js must expose the mobile-layout math region')
 const math = new Function(
-  `${SOURCE.slice(mathStart, mathEnd)}; return { keyboardInsetFor, menuRoomFor, menuSheetFor, isStickyFor }`,
+  `${SOURCE.slice(mathStart, mathEnd)}; return { keyboardInsetFor, menuRoomFor, menuSheetFor, sessionPopoverLayoutFor, isStickyFor }`,
 )()
 
 /**
@@ -490,6 +490,63 @@ test('narrow session popovers keep a definite width under inline-size containmen
   assert.match(composerPopover, /left:0/)
   assert.match(composerPopover, /right:0/)
   assert.match(composerPopover, /width:100%/)
+})
+
+test('project selection popover expands to viewport room and only scrolls when exceeding screen', () => {
+  assert.deepEqual(
+    math.sessionPopoverLayoutFor({ placement: 'down', boundTop: 0, boundBottom: 900, anchorEdge: 48 }),
+    { room: 844, shift: 0 },
+  )
+  assert.deepEqual(
+    math.sessionPopoverLayoutFor({ placement: 'up', boundTop: 0, boundBottom: 900, anchorEdge: 824 }),
+    { room: 816, shift: 0 },
+  )
+  assert.deepEqual(
+    math.sessionPopoverLayoutFor({ placement: 'down-shift', boundTop: 48, boundBottom: 868, anchorEdge: 488, contentHeight: 260 }),
+    { room: 372, shift: 0 },
+    'welcome popover stays anchored below the trigger when all projects fit',
+  )
+  assert.deepEqual(
+    math.sessionPopoverLayoutFor({ placement: 'down-shift', boundTop: 48, boundBottom: 868, anchorEdge: 488, contentHeight: 560 }),
+    { room: 560, shift: 188 },
+    'welcome popover shifts upward before introducing an internal scrollbar',
+  )
+  assert.deepEqual(
+    math.sessionPopoverLayoutFor({ placement: 'down-shift', boundTop: 48, boundBottom: 868, anchorEdge: 488, contentHeight: 1120 }),
+    { room: 804, shift: 432 },
+    'welcome popover clamps to full usable screen height and scrolls only past screen bounds',
+  )
+  assert.deepEqual(
+    math.sessionPopoverLayoutFor({ placement: 'down-shift', boundTop: 42, boundBottom: 308, anchorEdge: 320, contentHeight: 400 }),
+    { room: 250, shift: 270 },
+    'welcome popover recovers even when its unshifted edge starts below the scroll bottom',
+  )
+
+  const basePopover = rule(CSS, '.dsh-agchat-session-popover')
+  assert.match(basePopover, /max-height:var\(--dsh-agchat-session-room,/)
+  assert.doesNotMatch(basePopover, /440px/)
+
+  const emptyPopover = rule(CSS, ".dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer']")
+  assert.match(emptyPopover, /--dsh-agchat-session-shift/)
+  assert.match(emptyPopover, /max-height:var\(--dsh-agchat-session-room,/)
+  assert.doesNotMatch(emptyPopover, /260px/)
+
+  const narrowHeader = rule(narrow, ".dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='header']")
+  const narrowComposer = rule(narrow, ".dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='composer']")
+  const narrowEmpty = rule(narrow, ".dsh-agchat:not([data-surface='right']) .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer']")
+  assert.match(narrowHeader, /max-height:var\(--dsh-agchat-session-room,/)
+  assert.match(narrowComposer, /max-height:var\(--dsh-agchat-session-room,/)
+  assert.match(narrowEmpty, /max-height:var\(--dsh-agchat-session-room,/)
+  assert.match(narrowEmpty, /--dsh-agchat-session-shift/)
+
+  const rightPopover = rule(CSS, ".dsh-agchat[data-surface='right'] .dsh-agchat-session-popover")
+  const rightEmpty = rule(CSS, ".dsh-agchat[data-surface='right'] .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer']")
+  assert.match(rightPopover, /max-height:var\(--dsh-agchat-session-room,/)
+  assert.match(rightEmpty, /max-height:var\(--dsh-agchat-session-room,/)
+  assert.match(rightEmpty, /--dsh-agchat-session-shift/)
+
+  assert.match(SOURCE, /popoverElement\.style\.setProperty\('--dsh-agchat-session-room'/)
+  assert.match(SOURCE, /popoverElement\.style\.setProperty\('--dsh-agchat-session-shift'/)
 })
 
 test('UI motion stays scoped and honors prefers-reduced-motion', () => {

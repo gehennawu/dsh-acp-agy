@@ -88,6 +88,50 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Vertical room and optional upward shift for the project/session popover
+     * so it expands fully by default and only scrolls when its content would
+     * exceed the available viewport or pane height.
+     * @param {{
+     *   placement: 'down' | 'up' | 'down-shift',
+     *   boundTop: number,
+     *   boundBottom: number,
+     *   anchorEdge: number,
+     *   contentHeight?: number,
+     *   margin?: number,
+     * }} input - measured viewport/pane bounds and popover edge.
+     * @returns {{ room: number, shift: number }} available height and upward shift in pixels.
+     */
+    function sessionPopoverLayoutFor(input) {
+      if (input === null || typeof input !== 'object') return { room: 0, shift: 0 }
+      const { placement, boundTop, boundBottom, anchorEdge } = input
+      const margin = Number.isFinite(input.margin) && input.margin >= 0 ? input.margin : 8
+      if (!Number.isFinite(boundTop) || !Number.isFinite(boundBottom) || !Number.isFinite(anchorEdge)) {
+        return { room: 0, shift: 0 }
+      }
+      const clipTop = boundTop + margin
+      const clipBottom = boundBottom - margin
+      const totalRoom = Math.max(0, Math.floor(clipBottom - clipTop))
+      if (placement === 'up') {
+        const room = Math.max(0, Math.min(totalRoom, Math.floor(anchorEdge - clipTop)))
+        return { room, shift: 0 }
+      }
+      if (placement === 'down-shift') {
+        const rawBelow = Math.floor(clipBottom - anchorEdge)
+        const maxShift = Math.max(0, Math.floor(anchorEdge - clipTop))
+        const contentHeight = Number.isFinite(input.contentHeight) && input.contentHeight > 0
+          ? Math.ceil(input.contentHeight)
+          : 0
+        const desired = contentHeight > 0 ? Math.min(contentHeight, totalRoom) : totalRoom
+        const overflow = Math.max(0, desired - rawBelow)
+        const shift = Math.min(overflow, maxShift)
+        const room = Math.max(0, Math.min(totalRoom, Math.floor(clipBottom - (anchorEdge - shift))))
+        return { room, shift }
+      }
+      const room = Math.max(0, Math.min(totalRoom, Math.floor(clipBottom - anchorEdge)))
+      return { room, shift: 0 }
+    }
+
+    /**
      * Whether the transcript is close enough to its live edge to follow output.
      * @param {number} scrollHeight - region scroll height.
      * @param {number} scrollTop - region scroll offset.
@@ -5993,7 +6037,7 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 /* Opened from the bottom composer strip, the project picker rises upward;
    from the centered welcome launch card, it opens downward. */
 .dsh-agchat-session-popover[data-anchor='composer'] { top:auto; bottom:calc(100% + 6px); left:0; right:auto; }
-.dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { top:calc(100% + 6px); bottom:auto; left:0; right:0; width:100%; max-height:min(260px, 42dvh); transform-origin: top left; animation: dsh-agchat-popover-down .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { top:calc(100% + 6px - var(--dsh-agchat-session-shift, 0px)); bottom:auto; left:0; right:0; width:100%; max-height:var(--dsh-agchat-session-room, calc(100dvh - var(--dsh-agchat-top-chrome) - 64px)); transform-origin: top left; animation: dsh-agchat-popover-down .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-session-project svg { flex:none; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-button { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:8px; border:1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size:12px; line-height:18px; cursor:pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
 .dsh-agchat-button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
@@ -6663,7 +6707,7 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-chip-title:hover, .dsh-agchat-chip-title[data-open="true"] { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-agchat-chip-title:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-chip-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
-.dsh-agchat-session-popover { position:absolute; top:calc(100% + 6px); left:auto; right:0; z-index:30; display:flex; flex-direction:column; width:min(100%, 280px); max-height:min(70dvh, 440px); padding:4px; border:0; --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); border-radius:10px; background: var(--dsw-specific-menu); backdrop-filter: var(--dsw-menu-backdrop-filter); box-shadow: var(--dsw-elevation-prominent); --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); overflow:hidden; }
+.dsh-agchat-session-popover { position:absolute; top:calc(100% + 6px); left:auto; right:0; z-index:30; display:flex; flex-direction:column; width:min(100%, 280px); max-height:var(--dsh-agchat-session-room, calc(100dvh - var(--dsh-agchat-top-chrome) - 64px)); padding:4px; border:0; --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); border-radius:10px; background: var(--dsw-specific-menu); backdrop-filter: var(--dsw-menu-backdrop-filter); box-shadow: var(--dsw-elevation-prominent); --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); overflow:hidden; }
 .dsh-agchat-session-popover[data-project-open='true'] { width:min(100%, 620px); }
 .dsh-agchat-session-popover[data-history-preview='true'] { height:min(62dvh, 420px); }
 .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'] { width:100%; height:calc(100dvh - var(--dsh-agchat-top-chrome) - 80px); max-height:calc(100dvh - var(--dsh-agchat-top-chrome) - 80px); }
@@ -7270,10 +7314,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-chip-title { flex:0 1 auto; height:32px; min-height:32px; max-width:min(168px, 40vw); padding:0 8px 0 9px; gap:4px; border-radius:8px; font-size:11.5px; line-height:16px; }
   .dsh-agchat-chip-title > svg { width:11px; height:11px; }
   .dsh-agchat-diag { position:fixed; top:calc(var(--dsh-agchat-top-chrome) + 8px); left:8px; right:8px; width:auto; max-height:min(560px, 80dvh, calc(100dvh - var(--dsh-agchat-top-chrome) - 16px - env(safe-area-inset-bottom, 0px))); }
-  .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='header'] { position:fixed; top:calc(var(--dsh-agchat-top-chrome) + 8px); left:8px; right:8px; width:auto; max-height:min(70dvh, 440px); }
+  .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='header'] { position:fixed; top:calc(var(--dsh-agchat-top-chrome) + 8px); left:8px; right:8px; width:auto; max-height:var(--dsh-agchat-session-room, calc(100dvh - var(--dsh-agchat-top-chrome) - 16px - env(safe-area-inset-bottom, 0px))); }
   .dsh-agchat-start { gap:6px; }
-  .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='composer'] { position:absolute; top:auto; bottom:calc(100% + 6px); left:0; right:0; width:100%; max-height:min(60dvh, 440px); }
-  .dsh-agchat:not([data-surface='right']) .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { top:calc(100% + 6px); bottom:auto; max-height:min(42dvh, 260px); }
+  .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='composer'] { position:absolute; top:auto; bottom:calc(100% + 6px); left:0; right:0; width:100%; max-height:var(--dsh-agchat-session-room, calc(100dvh - var(--dsh-agchat-top-chrome) - 80px)); }
+  .dsh-agchat:not([data-surface='right']) .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { top:calc(100% + 6px - var(--dsh-agchat-session-shift, 0px)); bottom:auto; max-height:var(--dsh-agchat-session-room, calc(100dvh - var(--dsh-agchat-top-chrome) - 64px)); }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='header'] { height:min(70dvh, 440px); max-height:min(70dvh, 440px); }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='composer'] { height:min(60dvh, 440px); max-height:min(60dvh, 440px); }
   .dsh-agchat-scroll { gap:10px; }
@@ -7360,9 +7404,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 .dsh-agchat[data-surface='right'] .dsh-agchat-statusbar { padding:4px var(--dsh-agchat-safe-right) 4px var(--dsh-agchat-safe-left); }
 .dsh-agchat[data-surface='right'] .dsh-agchat-scroll { gap:12px; padding:12px var(--dsh-agchat-safe-right) 12px var(--dsh-agchat-safe-left); }
 .dsh-agchat[data-surface='right'] .dsh-agchat-diag { position:absolute; inset:calc(100% + 6px) 0 auto; width:min(420px, 100%); max-height:min(560px, 76cqh); }
-.dsh-agchat[data-surface='right'] .dsh-agchat-session-popover { position:absolute; inset:calc(100% + 6px) 0 auto auto; max-height:min(440px, 70cqh); }
+.dsh-agchat[data-surface='right'] .dsh-agchat-session-popover { position:absolute; inset:calc(100% + 6px) 0 auto auto; max-height:var(--dsh-agchat-session-room, calc(100cqh - 56px)); }
 .dsh-agchat[data-surface='right'] .dsh-agchat-session-popover[data-anchor='composer'] { inset:auto auto calc(100% + 6px) 0; }
-.dsh-agchat[data-surface='right'] .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { inset:calc(100% + 6px) 0 auto 0; max-height:min(240px, 42cqh); }
+.dsh-agchat[data-surface='right'] .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { inset:calc(100% + 6px - var(--dsh-agchat-session-shift, 0px)) 0 auto 0; max-height:var(--dsh-agchat-session-room, calc(100cqh - 56px)); }
 .dsh-agchat[data-surface='right'] .dsh-agchat-menu { max-height:min(340px, var(--dsh-agchat-menu-room, 52cqh)); }
 /* Keep the same anchored element (and its focus) in short panes. Offset it
    back to the pane's top and size it to the usable part of that pane. */
@@ -7400,8 +7444,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 @container dsh-agchat-pane (max-height: 460px) {
   .dsh-agchat[data-surface='right'] .dsh-agchat-statusbar { padding-block:4px; }
   .dsh-agchat[data-surface='right'] :is(.dsh-agchat-composer-dock, .dsh-agchat-composer-context) { display:none; }
-  .dsh-agchat[data-surface='right'] .dsh-agchat-session-popover[data-anchor='composer'] { bottom:0; max-height:min(60cqh, 320px); overflow-y:auto; }
-  .dsh-agchat[data-surface='right'] .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { top:calc(100% + 4px); bottom:auto; max-height:min(42cqh, 200px); }
+  .dsh-agchat[data-surface='right'] .dsh-agchat-session-popover[data-anchor='composer'] { bottom:0; max-height:var(--dsh-agchat-session-room, calc(100cqh - 16px)); overflow-y:auto; }
+  .dsh-agchat[data-surface='right'] .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { top:calc(100% + 4px - var(--dsh-agchat-session-shift, 0px)); bottom:auto; max-height:var(--dsh-agchat-session-room, calc(100cqh - 56px)); }
   .dsh-agchat[data-surface='right'] :is(.dsh-agchat-handoff, .dsh-agchat-handoff-confirm, .dsh-agchat-permission, .dsh-agchat-elicitation, .dsh-agchat-attachments) { max-height:24cqh; overflow:auto; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-draft-attachments { --dsh-agchat-draft-room:30cqh; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-composer { padding-top:4px; gap:4px; }
@@ -14365,6 +14409,144 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         focusNewChatRef.current = false
         if (sessionMenuOpen && !viewing) sessionNewRef.current?.focus()
       }, [sessionMenuOpen, sessionMenu?.status, viewing])
+
+      // Expand the project/session popover to fit its full list by default and
+      // only clamp/scroll once the measured room would exceed the viewport or
+      // right-sidebar pane. Centered welcome popovers shift upward within the
+      // reading scroll area before scrolling internally.
+      useLayoutEffect(() => {
+        if (!sessionMenuOpen || viewing) return undefined
+        const popoverElement = sessionMenuRef.current
+        const pageElement = pageRef.current
+        if (popoverElement === null || pageElement === null) return undefined
+        let appliedRoom = null
+        let appliedShift = 0
+        const measure = () => {
+          if (sessionMenuRef.current !== popoverElement) return
+          const computed = window.getComputedStyle(popoverElement)
+          const isFixed = computed.position === 'fixed'
+          const anchor = isFixed ? null : popoverElement.offsetParent
+          if (!isFixed && anchor === null) return
+          const pageRect = pageElement.getBoundingClientRect()
+          const viewport = window.visualViewport
+          const vpTop = viewport !== undefined && viewport !== null ? viewport.offsetTop : 0
+          const vpBottom = viewport !== undefined && viewport !== null
+            ? viewport.offsetTop + viewport.height
+            : (window.innerHeight || document.documentElement.clientHeight)
+          const statusbar = pageElement.querySelector('.dsh-agchat-statusbar')
+          const topChrome = !inRightSidebar && statusbar !== null
+            ? Math.max(0, Math.round((parseFloat(window.getComputedStyle(statusbar).paddingTop) || 0) - 7))
+            : 0
+          const pageBoundTop = Math.max(pageRect.top + topChrome, vpTop)
+          const pageBoundBottom = Math.min(pageRect.bottom, vpBottom)
+          let layout
+          if (isFixed) {
+            const fixedTop = parseFloat(computed.top)
+            const anchorEdge = Number.isFinite(fixedTop) ? fixedTop : popoverElement.getBoundingClientRect().top
+            layout = sessionPopoverLayoutFor({
+              placement: 'down',
+              boundTop: pageBoundTop,
+              boundBottom: pageBoundBottom,
+              anchorEdge,
+            })
+          } else {
+            const anchorRect = anchor.getBoundingClientRect()
+            const inEmpty = sessionMenuAnchor === 'composer' && popoverElement.closest('.dsh-agchat-empty') !== null
+            if (inEmpty) {
+              const scrollElement = scrollRef.current
+              const scrollRect = scrollElement !== null ? scrollElement.getBoundingClientRect() : pageRect
+              const computedTop = parseFloat(computed.top)
+              const anchorEdge = Number.isFinite(computedTop)
+                ? anchorRect.top + anchor.clientTop + computedTop + appliedShift
+                : anchorRect.bottom + 6
+              const folders = popoverElement.querySelector('.dsh-agchat-session-folders')
+              const body = popoverElement.querySelector('.dsh-agchat-session-body')
+              const extraSelf = Math.max(0, popoverElement.scrollHeight - popoverElement.clientHeight)
+              const extraFolders = folders !== null ? Math.max(0, folders.scrollHeight - folders.clientHeight) : 0
+              const extraBody = body !== null ? Math.max(0, body.scrollHeight - body.clientHeight) : 0
+              const contentHeight = popoverElement.offsetHeight + extraSelf + Math.max(extraFolders, extraBody)
+              layout = sessionPopoverLayoutFor({
+                placement: 'down-shift',
+                boundTop: Math.max(scrollRect.top, pageBoundTop),
+                boundBottom: Math.min(scrollRect.bottom, pageBoundBottom),
+                anchorEdge,
+                contentHeight,
+              })
+            } else if (sessionMenuAnchor === 'composer') {
+              const computedBottom = parseFloat(computed.bottom)
+              const borderBottom = Math.max(0, anchorRect.height - anchor.clientTop - anchor.clientHeight)
+              const anchorEdge = Number.isFinite(computedBottom)
+                ? anchorRect.bottom - borderBottom - computedBottom
+                : anchorRect.top - 6
+              layout = sessionPopoverLayoutFor({
+                placement: 'up',
+                boundTop: pageBoundTop,
+                boundBottom: pageBoundBottom,
+                anchorEdge,
+              })
+            } else {
+              const computedTop = parseFloat(computed.top)
+              const anchorEdge = Number.isFinite(computedTop)
+                ? anchorRect.top + anchor.clientTop + computedTop
+                : anchorRect.bottom + 6
+              layout = sessionPopoverLayoutFor({
+                placement: 'down',
+                boundTop: pageBoundTop,
+                boundBottom: pageBoundBottom,
+                anchorEdge,
+              })
+            }
+          }
+          if (layout.room !== appliedRoom) {
+            appliedRoom = layout.room
+            popoverElement.style.setProperty('--dsh-agchat-session-room', `${layout.room}px`)
+          }
+          if (layout.shift !== appliedShift) {
+            appliedShift = layout.shift
+            if (layout.shift > 0) popoverElement.style.setProperty('--dsh-agchat-session-shift', `${layout.shift}px`)
+            else popoverElement.style.removeProperty('--dsh-agchat-session-shift')
+          }
+        }
+        measure()
+        let observer = null
+        if (typeof ResizeObserver === 'function') {
+          observer = new ResizeObserver(measure)
+          observer.observe(pageElement)
+          observer.observe(popoverElement)
+          if (scrollRef.current !== null) observer.observe(scrollRef.current)
+          if (popoverElement.offsetParent !== null) observer.observe(popoverElement.offsetParent)
+        }
+        popoverElement.addEventListener('toggle', measure, true)
+        window.addEventListener('resize', measure)
+        const viewport = window.visualViewport
+        if (viewport !== undefined && viewport !== null) {
+          viewport.addEventListener('resize', measure)
+          viewport.addEventListener('scroll', measure)
+        }
+        return () => {
+          if (observer !== null) observer.disconnect()
+          popoverElement.removeEventListener('toggle', measure, true)
+          window.removeEventListener('resize', measure)
+          if (viewport !== undefined && viewport !== null) {
+            viewport.removeEventListener('resize', measure)
+            viewport.removeEventListener('scroll', measure)
+          }
+          popoverElement.style.removeProperty('--dsh-agchat-session-room')
+          popoverElement.style.removeProperty('--dsh-agchat-session-shift')
+        }
+      }, [
+        sessionMenuOpen,
+        sessionMenuAnchor,
+        viewing,
+        inRightSidebar,
+        directoryOptions.length,
+        sessionMenu?.directory,
+        sessionMenu?.status,
+        sessionMenu?.conversations?.length,
+        sessionMenu?.replaceSessionId,
+        sessionMenu?.confirmId,
+        sessionRowActionsId,
+      ])
 
       // The secondary action menu follows the same dismissal rules as the
       // session dropdown: an outside press or Escape closes it, and focus
