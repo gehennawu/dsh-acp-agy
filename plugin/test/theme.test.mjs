@@ -85,11 +85,8 @@ test('cards, markdown code blocks, diffs and rings use tokens that separate surf
   assert.match(cssRule('.dsh-agchat-diff-old'), /background: var\(--dsw-alias-code-diff-deleted\)/)
   assert.match(cssRule('.dsh-agchat-diff-new'), /background: var\(--dsw-alias-code-diff-added\)/)
   assert.match(cssRule('.dsh-agchat-tool'), /background: var\(--dsw-alias-card-fill\)/)
-  assert.match(cssRule('.dsh-agchat-local-row'), /background:var\(--dsw-alias-card-fill\)/)
-  assert.match(
-    cssRule('.dsh-agchat-local-open:hover:not(:disabled), .dsh-agchat-local-open:focus-visible, .dsh-agchat-local-row[data-opening="true"] .dsh-agchat-local-open'),
-    /background:var\(--dsw-alias-card-fill-hover\)/,
-  )
+  assert.match(cssRule('.dsh-agchat-launch-card'), /background:var\(--dsw-specific-input-major\)/)
+  assert.match(cssRule('.dsh-agchat-session-delete-confirm'), /background:var\(--dsw-alias-markdown-code-block-banner\)/)
   assert.match(cssRule('.dsh-agchat-context-ring-track'), /stroke: var\(--dsw-alias-border-l3\)/)
   assert.match(cssRule('.dsh-agchat-card'), /background: var\(--dsw-specific-input-major\)/)
   assert.match(cssRule('.dsh-agchat-card'), /box-shadow: var\(--dsw-elevation-soft\)/)

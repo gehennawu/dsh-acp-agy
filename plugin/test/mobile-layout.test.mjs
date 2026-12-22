@@ -207,7 +207,7 @@ test('touch controls are at least 44px and form text is 16px', () => {
   assert.match(rule(coarse, '.dsh-agchat-md-copy'), /min-height:44px/)
   assert.match(rule(coarse, '.dsh-agchat-attachment button'), /min-width:44px/)
   assert.match(rule(coarse, '.dsh-agchat-attachment button'), /min-height:44px/)
-  assert.match(rule(coarse, '.dsh-agchat-history-row-continue'), /min-height:44px/)
+  assert.match(rule(coarse, '.dsh-agchat-lightbox-zoom button, .dsh-agchat-hit-nav .dsh-agchat-button, .dsh-agchat-session-pin, .dsh-agchat-session-row-more'), /min-height:44px/)
   assert.match(
     rule(coarse, '.dsh-agchat-input, .dsh-agchat-menu-search'),
     /font-size:16px/,
@@ -469,7 +469,8 @@ test('mobile markup keeps the send action visible and the desktop flow intact', 
   assert.match(SOURCE, /postAction\('\/send'/, 'mobile changes never bypass the ACP send route')
   assert.match(SOURCE, /onComposerKeyDown/, 'Enter/Shift+Enter keeps its existing behaviour')
   assert.match(CSS, /\.dsh-agchat-header \{ flex:none; min-width:0; max-width:100%/)
-  assert.match(CSS, /\.dsh-agchat-history \{ flex:none;/, 'history still cannot squeeze the composer')
+  assert.match(CSS, /\.dsh-agchat-session-popover \{ position:absolute;/)
+  assert.match(CSS, /\.dsh-agchat\[data-surface='right'\] \.dsh-agchat-sub \{ max-width:min\(140px, 34cqw\); \}/, 'narrow right pane keeps the current project name visible')
 })
 
 test('narrow session popovers keep a definite width under inline-size containment', () => {

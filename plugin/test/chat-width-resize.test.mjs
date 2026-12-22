@@ -194,10 +194,7 @@ test('CSS and markup wire bidirectional handles without breaking right sidebar o
   assert.match(SOURCE, /if \(inRightSidebar \|\| !chatWidthBounds\.resizable\) return null/)
 })
 
-test('history list, history preview and continuing recent sessions keep the configured chat width', () => {
-  assert.match(cssRule('.dsh-agchat-local-history'), /width:100%/)
-  assert.doesNotMatch(cssRule('.dsh-agchat-local-history'), /820px/)
-
+test('history preview and continuing recent sessions keep the configured chat width', () => {
   const previewRule = cssRule(".dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true']")
   assert.match(previewRule, /width:100%/)
   assert.match(previewRule, /height:calc\(100dvh - var\(--dsh-agchat-top-chrome\) - 80px\)/)

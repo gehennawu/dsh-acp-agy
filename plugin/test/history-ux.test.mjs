@@ -47,48 +47,43 @@ test('search excerpts are built from the located hit, never a second scan', () =
 
 test('history rows highlight the matched excerpt and group by local date', () => {
   assert.match(SOURCE, /function historyHighlighted\(text, query\)/)
-  assert.match(SOURCE, /historyHighlighted\(excerpt, query\)/)
+  assert.match(SOURCE, /historyHighlighted\(excerpt, historyQuery\)/)
   assert.match(SOURCE, /className: 'dsh-agchat-history-hit'/)
   assert.match(CSS, /\.dsh-agchat ::highlight\(dsh-agchat-history-hit\) \{ background-color:var\(--dsw-alias-state-warn-tertiary\)/)
   assert.match(SOURCE, /function historySearchPattern\(query\)/)
   assert.match(SOURCE, /new RegExp\(escaped, 'giu'\)/, 'a Unicode RegExp reports indexes in the original string')
   assert.match(SOURCE, /function groupHistoryConversations\(conversations, pinnedIds, now = Date\.now\(\)\)/)
   assert.match(SOURCE, /HISTORY_GROUP_ORDER = Object\.freeze\(\['today', 'yesterday', 'week', 'earlier'\]\)/)
-  assert.match(SOURCE, /const groups = groupHistoryConversations\(localHistory\.conversations, pinnedIds, now\)/)
-  assert.match(SOURCE, /groupHistoryConversations\(entries, pinnedIds, historyNow\)/, 'the project picker groups the same way')
+  assert.match(SOURCE, /groupHistoryConversations\(entries, pinnedIds, historyNow\)/, 'the unified session dropdown groups by local date')
   assert.match(SOURCE, /t\(`history\.group\.\$\{group\.key\}`\)/)
 })
 
-test('saved rows show the last message, activity and a local pin control in both lists', () => {
-  assert.match(SOURCE, /const excerpt = conversation\.match === null \? conversation\.lastMessage : conversation\.match\.snippet/)
-  assert.match(SOURCE, /historyActivityKind\(conversation, '', now\)/)
+test('saved rows show the last message, activity and a local pin control in the session dropdown', () => {
+  assert.match(SOURCE, /const excerpt = entry\.match === null \|\| entry\.match === undefined \? entry\.lastMessage : entry\.match\.snippet/)
   assert.match(SOURCE, /historyActivityKind\(entry, activeNativeId, historyNow\)/)
   assert.match(SOURCE, /HISTORY_PIN_STORAGE_KEY = 'dsh-acp-agy-history-pins'/)
   assert.match(SOURCE, /writeHistoryPins\(historyPinStore, next\)/)
   assert.match(SOURCE, /className: 'dsh-agchat-session-pin'/, 'the project list can pin without leaving the connection')
   assert.match(SOURCE, /toggleHistoryPin\(projectPath \?\? '', entry\.id\)/)
-  assert.match(SOURCE, /toggleHistoryPin\(localHistory\.directory, conversation\.id\)/)
   assert.match(SOURCE, /const entries = sessionMenu\.conversations/, 'the live conversation stays listed with a marker')
   assert.match(SOURCE, /'data-active': activity === 'active' \? 'true' : undefined/)
 })
 
-test('delete and unpin live in a collapsed row menu instead of the row face', () => {
-  assert.match(SOURCE, /className: 'dsh-agchat-button dsh-agchat-local-more'/)
-  assert.match(SOURCE, /actionsOpen \? h\('div', \{\s*id: `\$\{LOCAL_HISTORY_ID\}-actions-\$\{index\}`,/, 'the menu is anchored to its trigger')
-  assert.match(SOURCE, /className: 'dsh-agchat-local-menu'/)
-  assert.match(SOURCE, /onClick: \(\) => toggleHistoryPin\(localHistory\.directory, conversation\.id\)/)
+test('delete lives in a collapsed row menu with an inline confirmation instead of the row face', () => {
+  assert.match(SOURCE, /className: 'dsh-agchat-session-row-more'/)
+  assert.match(SOURCE, /actionsOpen \? h\('div', \{\s*id: actionsId,/, 'the menu is anchored to its trigger')
+  assert.match(SOURCE, /className: 'dsh-agchat-session-row-menu'/)
   assert.match(SOURCE, /t\('history\.local\.delete'\)/)
-  assert.doesNotMatch(SOURCE, /dsh-agchat-local-delete/, 'the always-visible delete button is gone')
+  assert.match(SOURCE, /className: 'dsh-agchat-session-delete-confirm'/)
+  assert.doesNotMatch(SOURCE, /dsh-agchat-local-delete/, 'no always-visible delete button')
 })
 
 test('returning from a preview keeps the search term and list offset', () => {
   assert.match(SOURCE, /historyViewReturnRef\.current = \{ query: sourceQuery, scrollTop: sourceScroll, fromProject \}/)
-  assert.match(SOURCE, /localHistoryRestoreScrollRef\.current = back === null \? null : back\.scrollTop/)
-  assert.match(SOURCE, /requestLocalHistory\(directory, query\)/, 'the panel re-runs the preserved search')
   assert.match(SOURCE, /sessionRestoreScrollRef\.current = back === null \? null : back\.scrollTop/)
   assert.match(SOURCE, /requestSessionHistory\(directory, query\)/, 'the picker re-runs the preserved search')
-  assert.match(SOURCE, /focusLocalSearchRef\.current = query !== ''/)
-  assert.match(SOURCE, /if \(restore !== null\) \{\s*localHistoryRestoreScrollRef\.current = null\s*const region = scrollRef\.current\s*if \(region !== null\) region\.scrollTop = restore/)
+  assert.match(SOURCE, /focusProjectSearchRef\.current = query !== ''/)
+  assert.match(SOURCE, /if \(body !== null\) body\.scrollTop = restore/)
 })
 
 test('a search-opened preview lands on the first hit and can step through hits', () => {

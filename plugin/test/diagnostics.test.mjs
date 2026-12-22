@@ -375,9 +375,9 @@ test('the runtime panel exposes the required states and read-only affordance', (
   const cardAt = SOURCE.indexOf("className: 'dsh-agchat-card'")
   const sendAt = SOURCE.indexOf("className: 'dsh-agchat-send'")
   assert.ok(dockRenderAt >= 0 && dockRenderAt < cardAt && cardAt < sendAt, 'composer dock is defined in ChatPage before the card')
-  // Close the send icon, button, toolbar, connected fragment and card before adding the dock.
-  assert.match(SOURCE.slice(sendAt), /h\(SendIcon, \{ size: 16 \}\)\)\)\)\),\s*(?:\/\/[^\n]*\n\s*)?viewing \? null : renderComposerDock\(\)\)\),/,
-    'context ring and session stats are a sibling below the bordered input card')
+  // Close the send icon, button, toolbar, connected fragment and card before adding the secondary strip and dock.
+  assert.match(SOURCE.slice(sendAt), /h\(SendIcon, \{ size: 16 \}\)\)\)\)\),\s*resumeTarget !== null \? renderStartCard\('secondary'\) : null,\s*(?:\/\/[^\n]*\n\s*)?viewing \? null : renderComposerDock\(\)\)\),/,
+    'secondary new-session strip and session stats are siblings below the bordered input card')
 
   // Frontend UX enhancements: auto-grow, paste + lightbox, scroll-bottom, streaming thought, grouped tools, timestamps/stopReason, working timer, header moved into diagnostics.
   assert.match(SOURCE, /onPaste: onComposerPaste/)

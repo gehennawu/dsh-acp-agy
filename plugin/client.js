@@ -5954,8 +5954,18 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 /* Each action stays beside its own project, even in a narrow right pane. */
 .dsh-agchat-start { position:relative; display:grid; grid-template-columns:minmax(0, 1fr) max-content; align-items:center; gap:6px 8px; min-width:0; width:100%; }
 .dsh-agchat-card > .dsh-agchat-start { padding-bottom:8px; border-bottom:1px solid var(--dsw-alias-border-l2); }
-.dsh-agchat-resume-project { display:flex; align-items:center; gap:6px; min-width:0; padding-inline-start:12px; font-size:13px; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-launch-card { box-sizing:border-box; width:100%; max-width:min(380px, 100%); margin-top:6px; padding:8px; border-radius:var(--dsw-radius-panel, 12px); background:var(--dsw-specific-input-major); box-shadow:var(--dsw-elevation-soft); --dsw-elevation-stroke-color:var(--dsw-alias-border-l2); text-align:start; }
+.dsh-agchat-launch-card > .dsh-agchat-start { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.dsh-agchat-launch-card .dsh-agchat-start-project { flex:1 1 140px; max-width:100%; }
+.dsh-agchat-launch-card .dsh-agchat-start-button { flex:0 0 auto; }
+.dsh-agchat-start-strip { padding:2px 2px 0; }
+.dsh-agchat-start-strip .dsh-agchat-start-project { height:28px; padding:0 8px; background:transparent; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+.dsh-agchat-start-strip .dsh-agchat-start-project:hover:not(:disabled), .dsh-agchat-start-strip .dsh-agchat-start-project[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-start-strip > .dsh-agchat-button { height:28px; padding:0 10px; font-size:12px; font-weight:500; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-start-strip > .dsh-agchat-button:hover:not(:disabled) { color:var(--dsw-alias-label-primary); }
+.dsh-agchat-resume-project { display:flex; align-items:center; gap:6px; min-width:0; padding-inline-start:6px; font-size:13px; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-resume-project svg { flex:none; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-resume-mark { flex:none; font-size:11px; font-weight:650; color:var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-additional-workspaces { flex:none; padding:4px; color:var(--dsw-alias-label-secondary); font-size:12px; }
 .dsh-agchat-additional-workspaces summary { cursor:pointer; padding:4px; }
 .dsh-agchat-additional-workspaces summary:focus-visible { outline:2px solid var(--dsw-focus-ring-color); }
@@ -5964,16 +5974,17 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 @media (pointer: coarse) {
   .dsh-agchat-additional-workspaces summary, .dsh-agchat-additional-workspaces label { box-sizing:border-box; min-height:44px; }
 }
-.dsh-agchat-start-project { display:inline-flex; align-items:center; gap:6px; justify-self:start; min-width:0; max-width:min(100%, 320px); height:32px; padding:0 10px 0 12px; border:0; border-radius:999px; corner-shape:round; background: var(--dsw-specific-selector); color: var(--dsw-alias-label-primary); font:inherit; font-size:13px; line-height:20px; cursor:pointer; transition: background .15s ease; }
+.dsh-agchat-start-project { display:inline-flex; align-items:center; gap:6px; justify-self:start; min-width:0; max-width:min(100%, 320px); height:32px; padding:0 10px; border:0; border-radius:8px; background: var(--dsw-specific-selector); color: var(--dsw-alias-label-primary); font:inherit; font-size:13px; line-height:20px; cursor:pointer; transition: background .15s ease; }
 .dsh-agchat-start-project:hover:not(:disabled), .dsh-agchat-start-project[aria-expanded="true"] { background: var(--dsw-alias-interactive-bg-hover-solid); }
 .dsh-agchat-start-project:disabled { opacity:.5; cursor:default; }
 .dsh-agchat-start-project:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-start-project svg { flex:none; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-start-project-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dsh-agchat-more-item > span { overflow:hidden; text-overflow:ellipsis; }
-/* Opened from the composer, the session list rises from the card instead of
-   dropping from the header. */
+/* Opened from the bottom composer strip, the project picker rises upward;
+   from the centered welcome launch card, it opens downward. */
 .dsh-agchat-session-popover[data-anchor='composer'] { top:auto; bottom:calc(100% + 6px); left:0; right:auto; }
+.dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { top:calc(100% + 6px); bottom:auto; left:0; right:0; width:100%; max-height:min(260px, 42dvh); transform-origin: top left; animation: dsh-agchat-popover-down .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-session-project svg { flex:none; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-button { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:8px; border:1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size:12px; line-height:18px; cursor:pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
 .dsh-agchat-button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
@@ -5987,7 +5998,7 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-scroll { flex:1 1 auto; min-width:0; min-height:0; max-width:100%; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:var(--dsh-agchat-pad-block) var(--dsh-agchat-safe-right) var(--dsh-agchat-pad-block) var(--dsh-agchat-safe-left); display:flex; flex-direction:column; gap:14px; }
 .dsh-agchat:not([data-surface='right']) .dsh-agchat-scroll { gap:26px; }
 .dsh-agchat:not([data-surface='right']) .dsh-agchat-scroll > * { width:100%; max-width:min(var(--dsh-chat-content-width, 760px), 100%); margin-inline:auto; }
-.dsh-agchat-empty { margin:auto; max-width:min(460px, 100%); display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; }
+.dsh-agchat-empty { margin:auto; width:100%; max-width:min(460px, 100%); display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; }
 .dsh-agchat-empty-badge { display:grid; place-items:center; width:56px; height:56px; border-radius:18px; border:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-primary); margin-bottom:2px; box-shadow: var(--dsw-shadow-lv1); }
 .dsh-agchat[data-surface='right'] .dsh-agchat-empty-badge { width:36px; height:36px; border-radius:10px; }
 .dsh-agchat-empty h2 { margin:0; font-size:20px; font-weight:650; letter-spacing:-0.01em; }
@@ -6595,45 +6606,6 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-draft-waiting, .dsh-agchat-receipt { color:var(--dsw-alias-label-secondary); font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
 .dsh-agchat-receipts { display:flex; flex-direction:column; gap:4px; }
 .dsh-agchat-tools-group[open] > .dsh-agchat-receipts { margin-top:6px; }
-.dsh-agchat-history { flex:none; display:flex; flex-direction:column; gap:8px; min-width:0; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background: var(--dsw-alias-card-fill); padding:10px 12px; }
-.dsh-agchat-history:focus { outline:none; }
-.dsh-agchat-history-head { display:flex; align-items:flex-start; gap:8px; }
-.dsh-agchat-history-heading { display:flex; flex-direction:column; gap:2px; flex:1 1 auto; min-width:0; }
-.dsh-agchat-history-title { font-size:12.5px; font-weight:650; line-height:1.3; }
-.dsh-agchat-history-project { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family: var(--ds-font-family-code, monospace); font-size:11px; color: var(--dsw-alias-label-tertiary); }
-.dsh-agchat-history-close { flex:none; }
-.dsh-agchat-history-note, .dsh-agchat-history-other { margin:0; font-size:11.5px; line-height:1.55; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
-.dsh-agchat-history-other { color: var(--dsw-alias-state-warn-primary); }
-.dsh-agchat-history-body { display:flex; flex-direction:column; gap:8px; min-width:0; }
-.dsh-agchat-history-status { font-size:12px; line-height:1.55; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
-.dsh-agchat-history-empty { font-size:12px; line-height:1.55; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
-.dsh-agchat-history-list { display:flex; flex-direction:column; gap:6px; overscroll-behavior:contain; list-style:none; margin:0; padding:0; }
-.dsh-agchat-history-row { display:flex; align-items:center; gap:10px; min-width:0; padding:6px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background: var(--dsw-alias-bg-base); }
-.dsh-agchat-history-row-continue { flex:none; }
-.dsh-agchat-local-history { align-self:center; box-sizing:border-box; width:100%; gap:12px; padding:clamp(8px, 1.5vw, 14px) 0; border:0; border-radius:0; background:transparent; }
-.dsh-agchat-local-history .dsh-agchat-history-title { margin:0; font-size:16px; }
-.dsh-agchat-local-filter { display:flex; align-items:center; gap:8px; min-width:0; }
-.dsh-agchat-local-filter input { height:36px; }
-.dsh-agchat-local-summary { margin:0; color:var(--dsw-alias-label-secondary); font-size:11.5px; }
-.dsh-agchat-local-row { display:flex; flex-direction:column; min-width:0; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background:var(--dsw-alias-card-fill); transition: border-color .15s ease, background .15s ease; }
-.dsh-agchat-local-row:hover { border-color:var(--dsw-alias-border-l3); }
-.dsh-agchat-local-row-main { display:flex; align-items:stretch; gap:2px; min-width:0; padding:3px; }
-.dsh-agchat-local-open { flex:1 1 auto; display:flex; align-items:center; gap:10px; min-width:0; min-height:55px; padding:7px 8px; border:0; border-radius:7px; background:transparent; color:inherit; font:inherit; text-align:start; cursor:pointer; }
-.dsh-agchat-local-open:hover:not(:disabled), .dsh-agchat-local-open:focus-visible, .dsh-agchat-local-row[data-opening="true"] .dsh-agchat-local-open { background:var(--dsw-alias-card-fill-hover); }
-.dsh-agchat-local-open:disabled { cursor:default; }
-.dsh-agchat-local-row:not([data-opening="true"]) .dsh-agchat-local-open:disabled { opacity:.58; }
-.dsh-agchat-local-open:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:-2px; }
-.dsh-agchat-local-mark { display:grid; flex:none; place-items:center; width:30px; height:30px; border-radius:8px; background:var(--dsw-alias-state-business-tertiary); color:var(--dsw-alias-state-business-primary); }
-.dsh-agchat-local-copy { display:flex; flex:1 1 auto; flex-direction:column; gap:3px; min-width:0; }
-.dsh-agchat-local-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; font-size:13px; font-weight:650; line-height:1.4; }
-.dsh-agchat-local-meta { display:flex; align-items:center; flex-wrap:wrap; gap:2px 7px; font-size:11px; line-height:1.4; color:var(--dsw-alias-label-secondary); }
-.dsh-agchat-local-message-count { padding:1px 5px; border-radius:5px; background:var(--dsw-alias-markdown-tag); font-variant-numeric:tabular-nums; }
-.dsh-agchat-local-view { display:flex; flex:none; align-items:center; gap:3px; color:var(--dsw-alias-label-secondary); font-size:11.5px; font-weight:600; }
-.dsh-agchat-local-truncated { margin:0; font-size:11px; line-height:1.4; color: var(--dsw-alias-label-tertiary); }
-.dsh-agchat-local-confirm .dsh-agchat-local-danger { color:var(--dsw-alias-state-error-primary); }
-.dsh-agchat-local-confirm { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:8px; border-top:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-markdown-code-block-banner); border-radius:0 0 9px 9px; }
-.dsh-agchat-local-confirm-text { flex:1 1 185px; min-width:0; font-size:11.5px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
-.dsh-agchat-local-confirm .dsh-agchat-local-danger { border-color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-history-groups { display:flex; flex-direction:column; gap:12px; min-width:0; }
 .dsh-agchat-history-group { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .dsh-agchat-history-group-title { margin:0; padding-inline:2px; display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:11px; font-weight:650; line-height:1.4; color:var(--dsw-alias-label-tertiary); }
@@ -6642,14 +6614,6 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat ::highlight(dsh-agchat-history-hit) { background-color:var(--dsw-alias-state-warn-tertiary); color:var(--dsw-alias-label-primary); }
 .dsh-agchat-history-activity { flex:none; width:6px; height:6px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-primary); }
 .dsh-agchat-history-activity[data-kind="recent"] { background:var(--dsw-alias-label-tertiary); }
-.dsh-agchat-local-title-row { display:flex; align-items:center; gap:6px; min-width:0; }
-.dsh-agchat-local-title { flex:1 1 auto; }
-.dsh-agchat-local-excerpt { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; color:var(--dsw-alias-label-secondary); font-size:11.5px; line-height:1.45; }
-.dsh-agchat-local-pinned { flex:none; padding:1px 5px; border-radius:5px; background:var(--dsw-alias-markdown-tag); color:var(--dsw-alias-label-secondary); font-size:10.5px; }
-.dsh-agchat-button.dsh-agchat-local-more { display:grid; flex:none; align-self:center; place-items:center; min-width:36px; min-height:36px; padding:0; border-color:transparent; background:transparent; color:var(--dsw-alias-label-secondary); }
-.dsh-agchat-local-more:hover:not(:disabled), .dsh-agchat-local-more[aria-expanded="true"] { color:var(--dsw-alias-label-primary); }
-.dsh-agchat-local-menu { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 8px; border-top:1px solid var(--dsw-alias-border-l2); }
-.dsh-agchat-local-menu .dsh-agchat-button { min-height:32px; }
 .dsh-agchat-hit-nav { display:flex; align-items:center; gap:6px; min-width:0; }
 .dsh-agchat-hit-query { flex:0 1 auto; max-width:38%; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-hit-count { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; color:var(--dsw-alias-label-secondary); }
@@ -6659,14 +6623,19 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-session-item.dsh-agchat-session-history-item { flex-direction:column; align-items:stretch; gap:2px; }
 .dsh-agchat-session-history-head { display:flex; align-items:center; gap:6px; min-width:0; }
 .dsh-agchat-session-history-excerpt { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; color:var(--dsw-alias-label-secondary); font-size:11.5px; line-height:1.4; }
-.dsh-agchat-session-history-row { display:flex; align-items:stretch; gap:2px; min-width:0; border-radius:var(--dsw-radius-sm); }
-.dsh-agchat-session-history-row:hover { background:var(--dsw-alias-interactive-bg-hover); }
-.dsh-agchat-session-history-row .dsh-agchat-session-history-item { flex:1 1 auto; }
-.dsh-agchat-session-pin { display:grid; flex:none; place-items:center; align-self:center; width:32px; min-height:32px; padding:0; border:0; border-radius:var(--dsw-radius-sm); background:transparent; color:var(--dsw-alias-label-tertiary); cursor:pointer; }
+.dsh-agchat-session-history-row { display:flex; flex-direction:column; min-width:0; border-radius:var(--dsw-radius-sm); }
+.dsh-agchat-session-history-main { display:flex; align-items:stretch; gap:2px; min-width:0; border-radius:var(--dsw-radius-sm); }
+.dsh-agchat-session-history-main:hover { background:var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-session-history-main .dsh-agchat-session-history-item { flex:1 1 auto; }
+.dsh-agchat-session-pin, .dsh-agchat-session-row-more { display:grid; flex:none; place-items:center; align-self:center; width:28px; min-height:28px; padding:0; border:0; border-radius:var(--dsw-radius-sm); background:transparent; color:var(--dsw-alias-label-tertiary); cursor:pointer; }
 .dsh-agchat-session-pin:hover:not(:disabled), .dsh-agchat-session-pin[aria-pressed="true"] { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-state-business-primary); }
-.dsh-agchat-session-pin:disabled { cursor:default; opacity:.55; }
-@media (pointer:coarse) { .dsh-agchat-button.dsh-agchat-local-more { min-width:44px; min-height:44px; } }
-@media (max-width:480px) { .dsh-agchat-local-view span, .dsh-agchat-local-mark { display:none; } }
+.dsh-agchat-session-row-more:hover:not(:disabled), .dsh-agchat-session-row-more[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-session-pin:disabled, .dsh-agchat-session-row-more:disabled { cursor:default; opacity:.55; }
+.dsh-agchat-session-row-menu { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px; padding:4px 8px 6px; border-top:1px solid var(--dsw-alias-border-l2); }
+.dsh-agchat-session-delete-confirm { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:6px 8px; border-top:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-markdown-code-block-banner); border-radius:0 0 var(--dsw-radius-sm) var(--dsw-radius-sm); animation: dsh-agchat-enter-down .14s ease-out both; }
+.dsh-agchat-session-delete-text { flex:1 1 160px; min-width:0; font-size:11.5px; line-height:1.45; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-session-danger { color:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-session-delete-confirm .dsh-agchat-session-danger { border-color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-viewing { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 .dsh-agchat-viewing .dsh-agchat-button { min-height:42px; min-width:0; padding:8px 16px; justify-content:center; text-align:center; border-radius:10px; font-size:13px; font-weight:600; }
 .dsh-agchat-viewing .dsh-agchat-button:not([data-variant='primary']) { border-color:var(--dsw-alias-border-l3); }
@@ -6910,6 +6879,7 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-usage-reply-notes { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:3px; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-usage-reply-raw { margin:0; padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-bg-layer-1); font-family:var(--ds-font-family-code, monospace); font-size:11.5px; line-height:1.5; color:var(--dsw-alias-label-secondary); white-space:pre-wrap; overflow-wrap:anywhere; }
 .dsh-agchat-handoff-confirm { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; margin:0 var(--dsh-agchat-safe-right) 8px var(--dsh-agchat-safe-left); padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background: var(--dsw-alias-card-fill); font-size:12px; line-height:1.5; }
+.dsh-agchat-handoff-confirm .dsh-agchat-button { box-sizing:border-box; height:32px; padding:0 12px; border-radius:8px; font-weight:550; }
 .dsh-agchat-handoff-confirm-text { flex:1 1 220px; min-width:0; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .dsh-agchat-handoff { display:flex; flex-direction:column; gap:6px; min-width:0; margin:0 var(--dsh-agchat-safe-right) 8px var(--dsh-agchat-safe-left); padding:8px 10px; border:1px solid var(--dsw-alias-state-business-primary); border-radius:10px; background: var(--dsw-alias-card-fill); }
 .dsh-agchat-handoff:focus { outline:none; }
@@ -7173,8 +7143,6 @@ button.dsh-agchat-stat-pill:focus-visible { outline:none; box-shadow: 0 0 0 2px 
 .dsh-agchat-welcome-logo > svg { animation: dsh-agchat-welcome-float 2.2s ease-in-out 2; }
 .dsh-agchat-permission, .dsh-agchat-elicitation, .dsh-agchat-qcard, .dsh-agchat-queued, .dsh-agchat-handoff-confirm, .dsh-agchat-handoff, .dsh-agchat-banner { animation: dsh-agchat-enter-up .18s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-attachment { animation: dsh-agchat-pop .16s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.dsh-agchat-local-history { animation: dsh-agchat-enter-up .18s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.dsh-agchat-local-confirm { animation: dsh-agchat-enter-down .14s ease-out both; }
 .dsh-agchat-tools-group[open] > .dsh-agchat-tools, .dsh-agchat-tools-group[open] > .dsh-agchat-activity-thought, .dsh-agchat-tools-group[open] > .dsh-agchat-plans, .dsh-agchat-tools-group[open] > .dsh-agchat-receipts, .dsh-agchat-plan[open] > .dsh-agchat-plan-list, .dsh-agchat-plan[open] > .dsh-agchat-plan-document, .dsh-agchat-tool-diff[open] > .dsh-agchat-diff-body, .dsh-agchat-tool-detail-fold[open] > .dsh-agchat-tool-detail, .dsh-agchat-resource-preview[open] > pre, .dsh-agchat-details[open] > div { animation: dsh-agchat-enter-down .16s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-menu:not([data-sheet='true']) { transform-origin: bottom center; animation: dsh-agchat-popover-up .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-menu[data-sheet='true'] { animation: dsh-agchat-sheet-up .18s cubic-bezier(0.16, 1, 0.3, 1) both; }
@@ -7200,7 +7168,7 @@ button.dsh-agchat-stat-pill:focus-visible { outline:none; box-shadow: 0 0 0 2px 
 .dsh-agchat-iconbtn, .dsh-agchat-turn-trigger { transition: background .15s ease, color .15s ease, transform .12s ease; }
 .dsh-agchat-button, .dsh-agchat-start-project, .dsh-agchat-model, .dsh-agchat-mode, .dsh-agchat-copy, .dsh-agchat-qcard-dismiss, .dsh-agchat-qcard-fill, .dsh-agchat-menu-icon { transition: background .15s ease, border-color .15s ease, color .15s ease, transform .12s ease; }
 .dsh-agchat-chip-title > svg { transition: transform .15s ease; }
-.dsh-agchat-menu-row, .dsh-agchat-session-item, .dsh-agchat-local-open { transition: background .12s ease; }
+.dsh-agchat-menu-row, .dsh-agchat-session-item { transition: background .12s ease; }
 .dsh-agchat-turn-mark { transition: color .15s ease; }
 .dsh-agchat-turn-mark::before { transition: width .16s cubic-bezier(0.16, 1, 0.3, 1); }
 .dsh-agchat-image img, .dsh-agchat-attachment-thumb { transition: transform .18s cubic-bezier(0.16, 1, 0.3, 1); }
@@ -7254,12 +7222,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-draft-image-remove { width:44px; height:44px; top:0; right:0; place-items:start end; padding:3px; }
   .dsh-agchat-lightbox-nav { width:44px; height:44px; }
   .dsh-agchat-lightbox-head { flex-wrap:wrap; }
-  .dsh-agchat-lightbox-zoom button, .dsh-agchat-hit-nav .dsh-agchat-button, .dsh-agchat-session-pin { min-width:44px; min-height:44px; }
+  .dsh-agchat-lightbox-zoom button, .dsh-agchat-hit-nav .dsh-agchat-button, .dsh-agchat-session-pin, .dsh-agchat-session-row-more { min-width:44px; min-height:44px; }
   .dsh-agchat-draft-image-remove > span { width:36px; height:36px; }
   .dsh-agchat-copy-row .dsh-agchat-copy-wrap { opacity:1; }
   .dsh-agchat-copy { width:44px; height:44px; }
-  .dsh-agchat-local-open { min-height:44px; }
-  .dsh-agchat-history-row-continue { min-height:44px; }
   .dsh-agchat-queued button { min-height:44px; }
   .dsh-agchat-details summary { padding:10px 0; }
   summary.dsh-agchat-tools-summary { min-height:44px; line-height:44px; }
@@ -7294,6 +7260,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='header'] { position:fixed; top:calc(var(--dsh-agchat-top-chrome) + 8px); left:8px; right:8px; width:auto; max-height:min(70dvh, 440px); }
   .dsh-agchat-start { gap:6px; }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='composer'] { position:absolute; top:auto; bottom:calc(100% + 6px); left:0; right:0; width:100%; max-height:min(60dvh, 440px); }
+  .dsh-agchat:not([data-surface='right']) .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { top:calc(100% + 6px); bottom:auto; max-height:min(42dvh, 260px); }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='header'] { height:min(70dvh, 440px); max-height:min(70dvh, 440px); }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='composer'] { height:min(60dvh, 440px); max-height:min(60dvh, 440px); }
   .dsh-agchat-scroll { gap:10px; }
@@ -7382,6 +7349,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 .dsh-agchat[data-surface='right'] .dsh-agchat-diag { position:absolute; inset:calc(100% + 6px) 0 auto; width:min(420px, 100%); max-height:min(560px, 76cqh); }
 .dsh-agchat[data-surface='right'] .dsh-agchat-session-popover { position:absolute; inset:calc(100% + 6px) 0 auto auto; max-height:min(440px, 70cqh); }
 .dsh-agchat[data-surface='right'] .dsh-agchat-session-popover[data-anchor='composer'] { inset:auto auto calc(100% + 6px) 0; }
+.dsh-agchat[data-surface='right'] .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { inset:calc(100% + 6px) 0 auto 0; max-height:min(240px, 42cqh); }
 .dsh-agchat[data-surface='right'] .dsh-agchat-menu { max-height:min(340px, var(--dsh-agchat-menu-room, 52cqh)); }
 /* Keep the same anchored element (and its focus) in short panes. Offset it
    back to the pane's top and size it to the usable part of that pane. */
@@ -7394,9 +7362,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 @media (min-width: 601px) {
 @container dsh-agchat-pane (max-width: 560px) {
   .dsh-agchat[data-surface='right'] > :is(.dsh-agchat-header, .dsh-agchat-reading-pane, .dsh-agchat-composer) { --dsh-agchat-pad-inline:10px; --dsh-agchat-pad-block:10px; --dsh-agchat-safe-left:var(--dsh-agchat-pad-inline); --dsh-agchat-safe-right:var(--dsh-agchat-pad-inline); }
-  .dsh-agchat[data-surface='right'] :is(.dsh-agchat-heading, .dsh-agchat-head-sep, .dsh-agchat-composer-hint) { display:none; }
+  .dsh-agchat[data-surface='right'] :is(.dsh-agchat-heading:not([data-has-sub='true']), .dsh-agchat-heading > .dsh-agchat-title, .dsh-agchat-heading > .dsh-agchat-head-slash, .dsh-agchat-head-sep, .dsh-agchat-composer-hint) { display:none; }
+  .dsh-agchat[data-surface='right'] .dsh-agchat-sub { max-width:min(140px, 34cqw); }
   .dsh-agchat[data-surface='right'] .dsh-agchat-chip-title { max-width:100%; }
-  .dsh-agchat[data-surface='right'] .dsh-agchat-history-row { flex-wrap:wrap; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-toolbar { gap:4px; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-model { max-width:min(220px, 36cqw); }
   .dsh-agchat[data-surface='right'] .dsh-agchat-composer-dock { gap:4px; }
@@ -7412,12 +7380,14 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat[data-surface='right'] :is(.dsh-agchat-send, .dsh-agchat-send-group) { margin-inline-start:auto; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-handoff-command { flex-wrap:wrap; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-start > .dsh-agchat-button { padding-inline:8px; }
+  .dsh-agchat[data-surface='right'] .dsh-agchat-launch-card .dsh-agchat-start-button { flex:1 0 100%; }
 }
 }
 @container dsh-agchat-pane (max-height: 460px) {
   .dsh-agchat[data-surface='right'] .dsh-agchat-statusbar { padding-block:4px; }
-  .dsh-agchat[data-surface='right'] :is(.dsh-agchat-sub, .dsh-agchat-composer-dock, .dsh-agchat-composer-context) { display:none; }
+  .dsh-agchat[data-surface='right'] :is(.dsh-agchat-composer-dock, .dsh-agchat-composer-context) { display:none; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-session-popover[data-anchor='composer'] { bottom:0; max-height:min(60cqh, 320px); overflow-y:auto; }
+  .dsh-agchat[data-surface='right'] .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { top:calc(100% + 4px); bottom:auto; max-height:min(42cqh, 200px); }
   .dsh-agchat[data-surface='right'] :is(.dsh-agchat-handoff, .dsh-agchat-handoff-confirm, .dsh-agchat-permission, .dsh-agchat-elicitation, .dsh-agchat-attachments) { max-height:24cqh; overflow:auto; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-draft-attachments { --dsh-agchat-draft-room:30cqh; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-composer { padding-top:4px; gap:4px; }
@@ -12056,9 +12026,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const SESSION_PROJECT_ID = `${viewId}-session-project`
       const SESSION_PROJECT_TITLE_ID = `${viewId}-session-project-title`
       const MORE_MENU_ID = `${viewId}-more-menu`
-      const LOCAL_HISTORY_ID = `${viewId}-local-history`
-      const LOCAL_HISTORY_TITLE_ID = `${viewId}-local-history-title`
-      const LOCAL_HISTORY_NOTE_ID = `${viewId}-local-history-note`
       /** Debounce before one saved-history search request. */
       const LOCAL_HISTORY_SEARCH_MS = 250
       const readingId = `${viewId}-reading`
@@ -12151,9 +12118,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const [configEdits, setConfigEdits] = useState({})
       const [menu, setMenu] = useState(null)
       const [statOpen, setStatOpen] = useState(null)
-      const [localHistory, setLocalHistory] = useState(null)
-      const [localHistoryQuery, setLocalHistoryQuery] = useState('')
-      const [localHistoryActionsId, setLocalHistoryActionsId] = useState(null)
+      const [sessionRowActionsId, setSessionRowActionsId] = useState(null)
       const [historyViewBusy, setHistoryViewBusy] = useState(false)
       const [historyPins, setHistoryPins] = useState(() => readHistoryPins(historyPinStore))
       const [historyViewQuery, setHistoryViewQuery] = useState('')
@@ -12186,6 +12151,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const [handoffInfo, setHandoffInfo] = useState(null)
       const [forkConfirm, setForkConfirm] = useState(false)
       const [forkMessageId, setForkMessageId] = useState(null)
+      const [freshConfirm, setFreshConfirm] = useState(false)
       const [usageView, setUsageView] = useState(() => readPersistedUsage(sessionStore))
       const [usageBusy, setUsageBusy] = useState(false)
       const [usageNonce, setUsageNonce] = useState(0)
@@ -12246,6 +12212,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const handoffConfirmRef = useRef(null)
       const handoffPanelRef = useRef(null)
       const forkConfirmRef = useRef(null)
+      const freshTriggerRef = useRef(null)
+      const freshConfirmRef = useRef(null)
       const usageRefreshRef = useRef(false)
       const searchRef = useRef(null)
       const menuRef = useRef(null)
@@ -12254,13 +12222,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const caretRef = useRef(null)
       const lastCaretRef = useRef(null)
       const localHistoryTokenRef = useRef(0)
-      const localHistorySearchTimerRef = useRef(null)
-      const localHistoryRef = useRef(null)
-      const localHistorySearchRef = useRef(null)
-      const localHistoryCancelRef = useRef(null)
-      const localHistoryMoreRef = useRef(null)
-      const localHistoryTriggerRef = useRef(null)
-      const focusLocalSearchRef = useRef(false)
       const localOpenInFlightRef = useRef(false)
       const continuingRecentRef = useRef(false)
       const sessionMenuQueryRef = useRef('')
@@ -12268,9 +12229,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const sessionSearchRef = useRef(null)
       const sessionBodyRef = useRef(null)
       const sessionNewRef = useRef(null)
+      const sessionDeleteCancelRef = useRef(null)
+      const sessionRowMoreRef = useRef(null)
       const focusProjectSearchRef = useRef(false)
       const sessionRestoreScrollRef = useRef(null)
-      const localHistoryRestoreScrollRef = useRef(null)
       const historyViewQueryRef = useRef('')
       const historyViewReturnRef = useRef(null)
       const historyHitRangesRef = useRef([])
@@ -13015,7 +12977,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         }
         setShowScrollBottom(!stickRef.current)
         if (stickRef.current) setScrollUnread(false)
-        if (stickRef.current || localHistory !== null || turns.length === 0 || turnFrameRef.current !== null) return
+        if (stickRef.current || turns.length === 0 || turnFrameRef.current !== null) return
         turnFrameRef.current = requestAnimationFrame(() => {
           turnFrameRef.current = null
           if (!stickRef.current) syncActiveTurn()
@@ -13023,12 +12985,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       useLayoutEffect(() => {
-        if (visible && showScrollBottom && localHistory === null && !stickRef.current) syncActiveTurn()
+        if (visible && showScrollBottom && !stickRef.current) syncActiveTurn()
         return () => {
           if (turnFrameRef.current !== null) cancelAnimationFrame(turnFrameRef.current)
           turnFrameRef.current = null
         }
-      }, [visible, showScrollBottom, localHistory === null, turns, markdown])
+      }, [visible, showScrollBottom, turns, markdown])
 
       const revealTranscriptNode = (target) => {
         const region = viewing ? historyPreviewScrollRef.current : scrollRef.current
@@ -13122,11 +13084,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           setScrollUnread(false)
           return
         }
-        if (viewing || localHistory !== null) return
+        if (viewing) return
         const next = trackScrollSeen(scrollSeenRef.current, transcript, working)
         scrollSeenRef.current = next
         if (next.unseen) setScrollUnread(true)
-      }, [showScrollBottom, rev, working, viewing, localHistory === null, transcript])
+      }, [showScrollBottom, rev, working, viewing, transcript])
       const scrollHint = showScrollBottom
         ? scrollHintState({
           waiting: permissionWaiting || elicitationWaiting,
@@ -13353,6 +13315,15 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const currentDirectory = connectedDirectory === null ? '' : connectedDirectory
       const sessionPendingConfigs = pendingConfigsFor(draftState.pendingConfigs, currentSessionId, currentDirectory)
       const hasPendingConfigs = Object.keys(sessionPendingConfigs).length > 0
+      const freshAvailable = connected
+        && !viewing
+        && !working
+        && !pending
+        && !resumeBusy
+        && !historyViewBusy
+        && !hasPendingConfigs
+        && !permissionWaiting
+        && !elicitationWaiting
       const effectiveEdits = hasPendingConfigs ? { ...sessionPendingConfigs, ...configEdits } : configEdits
       const modelOption = configOptions.find(option => option.kind === 'model') ?? null
       const effortOption = configOptions.find(option => option.kind === 'thought_level') ?? null
@@ -13374,7 +13345,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const modeChipAria = modePending
         ? `${t('permission.mode.aria', { mode: modeChipLabel })} · ${t('menu.pendingSwitch')}`
         : t('permission.mode.aria', { mode: modeChipLabel })
-      const showModeChip = modeOption !== null || !connected
+      const showModeChip = modeOption !== null && connected
       // Attachment support is the negotiated ACP prompt capability: an agent
       // that accepts neither images nor embedded files must not offer a picker
       // that can only fail after the fact.
@@ -13448,7 +13419,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           : undefined),
         [inRightSidebar, isSetupMode, chatWidth],
       )
-      const hasTurnRail = !inRightSidebar && !viewing && turns.length > 0 && localHistory === null
+      const hasTurnRail = !inRightSidebar && !viewing && turns.length > 0
       const syncTurnGutter = (width, container = mainWidth) => {
         const pane = readingPaneRef.current
         if (pane === null) return
@@ -13653,55 +13624,22 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               : phase
 
       // Leaving the disconnected window makes an in-flight saved-history
-      // request stale: the list and the read-only view belong to that moment,
-      // so a reply that arrives after the session started must not be applied.
-      // Idle <-> error stays inside the window, so a list load there keeps its
-      // reply instead of hanging on a discarded token.
+      // request stale: the read-only view belongs to that moment, so a reply
+      // that arrives after the session started must not be applied.
       useEffect(() => {
         if (phase === 'idle' || phase === 'error') return
         localHistoryTokenRef.current += 1
         historyReturnScrollRef.current = null
-        setLocalHistory(null)
       }, [phase])
 
-      // The saved-history panel is an inline dialog: move focus into it once,
-      // so Escape and Tab act inside it. Closing returns focus to its trigger.
       useLayoutEffect(() => {
-        if (localHistory === null) return
-        const panel = localHistoryRef.current
-        if (panel === null) return
-        stickRef.current = false
-        const region = scrollRef.current
-        if (region !== null) region.scrollTop = 0
-        panel.focus({ preventScroll: true })
-      }, [localHistory === null])
-
-      useLayoutEffect(() => {
-        if (localHistory?.confirmId != null) localHistoryCancelRef.current?.focus()
-      }, [localHistory?.confirmId])
+        if (sessionMenu?.confirmId != null) sessionDeleteCancelRef.current?.focus()
+      }, [sessionMenu?.confirmId])
 
       useEffect(() => () => {
-        clearLocalHistorySearch()
         clearSessionSearch()
         if (historyHitRangesRef.current.length) clearHistoryHitHighlight()
       }, [])
-
-      // Returning from a read-only preview reopens the same search list. Once
-      // its reply lands, restore the list offset captured at open time and put
-      // focus back in the filter, so the preserved term is immediately editable.
-      useLayoutEffect(() => {
-        if (localHistory === null || localHistory.status !== 'ready' || viewing) return
-        const restore = localHistoryRestoreScrollRef.current
-        if (restore !== null) {
-          localHistoryRestoreScrollRef.current = null
-          const region = scrollRef.current
-          if (region !== null) region.scrollTop = restore
-        }
-        if (!focusLocalSearchRef.current) return
-        focusLocalSearchRef.current = false
-        const search = localHistorySearchRef.current
-        if (search !== null && !search.disabled) search.focus({ preventScroll: true })
-      }, [localHistory?.status, localHistory?.conversations.length, viewing])
 
       useLayoutEffect(() => {
         if (sessionMenu?.status !== 'ready' || viewing) return
@@ -13723,14 +13661,14 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }, [sessionMenuOpen, sessionMenu?.directory, sessionMenu?.status])
 
       useLayoutEffect(() => {
-        if (localHistory !== null || viewing || historyRestoreScrollRef.current === null) return
+        if (viewing || historyRestoreScrollRef.current === null) return
         const restored = historyRestoreScrollRef.current
         historyRestoreScrollRef.current = null
         const region = scrollRef.current
         if (region === null) return
         region.scrollTop = restored
         stickRef.current = isStickyFor(region.scrollHeight, region.scrollTop, region.clientHeight)
-      }, [localHistory === null, viewing])
+      }, [viewing])
 
       useLayoutEffect(() => {
         if (viewingHistory === null) {
@@ -13742,12 +13680,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           }
           if (!wasViewingRef.current) return
           wasViewingRef.current = false
-          if (!focusComposerRef.current && !sessionMenuOpen && localHistory === null) {
+          if (!focusComposerRef.current && !sessionMenuOpen) {
             const trigger = sessionMenuAnchor === 'composer' ? composerTriggerRef.current : sessionTriggerRef.current
-            const fallback = historyOpenedFromProjectRef.current
-              ? (trigger ?? sessionTriggerRef.current)
-              : (localHistoryTriggerRef.current ?? trigger)
-            fallback?.focus({ preventScroll: true })
+            ;(trigger ?? sessionTriggerRef.current)?.focus({ preventScroll: true })
           }
           return
         }
@@ -14385,6 +14320,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             if (composerTriggerRef.current !== null && composerTriggerRef.current.contains(target)) return
           }
           sessionMenuTokenRef.current += 1
+          setSessionRowActionsId(null)
           setSessionMenuExpanded(false)
           setSessionMenu(null)
         }
@@ -14457,6 +14393,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         if (handoffConfirm) {
           setForkConfirm(false)
           setForkMessageId(null)
+          setFreshConfirm(false)
         }
       }, [handoffConfirm])
 
@@ -14474,9 +14411,26 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
       useLayoutEffect(() => {
         if (!forkConfirm) return
+        setFreshConfirm(false)
         const confirm = forkConfirmRef.current
         if (confirm !== null && document.activeElement !== confirm) confirm.focus()
       }, [forkConfirm])
+
+      // Inline fresh-session confirmation replaces browser confirm() when starting
+      // over from a live session, retiring as soon as the session stops being idle.
+      useEffect(() => {
+        if (!freshConfirm) return
+        if (freshAvailable) return
+        setFreshConfirm(false)
+        const action = freshTriggerRef.current
+        if (action !== null && typeof action.focus === 'function') action.focus()
+      }, [freshConfirm, freshAvailable])
+
+      useLayoutEffect(() => {
+        if (!freshConfirm) return
+        const confirm = freshConfirmRef.current
+        if (confirm !== null && document.activeElement !== confirm) confirm.focus()
+      }, [freshConfirm])
 
       // The handoff result is an inline panel under the header; focus it once
       // so its close control and Escape are reachable.
@@ -14916,133 +14870,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       /**
-       * Close the saved-history list and invalidate any list reply it waits
-       * for. The stored transcript itself is unaffected.
-       * @param {boolean} restoreFocus - return focus to the trigger when mounted.
-       * @returns {void}
-       */
-      const closeLocalHistory = (restoreFocus) => {
-        if (localOpenInFlightRef.current || historyViewBusy) return
-        clearLocalHistorySearch()
-        localHistoryTokenRef.current += 1
-        historyRestoreScrollRef.current = restoreFocus ? historyReturnScrollRef.current : null
-        historyReturnScrollRef.current = null
-        setLocalHistory(null)
-        if (restoreFocus !== true) return
-        const trigger = localHistoryTriggerRef.current
-        if (trigger !== null && typeof trigger.focus === 'function') trigger.focus()
-      }
-
-      /** Cancel a pending debounced saved-history search. */
-      const clearLocalHistorySearch = () => {
-        if (localHistorySearchTimerRef.current === null) return
-        clearTimeout(localHistorySearchTimerRef.current)
-        localHistorySearchTimerRef.current = null
-      }
-
-      /**
-       * Ask the Host for the DSH-side conversations saved for one project.
-       *
-       * This never asks the agent for anything or creates an ACP session. A
-       * non-empty `query` also matches stored message text on the Host, which
-       * reports its own bounded scan coverage. A missing route becomes the
-       * panel's "unavailable" state.
-       * @param {string} directory - project the user asked about.
-       * @param {string} [query] - title/body search text; empty lists everything.
-       * @param {boolean} [keepRows] - keep the current rows while a search runs.
-       * @returns {void}
-       */
-      const requestLocalHistory = (directory, query = '', keepRows = false) => {
-        const token = localHistoryTokenRef.current + 1
-        localHistoryTokenRef.current = token
-        setLocalHistory(current => {
-          if (keepRows && current !== null && current.directory === directory) {
-            return { ...current, searching: true, error: null, confirmId: null, notice: null }
-          }
-          return {
-            directory,
-            status: 'loading',
-            conversations: [],
-            truncated: false,
-            total: 0,
-            searchTruncated: false,
-            searching: false,
-            error: null,
-            openingId: null,
-            deletingId: null,
-            confirmId: null,
-            notice: null,
-          }
-        })
-        void (async () => {
-          // The documented body key is `directory`; the Host store also
-          // accepts `project`. Sending both keeps the panel working with
-          // either side of that seam.
-          const needle = typeof query === 'string' ? query.trim() : ''
-          const body = { directory, project: directory }
-          if (needle !== '') body.q = needle
-          const result = await postAction('/history', body)
-          if (revokedRef.current || localHistoryTokenRef.current !== token) return
-          if (result.ok !== true) {
-            setLocalHistory(current => {
-              if (current === null) return current
-              if (keepRows) return { ...current, searching: false, error: result.error }
-              return {
-                ...current,
-                status: isMissingRouteError(result.error) ? 'unavailable' : 'error',
-                error: result.error,
-                searching: false,
-              }
-            })
-            return
-          }
-          const listing = normalizeLocalHistory(result.value)
-          if (listing === null) {
-            setLocalHistory(current => current === null ? current : {
-              ...current,
-              status: 'error',
-              searching: false,
-              error: { code: 'history-invalid', message: 'the chat service returned no history list' },
-            })
-            return
-          }
-          setLocalHistory(current => current === null ? current : {
-            ...current,
-            status: 'ready',
-            searching: false,
-            conversations: listing.conversations,
-            truncated: listing.truncated === true,
-            total: listing.total,
-            searchTruncated: listing.searchTruncated === true,
-          })
-        })()
-      }
-
-      /**
-       * Toggle the saved-history list for the selected project.
-       * @returns {void}
-       */
-      const toggleLocalHistory = () => {
-        if (localHistory !== null) {
-          closeLocalHistory(true)
-          return
-        }
-        if (pending || resumeBusy || connected || connecting || viewing || (!idleSession && selectedDirectory === '')) return
-        setMenu(null)
-        setLocalHistoryQuery('')
-        setLocalHistoryActionsId(null)
-        localHistoryRestoreScrollRef.current = null
-        focusLocalSearchRef.current = false
-        if (scrollRef.current !== null) historyReturnScrollRef.current = scrollRef.current.scrollTop
-        requestLocalHistory(idleSession?.directory ?? selectedDirectory)
-      }
-
-      const cancelLocalHistoryDelete = () => {
-        localHistoryMoreRef.current?.focus({ preventScroll: true })
-        setLocalHistory(current => current === null ? current : { ...current, confirmId: null })
-      }
-
-      /**
        * Toggle one saved conversation's local pin.
        *
        * Pins are a browser preference, not stored conversation state: they
@@ -15067,28 +14894,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         })
       }
 
-      /** Escape dismisses the active control before closing the list. */
-      const onLocalHistoryKeyDown = (event) => {
-        if (event.key !== 'Escape' || isComposingKey(event)) return
-        event.preventDefault()
-        if (localHistory?.confirmId != null) {
-          cancelLocalHistoryDelete()
-          return
-        }
-        if (localHistoryActionsId !== null) {
-          setLocalHistoryActionsId(null)
-          localHistoryMoreRef.current?.focus({ preventScroll: true })
-          return
-        }
-        if (event.target === localHistorySearchRef.current && localHistoryQuery !== '') {
-          setLocalHistoryQuery('')
-          clearLocalHistorySearch()
-          requestLocalHistory(localHistory.directory, '', true)
-          return
-        }
-        closeLocalHistory(true)
-      }
-
       /**
        * Open one saved conversation read-only.
        *
@@ -15101,31 +14906,23 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
        * @param {boolean} [fromProject] - whether the project picker opened it.
        * @returns {Promise<void>} resolution after the attempt.
        */
-      const openLocalConversation = async (conversation, fromProject = false) => {
+      const openLocalConversation = async (conversation, fromProject = true) => {
         if (localOpenInFlightRef.current || historyViewBusy) return
         // The token covers project changes and the panel closing; the phase
         // snapshot covers a session starting in the same tick, before React
         // has run the invalidation effect above.
         const token = localHistoryTokenRef.current
         const phaseAtStart = phaseRef.current
-        // The list that opened this conversation is the one to restore on the
-        // way back: keep its search term and scroll offset with the view.
-        const sourceQuery = (fromProject ? sessionMenuQueryRef.current : localHistoryQuery).trim()
-        const sourceScroll = fromProject
-          ? (sessionBodyRef.current === null ? 0 : sessionBodyRef.current.scrollTop)
-          : (scrollRef.current === null ? 0 : scrollRef.current.scrollTop)
+        const sourceQuery = sessionMenuQueryRef.current.trim()
+        const sourceScroll = sessionBodyRef.current === null ? 0 : sessionBodyRef.current.scrollTop
         localOpenInFlightRef.current = true
         setHistoryViewBusy(true)
         setMenu(null)
-        setLocalHistory(current => current === null ? current : {
-          ...current,
-          openingId: conversation.id,
-          confirmId: null,
-          error: null,
-        })
+        setSessionRowActionsId(null)
         setSessionMenu(current => current === null ? current : {
           ...current,
           openingId: conversation.id,
+          confirmId: null,
           error: null,
         })
         const stale = () => revokedRef.current
@@ -15136,12 +14933,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           if (stale()) return
           if (result.ok !== true) {
             const nextStatus = isMissingRouteError(result.error) ? 'unavailable' : 'error'
-            setLocalHistory(current => current === null ? current : {
-              ...current,
-              openingId: null,
-              status: nextStatus,
-              error: result.error,
-            })
             setSessionMenu(current => current === null ? current : {
               ...current,
               openingId: null,
@@ -15155,12 +14946,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             const state = await readState()
             if (stale()) return
             if (state.ok !== true) {
-              setLocalHistory(current => current === null ? current : {
-                ...current,
-                openingId: null,
-                status: 'error',
-                error: state.error,
-              })
               setSessionMenu(current => current === null ? current : {
                 ...current,
                 openingId: null,
@@ -15171,12 +14956,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             }
             view = state.value
           }
-          if (!fromProject) {
-            setSessionMenuAnchor('header')
-            closeSessionMenu(false)
-          }
           localHistoryTokenRef.current += 1
-          setLocalHistory(null)
           historyOpenedFromProjectRef.current = fromProject
           setFailure(null)
           advanceStateEpoch()
@@ -15185,18 +14965,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           historyViewReturnRef.current = { query: sourceQuery, scrollTop: sourceScroll, fromProject }
           historyHitRangesRef.current = []
           setHistoryHitState({ index: 0, count: 0 })
-          setLocalHistoryActionsId(null)
           setSnapshot(view)
           setMenu(null)
         } finally {
           localOpenInFlightRef.current = false
           if (!revokedRef.current) {
             setHistoryViewBusy(false)
-            // A dropped reply may leave the panel open with the row still
-            // marked busy; clear it so the next click is actionable.
-            setLocalHistory(current => current === null || current.openingId !== conversation.id
-              ? current
-              : { ...current, openingId: null })
             setSessionMenu(current => current === null || current.openingId !== conversation.id
               ? current
               : { ...current, openingId: null })
@@ -15243,22 +15017,14 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             if (sessionMenuOpen && sessionMenu !== null) return
             const back = historyViewReturnRef.current
             historyViewReturnRef.current = null
-            if (historyOpenedFromProjectRef.current || view.phase === 'ready' || view.phase === 'working' || view.phase === 'connecting') {
-              const query = back === null ? '' : back.query
-              setSessionMenuAnchor('header')
-              setSessionMenuExpanded(true)
-              sessionMenuQueryRef.current = query
-              setSessionMenuQuery(query)
-              sessionRestoreScrollRef.current = back === null ? null : back.scrollTop
-              focusProjectSearchRef.current = query !== ''
-              requestSessionHistory(directory, query)
-            } else {
-              const query = back === null ? '' : back.query
-              setLocalHistoryQuery(query)
-              localHistoryRestoreScrollRef.current = back === null ? null : back.scrollTop
-              focusLocalSearchRef.current = query !== ''
-              requestLocalHistory(directory, query)
-            }
+            const query = back === null ? '' : back.query
+            setSessionMenuAnchor('header')
+            setSessionMenuExpanded(true)
+            sessionMenuQueryRef.current = query
+            setSessionMenuQuery(query)
+            sessionRestoreScrollRef.current = back === null ? null : back.scrollTop
+            focusProjectSearchRef.current = query !== ''
+            requestSessionHistory(directory, query)
           } else {
             historyViewReturnRef.current = null
             closeSessionMenu(false)
@@ -15359,17 +15125,23 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         }
       }
 
+      const cancelSessionHistoryDelete = () => {
+        sessionRowMoreRef.current?.focus({ preventScroll: true })
+        setSessionMenu(current => current === null ? current : { ...current, confirmId: null })
+      }
+
       /**
-       * Delete one saved conversation after a second, explicit click.
-       * @param {{id: string, title: string}} conversation - listed conversation.
+       * Delete one saved DSH conversation copy after a second, explicit click.
+       * @param {{id: string, title: string, nativeSessionId?: string}} conversation - listed conversation.
        * @returns {void}
        */
-      const deleteLocalConversation = (conversation) => {
-        if (localHistory?.confirmId !== conversation.id || localHistory.deletingId !== null) return
-        const token = localHistoryTokenRef.current
-        // Keep focus inside the list when the confirmation controls disappear.
-        localHistoryRef.current?.focus({ preventScroll: true })
-        setLocalHistory(current => current === null ? current : {
+      const deleteSessionHistory = (conversation) => {
+        if (sessionMenu?.confirmId !== conversation.id || sessionMenu.deletingId !== null) return
+        const token = sessionMenuTokenRef.current
+        const directory = sessionMenu.directory ?? ''
+        sessionMenuRef.current?.focus({ preventScroll: true })
+        setSessionRowActionsId(null)
+        setSessionMenu(current => current === null ? current : {
           ...current,
           confirmId: null,
           deletingId: conversation.id,
@@ -15378,30 +15150,29 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         })
         void (async () => {
           const result = await postAction('/history/delete', { id: conversation.id })
-          if (revokedRef.current || localHistoryTokenRef.current !== token) return
-          setLocalHistory(current => {
+          if (revokedRef.current || sessionMenuTokenRef.current !== token) return
+          setSessionMenu(current => {
             if (current === null) return current
             if (result.ok !== true) return {
               ...current, deletingId: null, status: 'ready', error: result.error,
             }
-            if (result.ok === true && recentHistory?.id === conversation.id) {
+            if (recentHistory?.id === conversation.id) {
               setRecentHistory(null)
               setRecentHistoryRevision(n => n + 1)
             }
-            if (result.ok === true && observedSession !== null && observedSession.sessionId === conversation.nativeSessionId) {
+            if (observedSession !== null && observedSession.sessionId === conversation.nativeSessionId) {
               setObservedSession(null)
             }
             return {
               ...current,
               deletingId: null,
               status: 'ready',
+              total: Number.isSafeInteger(current.total) && current.total > 0 ? current.total - 1 : current.total,
               notice: t('history.local.deleted', { title: conversation.title || t('history.untitled') }),
               conversations: current.conversations.filter(entry => entry.id !== conversation.id),
             }
           })
           if (result.ok === true) {
-            // Drop a now-meaningless local pin instead of keeping a dead id.
-            const directory = localHistory?.directory ?? ''
             setHistoryPins(current => {
               const ids = current[directory]
               if (!Array.isArray(ids) || !ids.includes(conversation.id)) return current
@@ -15424,6 +15195,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const closeSessionMenu = (restoreFocus) => {
         clearSessionSearch()
         sessionMenuTokenRef.current += 1
+        setSessionRowActionsId(null)
         setSessionMenuExpanded(false)
         setSessionMenu(null)
         focusProjectSearchRef.current = false
@@ -15441,6 +15213,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         clearSessionSearch()
         sessionMenuTokenRef.current += 1
         sessionHistoryRowRef.current = null
+        setSessionRowActionsId(null)
         setSessionMenu(null)
         focusProjectSearchRef.current = false
       }
@@ -15479,9 +15252,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         const token = sessionMenuTokenRef.current + 1
         sessionMenuTokenRef.current = token
         const needle = typeof query === 'string' ? query.trim() : ''
+        setSessionRowActionsId(null)
         setSessionMenu(current => {
           if (keepRows && current !== null && current.directory === directory) {
-            return { ...current, searching: true, error: null }
+            return { ...current, searching: true, error: null, confirmId: null, notice: null }
           }
           return {
             directory,
@@ -15493,6 +15267,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             searching: false,
             error: null,
             openingId: null,
+            deletingId: null,
+            confirmId: null,
+            notice: null,
           }
         })
         void (async () => {
@@ -15548,9 +15325,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
        */
       const updateSessionQuery = (value) => {
         setSessionMenuQuery(value)
+        setSessionRowActionsId(null)
         sessionMenuQueryRef.current = value
         sessionMenuTokenRef.current += 1
-        setSessionMenu(current => current === null ? current : { ...current, searching: true, error: null })
+        setSessionMenu(current => current === null ? current : { ...current, searching: true, error: null, confirmId: null, notice: null })
         clearSessionSearch()
         const directory = sessionMenu?.directory ?? ''
         sessionMenuSearchTimerRef.current = setTimeout(() => {
@@ -15632,6 +15410,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           restoreContinueFocusRef.current = true
           setResumeConfirm(false)
         } else if (viewing) void closeViewedHistory(true)
+        else if (sessionMenu?.confirmId != null) cancelSessionHistoryDelete()
+        else if (sessionRowActionsId !== null) {
+          setSessionRowActionsId(null)
+          sessionRowMoreRef.current?.focus({ preventScroll: true })
+        }
         else if (event.target === sessionSearchRef.current && sessionMenuQuery !== '') updateSessionQuery('')
         else if (sessionMenu !== null) closeSessionProject()
         else closeSessionMenu(true)
@@ -15711,10 +15494,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         if (working || connecting || pending || resumeBusy || historyViewBusy || localOpenInFlightRef.current) return
         if (!allowDraftTransfer(targetDirectory || defaultDirectory)) return
         setResumeConfirm(false)
+        setFreshConfirm(false)
         closeSessionMenu(false)
         localHistoryTokenRef.current += 1
         historyReturnScrollRef.current = null
-        setLocalHistory(null)
         setObservedSession(null)
         setResumed(null)
         await run(
@@ -15760,7 +15543,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         const projectPath = sessionMenu?.directory
         const hasLiveSession = connected && connectedDirectory !== null && projectPath === connectedDirectory
         const actionBusy = historyViewBusy || pending || resumeBusy
-          || sessionMenu?.status === 'loading' || sessionMenu?.openingId != null
+          || sessionMenu?.status === 'loading' || sessionMenu?.openingId != null || sessionMenu?.deletingId != null
         const historyBusy = actionBusy || turnBusy || sessionMenu?.searching === true
         const replaceTarget = liveSession ? (currentSessionId || '__connecting__') : null
         const confirmReplacement = liveSession && sessionMenu?.replaceSessionId === replaceTarget
@@ -15771,61 +15554,113 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         const historyTotal = sessionMenu !== null && Number.isSafeInteger(sessionMenu.total) && sessionMenu.total >= 0
           ? sessionMenu.total
           : sessionMenu === null ? 0 : sessionMenu.conversations.length
-        const renderHistoryEntry = (entry) => {
+        const renderHistoryEntry = (entry, index) => {
           const name = entry.title || t('history.untitled')
           const time = formatSessionTime(entry.updatedAt)
           const opening = sessionMenu.openingId === entry.id
+          const deleting = sessionMenu.deletingId === entry.id
+          const confirming = sessionMenu.confirmId === entry.id
+          const actionsOpen = sessionRowActionsId === entry.id
           const activity = historyActivityKind(entry, activeNativeId, historyNow)
           const pinned = pinnedIds.has(entry.id)
           const excerpt = entry.match === null || entry.match === undefined ? entry.lastMessage : entry.match.snippet
           const showExcerpt = excerpt !== '' && excerpt !== name
+          const actionsId = `${SESSION_MENU_ID}-actions-${index}`
+          const confirmId = `${SESSION_MENU_ID}-confirm-${index}`
           return h('li', { key: entry.id, className: 'dsh-agchat-session-history-row' },
-            h('button', {
-              type: 'button',
-              className: 'dsh-agchat-session-item dsh-agchat-session-history-item',
-              'data-history-id': entry.id,
-              'data-active': activity === 'active' ? 'true' : undefined,
-              'aria-busy': opening || undefined,
-              disabled: historyBusy,
-              title: name,
-              onClick: () => openSessionHistory(entry),
+            h('div', { className: 'dsh-agchat-session-history-main' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-session-item dsh-agchat-session-history-item',
+                'data-history-id': entry.id,
+                'data-active': activity === 'active' ? 'true' : undefined,
+                'aria-busy': opening || undefined,
+                disabled: historyBusy,
+                title: name,
+                onClick: () => openSessionHistory(entry),
+              },
+              h('span', { className: 'dsh-agchat-session-history-head' },
+                activity === null
+                  ? null
+                  : h('span', {
+                    className: 'dsh-agchat-history-activity',
+                    'data-kind': activity,
+                    'aria-hidden': 'true',
+                  }),
+                h('span', { className: 'dsh-agchat-session-item-title' }, historyHighlighted(name, historyQuery)),
+                activity === null
+                  ? null
+                  : h('span', { className: 'dsh-agchat-sr' }, t(activity === 'active' ? 'history.local.active' : 'history.local.recent')),
+                opening || deleting
+                  ? h('span', { className: 'dsh-agchat-session-item-meta', role: 'status' }, t(opening ? 'history.local.busy' : 'history.local.deleting'))
+                  : time === null ? null : h('time', {
+                    className: 'dsh-agchat-session-item-meta',
+                    dateTime: time.iso,
+                    title: t('history.updated', { time: time.text }),
+                  }, sessionRowTime(time))),
+              showExcerpt ? h('span', {
+                className: 'dsh-agchat-session-history-excerpt',
+              }, historyHighlighted(excerpt, historyQuery)) : null),
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-session-pin',
+                'aria-pressed': pinned,
+                disabled: historyBusy,
+                title: pinned
+                  ? t('history.local.unpinNamed', { title: name })
+                  : t('history.local.pinNamed', { title: name }),
+                'aria-label': t('history.local.pinNamed', { title: name }),
+                onClick: () => toggleHistoryPin(projectPath ?? '', entry.id),
+              }, h('svg', {
+                width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+                strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+                'aria-hidden': 'true', focusable: 'false',
+              }, h('path', { d: 'M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6' }))),
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-session-row-more',
+                disabled: historyBusy,
+                'aria-expanded': actionsOpen,
+                'aria-controls': actionsOpen ? actionsId : undefined,
+                title: t('history.local.actions'),
+                'aria-label': t('history.local.actionsNamed', { title: name }),
+                onClick: (event) => {
+                  sessionRowMoreRef.current = event.currentTarget
+                  setSessionRowActionsId(current => current === entry.id ? null : entry.id)
+                },
+              }, h(MoreIcon, { size: 14 }))),
+            actionsOpen ? h('div', {
+              id: actionsId,
+              className: 'dsh-agchat-session-row-menu',
+              role: 'group',
+              'aria-label': t('history.local.actionsNamed', { title: name }),
             },
-            h('span', { className: 'dsh-agchat-session-history-head' },
-              activity === null
-                ? null
-                : h('span', {
-                  className: 'dsh-agchat-history-activity',
-                  'data-kind': activity,
-                  'aria-hidden': 'true',
-                }),
-              h('span', { className: 'dsh-agchat-session-item-title' }, historyHighlighted(name, historyQuery)),
-              activity === null
-                ? null
-                : h('span', { className: 'dsh-agchat-sr' }, t(activity === 'active' ? 'history.local.active' : 'history.local.recent')),
-              opening
-                ? h('span', { className: 'dsh-agchat-session-item-meta', role: 'status' }, t('history.local.busy'))
-                : time === null ? null : h('time', {
-                  className: 'dsh-agchat-session-item-meta',
-                  dateTime: time.iso,
-                  title: t('history.updated', { time: time.text }),
-                }, sessionRowTime(time))),
-            showExcerpt ? h('span', {
-              className: 'dsh-agchat-session-history-excerpt',
-            }, historyHighlighted(excerpt, historyQuery)) : null),
             h('button', {
               type: 'button',
-              className: 'dsh-agchat-session-pin',
-              'aria-pressed': pinned,
-              title: pinned
-                ? t('history.local.unpinNamed', { title: name })
-                : t('history.local.pinNamed', { title: name }),
-              'aria-label': t('history.local.pinNamed', { title: name }),
-              onClick: () => toggleHistoryPin(projectPath ?? '', entry.id),
-            }, h('svg', {
-              width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
-              strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
-              'aria-hidden': 'true', focusable: 'false',
-            }, h('path', { d: 'M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6' }))))
+              className: 'dsh-agchat-button dsh-agchat-session-danger',
+              disabled: historyBusy,
+              'aria-label': t('history.local.deleteNamed', { title: name }),
+              onClick: () => {
+                setSessionRowActionsId(null)
+                setSessionMenu(current => current === null ? current : { ...current, confirmId: entry.id })
+              },
+            }, t('history.local.delete'))) : null,
+            confirming ? h('div', { id: confirmId, className: 'dsh-agchat-session-delete-confirm' },
+              h('span', { className: 'dsh-agchat-session-delete-text', id: `${confirmId}-note` }, t('history.local.deleteNote', { title: name })),
+              h('button', {
+                ref: sessionDeleteCancelRef,
+                type: 'button',
+                className: 'dsh-agchat-button',
+                'aria-describedby': `${confirmId}-note`,
+                onClick: cancelSessionHistoryDelete,
+              }, t('history.local.cancelDelete')),
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-button dsh-agchat-session-danger',
+                'aria-label': t('history.local.deleteConfirmNamed', { title: name }),
+                'aria-describedby': `${confirmId}-note`,
+                onClick: () => deleteSessionHistory(entry),
+              }, t('history.local.deleteConfirm'))) : null)
         }
         let historyBody
         if (sessionMenu === null || sessionMenu.status === 'loading') {
@@ -15881,6 +15716,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   h('span', { className: 'dsh-agchat-history-group-count' }, String(group.rows.length))),
                 h('ul', { className: 'dsh-agchat-session-list' }, group.rows.map(renderHistoryEntry)))
               })))
+          const noticeNote = sessionMenu.notice
+            ? h('p', { className: 'dsh-agchat-session-note', role: 'status' }, sessionMenu.notice)
+            : null
           const truncatedNote = h(React.Fragment, null,
             sessionMenu.searchTruncated === true
               ? h('p', { className: 'dsh-agchat-session-note' }, t('history.local.searchTruncated'))
@@ -15888,7 +15726,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             sessionMenu.truncated
               ? h('p', { className: 'dsh-agchat-session-note' }, t('history.local.truncated'))
               : null)
-          historyBody = h(React.Fragment, null, failureBanner, busyNote, listContent, truncatedNote)
+          historyBody = h(React.Fragment, null, failureBanner, busyNote, noticeNote, listContent, truncatedNote)
         }
         const pickingLaunch = sessionMenuAnchor === 'composer' && !viewing
         const currentProject = pickingLaunch ? launchDirectory
@@ -16889,6 +16727,52 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       /**
+       * Render the inline fresh-session confirmation instead of a browser modal.
+       * @returns {object | null} confirmation row.
+       */
+      const renderFreshConfirm = () => {
+        if (!freshConfirm) return null
+        const cancelFresh = () => {
+          setFreshConfirm(false)
+          const trigger = freshTriggerRef.current
+          if (trigger !== null && typeof trigger.focus === 'function') trigger.focus()
+        }
+        return h('div', {
+          className: 'dsh-agchat-handoff-confirm',
+          role: 'group',
+          'aria-label': t('session.startFresh'),
+          onKeyDown: (event) => {
+            if (event.key !== 'Escape' || isComposingKey(event)) return
+            event.preventDefault()
+            event.stopPropagation()
+            cancelFresh()
+          },
+        },
+        h('span', { className: 'dsh-agchat-handoff-confirm-text' }, t('session.startFresh')),
+        h('button', {
+          ref: freshConfirmRef,
+          type: 'button',
+          className: 'dsh-agchat-button',
+          'data-variant': 'primary',
+          disabled: !freshAvailable,
+          onClick: () => {
+            setFreshConfirm(false)
+            closeSessionMenu(false)
+            void run(() => postAction('/disconnect', {}), () => {
+              setFreshChat(true)
+              setResumed(null)
+            })
+          },
+        }, t('session.menu.confirmNew')),
+        h('button', {
+          type: 'button',
+          className: 'dsh-agchat-button',
+          disabled: pending,
+          onClick: cancelFresh,
+        }, t('session.menu.keepCurrent')))
+      }
+
+      /**
        * Render the open command menu, or null while it is closed.
        * @returns {object | null} the menu element.
        */
@@ -17093,256 +16977,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           : h('div', { key: 'filter', className: 'dsh-agchat-menu-filter' }, searchInput),
         busyNote === null ? null : h('div', { key: 'note', className: 'dsh-agchat-menu-note', role: 'status' }, busyNote),
         menuDescription === '' ? null : h('div', { key: 'option-desc', className: 'dsh-agchat-menu-option-desc' }, menuDescription),
-        body)
-      }
-
-      /**
-       * Render the DSH-side saved-history list, or null while it is closed.
-       *
-       * Every row comes from `/history`; opening one only reads the stored transcript.
-       * @returns {object | null} the panel element.
-       */
-      const renderLocalHistory = () => {
-        if (localHistory === null) return null
-        const projectName = baseName(localHistory.directory) || localHistory.directory
-        let body
-        if (localHistory.status === 'loading') {
-          body = h('div', {
-            className: 'dsh-agchat-history-status',
-            role: 'status',
-            'aria-live': 'polite',
-          }, t('history.local.loading'))
-        } else if (localHistory.status === 'unavailable') {
-          body = h('p', { className: 'dsh-agchat-history-empty', role: 'status' }, t('history.local.unavailable'))
-        } else {
-          const failure = localHistory.error === null
-            ? null
-            : h('div', { className: 'dsh-agchat-banner', role: 'alert' },
-              h('span', null, isMissingRouteError(localHistory.error)
-                ? t('history.local.unavailable')
-                : errorText(t, localHistory.error)),
-              localHistory.status === 'error'
-                ? h('button', {
-                  type: 'button',
-                  className: 'dsh-agchat-button',
-                  onClick: () => requestLocalHistory(localHistory.directory),
-                }, t('history.retry'))
-                : null)
-          const busy = localHistory.openingId !== null || localHistory.deletingId !== null || historyViewBusy
-          const icon = (d) => h('svg', {
-            width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
-            strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
-            'aria-hidden': 'true', focusable: 'false',
-          }, h('path', { d }))
-          const titleOf = conversation => conversation.title || t('history.untitled')
-          const query = localHistoryQuery.trim()
-          // A search reply carries the project's full count; an unfiltered
-          // listing only knows the rows it returned.
-          const total = Number.isSafeInteger(localHistory.total) && localHistory.total >= 0
-            ? localHistory.total
-            : localHistory.conversations.length
-          // The Host already matched titles and message text; keep every row
-          // it returned instead of filtering titles again on the page.
-          const now = Date.now()
-          const pinnedIds = new Set(Array.isArray(historyPins[localHistory.directory])
-            ? historyPins[localHistory.directory]
-            : [])
-          const groups = groupHistoryConversations(localHistory.conversations, pinnedIds, now)
-          const rowIndex = new Map(localHistory.conversations.map((conversation, index) => [conversation.id, index]))
-          const renderRow = (conversation) => {
-            const index = rowIndex.get(conversation.id) ?? 0
-            const time = formatSessionTime(conversation.updatedAt)
-            const name = titleOf(conversation)
-            const opening = localHistory.openingId === conversation.id
-            const deleting = localHistory.deletingId === conversation.id
-            const confirming = localHistory.confirmId === conversation.id
-            const actionsOpen = localHistoryActionsId === conversation.id
-            const pinned = pinnedIds.has(conversation.id)
-            const activity = historyActivityKind(conversation, '', now)
-            const excerpt = conversation.match === null ? conversation.lastMessage : conversation.match.snippet
-            const showExcerpt = excerpt !== '' && excerpt !== name
-            const metaId = `${LOCAL_HISTORY_ID}-meta-${index}`
-            const confirmId = `${LOCAL_HISTORY_ID}-confirm-${index}`
-            return h('li', { key: conversation.id, className: 'dsh-agchat-local-row', 'data-opening': opening || undefined },
-              h('div', { className: 'dsh-agchat-local-row-main' },
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-agchat-local-open',
-                  disabled: busy,
-                  'aria-label': t('history.local.openNamed', { title: name }),
-                  'aria-describedby': metaId,
-                  title: name,
-                  onClick: () => {
-                    localHistoryRef.current?.focus({ preventScroll: true })
-                    void openLocalConversation(conversation)
-                  },
-                },
-                h('span', { className: 'dsh-agchat-local-mark' }, icon('M4 5h16v11H9l-5 4zM8 9h8m-8 3h5')),
-                h('span', { className: 'dsh-agchat-local-copy' },
-                  h('span', { className: 'dsh-agchat-local-title-row' },
-                    activity === null
-                      ? null
-                      : h('span', {
-                        className: 'dsh-agchat-history-activity',
-                        'data-kind': activity,
-                        'aria-hidden': 'true',
-                      }),
-                    h('span', { className: 'dsh-agchat-local-title' }, historyHighlighted(name, query)),
-                    activity === null
-                      ? null
-                      : h('span', { className: 'dsh-agchat-sr' }, t('history.local.recent')),
-                    pinned
-                      ? h('span', { className: 'dsh-agchat-local-pinned' }, t('history.local.pinned'))
-                      : null),
-                  !showExcerpt
-                    ? null
-                    : h('span', {
-                      className: 'dsh-agchat-local-excerpt',
-                      title: excerpt,
-                    }, historyHighlighted(excerpt, query)),
-                  h('span', { id: metaId, className: 'dsh-agchat-local-meta' },
-                    h('span', { className: 'dsh-agchat-local-message-count' }, t('history.local.messageCount', { count: conversation.messageCount })),
-                    time === null ? null : h('time', { dateTime: time.iso }, t('history.updated', { time: time.text })))),
-                h('span', { className: 'dsh-agchat-local-view', 'aria-hidden': 'true' },
-                  h('span', null, t('history.local.view')), icon('m10 6 6 6-6 6'))),
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-agchat-button dsh-agchat-local-more',
-                  disabled: busy,
-                  'aria-expanded': actionsOpen,
-                  'aria-controls': actionsOpen ? `${LOCAL_HISTORY_ID}-actions-${index}` : undefined,
-                  title: t('history.local.actions'),
-                  'aria-label': t('history.local.actionsNamed', { title: name }),
-                  onClick: (event) => {
-                    localHistoryMoreRef.current = event.currentTarget
-                    setLocalHistoryActionsId(current => current === conversation.id ? null : conversation.id)
-                  },
-                }, icon('M5 12h.01M12 12h.01M19 12h.01'))),
-              actionsOpen ? h('div', {
-                id: `${LOCAL_HISTORY_ID}-actions-${index}`,
-                className: 'dsh-agchat-local-menu',
-                role: 'group',
-                'aria-label': t('history.local.actionsNamed', { title: name }),
-              },
-              h('button', {
-                type: 'button',
-                className: 'dsh-agchat-button',
-                disabled: busy,
-                title: pinned ? t('history.local.unpinNamed', { title: name }) : t('history.local.pinNamed', { title: name }),
-                onClick: () => toggleHistoryPin(localHistory.directory, conversation.id),
-              }, pinned ? t('history.local.unpin') : t('history.local.pin')),
-              h('button', {
-                type: 'button',
-                className: 'dsh-agchat-button dsh-agchat-local-danger',
-                disabled: busy,
-                'aria-label': t('history.local.deleteNamed', { title: name }),
-                onClick: () => {
-                  setLocalHistoryActionsId(null)
-                  setLocalHistory(current => current === null ? current : { ...current, confirmId: conversation.id })
-                },
-              }, t('history.local.delete'))) : null,
-              confirming ? h('div', { id: confirmId, className: 'dsh-agchat-local-confirm' },
-                h('span', { className: 'dsh-agchat-local-confirm-text', id: `${confirmId}-note` }, t('history.local.deleteNote', { title: name })),
-                h('button', {
-                  ref: localHistoryCancelRef, type: 'button', className: 'dsh-agchat-button',
-                  'aria-describedby': `${confirmId}-note`, onClick: cancelLocalHistoryDelete,
-                }, t('history.local.cancelDelete')),
-                h('button', {
-                  type: 'button', className: 'dsh-agchat-button dsh-agchat-local-danger',
-                  'aria-label': t('history.local.deleteConfirmNamed', { title: name }),
-                  'aria-describedby': `${confirmId}-note`,
-                  onClick: () => deleteLocalConversation(conversation),
-                }, t('history.local.deleteConfirm'))) : null,
-              opening || deleting ? h('div', { className: 'dsh-agchat-local-confirm' },
-                h('span', { className: 'dsh-agchat-local-confirm-text' }, t(opening ? 'history.local.busy' : 'history.local.deleting'))) : null)
-          }
-          const updateQuery = (value) => {
-            setLocalHistoryQuery(value)
-            setLocalHistoryActionsId(null)
-            localHistoryTokenRef.current += 1
-            setLocalHistory(current => current === null ? current : { ...current, confirmId: null, notice: null, searching: true })
-            // Title-only filtering was instant but blind to message text. Ask
-            // the Host after a short pause instead, keeping the current rows
-            // visible while the search request is in flight.
-            clearLocalHistorySearch()
-            const directory = localHistory.directory
-            localHistorySearchTimerRef.current = setTimeout(() => {
-              localHistorySearchTimerRef.current = null
-              requestLocalHistory(directory, value, true)
-            }, LOCAL_HISTORY_SEARCH_MS)
-          }
-          body = h('div', { className: 'dsh-agchat-history-body' },
-            failure,
-            total > 0 || localHistoryQuery !== '' ? h('div', { className: 'dsh-agchat-local-filter' },
-              h('input', {
-                ref: localHistorySearchRef, type: 'text', className: 'dsh-agchat-menu-search',
-                placeholder: t('history.local.search'), 'aria-label': t('history.local.search'), maxLength: 200,
-                value: localHistoryQuery, disabled: busy,
-                onChange: event => updateQuery(event.currentTarget.value),
-              }),
-              localHistoryQuery === '' ? null : h('button', {
-                type: 'button', className: 'dsh-agchat-button', disabled: busy,
-                'aria-label': t('history.local.clear'), title: t('history.local.clear'),
-                onClick: () => { updateQuery(''); localHistorySearchRef.current?.focus() },
-              }, '×')) : null,
-            h('p', { className: 'dsh-agchat-local-summary', role: 'status' },
-              localHistory.searching ? t('history.local.loading')
-                : total === 0 && localHistory.status === 'ready' ? t('history.local.empty')
-                : query !== '' && groups.length === 0 ? t('history.local.noResults')
-                  : query !== '' ? t('history.local.matches', { count: localHistory.conversations.length, total })
-                    : total > 0 ? t('history.local.count', { count: total }) : null),
-            h('span', { className: 'dsh-agchat-sr', role: 'status' },
-              localHistory.openingId !== null ? t('history.local.busy')
-                : localHistory.deletingId !== null ? t('history.local.deleting') : null),
-            localHistory.notice ? h('p', { className: 'dsh-agchat-local-summary', role: 'status' }, localHistory.notice) : null,
-            groups.length === 0 ? null : h('div', { className: 'dsh-agchat-history-groups' }, groups.map(group => {
-              const groupId = `${LOCAL_HISTORY_ID}-group-${group.key}`
-              return h('section', {
-                key: group.key,
-                className: 'dsh-agchat-history-group',
-                'aria-labelledby': groupId,
-              },
-              h('h3', { id: groupId, className: 'dsh-agchat-history-group-title' },
-                h('span', null, t(`history.group.${group.key}`)),
-                h('span', { className: 'dsh-agchat-history-group-count' }, String(group.rows.length))),
-              h('ul', { className: 'dsh-agchat-history-list' }, group.rows.map(renderRow)))
-            })),
-            localHistory.searchTruncated === true
-              ? h('p', { className: 'dsh-agchat-local-truncated', role: 'status' }, t('history.local.searchTruncated'))
-              : null,
-            localHistory.truncated === true
-              ? h('p', { className: 'dsh-agchat-local-truncated', role: 'status' }, t('history.local.truncated'))
-              : null)
-        }
-
-        return h('div', {
-          id: LOCAL_HISTORY_ID,
-          ref: localHistoryRef,
-          className: 'dsh-agchat-history dsh-agchat-local-history',
-          role: 'dialog',
-          'aria-modal': 'false',
-          'aria-labelledby': LOCAL_HISTORY_TITLE_ID,
-          'aria-describedby': LOCAL_HISTORY_NOTE_ID,
-          'aria-busy': localHistory.status === 'loading' || localHistory.searching === true || localHistory.openingId !== null || historyViewBusy || localHistory.deletingId !== null ? 'true' : undefined,
-          tabIndex: -1,
-          onKeyDown: onLocalHistoryKeyDown,
-        },
-        h('div', { className: 'dsh-agchat-history-head' },
-          h('div', { className: 'dsh-agchat-history-heading' },
-            h('h2', { id: LOCAL_HISTORY_TITLE_ID, className: 'dsh-agchat-history-title' }, t('history.local.title')),
-            h('div', {
-              className: 'dsh-agchat-history-project',
-              title: localHistory.directory,
-            }, t('history.project', { name: projectName }))),
-          h('button', {
-            type: 'button',
-            className: 'dsh-agchat-button dsh-agchat-history-close',
-            title: t('history.close'),
-            'aria-label': t('history.close'),
-            disabled: historyViewBusy,
-            onClick: () => closeLocalHistory(true),
-          }, '×')),
-        h('p', { id: LOCAL_HISTORY_NOTE_ID, className: 'dsh-agchat-history-note' }, t('history.local.note')),
         body)
       }
 
@@ -18535,7 +18169,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         selectedDirectory: previewDirectory,
       })
       const previewPending = needsRecentHistory && (recentHistoryLoading || recentResult?.project !== previewDirectory)
-      const canContinueFromDraft = isDisconnectedIdle && !previewPending && localHistory === null && continuableSession !== null
+      const canContinueFromDraft = isDisconnectedIdle && !previewPending && continuableSession !== null
       const canSendIdle = viewing === false && historyViewBusy === false && pending === false
         && resumeBusy === false && readingFiles === 0
         && (idleResumable || canContinueFromDraft) && pollError === null && withinAttachmentLimit && hasDraft
@@ -18593,9 +18227,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         ? t('status.stale')
         : connecting
             ? t('status.connecting')
-            : idleResumable
-              ? t('status.suspended')
-              : ''
+            : ''
       const queueEditing = queued !== null && queueEdit !== null && queueEdit.id === queued.id
       const queueEditValue = queueEditing ? normalizeQueueEdit(queueEdit.text, queued) : null
       const queueEditReady = queueEditValue !== null && queueEditValue.ok === true
@@ -18654,21 +18286,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       const moreItems = [
-        ...(idleResumable ? [{
-          key: 'new-session',
-          icon: PlusIcon,
-          label: `${t('action.connect')} · ${baseName(launchDirectory)}`,
-          title: launchDirectory,
-          disabled: pending || resumeBusy || historyViewBusy,
-          onClick: () => { closeMoreMenu(false); void createNewSession(launchDirectory) },
-        }] : []),
-        ...(connected || connecting || viewing || (!idleSession && selectedDirectory === '') ? [] : [{
-          key: 'history',
-          icon: HistoryIcon,
-          label: t('history.local.open'),
-          disabled: pending || resumeBusy || historyViewBusy,
-          onClick: () => { closeMoreMenu(false); toggleLocalHistory() },
-        }]),
         ...(connected && forkSupported ? [{
           key: 'fork',
           icon: ForkIcon,
@@ -18677,7 +18294,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           title: forkMultiRoot
             ? t('fork.multiRootUnavailable')
             : (forkAvailable ? t('fork.action') : t('fork.unavailable')),
-          onClick: () => { closeMoreMenu(false); setHandoffConfirm(false); setForkMessageId(null); setForkConfirm(true) },
+          onClick: () => { closeMoreMenu(false); setHandoffConfirm(false); setFreshConfirm(false); setForkMessageId(null); setForkConfirm(true) },
         }] : []),
         ...(connected && snapshot?.platform === 'linux' ? [{
           key: 'handoff',
@@ -18685,7 +18302,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           label: t('handoff.action'),
           disabled: !handoffAvailable || pending,
           title: handoffAvailable ? t('handoff.action') : t('handoff.unavailable'),
-          onClick: () => { closeMoreMenu(false); setHandoffConfirm(true) },
+          onClick: () => { closeMoreMenu(false); setFreshConfirm(false); setHandoffConfirm(true) },
         }] : []),
         ...(typeof Notification === 'function' ? [{
           key: 'notifications',
@@ -18695,8 +18312,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           onClick: () => { closeMoreMenu(false); void toggleBrowserNotifications() },
         }] : []),
       ]
-      if ((moreItems.length > 0 || connected || connecting) && openPluginSettings !== null
-        && canOpenPluginSettings !== null && canOpenPluginSettings()) {
+      if (openPluginSettings !== null && canOpenPluginSettings !== null && canOpenPluginSettings()) {
         moreItems.push({
           key: 'plugin-settings',
           icon: SettingsIcon,
@@ -18983,7 +18599,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           if (!sending && !allowDraftTransfer(continuableSession.directory)) return
           localHistoryTokenRef.current += 1
           historyReturnScrollRef.current = null
-          setLocalHistory(null)
           resumeInFlightRef.current = true
           setResumeBusy(true)
           setFailure(null)
@@ -19048,7 +18663,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         const resumeLabel = t(idleResumable ? 'action.resume' : 'action.continue')
         const renderResumeRow = () => h('div', { className: 'dsh-agchat-start' },
           h('div', { className: 'dsh-agchat-resume-project', title: resumeTarget.directory },
-            idleResumable ? h('span', { 'aria-hidden': 'true' }, 'Ⅱ') : h(HistoryIcon, { size: 14 }),
+            idleResumable ? h('span', { className: 'dsh-agchat-resume-mark', 'aria-hidden': 'true' }, 'Ⅱ') : h(HistoryIcon, { size: 14 }),
             h('span', { className: 'dsh-agchat-start-project-label' }, projectLabel(resumeTarget.directory))),
           h('button', {
             type: 'button',
@@ -19080,16 +18695,24 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           h('span', { className: 'dsh-agchat-start-project-label' }, selectedProjectName),
           additionalCountLabel === '' ? null : h('span', { 'aria-hidden': 'true', title: additionalCountLabel }, `+${chosenAdditional.length}`),
           h(ChevronDownIcon, { size: 12 })))
-        const renderStartCard = () => h('div', { className: 'dsh-agchat-start' },
-          renderProjectPicker(),
-          h('button', {
-            type: 'button',
-            className: 'dsh-agchat-button dsh-agchat-start-button',
-            title: launchDirectory,
-            'aria-label': `${t('action.connect')}: ${launchDirectory || selectedProjectName}`,
-            disabled: viewing || pending || resumeBusy || historyViewBusy,
-            onClick: () => { void createNewSession(launchDirectory, idleResumable) },
-          }, t('action.connect')))
+        const renderStartCard = (variant = 'welcome') => {
+          const isWelcome = variant === 'welcome'
+          const row = h('div', { className: isWelcome ? 'dsh-agchat-start' : 'dsh-agchat-start dsh-agchat-start-strip' },
+            renderProjectPicker(),
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-button dsh-agchat-start-button',
+              'data-variant': isWelcome ? 'primary' : undefined,
+              title: launchDirectory,
+              'aria-label': `${t('action.connect')}: ${launchDirectory || selectedProjectName}`,
+              disabled: viewing || pending || resumeBusy || historyViewBusy,
+              onClick: () => { void createNewSession(launchDirectory, idleResumable) },
+            }, t('action.connect')))
+          return isWelcome ? h('div', { className: 'dsh-agchat-launch-card' }, row) : row
+        }
+        const welcomeLaunchMounted = !viewing && !initialLoading && transcript.length === 0
+          && !connected && !connecting && !startupFailed && agentError === null && showOnboarding
+          && isDisconnectedIdle && resumeTarget === null && !previewPending
 
       /**
        * Render the queued chip's action buttons: Save/Cancel while the inline
@@ -19266,7 +18889,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           },
           h(PanelIcon, { size: 15 }),
           statusTextVisible ? h('span', { className: 'dsh-agchat-status-label' }, statusLabel) : null),
-          h('div', { className: 'dsh-agchat-heading' },
+          h('div', {
+            className: 'dsh-agchat-heading',
+            'data-has-sub': showLockedDirectory || liveAdditionalCount > 0 ? 'true' : undefined,
+          },
             h('div', { className: 'dsh-agchat-title', title: agentTitle }, t('panel')),
             showLockedDirectory || liveAdditionalCount > 0
               ? h('span', { className: 'dsh-agchat-head-slash', 'aria-hidden': 'true' }, '/')
@@ -19289,17 +18915,21 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             : null,
           h('span', { className: 'dsh-agchat-spacer' }),
           connected && !viewing ? h('button', {
+            ref: freshTriggerRef,
             type: 'button', className: 'dsh-agchat-iconbtn',
             title: t('session.menu.new'), 'aria-label': t('session.menu.new'),
-            disabled: working || pending || resumeBusy || historyViewBusy || hasPendingConfigs || permissionWaiting || elicitationWaiting,
+            'data-open': freshConfirm ? 'true' : undefined,
+            'aria-expanded': freshConfirm,
+            disabled: !freshAvailable,
             onClick: () => {
-              if (!window.confirm(t('session.startFresh'))) return
               closeSessionMenu(false)
-              void run(() => postAction('/disconnect', {}), () => {
-                setFreshChat(true)
-                setResumed(null)
-                focusComposerRef.current = true
-              })
+              closeMoreMenu(false)
+              closeDiagnostics(false)
+              setMenu(null)
+              setHandoffConfirm(false)
+              setForkConfirm(false)
+              setForkMessageId(null)
+              setFreshConfirm(current => !current)
             },
           }, h(PlusIcon, { size: 16 })) : null,
           !viewing && (permissionWaiting || elicitationWaiting)
@@ -19369,7 +18999,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         h('div', {
           className: 'dsh-agchat-reading-pane',
           ref: readingPaneRef,
-          'data-turns': !viewing && turns.length > 0 && localHistory === null ? 'true' : undefined,
+          'data-turns': !viewing && turns.length > 0 ? 'true' : undefined,
           'data-turn-gutter': hasTurnRail && needsTurnGutterFor(mainWidth, effectiveChatWidth) ? 'true' : undefined,
         },
         h('div', {
@@ -19382,7 +19012,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           onScroll: handleTranscriptScroll,
         },
          viewing ? null : h(React.Fragment, null,
-         renderLocalHistory(),
         agentError === null && pollError === null
           ? null
           : h('div', { className: 'dsh-agchat-alerts' },
@@ -19401,10 +19030,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         resumed !== null && connected && transcript.length === 0
           ? h('div', { className: 'dsh-agchat-resumed', role: 'status' }, t('resumed.note'))
           : null,
-        localHistory !== null
-          ? null
-          : initialLoading
-            ? h('div', { className: 'dsh-agchat-empty' },
+        initialLoading
+          ? h('div', { className: 'dsh-agchat-empty' },
             h('div', { className: 'dsh-agchat-empty-badge', 'aria-hidden': 'true' }, h(PanelIcon, { size: 28 })),
             h('p', { role: 'status' }, t('empty.loading')))
           : transcript.length > 0
@@ -19497,13 +19124,14 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                     // Only the offline stand-in needs an explicit label here.
                     snapshot.mode === 'offline'
                       ? h('span', { className: 'dsh-agchat-empty-mode' }, t('mode.offline'))
-                       : null))),
-         !viewing && visible && showScrollBottom && turns.length > 0 && localHistory === null
+                       : null,
+                    welcomeLaunchMounted ? renderStartCard('welcome') : null))),
+         !viewing && visible && showScrollBottom && turns.length > 0
           ? h(TurnNavigation, { key: viewingId || currentSessionId, turns, active: activeTurn,
             onJump: jumpToTurn, panelId: `${viewId}-turn-list`, t })
           : null),
          viewing ? null : h('div', { className: 'dsh-agchat-composer', ref: composerRef },
-           !viewing && showScrollBottom && transcript.length > 0 && localHistory === null
+           !viewing && showScrollBottom && transcript.length > 0
             ? h('button', {
               type: 'button',
               className: 'dsh-agchat-scroll-bottom',
@@ -19602,11 +19230,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               : h('span', { className: 'dsh-agchat-queued-count' }, t('attachments.count', { count: queueAttachments })),
             h('span', { className: 'dsh-agchat-spacer' }),
             ...renderQueueActions()),
+          renderFreshConfirm(),
           renderForkConfirm(),
           renderHandoffConfirm(),
           renderHandoffPanel(),
            renderPlanDock()),
-          idleResumable || isDisconnectedIdle ? renderStartCard() : null,
+          isDisconnectedIdle && resumeTarget === null && !welcomeLaunchMounted && !previewPending ? renderStartCard('welcome') : null,
           isDisconnectedIdle && resumeTarget === null ? null : h('div', {
             className: 'dsh-agchat-card',
             ref: cardRef,
@@ -19734,8 +19363,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                 'aria-expanded': menuOrigin === 'button',
                 'aria-controls': menuOrigin === 'button' ? MENU_ID : undefined,
                 'aria-label': t('menu.open'),
-                title: historyViewBusy ? t('history.local.busy') : t('menu.open'),
-                disabled: viewing || historyViewBusy,
+                title: historyViewBusy ? t('history.local.busy') : !connected ? (attachReason ?? t('menu.open')) : t('menu.open'),
+                disabled: !connected || viewing || historyViewBusy,
                 onClick: () => {
                   if (menu !== null && menu.origin === 'button') {
                     closeMenu(true)
@@ -19752,7 +19381,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                 ? null
                 : h('span', { className: 'dsh-agchat-composer-hint' }, composerHint),
               h('span', { className: 'dsh-agchat-spacer' }),
-              showModeChip && !isDisconnectedIdle
+              showModeChip
                 ? h('button', {
                   ref: modeRef,
                   type: 'button',
@@ -19822,6 +19451,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                    disabled: !canSend || resumeOptionsWarning !== null,
                   onClick: () => void send(),
                   }, h(SendIcon, { size: 16 }))))),
+           resumeTarget !== null ? renderStartCard('secondary') : null,
            // Keep session stats below the bordered input card, in the composer column.
            viewing ? null : renderComposerDock())),
         previewImage === null

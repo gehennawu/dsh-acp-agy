@@ -422,5 +422,5 @@ test('every element factory the dropdown opens is declared, so it cannot blank t
   }
   // React's own namespace is the supported way to group siblings.
   assert.doesNotMatch(CLIENT_SOURCE, /h\(Fragment,/)
-  assert.match(CLIENT_SOURCE, /historyBody = h\(React\.Fragment, null, failureBanner, busyNote, listContent, truncatedNote\)/)
+  assert.match(CLIENT_SOURCE, /historyBody = h\(React\.Fragment, null, failureBanner, busyNote, noticeNote, listContent, truncatedNote\)/)
 })
