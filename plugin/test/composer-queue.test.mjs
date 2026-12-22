@@ -458,6 +458,99 @@ test('undo restores both text and attachments; a held message can be sent explic
   assert.match(SOURCE, /connectedDirectory === queued\.directory/)
 })
 
+test('queueDraft and undoQueued confirm cross-project draft transfers before mutating state', () => {
+  const queueDraftSrc = SOURCE.slice(SOURCE.indexOf('const queueDraft = () =>'), SOURCE.indexOf('const submitQueued = async'))
+  const undoSrc = SOURCE.slice(SOURCE.indexOf('const undoQueued = () =>'), SOURCE.indexOf('const beginQueueEdit = () =>'))
+  const transferHelper = SOURCE.slice(SOURCE.indexOf('function needsDraftTransfer('), SOURCE.indexOf('\n    }', SOURCE.indexOf('function needsDraftTransfer(')) + 6)
+
+  // 1. Declining cross-project confirmation in queueDraft leaves both draft and queue untouched.
+  let queuedItem = null
+  let cleared = false
+  let confirmArgs = null
+  const runQueue = new Function('deps', `
+    const { queued, connected, viewing, historyViewBusy, phase, pending, readingFiles, pollError, snapshot, text, attachments, limits, transcript, connectedDirectory, allowDraftTransfer, draftStore, queueAutoRef, setQueued, setText, setAttachments, setMenu, setFailure, t, newSubmissionKey } = deps
+    ${queueDraftSrc}
+    queueDraft()
+  `)
+  runQueue({
+    queued: null, connected: true, viewing: false, historyViewBusy: false, phase: 'working',
+    pending: false, readingFiles: 0, pollError: null, snapshot: { sessionId: 's-b', sendFence: 'f-1' },
+    text: 'from A', attachments: [], limits: { maxAttachments: 8 },
+    transcript: [{ kind: 'agent', streaming: true, id: 'turn-1', at: 100 }],
+    connectedDirectory: '/proj/b',
+    allowDraftTransfer: (to, sending) => { confirmArgs = { to, sending }; return false },
+    draftStore: { nextQueueId: () => 'q1', clearAutoQueue() {} },
+    queueAutoRef: { current: null },
+    setQueued: item => { queuedItem = item },
+    setText: () => { cleared = true },
+    setAttachments: () => { cleared = true },
+    setMenu: () => {},
+    setFailure: () => {},
+    t: k => k,
+    newSubmissionKey: () => 'key-1',
+  })
+  assert.deepEqual(confirmArgs, { to: '/proj/b', sending: true })
+  assert.equal(queuedItem, null)
+  assert.equal(cleared, false)
+
+  // 2. Undoing A's queued message into B's non-empty draft confirms and respects cancel/accept.
+  const makeUndoRunner = (confirmResult, existingDir) => {
+    const state = {
+      queued: { id: 'q-a', text: 'A queued', attachments: [], directory: '/proj/a', status: 'held' },
+      text: 'B draft',
+      attachments: [],
+      dir: existingDir,
+      confirmed: [],
+      clearedQueued: false,
+    }
+    const run = new Function('deps', `
+      const { queued, queueHoldElsewhere, draftStore, connected, connectedDirectory, idleSession, continuableSession, snapshot, text, attachments, queueAutoRef, viewId, queueHoldRef, setQueueRemoveArmed, setQueued, setAttachments, limits, setFailure, setText, caretRef, lastCaretRef, window, t, mergeQueuedText, mergeQueuedAttachments } = deps
+      ${transferHelper}
+      ${undoSrc}
+      undoQueued()
+    `)
+    run({
+      queued: state.queued, queueHoldElsewhere: false,
+      draftStore: {
+        getSnapshot: () => ({ text: state.text, attachments: state.attachments }),
+        getDirectory: () => state.dir,
+        setDirectory: d => { state.dir = d },
+        clearAutoQueue() {}, releaseQueueEdit() {},
+      },
+      connected: true, connectedDirectory: '/proj/b',
+      idleSession: null, continuableSession: null, snapshot: { lastSession: null },
+      text: state.text, attachments: state.attachments,
+      queueAutoRef: { current: null }, viewId: 'v1', queueHoldRef: { current: null },
+      setQueueRemoveArmed() {},
+      setQueued: v => { if (v === null) state.clearedQueued = true },
+      setAttachments: v => { state.attachments = v },
+      limits: { maxAttachments: 8 }, setFailure() {},
+      setText: v => { state.text = v },
+      caretRef: { current: 0 }, lastCaretRef: { current: 0 },
+      window: { confirm: msg => { state.confirmed.push(msg); return confirmResult } },
+      t: (key, params) => `${key}:${params?.from}->${params?.to}`,
+      mergeQueuedText: queue.mergeQueuedText,
+      mergeQueuedAttachments: queue.mergeQueuedAttachments,
+    })
+    return state
+  }
+
+  const cancelled = makeUndoRunner(false, '/proj/b')
+  assert.deepEqual(cancelled.confirmed, ['idle.moveDraft:/proj/a->/proj/b'])
+  assert.equal(cancelled.clearedQueued, false)
+  assert.equal(cancelled.text, 'B draft')
+
+  const accepted = makeUndoRunner(true, '/proj/b')
+  assert.deepEqual(accepted.confirmed, ['idle.moveDraft:/proj/a->/proj/b'])
+  assert.equal(accepted.clearedQueued, true)
+  assert.equal(accepted.text, 'A queued\nB draft')
+  assert.equal(accepted.dir, '/proj/b')
+
+  const legacyDraft = makeUndoRunner(true, null)
+  assert.deepEqual(legacyDraft.confirmed, ['idle.moveDraft:/proj/a->/proj/b'])
+  assert.equal(legacyDraft.dir, '/proj/b')
+})
+
 test('files dropped on the card reuse the picker validation and show a target', () => {
   const drop = SOURCE.slice(SOURCE.indexOf('const onComposerDragEnter'), SOURCE.indexOf('const onComposerKeyDown'))
   assert.match(drop, /hasDraggedFiles/)

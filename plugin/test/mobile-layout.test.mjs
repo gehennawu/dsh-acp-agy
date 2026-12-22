@@ -28,7 +28,7 @@ const mathStart = SOURCE.indexOf('// #region mobile-layout-math')
 const mathEnd = SOURCE.indexOf('// #endregion mobile-layout-math')
 assert.ok(mathStart >= 0 && mathEnd > mathStart, 'client.js must expose the mobile-layout math region')
 const math = new Function(
-  `${SOURCE.slice(mathStart, mathEnd)}; return { keyboardInsetFor, menuRoomFor, menuSheetFor, sessionPopoverLayoutFor, isStickyFor }`,
+  `${SOURCE.slice(mathStart, mathEnd)}; return { keyboardInsetFor, menuRoomFor, menuSheetFor, pickerAnchorFor, sessionPopoverLayoutFor, isStickyFor }`,
 )()
 
 /**
@@ -547,6 +547,75 @@ test('project selection popover expands to viewport room and only scrolls when e
 
   assert.match(SOURCE, /popoverElement\.style\.setProperty\('--dsh-agchat-session-room'/)
   assert.match(SOURCE, /popoverElement\.style\.setProperty\('--dsh-agchat-session-shift'/)
+})
+
+test('model and effort config picker anchors directly above its trigger button inside card bounds', () => {
+  assert.deepEqual(
+    math.pickerAnchorFor({
+      cardRight: 800,
+      cardBottom: 720,
+      cardWidth: 760,
+      triggerTop: 684,
+      triggerRight: 640,
+      menuWidth: 340,
+    }),
+    { bottom: 42, right: 160 },
+    'popover sits 6px above the trigger and aligns to its right edge',
+  )
+  assert.deepEqual(
+    math.pickerAnchorFor({
+      cardRight: 800,
+      cardBottom: 720,
+      cardWidth: 760,
+      triggerTop: 684,
+      triggerRight: 820,
+      menuWidth: 340,
+    }),
+    { bottom: 42, right: 0 },
+    'popover clamps to the right edge of the card',
+  )
+  assert.deepEqual(
+    math.pickerAnchorFor({
+      cardRight: 800,
+      cardBottom: 720,
+      cardWidth: 760,
+      triggerTop: 684,
+      triggerRight: 200,
+      menuWidth: 340,
+    }),
+    { bottom: 42, right: 420 },
+    'popover clamps to the left edge of the card when trigger is near the left',
+  )
+  assert.deepEqual(
+    math.pickerAnchorFor({
+      cardRight: 320,
+      cardBottom: 700,
+      cardWidth: 300,
+      triggerTop: 660,
+      triggerRight: 260,
+      menuWidth: 300,
+    }),
+    { bottom: 46, right: 0 },
+    'narrow card spans edge to edge above the button',
+  )
+  assert.deepEqual(
+    math.pickerAnchorFor({
+      cardRight: NaN,
+      cardBottom: 700,
+      cardWidth: 300,
+      triggerTop: 660,
+      triggerRight: 260,
+      menuWidth: 300,
+    }),
+    { bottom: 0, right: 0 },
+  )
+
+  const sessionMenuRule = rule(CSS, '.dsh-agchat-menu[data-pane="session"]:not([data-sheet="true"])')
+  assert.match(sessionMenuRule, /right:var\(--dsh-agchat-picker-right, 0px\)/)
+  assert.match(sessionMenuRule, /bottom:var\(--dsh-agchat-picker-bottom, calc\(100% \+ 6px\)\)/)
+  assert.match(SOURCE, /menuElement\.style\.setProperty\('--dsh-agchat-picker-bottom'/)
+  assert.match(SOURCE, /menuElement\.style\.setProperty\('--dsh-agchat-picker-right'/)
+  assert.match(SOURCE, /\[menu === null, menu\?\.origin\]/)
 })
 
 test('UI motion stays scoped and honors prefers-reduced-motion', () => {

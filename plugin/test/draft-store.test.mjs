@@ -12,7 +12,7 @@ const regionStart = SOURCE.indexOf('// #region draft-store')
 const regionEnd = SOURCE.indexOf('// #endregion draft-store')
 assert.ok(regionStart >= 0 && regionEnd > regionStart, 'client.js must expose the draft-store region')
 const storeApi = new Function(
-  `${SOURCE.slice(regionStart, regionEnd)}; return { DRAFT_TEXT_STORAGE_KEY, QUEUED_STORAGE_KEY, MAX_PERSISTED_QUEUE_CHARS, pendingConfigsFor, pickNextPendingConfig, createDraftStore }`,
+  `${SOURCE.slice(regionStart, regionEnd)}; return { DRAFT_TEXT_STORAGE_KEY, DRAFT_DIRECTORY_STORAGE_KEY, QUEUED_STORAGE_KEY, MAX_PERSISTED_QUEUE_CHARS, pendingConfigsFor, pickNextPendingConfig, createDraftStore }`,
 )()
 
 /**
@@ -403,4 +403,33 @@ test('draftStore binds origin workspace on attachment-first and text-first draft
   // Text-first entry on an empty draft also binds origin cleanly.
   store.setText('fresh draft', '/proj/c')
   assert.equal(store.getDirectory(), '/proj/c')
+})
+
+test('draft origin workspace persists across reload alongside plain-text draft and clears on empty', () => {
+  const storage = createMemoryStorage()
+  const before = storeApi.createDraftStore(storage)
+  before.setText('A draft', '/proj/a')
+  assert.equal(storage.getItem(storeApi.DRAFT_TEXT_STORAGE_KEY), 'A draft')
+  assert.equal(storage.getItem(storeApi.DRAFT_DIRECTORY_STORAGE_KEY), '/proj/a')
+
+  // Reload keeps both the text and its owning workspace.
+  const after = storeApi.createDraftStore(storage)
+  assert.equal(after.getSnapshot().text, 'A draft')
+  assert.equal(after.getDirectory(), '/proj/a')
+
+  // Re-homing updates the persisted origin too.
+  after.setDirectory('/proj/b')
+  assert.equal(storage.getItem(storeApi.DRAFT_DIRECTORY_STORAGE_KEY), '/proj/b')
+  assert.equal(storeApi.createDraftStore(storage).getDirectory(), '/proj/b')
+
+  // Clearing the draft removes both keys.
+  after.setText('')
+  assert.equal(storage.getItem(storeApi.DRAFT_TEXT_STORAGE_KEY), null)
+  assert.equal(storage.getItem(storeApi.DRAFT_DIRECTORY_STORAGE_KEY), null)
+
+  // Stale origin without any persisted text is dropped on startup.
+  storage.setItem(storeApi.DRAFT_DIRECTORY_STORAGE_KEY, '/stale')
+  const clean = storeApi.createDraftStore(storage)
+  assert.equal(clean.getDirectory(), null)
+  assert.equal(storage.getItem(storeApi.DRAFT_DIRECTORY_STORAGE_KEY), null)
 })

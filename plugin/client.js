@@ -88,6 +88,34 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Bottom/right offsets that pin a session config picker popover directly
+     * above its toolbar trigger button while keeping it inside the card bounds.
+     * @param {{
+     *   cardRight: number,
+     *   cardBottom: number,
+     *   cardWidth: number,
+     *   triggerTop: number,
+     *   triggerRight: number,
+     *   menuWidth: number,
+     *   gap?: number,
+     * }} input - padding-box coordinates of the card, trigger rect, and menu width.
+     * @returns {{ bottom: number, right: number }} CSS pixel offsets for `bottom`/`right`.
+     */
+    function pickerAnchorFor(input) {
+      if (input === null || typeof input !== 'object') return { bottom: 0, right: 0 }
+      const { cardRight, cardBottom, cardWidth, triggerTop, triggerRight, menuWidth } = input
+      const gap = Number.isFinite(input.gap) && input.gap >= 0 ? input.gap : 6
+      if (![cardRight, cardBottom, cardWidth, triggerTop, triggerRight, menuWidth].every(Number.isFinite)) {
+        return { bottom: 0, right: 0 }
+      }
+      const bottom = Math.max(0, Math.round(cardBottom - triggerTop + gap))
+      const rawRight = Math.round(cardRight - triggerRight)
+      const maxRight = Math.max(0, Math.floor(cardWidth - menuWidth))
+      const right = Math.max(0, Math.min(rawRight, maxRight))
+      return { bottom, right }
+    }
+
+    /**
      * Vertical room and optional upward shift for the project/session popover
      * so it expands fully by default and only scrolls when its content would
      * exceed the available viewport or pane height.
@@ -4923,6 +4951,8 @@ window.__ModuleLoader__.load({
     // #region draft-store
     /** Per-tab storage key for the plain-text composer draft across page reloads. */
     const DRAFT_TEXT_STORAGE_KEY = 'dsh-agchat-draft-text'
+    /** Per-tab storage key for the draft's origin workspace across page reloads. */
+    const DRAFT_DIRECTORY_STORAGE_KEY = 'dsh-agchat-draft-directory'
     /** Per-tab storage key for the single queued follow-up message across page reloads. */
     const QUEUED_STORAGE_KEY = 'dsh-agchat-queued-message'
     /** Cap persisted queue JSON so large base64 attachments cannot exhaust sessionStorage. */
@@ -5035,6 +5065,23 @@ window.__ModuleLoader__.load({
         else storage.setItem(DRAFT_TEXT_STORAGE_KEY, text)
       } catch {
         // Best-effort persistence; the in-memory draft still stands.
+      }
+    }
+
+    /**
+     * Persist the draft's origin workspace alongside the plain-text draft so
+     * cross-project confirmation survives full browser reloads.
+     * @param {Storage | null} storage - target storage.
+     * @param {string | null} directory - workspace that owns the current draft.
+     * @returns {void}
+     */
+    function writePersistedDraftDirectory(storage, directory) {
+      if (storage === null) return
+      try {
+        if (typeof directory !== 'string' || directory === '') storage.removeItem(DRAFT_DIRECTORY_STORAGE_KEY)
+        else storage.setItem(DRAFT_DIRECTORY_STORAGE_KEY, directory)
+      } catch {
+        // Best-effort persistence; the in-memory origin still stands.
       }
     }
 
@@ -5169,6 +5216,7 @@ window.__ModuleLoader__.load({
      */
     function createDraftStore(storage = null) {
       let initialText = ''
+      let initialDirectory = null
       let initialQueued = null
       if (storage !== null) {
         try {
@@ -5176,6 +5224,16 @@ window.__ModuleLoader__.load({
           if (typeof savedText === 'string') initialText = savedText
         } catch {
           initialText = ''
+        }
+        try {
+          const savedDirectory = storage.getItem(DRAFT_DIRECTORY_STORAGE_KEY)
+          if (initialText !== '' && typeof savedDirectory === 'string' && savedDirectory !== '') {
+            initialDirectory = savedDirectory
+          } else if (initialText === '' && savedDirectory !== null) {
+            storage.removeItem(DRAFT_DIRECTORY_STORAGE_KEY)
+          }
+        } catch {
+          initialDirectory = null
         }
         try {
           const savedQueued = storage.getItem(QUEUED_STORAGE_KEY)
@@ -5192,7 +5250,7 @@ window.__ModuleLoader__.load({
         queued: initialQueued,
         pendingConfigs: null,
       }
-      let directory = null
+      let directory = initialDirectory
       let queueSeed = queueSeedFloor(initialQueued)
       let autoQueueId = null
       // Panels share this store, so an open queue editor must pause auto-send
@@ -5205,11 +5263,17 @@ window.__ModuleLoader__.load({
         for (const listener of [...listeners]) listener()
       }
       const hasContent = (text, attachments) => text !== '' || attachments.length > 0
+      const updateDirectory = (nextDirectory) => {
+        const normalized = typeof nextDirectory === 'string' && nextDirectory !== '' ? nextDirectory : null
+        if (normalized === directory) return
+        directory = normalized
+        writePersistedDraftDirectory(storage, directory)
+      }
       const syncDirectory = (wasEmpty, nextText, nextAttachments, originDirectory) => {
         if (!hasContent(nextText, nextAttachments)) {
-          directory = null
+          updateDirectory(null)
         } else if (wasEmpty && typeof originDirectory === 'string' && originDirectory !== '') {
-          directory = originDirectory
+          updateDirectory(originDirectory)
         }
       }
       // Reload may skip React cleanup entirely. Persist a manual-review copy
@@ -5230,10 +5294,10 @@ window.__ModuleLoader__.load({
         getDirectory: () => directory,
         setDirectory(nextDirectory) {
           if (!hasContent(state.text, state.attachments)) {
-            directory = null
+            updateDirectory(null)
             return
           }
-          directory = typeof nextDirectory === 'string' && nextDirectory !== '' ? nextDirectory : null
+          updateDirectory(nextDirectory)
         },
         subscribe(listener) {
           listeners.add(listener)
@@ -6992,7 +7056,7 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-card { position:relative; display:flex; flex-direction:column; gap:12px; min-width:0; max-width:100%; padding:8px 8px 0; border:0; border-radius: var(--dsw-radius-panel); background: var(--dsw-specific-input-major); box-shadow: var(--dsw-elevation-soft); --dsw-elevation-stroke-color: var(--dsw-alias-border-l2); --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); transition: box-shadow .15s ease; }
 .dsh-agchat-menu { position:absolute; z-index:20; left:0; right:0; bottom:calc(100% + 6px); display:flex; flex-direction:column; max-height:min(340px, 52vh); max-height:min(340px, 52dvh); max-height:min(340px, 52dvh, var(--dsh-agchat-menu-room, 52dvh)); padding:4px; border:0; --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); border-radius:10px; background: var(--dsw-specific-menu); backdrop-filter: var(--dsw-menu-backdrop-filter); box-shadow: var(--dsw-elevation-prominent); --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); overflow:hidden; }
 .dsh-agchat-menu[data-pane="mode"] { left:auto; right:0; width:min(280px, 100%); }
-.dsh-agchat-menu[data-pane="session"]:not([data-sheet="true"]) { left:auto; right:0; width:min(340px, 100%); box-sizing:border-box; }
+.dsh-agchat-menu[data-pane="session"]:not([data-sheet="true"]) { left:auto; right:var(--dsh-agchat-picker-right, 0px); bottom:var(--dsh-agchat-picker-bottom, calc(100% + 6px)); width:min(340px, 100%); box-sizing:border-box; }
 .dsh-agchat-menu[data-sheet='true'] { position:fixed; z-index:40; top:var(--dsh-agchat-sheet-top, 0px); left:max(var(--dsh-agchat-sheet-left, 0px), env(safe-area-inset-left, 0px)); right:max(var(--dsh-agchat-sheet-right, 0px), env(safe-area-inset-right, 0px)); bottom:auto; width:auto; background: var(--dsw-alias-bg-base); backdrop-filter:none; box-shadow:none; height:var(--dsh-agchat-sheet-height, 100dvh); max-height:none; border-radius:0; padding-top:max(0px, env(safe-area-inset-top, 0px) - var(--dsh-agchat-sheet-top, 0px)); padding-bottom:max(0px, env(safe-area-inset-bottom, 0px) - var(--dsh-agchat-keyboard-inset, 0px)); }
 .dsh-agchat-menu:focus { outline:none; }
 .dsh-agchat-menu-head { flex:none; display:flex; align-items:center; gap:6px; min-width:0; padding:4px 4px 2px; }
@@ -12520,23 +12584,55 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         const composer = composerRef.current
         const card = cardRef.current
         if (menuElement === null || pageElement === null || composer === null || card === null) return undefined
+        const anchorButton = menu?.origin === 'model'
+          ? modelRef.current
+          : menu?.origin === 'effort'
+            ? effortRef.current
+            : null
         const measure = () => {
           if (menuRef.current !== menuElement) return
           const bounds = pageElement.getBoundingClientRect()
+          const cardRect = card.getBoundingClientRect()
           // The popover is anchored to the card, so its room is measured to the
           // card top; the outer composer is still observed because banners and
           // attachments above the card can move that top.
           const room = menuRoomFor(bounds.top, card.getBoundingClientRect().top)
+          const triggerRect = anchorButton !== null ? anchorButton.getBoundingClientRect() : null
+          const effectiveRoom = triggerRect !== null ? menuRoomFor(bounds.top, triggerRect.top) : room
+          const isSheet = menuSheetFor(effectiveRoom)
           if (inRightSidebar) {
-            const cardTop = card.getBoundingClientRect().top + card.clientTop
+            const cardTop = cardRect.top + card.clientTop
             menuElement.style.setProperty('--dsh-agchat-pane-menu-top', `${bounds.top - cardTop + 4}px`)
           }
           const viewportWidth = document.documentElement.clientWidth || window.innerWidth
           menuElement.style.setProperty('--dsh-agchat-sheet-left', `${Math.max(0, bounds.left)}px`)
           menuElement.style.setProperty('--dsh-agchat-sheet-right', `${Math.max(0, viewportWidth - bounds.right)}px`)
-          menuElement.style.setProperty('--dsh-agchat-menu-room', `${room}px`)
-          if (menuSheetFor(room)) menuElement.setAttribute('data-sheet', 'true')
-          else menuElement.removeAttribute('data-sheet')
+          menuElement.style.setProperty('--dsh-agchat-menu-room', `${effectiveRoom}px`)
+          if (isSheet) {
+            menuElement.setAttribute('data-sheet', 'true')
+            menuElement.style.removeProperty('--dsh-agchat-picker-bottom')
+            menuElement.style.removeProperty('--dsh-agchat-picker-right')
+          } else {
+            menuElement.removeAttribute('data-sheet')
+            if (triggerRect !== null) {
+              const cardRight = cardRect.left + card.clientLeft + card.clientWidth
+              const cardBottom = cardRect.top + card.clientTop + card.clientHeight
+              const menuWidth = menuElement.offsetWidth || Math.min(340, card.clientWidth)
+              const anchor = pickerAnchorFor({
+                cardRight,
+                cardBottom,
+                cardWidth: card.clientWidth,
+                triggerTop: triggerRect.top,
+                triggerRight: triggerRect.right,
+                menuWidth,
+              })
+              menuElement.style.setProperty('--dsh-agchat-picker-bottom', `${anchor.bottom}px`)
+              menuElement.style.setProperty('--dsh-agchat-picker-right', `${anchor.right}px`)
+            } else {
+              menuElement.style.removeProperty('--dsh-agchat-picker-bottom')
+              menuElement.style.removeProperty('--dsh-agchat-picker-right')
+            }
+          }
         }
         measure()
         let observer = null
@@ -12545,6 +12641,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           observer.observe(pageElement)
           observer.observe(composer)
           observer.observe(card)
+          observer.observe(menuElement)
+          if (anchorButton !== null) observer.observe(anchorButton)
         }
         window.addEventListener('resize', measure)
         const viewport = window.visualViewport
@@ -12561,11 +12659,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           }
           menuElement.style.removeProperty('--dsh-agchat-pane-menu-top')
           menuElement.style.removeProperty('--dsh-agchat-menu-room')
+          menuElement.style.removeProperty('--dsh-agchat-picker-bottom')
+          menuElement.style.removeProperty('--dsh-agchat-picker-right')
           menuElement.style.removeProperty('--dsh-agchat-sheet-left')
           menuElement.style.removeProperty('--dsh-agchat-sheet-right')
           menuElement.removeAttribute('data-sheet')
         }
-      }, [menu === null])
+      }, [menu === null, menu?.origin])
 
       useEffect(() => {
         revokedRef.current = false
@@ -15287,6 +15387,16 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       /**
+       * Remember a workspace this browser actually interacted with.
+       * @param {string | null | undefined} directory - active workspace path.
+       * @returns {void}
+       */
+      const rememberSessionWorkspace = (directory) => {
+        if (typeof directory !== 'string' || directory === '') return
+        props.workspaceSource.remember(directory, true)
+      }
+
+      /**
        * Record a session workspace this browser explicitly started or resumed:
        * re-home any carried draft so sending does not prompt twice, and update
        * this browser's remembered launch workspace.
@@ -15296,7 +15406,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const adoptSessionWorkspace = (directory) => {
         if (typeof directory !== 'string' || directory === '') return
         draftStore.setDirectory(directory)
-        props.workspaceSource.remember(directory, true)
+        rememberSessionWorkspace(directory)
       }
 
       /** Continue the native session only after the user asks from its preview. */
@@ -17620,7 +17730,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           settleSubmission(questionAttemptRef, result)
           if (revokedRef.current) return
           if (result.ok === true) {
-            if (connectedDirectory) props.workspaceSource.remember(connectedDirectory, true)
+            rememberSessionWorkspace(connectedDirectory)
             if (typeof result.value === 'object' && result.value !== null) {
               advanceStateEpoch()
               setSnapshot(result.value)
@@ -17680,7 +17790,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           const result = await dispatchPrompt(text, payload, promptAttemptRef, resumeOptionsAck)
           settleSubmission(promptAttemptRef, result)
           if (result.ok === true) {
-            if (destination) props.workspaceSource.remember(destination, true)
+            rememberSessionWorkspace(destination)
             // Clear the shared draft even if this pane unmounted mid-flight,
             // keeping any newer typing or pasting that overlapped the response.
             setText(current => current === text ? '' : current)
@@ -17747,6 +17857,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           setFailure({ code: 'queue-turn', message: t('queue.reason.turn') })
           return
         }
+        if (!allowDraftTransfer(connectedDirectory, true)) return
         const item = {
           id: draftStore.nextQueueId(),
           text,
@@ -17861,7 +17972,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             setQueued(current => current !== null && current.id === item.id ? null : current)
             queueAutoRef.current = null
             draftStore.clearAutoQueue(item.id)
-            if (item.directory) props.workspaceSource.remember(item.directory, true)
+            rememberSessionWorkspace(item.directory)
             if (revokedRef.current) return
             if (typeof result.value === 'object' && result.value !== null) {
               advanceStateEpoch()
@@ -17897,6 +18008,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         if (queued === null || queued.status === 'sending') return
         if (queueHoldElsewhere) return
         const item = queued
+        const currentDraft = draftStore.getSnapshot()
+        const existingDirectory = draftStore.getDirectory()
+        const hasExistingDraft = currentDraft.text !== '' || currentDraft.attachments.length > 0
+        const targetDirectory = existingDirectory ?? (connected ? connectedDirectory : idleSession?.directory ?? continuableSession?.directory ?? snapshot?.lastSession?.directory)
+        if (hasExistingDraft && needsDraftTransfer(item.directory, targetDirectory, { text: item.text, attachments: item.attachments })) {
+          if (!window.confirm(t('idle.moveDraft', { from: item.directory, to: targetDirectory }))) return
+        }
         const nextText = mergeQueuedText(item.text, text)
         const nextAttachments = mergeQueuedAttachments(item.attachments, attachments)
         queueAutoRef.current = null
@@ -17920,6 +18038,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           setText(nextText, item.directory)
           caretRef.current = nextText.length
           lastCaretRef.current = nextText.length
+        }
+        if (hasExistingDraft && !existingDirectory && targetDirectory) {
+          draftStore.setDirectory(targetDirectory)
         }
       }
 
