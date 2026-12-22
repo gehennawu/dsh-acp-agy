@@ -2072,6 +2072,7 @@ window.__ModuleLoader__.load({
       'error.additional-directories-changed': 'The additional workspace list changed. Open the native session list and confirm it again.',
       'project.connected': 'Connected folder',
       'project.defaultSuffix': ' (default)',
+      'project.new': 'New project…',
       'config.model': 'Model',
       'config.thought_level': 'Thinking level',
       'menu.open': 'Commands',
@@ -2107,6 +2108,7 @@ window.__ModuleLoader__.load({
       'resumeOptions.change': '{option}: previously {previous}; now {current}',
       'error.project-invalid': 'Choose one of the offered project folders.',
       'error.project-unavailable': 'That project folder is not available.',
+      'error.project-create-failed': 'Could not create the project workspace.',
       'error.sessions-failed': 'The saved sessions could not be read.',
       'error.sessions-unsupported': 'The agent does not support listing saved sessions.',
       'error.list-unsupported': 'The agent does not support listing saved sessions.',
@@ -2895,6 +2897,7 @@ window.__ModuleLoader__.load({
       'error.additional-directories-changed': '附加工作区列表已变化，请打开原生会话列表重新确认。',
       'project.connected': '已连接文件夹',
       'project.defaultSuffix': '（默认）',
+      'project.new': '新建项目…',
       'config.model': '模型',
       'config.thought_level': '推理等级',
       'menu.open': '命令',
@@ -2930,6 +2933,7 @@ window.__ModuleLoader__.load({
       'resumeOptions.change': '{option}：原为 {previous}，当前为 {current}',
       'error.project-invalid': '请选择列表中的项目文件夹。',
       'error.project-unavailable': '该项目文件夹不可用。',
+      'error.project-create-failed': '无法创建项目工作区。',
       'error.sessions-failed': '无法读取已保存的会话。',
       'error.sessions-unsupported': '该 agent 不支持列出已保存的会话。',
       'error.list-unsupported': '该 agent 不支持列出已保存的会话。',
@@ -6679,8 +6683,11 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-session-head { flex:none; display:flex; align-items:center; gap:6px; min-width:0; padding:4px 4px 2px; }
 .dsh-agchat-session-title { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-weight:650; }
 .dsh-agchat-session-panes { display:flex; flex:1 1 auto; min-height:0; min-width:0; }
-.dsh-agchat-session-panes > .dsh-agchat-session-folders { flex:1 1 auto; min-width:0; overflow-y:auto; overscroll-behavior:contain; padding:4px; }
-.dsh-agchat-session-popover[data-project-open='true'] .dsh-agchat-session-folders { flex:0 0 36%; }
+.dsh-agchat-session-folder-pane { flex:1 1 auto; min-width:0; min-height:0; display:flex; flex-direction:column; }
+.dsh-agchat-session-folder-pane > .dsh-agchat-session-folders { flex:1 1 auto; min-width:0; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px; }
+.dsh-agchat-session-popover[data-project-open='true'] .dsh-agchat-session-folder-pane { flex:0 0 36%; }
+.dsh-agchat-session-folder-footer { flex:none; padding:4px 4px 2px; margin-top:2px; border-top:1px solid var(--dsw-alias-border-l2); }
+.dsh-agchat-session-create svg { flex:none; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-session-detail { flex:1 1 auto; min-width:0; min-height:0; display:flex; flex-direction:column; border-inline-start:1px solid var(--dsw-alias-border-l2); }
 .dsh-agchat-session-detail-head { display:flex; align-items:center; gap:4px; min-width:0; padding:4px; }
 .dsh-agchat-session-detail-head .dsh-agchat-session-title { margin:0 4px 0 0; }
@@ -6689,7 +6696,7 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-session-actions { flex:none; padding:4px 4px 6px; border-bottom:1px solid var(--dsw-alias-border-l2); }
 .dsh-agchat-session-confirm { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:4px; margin-block-start:4px; }
 @container dsh-agchat-sessions (max-width: 449px) {
-  .dsh-agchat-session-popover[data-project-open='true'] .dsh-agchat-session-folders { display:none; }
+  .dsh-agchat-session-popover[data-project-open='true'] .dsh-agchat-session-folder-pane { display:none; }
   .dsh-agchat-session-detail { border-inline-start:0; }
 }
 .dsh-agchat-session-body { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px; }
@@ -7228,6 +7235,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-lightbox-nav { width:44px; height:44px; }
   .dsh-agchat-lightbox-head { flex-wrap:wrap; }
   .dsh-agchat-lightbox-zoom button, .dsh-agchat-hit-nav .dsh-agchat-button, .dsh-agchat-session-pin, .dsh-agchat-session-row-more { min-width:44px; min-height:44px; }
+  .dsh-agchat-session-create { min-height:44px; }
   .dsh-agchat-draft-image-remove > span { width:36px; height:36px; }
   .dsh-agchat-copy-row .dsh-agchat-copy-wrap { opacity:1; }
   .dsh-agchat-copy { width:44px; height:44px; }
@@ -12015,6 +12023,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const onClose = typeof props.onClose === 'function' ? props.onClose : null
       const openPluginSettings = typeof props.openPluginSettings === 'function' ? props.openPluginSettings : null
       const canOpenPluginSettings = typeof props.canOpenPluginSettings === 'function' ? props.canOpenPluginSettings : null
+      const canCreateProject = typeof props.canCreateProject === 'function' ? props.canCreateProject : null
+      const createWorkspaceProject = typeof props.createWorkspaceProject === 'function' ? props.createWorkspaceProject : null
+      const renderFactorySlot = typeof props.renderFactorySlot === 'function' ? props.renderFactorySlot : null
       const inRightSidebar = props.inRightSidebar === true
       const visible = props.visible !== false
       // Both locations (and split right panes) can be mounted at the same time.
@@ -12147,6 +12158,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const [sessionMenuQuery, setSessionMenuQuery] = useState('')
       // Both entry points share the same workspace and conversation list.
       const [sessionMenuAnchor, setSessionMenuAnchor] = useState('header')
+      const [projectFlowOpen, setProjectFlowOpen] = useState(false)
+      const [creatingProject, setCreatingProject] = useState(false)
+      const projectCreateInFlightRef = useRef(false)
       const [diagView, setDiagView] = useState(null)
       const [diagNonce, setDiagNonce] = useState(0)
       const [cliUpdateOverride, setCliUpdateOverride] = useState(null)
@@ -15537,6 +15551,63 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         void openLocalConversation(entry, true)
       }
 
+      const canCreateProjectNow = renderFactorySlot !== null
+        && createWorkspaceProject !== null
+        && (canCreateProject === null || canCreateProject())
+
+      /**
+       * Open DSH's official directory browser flow to create or adopt a
+       * workspace folder, then close the popover so focus belongs to the modal.
+       * @returns {void}
+       */
+      const openNewProjectFlow = () => {
+        if (!canCreateProjectNow || creatingProject || projectCreateInFlightRef.current) return
+        closeSessionMenu(false)
+        setFailure(null)
+        setProjectFlowOpen(true)
+      }
+
+      /**
+       * Register a directory picked through DSH's official flow as a workspace,
+       * select it for the next launch without starting `agy`, and refresh the
+       * Host snapshot so it appears immediately.
+       * @param {string} path - absolute directory returned by the directory flow.
+       * @returns {Promise<void>} completion.
+       */
+      const adoptNewProject = async (path) => {
+        if (projectCreateInFlightRef.current || createWorkspaceProject === null) return
+        if (typeof path !== 'string' || path.trim() === '') return
+        projectCreateInFlightRef.current = true
+        setCreatingProject(true)
+        setFailure(null)
+        try {
+          const workspace = await createWorkspaceProject(path)
+          if (revokedRef.current) return
+          const createdPath = typeof workspace?.path === 'string' && workspace.path !== '' ? workspace.path : path
+          props.workspaceSource.choose(createdPath)
+          setProjectFlowOpen(false)
+          const stateEpoch = stateEpochRef.current
+          const refreshed = await readState(null)
+          if (!revokedRef.current && refreshed.ok === true && isChatView(refreshed.value) && stateEpoch === stateEpochRef.current) {
+            advanceStateEpoch()
+            setSnapshot(refreshed.value)
+            setPollError(null)
+            resumeSync()
+          }
+        } catch (error) {
+          if (!revokedRef.current) {
+            setProjectFlowOpen(false)
+            const note = typeof error?.rpcError?.message === 'string' && error.rpcError.message !== ''
+              ? error.rpcError.message
+              : error instanceof Error ? error.message : String(error)
+            setFailure({ code: 'project-create-failed', message: note, note })
+          }
+        } finally {
+          projectCreateInFlightRef.current = false
+          if (!revokedRef.current) setCreatingProject(false)
+        }
+      }
+
       /**
        * Render the top session dropdown popover with a new-session action and offline history.
        * @returns {object | null} popover element.
@@ -15767,6 +15838,19 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             h('span', { className: 'dsh-agchat-session-item-title' }, projectLabel(option.path)),
             pickingLaunch ? (option.path === currentProject ? h(CheckIcon, { size: 14 }) : null) : h(ChevronDownIcon, { size: 12 })))
         }))
+        const projectPane = h('div', { className: 'dsh-agchat-session-folder-pane' },
+          projectList,
+          canCreateProjectNow
+            ? h('div', { className: 'dsh-agchat-session-folder-footer' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-session-item dsh-agchat-session-create',
+                disabled: pending || resumeBusy || historyViewBusy || creatingProject,
+                onClick: openNewProjectFlow,
+              },
+              h(PlusIcon, { size: 15 }),
+              h('span', { className: 'dsh-agchat-session-item-title' }, t('project.new'))))
+            : null)
         return h('div', {
           id: SESSION_MENU_ID,
           ref: sessionMenuRef,
@@ -15810,7 +15894,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           ? renderAdditionalWorkspaces(currentProject, pending || resumeBusy || historyViewBusy)
           : null,
         h('div', { className: 'dsh-agchat-session-panes', hidden: viewing },
-          projectList,
+          projectPane,
           sessionMenu === null ? null : h('section', {
             id: SESSION_PROJECT_ID,
             className: 'dsh-agchat-session-detail',
@@ -19534,7 +19618,24 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                     onClick: () => stepPreviewImage(1),
                   }, '›')
                   : null)))
-          })())
+          })(),
+        canCreateProjectNow
+          ? renderFactorySlot('directory.browser', {
+            open: visible && projectFlowOpen,
+            busy: creatingProject,
+            onPicked: (path) => { void adoptNewProject(path) },
+            onCancel: () => {
+              if (projectCreateInFlightRef.current) return
+              setProjectFlowOpen(false)
+            },
+            onError: (message) => {
+              if (projectCreateInFlightRef.current) return
+              setProjectFlowOpen(false)
+              const note = typeof message === 'string' ? message : String(message ?? '')
+              setFailure({ code: 'project-create-failed', message: note, note })
+            },
+          }, { fallback: null })
+          : null)
     }
 
     /**
@@ -20391,9 +20492,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           : null))
     }
 
-    function RightChatTab({ t, useTabInfo, workspaceSource }) {
+    function RightChatTab({ t, useTabInfo, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot }) {
       const { tab } = useTabInfo()
-      return h(ChatPage, { t, inRightSidebar: true, visible: tab.visible, workspaceSource })
+      return h(ChatPage, { t, inRightSidebar: true, visible: tab.visible, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot })
     }
 
     return {
@@ -20421,6 +20522,25 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             return null
           }
         }
+        const canCreateProject = () => {
+          try {
+            const workspaces = ctx.get('workspaces')
+            if (workspaces === undefined || workspaces === null || typeof workspaces.create !== 'function') return false
+            if (typeof ctx.slots?.entries === 'function') {
+              return ctx.slots.entries('workspace.picker.directoryFlow').length > 0
+            }
+            return typeof ctx.slots?.getFactoryVersion === 'function' && ctx.slots.getFactoryVersion('directory.browser') > 0
+          } catch {
+            return false
+          }
+        }
+        const createWorkspaceProject = async (path) => {
+          const workspaces = ctx.get('workspaces')
+          if (workspaces === undefined || workspaces === null || typeof workspaces.create !== 'function') {
+            throw new Error('DSH workspace service is unavailable')
+          }
+          return workspaces.create({ path })
+        }
         ctx.effect(() => ctx.locale.register(NS, { en: EN, zh: ZH }), 'antigravity chat dictionaries')
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
@@ -20435,6 +20555,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           locale: NS,
           inject: () => ({
             workspaceSource,
+            canCreateProject,
+            createWorkspaceProject,
             onClose: () => ctx.layout.selectPanel(null),
             canOpenPluginSettings: () => pluginNavigation() !== null,
             openPluginSettings: () => { pluginNavigation()?.openBundle(SETTINGS_KEY) },
@@ -20456,7 +20578,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           rightCtx.slots.inject('sidebar.right.pane.tab', () => rightCtx.slots.register({
             name: 'sidebar.right.pane.tab',
             key: PANEL_ID,
-            inject: () => ({ workspaceSource }),
+            inject: () => ({ workspaceSource, canCreateProject, createWorkspaceProject }),
             locale: NS,
           }, RightChatTab))
         })
