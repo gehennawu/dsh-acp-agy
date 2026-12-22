@@ -1489,7 +1489,6 @@ window.__ModuleLoader__.load({
       'empty.connecting': 'Starting session…',
       'empty.greeting': 'How can I help?',
       'placeholder.ready': 'Describe what you want to build; / for commands',
-      'placeholder.fresh': 'Send a message to start a new session…',
       'placeholder.continue': 'Send a message to continue this session…',
       'placeholder.idleResumable': 'Type to resume the session…',
       'action.resume': 'Resume session',
@@ -2073,7 +2072,6 @@ window.__ModuleLoader__.load({
       'project.connected': 'Connected folder',
       'project.defaultSuffix': ' (default)',
       'config.model': 'Model',
-      'config.beforeSend': 'Start an empty session in {project} to load options. Your draft will not be sent.',
       'config.thought_level': 'Thinking level',
       'menu.open': 'Commands',
       'menu.title': 'Command menu',
@@ -2313,7 +2311,6 @@ window.__ModuleLoader__.load({
       'empty.connecting': '正在启动会话…',
       'empty.greeting': '有什么可以帮忙的？',
       'placeholder.ready': '描述你想要构建的内容，/调用指令',
-      'placeholder.fresh': '发送消息即可创建新会话…',
       'placeholder.continue': '发消息即继续此会话…',
       'placeholder.idleResumable': '发消息即恢复会话…',
       'action.resume': '恢复会话',
@@ -2897,7 +2894,6 @@ window.__ModuleLoader__.load({
       'project.connected': '已连接文件夹',
       'project.defaultSuffix': '（默认）',
       'config.model': '模型',
-      'config.beforeSend': '在 {project} 创建空会话以读取选项，不会发送草稿。',
       'config.thought_level': '推理等级',
       'menu.open': '命令',
       'menu.title': '命令菜单',
@@ -5958,7 +5954,6 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 /* Each action stays beside its own project, even in a narrow right pane. */
 .dsh-agchat-start { position:relative; display:grid; grid-template-columns:minmax(0, 1fr) max-content; align-items:center; gap:6px 8px; min-width:0; width:100%; }
 .dsh-agchat-card > .dsh-agchat-start { padding-bottom:8px; border-bottom:1px solid var(--dsw-alias-border-l2); }
-.dsh-agchat-toolbar > .dsh-agchat-start-project { max-width:min(55%, 320px); }
 .dsh-agchat-resume-project { display:flex; align-items:center; gap:6px; min-width:0; padding-inline-start:12px; font-size:13px; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-resume-project svg { flex:none; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-additional-workspaces { flex:none; padding:4px; color:var(--dsw-alias-label-secondary); font-size:12px; }
@@ -6973,8 +6968,6 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-model:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
 .dsh-agchat-model-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dsh-agchat-config-pickers { display:flex; align-items:center; gap:3px; flex:0 1 auto; min-width:0; max-width:100%; }
-.dsh-agchat-toolbar[data-fresh='true'] { flex-wrap:wrap; row-gap:4px; }
-.dsh-agchat-toolbar[data-fresh='true'] .dsh-agchat-config-pickers { flex:0 0 auto; margin-inline-start:auto; }
 .dsh-agchat-config-pickers .dsh-agchat-model { padding:0 7px 0 8px; background:transparent; }
 .dsh-agchat-config-pickers .dsh-agchat-model:is(:hover:not(:disabled),[data-open='true']) { background:var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-config-pickers .dsh-agchat-model[data-picker='effort'] { flex:0 0 auto; max-width:min(150px, 65%); }
@@ -14626,16 +14619,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         setMenu({ level: 'root', optionId: null, query: '', rootQuery: '', active: 0, anchor, tokenEnd, origin })
       }
 
-      /** A newly connected session has no edits from the previous render. */
-      const showConfigPicker = (origin, option, edits) => {
-        const index = option.choices.findIndex(choice => choice.value === configValue(option, edits))
+      /** Open the dedicated model or reasoning picker. */
+      const openConfigPicker = (origin, option) => {
+        if (!canSelectConfig) return
+        const index = option.choices.findIndex(choice => choice.value === configValue(option, effectiveEdits))
         returnCaretRef.current = null
         setMenu({ level: 'session', optionId: option.id, query: '', rootQuery: '',
           active: index < 0 ? 0 : index, anchor: 0, tokenEnd: 0, origin })
-      }
-
-      const openConfigPicker = (origin, option) => {
-        if (canSelectConfig) showConfigPicker(origin, option, effectiveEdits)
       }
 
       /**
@@ -17602,13 +17592,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         let target
         if (!connected && idleSession === null) {
           if (remembered !== null) return fenceChanged
-          if (!canStartFromDraft || attemptRef !== promptAttemptRef) return { ok: false, handled: true }
-          const view = await startDraftSession()
+          if (!canContinueFromDraft || continuableSession === null || attemptRef !== promptAttemptRef) return { ok: false, handled: true }
+          const view = await continueRecentSession(true)
           if (!view || revokedRef.current || view.resumeOptionsWarning != null) return { ok: false, handled: true }
           target = targetFrom(view)
-          if (view.phase !== 'ready' || (continuableSession !== null
-            ? !sameTarget(target, continuableSession)
-            : launchDirectory !== '' && target.directory !== launchDirectory)) {
+          if (view.phase !== 'ready' || !sameTarget(target, continuableSession)) {
             return { ok: false, error: { code: 'session-changed', message: t('error.session-changed') } }
           }
         } else if (!connected) {
@@ -18547,11 +18535,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         selectedDirectory: previewDirectory,
       })
       const previewPending = needsRecentHistory && (recentHistoryLoading || recentResult?.project !== previewDirectory)
-      const canStartFromDraft = isDisconnectedIdle && !previewPending && localHistory === null
-        && (!showingRecentHistory || continuableSession !== null)
+      const canContinueFromDraft = isDisconnectedIdle && !previewPending && localHistory === null && continuableSession !== null
       const canSendIdle = viewing === false && historyViewBusy === false && pending === false
         && resumeBusy === false && readingFiles === 0
-        && (idleResumable || canStartFromDraft) && pollError === null && withinAttachmentLimit && hasDraft
+        && (idleResumable || canContinueFromDraft) && pollError === null && withinAttachmentLimit && hasDraft
       const canSend = viewing === false && historyViewBusy === false && pending === false
         && resumeBusy === false && readingFiles === 0 && phase === 'ready'
         && !permissionWaiting && pollError === null && !elicitationWaiting && withinAttachmentLimit && hasDraft
@@ -18736,39 +18723,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           },
         })
       }
-      const freshConfig = canStartFromDraft && continuableSession === null && !showingRecentHistory
-      const prepareConfig = async origin => {
-        if (!freshConfig || pending || resumeBusy || historyViewBusy || pollError !== null || localOpenInFlightRef.current) return
-        if (!allowDraftTransfer(launchDirectory)) return
-        setPending(true)
-        setFailure(null)
-        closeSessionMenu(false)
-        setMenu(null)
-        wakeSync()
-        try {
-          const view = await startDraftSession()
-          if (!view || revokedRef.current) return
-          if (view.phase !== 'ready' || (launchDirectory && view.directory !== launchDirectory)) {
-            setFailure({ code: 'session-changed', message: t('error.session-changed') })
-            return
-          }
-          if (draftDirectory) draftDirectory = view.directory
-          const kind = origin === 'model' ? 'model' : 'thought_level'
-          const option = normalizeConfigOptions(view.options).find(item => item.kind === kind)
-          if (!option) {
-            setFailure({ code: 'config-option-unknown', message: t('error.config-option-unknown') })
-            return
-          }
-          showConfigPicker(origin, option, {})
-        } finally {
-          if (!revokedRef.current) setPending(false)
-        }
-      }
       const renderConfigPicker = (origin, option, name, queued, ref, reasonId) => {
-        if (!freshConfig && option === null) return null
+        if (option === null) return null
         const category = t(origin === 'model' ? 'config.model' : 'config.thought_level')
-        const label = !freshConfig && name ? `${category}: ${name}` : category
-        const reason = freshConfig ? t('config.beforeSend', { project: launchDirectory || selectedProjectName }) : pickerReason(queued)
+        const label = name ? `${category}: ${name}` : category
+        const reason = pickerReason(queued)
         const open = menuOrigin === origin
         return h(React.Fragment, null,
           reason === '' ? null : h('span', { id: reasonId, className: 'dsh-agchat-sr' }, reason),
@@ -18779,7 +18738,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             'data-picker': origin,
             'data-open': open || undefined,
             'data-pending': queued || undefined,
-            disabled: viewing || historyViewBusy || (freshConfig ? pending || resumeBusy || pollError !== null : !connected),
+            disabled: !connected || viewing || historyViewBusy,
             title: reason === '' ? label : `${label} · ${reason}`,
             'aria-label': label,
             'aria-haspopup': 'dialog',
@@ -18787,12 +18746,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             'aria-controls': open ? MENU_ID : undefined,
             'aria-describedby': reason === '' ? undefined : reasonId,
             onClick: () => {
-              if (freshConfig) void prepareConfig(origin)
-              else if (open) closeMenu(true)
+              if (open) closeMenu(true)
               else openConfigPicker(origin, option)
             },
           },
-          h('span', { className: 'dsh-agchat-model-label' }, freshConfig ? category : name || category),
+          h('span', { className: 'dsh-agchat-model-label' }, name || category),
           queued ? h('span', { className: 'dsh-agchat-pending-tag', 'aria-hidden': 'true' }, t('menu.pendingTag')) : null,
           h('span', { className: 'dsh-agchat-model-chevron', 'data-open': open || undefined, 'aria-hidden': 'true' },
             h(ChevronDownIcon, { size: 12 }))))
@@ -19083,26 +19041,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             resumeInFlightRef.current = false
             if (!revokedRef.current) setResumeBusy(false)
           }
-        }
-
-        const startDraftSession = async () => {
-          if (continuableSession !== null) return continueRecentSession(true)
-          advanceStateEpoch()
-          const result = await postAction('/connect', {
-            ...(launchDirectory === '' ? {} : { directory: launchDirectory }),
-            ...(chosenAdditional.length ? { additionalDirectories: chosenAdditional } : {}),
-          })
-          if (revokedRef.current) return null
-          if (!result.ok || !isChatView(result.value)) {
-            setFailure(result.error ?? { code: 'not-connected', message: t('error.not-connected') })
-            return null
-          }
-          advanceStateEpoch()
-          setSnapshot(result.value)
-          setPollError(null)
-          setAdditionalChoices(new Map())
-          setResumed(null)
-          return result.value
         }
 
         const resumeTarget = idleResumable ? idleSession : continuableSession
@@ -19668,8 +19606,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           renderHandoffConfirm(),
           renderHandoffPanel(),
            renderPlanDock()),
-          resumeTarget !== null ? renderStartCard() : null,
-          h('div', {
+          idleResumable || isDisconnectedIdle ? renderStartCard() : null,
+          isDisconnectedIdle && resumeTarget === null ? null : h('div', {
             className: 'dsh-agchat-card',
             ref: cardRef,
             'data-suspended': idleResumable ? 'true' : undefined,
@@ -19744,7 +19682,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               value: text,
               rows: 1,
               spellCheck: false,
-              disabled: (!connected && !idleResumable && !canStartFromDraft) || viewing || historyViewBusy,
+              disabled: (!connected && !idleResumable && !canContinueFromDraft) || viewing || historyViewBusy,
               placeholder: viewing
                 ? t('placeholder.viewing')
                 : initialLoading
@@ -19757,7 +19695,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   : idleResumable ? t('placeholder.idleResumable')
                   : previewPending ? t('empty.loading')
                   : continuableSession ? t('placeholder.continue')
-                  : showingRecentHistory ? t('placeholder.viewing') : t('placeholder.fresh'),
+                  : t('placeholder.loading'),
               'aria-label': t('composer.label'),
               title: t('reuse.keys'),
               'aria-keyshortcuts': '/ ArrowUp Control+K Meta+K Control+; Meta+; Control+Enter Meta+Enter',
@@ -19777,8 +19715,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               onKeyUp: rememberCaret,
               onClick: rememberCaret,
             }),
-            h('div', { className: 'dsh-agchat-toolbar', 'data-fresh': freshConfig || undefined },
-              isDisconnectedIdle && !resumeTarget && !previewPending ? renderProjectPicker() : null,
+            h('div', { className: 'dsh-agchat-toolbar' },
               h('input', {
                 ref: fileRef,
                 type: 'file',
@@ -19848,7 +19785,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   'data-open': menuOrigin === 'mode' ? 'true' : undefined,
                   'aria-hidden': 'true',
                 }, h(ChevronDownIcon, { size: 12 }))) : null,
-              !freshConfig && modelOption === null && effortOption === null ? null : h('div', { className: 'dsh-agchat-config-pickers' },
+              modelOption === null && effortOption === null ? null : h('div', { className: 'dsh-agchat-config-pickers' },
                 renderConfigPicker('model', modelOption, modelName, modelPending, modelRef, MODEL_REASON_ID),
                 renderConfigPicker('effort', effortOption, effortName, effortPending, effortRef, EFFORT_REASON_ID)),
               working

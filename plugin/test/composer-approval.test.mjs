@@ -15,7 +15,7 @@ async function sendFirst(continuableSession, overrides = {}, remembered = null) 
   const result = await runInNewContext(`${start}\n${dispatch}\ndispatchPrompt('hello', [], promptAttemptRef)`, {
     promptAttemptRef: { current: remembered }, sameSubmissionAttempt: attempt => !!attempt,
     submissionFingerprint: () => [], newSubmissionKey: () => 'key', t: key => key,
-    connected: false, idleSession: null, canStartFromDraft: true, launchDirectory: '/a', chosenAdditional: ['/b'],
+    connected: false, idleSession: null, canContinueFromDraft: true,
     continuableSession, viewing: false, pending: false, resumeBusy: false, historyViewBusy: false,
     revokedRef: {}, resumeInFlightRef: {}, localHistoryTokenRef: { current: 0 }, historyReturnScrollRef: {},
     continuingRecentRef: {}, stickRef: {}, focusComposerRef: {}, isChatView: value => !!value.phase,
@@ -28,49 +28,12 @@ async function sendFirst(continuableSession, overrides = {}, remembered = null) 
   return { result, calls: JSON.parse(JSON.stringify(calls)) }
 }
 
-test('before first send, each picker starts only an empty session and uses its advertised option', async () => {
-  const part = (a, b) => source.slice(source.indexOf(a), source.indexOf(b, source.indexOf(a)))
-  const code = [part('function normalizeConfigOptions(', '\n    /**'), part('const showConfigPicker =', 'const openConfigPicker ='),
-    part('const startDraftSession =', 'const resumeTarget ='), part('const freshConfig =', 'const renderConfigPicker ='), 'prepareConfig'].join('\n')
-  const noop = () => {}
-  const choices = [{ name: 'First', value: 'one' }, { name: 'Second', value: 'two' }]
-  const options = ['model', 'thought_level'].map(kind => ({ id: `agent-${kind}`, kind, currentValue: 'two', choices }))
-  for (const [origin, kind] of [['model', 'model'], ['effort', 'thought_level'], ['effort', null]]) {
-    const calls = []
-    let menu, failure
-    const prepare = runInNewContext(code, {
-      canStartFromDraft: true, continuableSession: null, showingRecentHistory: false, pending: false,
-      resumeBusy: false, historyViewBusy: false, pollError: null, localOpenInFlightRef: {}, revokedRef: {},
-      allowDraftTransfer: () => true, launchDirectory: '/a', chosenAdditional: ['/b'], draftDirectory: '/a',
-      setPending: noop, setFailure: e => { failure = e }, closeSessionMenu: noop, setMenu: m => { menu = m },
-      wakeSync: noop, advanceStateEpoch: noop, setSnapshot: noop, setPollError: noop, setAdditionalChoices: noop,
-      setResumed: noop, isChatView: () => true, t: k => k, configValue: o => o.currentValue, returnCaretRef: {},
-      postAction: async (path, body) => {
-        calls.push([path, body])
-        return { ok: true, value: { phase: 'ready', directory: '/a', options: kind ? options : [] } }
-      },
-    })
-    assert.equal(calls.length, 0)
-    await prepare(origin)
-    assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['/connect', { directory: '/a', additionalDirectories: ['/b'] }]])
-    if (kind) {
-      assert.equal(menu.optionId, `agent-${kind}`)
-      assert.equal(menu.active, 1)
-      assert.equal(menu.origin, origin)
-    } else {
-      assert.equal(menu, null)
-      assert.equal(failure.code, 'config-option-unknown')
-    }
-  }
-})
-
-test('first send connects once, includes additional roots and uses the returned send fence', async () => {
+test('a draft without an existing session cannot connect or send, even if invoked directly', async () => {
   const { result, calls } = await sendFirst(null)
-  assert.equal(result.ok, true)
-  assert.deepEqual(calls, [
-    ['/connect', { directory: '/a', additionalDirectories: ['/b'] }],
-    ['/prompt', { requestKey: 'key', sendFence: 'new', text: 'hello', attachments: [], expectSessionId: 's1', expectDirectory: '/a' }],
-  ])
+  assert.equal(result.ok, false)
+  assert.deepEqual(calls, [])
+  assert.equal(source.match(/postAction\('\/connect'/g)?.length, 1)
+  assert.doesNotMatch(source, /startDraftSession|prepareConfig|placeholder\.fresh/)
 })
 
 test('first send resumes the displayed conversation; mismatches, warnings and uncertain retries never send', async () => {
@@ -79,7 +42,7 @@ test('first send resumes the displayed conversation; mismatches, warnings and un
   assert.deepEqual((await sendFirst(recent)).calls.map(([path]) => path), ['/history/open', '/resume', '/prompt'])
   assert.deepEqual((await sendFirst(last)).calls.map(([path]) => path), ['/resume', '/prompt'])
   for (const [target, reply] of [[recent, { sessionId: 's2' }], [last, { resumeOptionsWarning: {} }],
-    [null, { directory: '/b' }], [null, { phase: 'working' }], [null, { sendFence: '' }]]) {
+    [recent, { directory: '/b' }], [recent, { phase: 'working' }], [last, { sendFence: '' }]]) {
     const { result, calls } = await sendFirst(target, reply)
     assert.equal(result.ok, false)
     assert.ok(!calls.some(([path]) => path === '/prompt'))
@@ -104,7 +67,7 @@ test('working turns allow drafting, and Enter queues instead of sending', () => 
   assert.match(keydown, /if \(working\) \{\s*queueDraft\(\)/)
   assert.match(keydown, /if \(canSend\) void send\(\)/)
   assert.match(keydown, /canSend = [\s\S]*?phase === 'ready'[\s\S]*?hasDraft/)
-  assert.match(source, /disabled: \(!connected && !idleResumable && !canStartFromDraft\) \|\| viewing \|\| historyViewBusy,\s*placeholder:/)
+  assert.match(source, /disabled: \(!connected && !idleResumable && !canContinueFromDraft\) \|\| viewing \|\| historyViewBusy,\s*placeholder:/)
   assert.match(source, /setText\(current => current === text \? '' : current\)/)
   assert.match(source, /const queueHint = readingFiles > 0/)
   assert.match(source, /queueHint === ''\s*\n\s*\? null\s*\n\s*: h\('div', \{\s*\n\s*id: draftWaitingId/)

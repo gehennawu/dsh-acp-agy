@@ -399,7 +399,7 @@ test('additional workspaces are configured in the project popover, not under the
   assert.match(popover, /sessionMenuAnchor === 'composer'\s*\? renderAdditionalWorkspaces\(currentProject,/)
   assert.match(controls, /sessionMenuAnchor === 'composer' \? renderSessionMenu\(\) : null/)
   assert.doesNotMatch(controls, /renderAdditionalWorkspaces\(/)
-  assert.match(CLIENT_SOURCE, /additionalDirectories: chosenAdditional/)
+  assert.match(CLIENT_SOURCE, /const roots = additionalFor\(targetDirectory\)\s+if \(roots.length > 0\) payload.additionalDirectories = roots/)
   assert.match(picker, /`\+\$\{chosenAdditional.length\}`/)
   assert.match(picker, /'aria-label': `\$\{projectPickerLabel\}/)
   assert.match(picker, /onClick: \(\) => toggleSessionMenu\('composer'\)/)
