@@ -28,6 +28,42 @@ async function sendFirst(continuableSession, overrides = {}, remembered = null) 
   return { result, calls: JSON.parse(JSON.stringify(calls)) }
 }
 
+test('before first send, each picker starts only an empty session and uses its advertised option', async () => {
+  const part = (a, b) => source.slice(source.indexOf(a), source.indexOf(b, source.indexOf(a)))
+  const code = [part('function normalizeConfigOptions(', '\n    /**'), part('const showConfigPicker =', 'const openConfigPicker ='),
+    part('const startDraftSession =', 'const resumeTarget ='), part('const freshConfig =', 'const renderConfigPicker ='), 'prepareConfig'].join('\n')
+  const noop = () => {}
+  const choices = [{ name: 'First', value: 'one' }, { name: 'Second', value: 'two' }]
+  const options = ['model', 'thought_level'].map(kind => ({ id: `agent-${kind}`, kind, currentValue: 'two', choices }))
+  for (const [origin, kind] of [['model', 'model'], ['effort', 'thought_level'], ['effort', null]]) {
+    const calls = []
+    let menu, failure
+    const prepare = runInNewContext(code, {
+      canStartFromDraft: true, continuableSession: null, showingRecentHistory: false, pending: false,
+      resumeBusy: false, historyViewBusy: false, pollError: null, localOpenInFlightRef: {}, revokedRef: {},
+      allowDraftTransfer: () => true, launchDirectory: '/a', chosenAdditional: ['/b'], draftDirectory: '/a',
+      setPending: noop, setFailure: e => { failure = e }, closeSessionMenu: noop, setMenu: m => { menu = m },
+      wakeSync: noop, advanceStateEpoch: noop, setSnapshot: noop, setPollError: noop, setAdditionalChoices: noop,
+      setResumed: noop, isChatView: () => true, t: k => k, configValue: o => o.currentValue, returnCaretRef: {},
+      postAction: async (path, body) => {
+        calls.push([path, body])
+        return { ok: true, value: { phase: 'ready', directory: '/a', options: kind ? options : [] } }
+      },
+    })
+    assert.equal(calls.length, 0)
+    await prepare(origin)
+    assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['/connect', { directory: '/a', additionalDirectories: ['/b'] }]])
+    if (kind) {
+      assert.equal(menu.optionId, `agent-${kind}`)
+      assert.equal(menu.active, 1)
+      assert.equal(menu.origin, origin)
+    } else {
+      assert.equal(menu, null)
+      assert.equal(failure.code, 'config-option-unknown')
+    }
+  }
+})
+
 test('first send connects once, includes additional roots and uses the returned send fence', async () => {
   const { result, calls } = await sendFirst(null)
   assert.equal(result.ok, true)

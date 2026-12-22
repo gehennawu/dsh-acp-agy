@@ -723,7 +723,7 @@ test('saved-history transitions own a busy window and drop stale replies', () =>
   assert.match(SOURCE, /'data-variant': 'primary',\s*\n\s*disabled: viewing \|\| pending \|\| resumeBusy \|\| historyViewBusy,/, 'Resume or continue session')
   assert.match(SOURCE, /disabled: pending \|\| resumeBusy \|\| historyViewBusy,\s*\n\s*onClick: \(\) => \{ closeMoreMenu\(false\); toggleLocalHistory\(\) \}/, 'saved-history trigger')
   assert.match(SOURCE, /disabled: viewing \|\| historyViewBusy,/, 'the "+" trigger')
-  assert.match(SOURCE, /disabled: !connected \|\| viewing \|\| historyViewBusy,/, 'the model pill')
+  assert.match(SOURCE, /disabled: viewing \|\| historyViewBusy \|\| \(freshConfig \? pending \|\| resumeBusy \|\| pollError !== null : !connected\)/, 'the model pill')
   assert.match(SOURCE, /const busy = localHistory\.openingId !== null \|\| localHistory\.deletingId !== null \|\| historyViewBusy/, 'the list rows')
   assert.match(SOURCE, /'aria-busy': localHistory\.status === 'loading' \|\| localHistory\.searching === true \|\| localHistory\.openingId !== null \|\| historyViewBusy/)
   assert.match(SOURCE, /historyViewBusy \? t\('history\.local\.busy'\) : t\('menu\.open'\)/, 'the disabled trigger explains itself')

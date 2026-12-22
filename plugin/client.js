@@ -2073,6 +2073,7 @@ window.__ModuleLoader__.load({
       'project.connected': 'Connected folder',
       'project.defaultSuffix': ' (default)',
       'config.model': 'Model',
+      'config.beforeSend': 'Start an empty session in {project} to load options. Your draft will not be sent.',
       'config.thought_level': 'Thinking level',
       'menu.open': 'Commands',
       'menu.title': 'Command menu',
@@ -2896,6 +2897,7 @@ window.__ModuleLoader__.load({
       'project.connected': '已连接文件夹',
       'project.defaultSuffix': '（默认）',
       'config.model': '模型',
+      'config.beforeSend': '在 {project} 创建空会话以读取选项，不会发送草稿。',
       'config.thought_level': '推理等级',
       'menu.open': '命令',
       'menu.title': '命令菜单',
@@ -6971,6 +6973,8 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-model:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
 .dsh-agchat-model-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dsh-agchat-config-pickers { display:flex; align-items:center; gap:3px; flex:0 1 auto; min-width:0; max-width:100%; }
+.dsh-agchat-toolbar[data-fresh='true'] { flex-wrap:wrap; row-gap:4px; }
+.dsh-agchat-toolbar[data-fresh='true'] .dsh-agchat-config-pickers { flex:0 0 auto; margin-inline-start:auto; }
 .dsh-agchat-config-pickers .dsh-agchat-model { padding:0 7px 0 8px; background:transparent; }
 .dsh-agchat-config-pickers .dsh-agchat-model:is(:hover:not(:disabled),[data-open='true']) { background:var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-config-pickers .dsh-agchat-model[data-picker='effort'] { flex:0 0 auto; max-width:min(150px, 65%); }
@@ -14622,13 +14626,16 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         setMenu({ level: 'root', optionId: null, query: '', rootQuery: '', active: 0, anchor, tokenEnd, origin })
       }
 
-      /** Open the dedicated model or reasoning picker. */
-      const openConfigPicker = (origin, option) => {
-        if (!canSelectConfig) return
-        const index = option.choices.findIndex(choice => choice.value === configValue(option, effectiveEdits))
+      /** A newly connected session has no edits from the previous render. */
+      const showConfigPicker = (origin, option, edits) => {
+        const index = option.choices.findIndex(choice => choice.value === configValue(option, edits))
         returnCaretRef.current = null
         setMenu({ level: 'session', optionId: option.id, query: '', rootQuery: '',
           active: index < 0 ? 0 : index, anchor: 0, tokenEnd: 0, origin })
+      }
+
+      const openConfigPicker = (origin, option) => {
+        if (canSelectConfig) showConfigPicker(origin, option, effectiveEdits)
       }
 
       /**
@@ -18729,11 +18736,39 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           },
         })
       }
+      const freshConfig = canStartFromDraft && continuableSession === null && !showingRecentHistory
+      const prepareConfig = async origin => {
+        if (!freshConfig || pending || resumeBusy || historyViewBusy || pollError !== null || localOpenInFlightRef.current) return
+        if (!allowDraftTransfer(launchDirectory)) return
+        setPending(true)
+        setFailure(null)
+        closeSessionMenu(false)
+        setMenu(null)
+        wakeSync()
+        try {
+          const view = await startDraftSession()
+          if (!view || revokedRef.current) return
+          if (view.phase !== 'ready' || (launchDirectory && view.directory !== launchDirectory)) {
+            setFailure({ code: 'session-changed', message: t('error.session-changed') })
+            return
+          }
+          if (draftDirectory) draftDirectory = view.directory
+          const kind = origin === 'model' ? 'model' : 'thought_level'
+          const option = normalizeConfigOptions(view.options).find(item => item.kind === kind)
+          if (!option) {
+            setFailure({ code: 'config-option-unknown', message: t('error.config-option-unknown') })
+            return
+          }
+          showConfigPicker(origin, option, {})
+        } finally {
+          if (!revokedRef.current) setPending(false)
+        }
+      }
       const renderConfigPicker = (origin, option, name, queued, ref, reasonId) => {
-        if (option === null) return null
+        if (!freshConfig && option === null) return null
         const category = t(origin === 'model' ? 'config.model' : 'config.thought_level')
-        const label = name ? `${category}: ${name}` : category
-        const reason = pickerReason(queued)
+        const label = !freshConfig && name ? `${category}: ${name}` : category
+        const reason = freshConfig ? t('config.beforeSend', { project: launchDirectory || selectedProjectName }) : pickerReason(queued)
         const open = menuOrigin === origin
         return h(React.Fragment, null,
           reason === '' ? null : h('span', { id: reasonId, className: 'dsh-agchat-sr' }, reason),
@@ -18744,7 +18779,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             'data-picker': origin,
             'data-open': open || undefined,
             'data-pending': queued || undefined,
-            disabled: !connected || viewing || historyViewBusy,
+            disabled: viewing || historyViewBusy || (freshConfig ? pending || resumeBusy || pollError !== null : !connected),
             title: reason === '' ? label : `${label} · ${reason}`,
             'aria-label': label,
             'aria-haspopup': 'dialog',
@@ -18752,11 +18787,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             'aria-controls': open ? MENU_ID : undefined,
             'aria-describedby': reason === '' ? undefined : reasonId,
             onClick: () => {
-              if (open) closeMenu(true)
+              if (freshConfig) void prepareConfig(origin)
+              else if (open) closeMenu(true)
               else openConfigPicker(origin, option)
             },
           },
-          h('span', { className: 'dsh-agchat-model-label' }, name || category),
+          h('span', { className: 'dsh-agchat-model-label' }, freshConfig ? category : name || category),
           queued ? h('span', { className: 'dsh-agchat-pending-tag', 'aria-hidden': 'true' }, t('menu.pendingTag')) : null,
           h('span', { className: 'dsh-agchat-model-chevron', 'data-open': open || undefined, 'aria-hidden': 'true' },
             h(ChevronDownIcon, { size: 12 }))))
@@ -19741,7 +19777,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               onKeyUp: rememberCaret,
               onClick: rememberCaret,
             }),
-            h('div', { className: 'dsh-agchat-toolbar' },
+            h('div', { className: 'dsh-agchat-toolbar', 'data-fresh': freshConfig || undefined },
               isDisconnectedIdle && !resumeTarget && !previewPending ? renderProjectPicker() : null,
               h('input', {
                 ref: fileRef,
@@ -19812,7 +19848,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   'data-open': menuOrigin === 'mode' ? 'true' : undefined,
                   'aria-hidden': 'true',
                 }, h(ChevronDownIcon, { size: 12 }))) : null,
-              modelOption === null && effortOption === null ? null : h('div', { className: 'dsh-agchat-config-pickers' },
+              !freshConfig && modelOption === null && effortOption === null ? null : h('div', { className: 'dsh-agchat-config-pickers' },
                 renderConfigPicker('model', modelOption, modelName, modelPending, modelRef, MODEL_REASON_ID),
                 renderConfigPicker('effort', effortOption, effortName, effortPending, effortRef, EFFORT_REASON_ID)),
               working
