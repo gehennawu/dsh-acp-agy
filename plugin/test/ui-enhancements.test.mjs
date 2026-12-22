@@ -266,7 +266,7 @@ test('all new UI enhancement locale keys exist in both EN and ZH dictionaries an
   assert.match(SOURCE, /className: 'dsh-agchat-button dsh-agchat-start-button dsh-agchat-continue-button'/)
   assert.match(SOURCE, /className: 'dsh-agchat-idle-session-actions'/)
   const sessionButtons = SOURCE.match(/:is\(\.dsh-agchat-start-actions, \.dsh-agchat-idle-session-actions\) > \.dsh-agchat-button \{([^}]+)\}/)?.[1] ?? ''
-  assert.match(sessionButtons, /border-radius:999px; corner-shape:round;/)
+  assert.match(sessionButtons, /border-radius:8px; corner-shape:round;/)
   assert.match(sessionButtons, /height:32px; padding:0 14px;/)
   assert.match(sessionButtons, /font-weight:550;/)
   assert.equal(SOURCE.match(/void createNewSession\(launchDirectory\)/g)?.length, 2)

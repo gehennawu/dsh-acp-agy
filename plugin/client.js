@@ -7030,7 +7030,7 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-idle-session-text { flex:1 1 200px; min-width:0; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .dsh-agchat-idle-session-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; max-width:100%; margin-inline-start:auto; }
 .dsh-agchat-idle-session button { flex:none; }
-:is(.dsh-agchat-start-actions, .dsh-agchat-idle-session-actions) > .dsh-agchat-button { box-sizing:border-box; height:32px; padding:0 14px; border-radius:999px; corner-shape:round; font-weight:550; justify-content:center; }
+:is(.dsh-agchat-start-actions, .dsh-agchat-idle-session-actions) > .dsh-agchat-button { box-sizing:border-box; height:32px; padding:0 14px; border-radius:8px; corner-shape:round; font-weight:550; justify-content:center; }
 /* The card carries no border (the elevation shadow draws the hairline), so
    suspended and dragging states read through a same-size inset outline. */
 .dsh-agchat-card[data-suspended="true"] { outline:1px solid var(--dsw-alias-state-warn-primary); outline-offset:-1px; }
