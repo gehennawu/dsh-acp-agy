@@ -81,6 +81,7 @@ async function loadClient() {
     const ctx = {
       get() { return undefined },
       inject(keys, apply) {
+        if (keys[0] === 'sessions') return // Optional service absent.
         assert.deepEqual(keys, ['sidebarRightTabs'])
         return apply(this)
       },

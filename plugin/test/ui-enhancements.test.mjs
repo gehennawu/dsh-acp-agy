@@ -32,6 +32,59 @@ const imageHelpers = runInNewContext(readFileSync(new URL('../client.images.js',
     return factory()
   } } },
 })
+const { createWorkspaceSource, resolveNewSessionDirectory } = runInNewContext(
+  `${extractRegion('new-workspace')}\n({ createWorkspaceSource, resolveNewSessionDirectory })`, { PANEL_ID: 'agy' },
+)
+
+test('launch preference remains separate from automatic history and validates each candidate', () => {
+  const paths = new Set(['/default', '/active', '/manual', '/last'])
+  const choose = (explicit, active, remembered) => resolveNewSessionDirectory({ explicit, active, remembered }, '/default', paths)
+  assert.equal(choose('/manual', '/active', '/last'), '/manual')
+  assert.equal(choose(null, '/active', '/last'), '/active')
+  assert.equal(choose('/gone', '/gone', '/last'), '/last')
+  assert.equal(choose(null, null, '/gone'), '/default')
+  assert.equal(resolveNewSessionDirectory({}, '', new Set()), '')
+  assert.match(SOURCE, /directory: launchDirectory/)
+  assert.match(SOURCE, /chosenAdditional = additionalFor\(launchDirectory\)/)
+  assert.doesNotMatch(SOURCE.slice(SOURCE.indexOf('const request = resolveRecentHistoryRequest'), SOURCE.indexOf('const selectSessionProject =')), /workspaceSource\.remember\(/)
+})
+
+test('both panels follow the main workspace without retaining sessions or overwriting explicit memory', () => {
+  const callbacks = new Set()
+  const store = value => ({ getSnapshot: () => value, subscribe(fn) { callbacks.add(fn); return () => callbacks.delete(fn) } })
+  const refresh = () => callbacks.forEach(fn => fn())
+  const rows = { a: { id: 'a', cwd: '/a', retainedBy: { mainView: 1 } }, b: { id: 'b', cwd: '/b' } }
+  const panel = { activePanelId: null }
+  const data = new Map()
+  const storage = { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) }
+  const source = createWorkspaceSource(storage)
+  const stop = source.observe(store({ byId: rows }), store({ items: [{ sessionIds: ['a'], path: '/registered' }] }), store(panel))
+  assert.equal(source.getSnapshot().active, '/registered')
+  assert.equal(data.size, 0)
+  source.remember('/last')
+  assert.equal(source.getSnapshot().explicit, '/last')
+  source.clearChoice()
+  assert.equal(source.getSnapshot().explicit, null)
+  assert.equal(source.getSnapshot().remembered, '/last')
+  panel.activePanelId = 'agy'
+  rows.a.retainedBy.mainView = 0
+  refresh()
+  assert.equal(source.getSnapshot().active, '/registered')
+  panel.activePanelId = null
+  refresh()
+  assert.equal(source.getSnapshot().active, null)
+  rows.b.retainedBy = { mainView: 1 }
+  refresh()
+  assert.equal(source.getSnapshot().active, '/b')
+  assert.equal(createWorkspaceSource(storage).getSnapshot().remembered, '/last')
+  stop()
+  assert.equal(callbacks.size, 0)
+  assert.equal(source.getSnapshot().active, null)
+  const blocked = createWorkspaceSource({ getItem() { throw Error() }, setItem() { throw Error() } })
+  blocked.remember('/manual')
+  assert.equal(blocked.getSnapshot().remembered, '/manual')
+})
+
 const continueHelpers = runInNewContext(
   `${extractRegion('continue-session')}\n({ parseLatestHistoryEnvelope, resolveContinuableSession, normalizeSessionIdentity, sameSessionIdentity, resolveIdlePreview, resolveRecentHistoryRequest })`,
 )
@@ -212,7 +265,7 @@ test('all new UI enhancement locale keys exist in both EN and ZH dictionaries an
   assert.match(SOURCE, /className: 'dsh-agchat-start-actions'/)
   assert.match(SOURCE, /className: 'dsh-agchat-button dsh-agchat-start-button dsh-agchat-continue-button'/)
   assert.match(SOURCE, /className: 'dsh-agchat-idle-session-actions'/)
-  assert.match(SOURCE, /onClick: \(\) => \{ void createNewSession\(idleSession\?\.directory \|\| selectedDirectory\) \}/)
+  assert.equal(SOURCE.match(/void createNewSession\(launchDirectory\)/g)?.length, 2)
   assert.match(SOURCE, /readLatestHistory\(/)
   assert.match(SOURCE, /\.dsh-agchat-md-checkbox\[data-state="in-progress"\]/)
   assert.match(SOURCE, /\.dsh-agchat-md a\[data-external="true"\]::after/)

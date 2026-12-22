@@ -3145,6 +3145,67 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // #region new-workspace
+    const LAST_PROJECT_KEY = 'dsh-acp-agy:last-workspace:v1'
+
+    // Shared by the main panel and right tabs. Observe metadata only; never
+    // retain a session or open its history to determine the launch directory.
+    function createWorkspaceSource(storage) {
+      const listeners = new Set()
+      let remembered = null
+      try { remembered = storage?.getItem(LAST_PROJECT_KEY) ?? null } catch { /* optional */ }
+      let snapshot = { active: null, remembered, explicit: null }
+      function publish(active, remembered, explicit = snapshot.explicit) {
+        if (active === snapshot.active && remembered === snapshot.remembered && explicit === snapshot.explicit) return
+        snapshot = { active, remembered, explicit }
+        for (const listener of listeners) listener()
+      }
+      return {
+        getSnapshot: () => snapshot,
+        subscribe(listener) {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+        remember(path) {
+          try { storage?.setItem(LAST_PROJECT_KEY, path) } catch { /* in-memory only */ }
+          publish(snapshot.active, path, path)
+        },
+        clearChoice() { publish(snapshot.active, snapshot.remembered, null) },
+        observe(sessions, workspaces, panelInfo) {
+          let mainId = null
+          const refresh = () => {
+            const rows = sessions.getSnapshot().byId
+            // The global panel may release the conversation binding on entry.
+            if (!(rows[mainId]?.retainedBy?.mainView > 0)) {
+              const main = Object.values(rows).find(row => row.retainedBy?.mainView > 0)
+              if (main) mainId = main.id
+              else if (panelInfo.getSnapshot()?.activePanelId !== PANEL_ID) mainId = null
+            }
+            let row = rows[mainId]
+            const seen = new Set()
+            while (row && (row.origin === 'subagent' || row.origin === 'side')) {
+              if (seen.has(row.id)) { row = null; break }
+              seen.add(row.id)
+              row = rows[row.parentId]
+            }
+            const workspace = row && workspaces?.getSnapshot().items.find(item => item.sessionIds.includes(row.id))
+            publish(workspace?.path ?? row?.cwd ?? null, snapshot.remembered)
+          }
+          const stops = [sessions, workspaces, panelInfo].filter(Boolean).map(source => source.subscribe(refresh))
+          refresh()
+          return () => {
+            for (const stop of stops) stop()
+            publish(null, snapshot.remembered)
+          }
+        },
+      }
+    }
+
+    function resolveNewSessionDirectory({ explicit, active, remembered }, fallback, paths) {
+      return [explicit, active, remembered, fallback].find(path => paths.has(path)) ?? paths.values().next().value ?? ''
+    }
+    // #endregion new-workspace
+
     // #region continue-session
     const EMPTY_IDLE_TRANSCRIPT = Object.freeze([])
 
@@ -5908,6 +5969,14 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-start-project-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dsh-agchat-start-button { flex:none; height:32px; padding:0 16px; }
 .dsh-agchat-start-actions { display:flex; align-items:center; gap:8px; flex:none; min-width:0; }
+.dsh-agchat-continue-button, .dsh-agchat-idle-session-actions button { min-width:0; }
+.dsh-agchat-button .dsh-agchat-start-project-label { max-width:12ch; }
+.dsh-agchat-more-item > span { overflow:hidden; text-overflow:ellipsis; }
+@container dsh-agchat-pane (max-width: 560px) {
+  .dsh-agchat-start { flex-wrap:wrap; }
+  .dsh-agchat-start-actions { max-width:100%; margin-inline-start:auto; }
+  .dsh-agchat-start-actions .dsh-agchat-continue-button { flex-shrink:1; }
+}
 /* Opened from the composer, the session list rises from the card instead of
    dropping from the header. */
 .dsh-agchat-session-popover[data-anchor='composer'] { top:auto; bottom:calc(100% + 6px); left:0; right:auto; }
@@ -6959,7 +7028,7 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-idle-session { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; max-width:100%; padding:7px 10px; border:1px solid var(--dsw-alias-state-warn-primary); border-inline-start-width:3px; border-radius:10px; background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-primary); font-size:11.5px; line-height:1.45; }
 .dsh-agchat-idle-session-badge { flex:none; font-size:11px; font-weight:650; color: var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-idle-session-text { flex:1 1 200px; min-width:0; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
-.dsh-agchat-idle-session-actions { display:flex; align-items:center; gap:6px; flex:none; margin-inline-start:auto; }
+.dsh-agchat-idle-session-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; max-width:100%; margin-inline-start:auto; }
 .dsh-agchat-idle-session button { flex:none; }
 /* The card carries no border (the elevation shadow draws the hairline), so
    suspended and dragging states read through a same-size inset outline. */
@@ -12090,6 +12159,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const [stopping, setStopping] = useState(false)
       const [pending, setPending] = useState(false)
       const [directoryChoice, setDirectoryChoice] = useState(null)
+      const workspace = React.useSyncExternalStore(props.workspaceSource.subscribe, props.workspaceSource.getSnapshot)
       const [additionalChoices, setAdditionalChoices] = useState(() => new Map())
       const [configEdits, setConfigEdits] = useState({})
       const [menu, setMenu] = useState(null)
@@ -12832,7 +12902,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const registeredAdditional = normalizeProjects(snapshot?.additionalWorkspaceOptions)
       const additionalFor = (directory, choices = additionalChoices) => (choices.get(directory) ?? [])
         .filter(path => path !== directory && registeredAdditional.some(project => project.path === path))
-      const chosenAdditional = additionalFor(selectedDirectory)
+      // selectedDirectory belongs to the preview, including late /history results.
+      const launchDirectory = resolveNewSessionDirectory(workspace, defaultDirectory, directoryPaths)
+      const chosenAdditional = additionalFor(launchDirectory)
+      useEffect(() => {
+        if (connected) props.workspaceSource.clearChoice()
+      }, [connected, props.workspaceSource])
       const snapshotTranscript = snapshot === null || !Array.isArray(snapshot.transcript) ? EMPTY_TRANSCRIPT : snapshot.transcript
       const hostOwnsLastSession = snapshot !== null && Object.prototype.hasOwnProperty.call(snapshot, 'lastSession')
       const liveSessionId = connected && typeof snapshot?.sessionId === 'string' && snapshot.sessionId !== '' ? snapshot.sessionId : null
@@ -15415,6 +15490,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           setRecentHistory(null)
           setRecentHistoryLoading(true)
           setDirectoryChoice(path)
+          // Header navigation is for browsing history, not picking a launch root.
+          if (sessionMenuAnchor === 'composer' && directoryPaths.has(path)) {
+            props.workspaceSource.remember(path)
+          }
           setRecentHistoryRevision(n => n + 1)
         }
         requestSessionHistory(path)
@@ -15656,7 +15735,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
        * @param {string} targetDirectory - selected project, or empty for the configured default.
        * @returns {Promise<void>} resolution after the attempt.
        */
-       const createNewSession = async (targetDirectory) => {
+       const createNewSession = async (targetDirectory, fromPicker = false) => {
         if (pending || resumeBusy || historyViewBusy || localOpenInFlightRef.current) return
         setResumeConfirm(false)
         closeSessionMenu(false)
@@ -15677,9 +15756,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                : { directory: targetDirectory, replace: true }
              const roots = additionalFor(targetDirectory)
              if (roots.length > 0) payload.additionalDirectories = roots
-             return postAction('/connect', payload)
+              return postAction('/connect', payload)
           },
           () => {
+             if (fromPicker && directoryPaths.has(targetDirectory)) props.workspaceSource.remember(targetDirectory)
+             props.workspaceSource.clearChoice()
              stickRef.current = true
              focusComposerRef.current = true
              setAdditionalChoices(new Map())
@@ -15839,7 +15920,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               : null)
           historyBody = h(React.Fragment, null, failureBanner, busyNote, listContent, truncatedNote)
         }
-        const currentProject = viewingHistory?.project || (connected || connecting ? connectedDirectory : null) || selectedDirectory
+        const currentProject = viewingHistory?.project || (connected || connecting ? connectedDirectory : null)
+          || (sessionMenuAnchor === 'composer' ? launchDirectory : selectedDirectory)
         const directoryRows = [...directoryOptions]
         for (const path of [currentProject, connected ? connectedDirectory : null, projectPath]) {
           if (typeof path !== 'string' || directoryRows.some(option => option.path === path)) continue
@@ -15949,15 +16031,17 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   className: 'dsh-agchat-button',
                   'data-variant': 'primary',
                   disabled: actionBusy,
-                  onClick: () => { void createNewSession(sessionMenu.directory) },
+                  onClick: () => { void createNewSession(sessionMenu.directory, true) },
                 }, t('session.menu.confirmNew')))) : h('button', {
               type: 'button',
               ref: sessionNewRef,
               className: 'dsh-agchat-session-new',
+              title: `${t('session.menu.new')}: ${projectPath}`,
+              'aria-label': `${t('session.menu.new')}: ${projectName}`,
               disabled: actionBusy,
               onClick: () => {
                 if (liveSession) setSessionMenu(current => ({ ...current, replaceSessionId: replaceTarget }))
-                else void createNewSession(sessionMenu.directory)
+                else void createNewSession(sessionMenu.directory, true)
               },
              }, h(PlusIcon, { size: 15 }), t('session.menu.new')),
               sessionMenuAnchor === 'header' ? renderAdditionalWorkspaces(projectPath, actionBusy) : null),
@@ -18581,9 +18665,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         ...(idleResumable ? [{
           key: 'new-session',
           icon: PlusIcon,
-          label: t('action.connect'),
+          label: `${t('action.connect')} · ${baseName(launchDirectory)}`,
+          title: launchDirectory,
           disabled: pending || resumeBusy || historyViewBusy,
-          onClick: () => { closeMoreMenu(false); void createNewSession(idleSession?.directory || selectedDirectory) },
+          onClick: () => { closeMoreMenu(false); void createNewSession(launchDirectory) },
         }] : []),
         ...(connected || connecting || viewing || selectedDirectory === '' ? [] : [{
           key: 'history',
@@ -18859,8 +18944,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
        * toolbar that could do nothing.
        * @returns {object} the start row.
        */
-       const selectedProjectName = directoryOptions.find(option => option.path === selectedDirectory)?.name
-         ?? (selectedDirectory === '' ? t('project.label') : (baseName(selectedDirectory) || selectedDirectory))
+       const selectedProjectName = directoryOptions.find(option => option.path === launchDirectory)?.name
+         ?? (launchDirectory === '' ? t('project.label') : (baseName(launchDirectory) || launchDirectory))
        const renderAdditionalWorkspaces = (primary, disabled) => {
           const options = registeredAdditional.filter(project => project.path !== primary)
           const choices = additionalFor(primary)
@@ -18889,7 +18974,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         }
         const additionalCountLabel = chosenAdditional.length === 0 ? '' : chosenAdditional.length === 1
           ? t('project.additionalOne') : t('project.additionalCount', { count: chosenAdditional.length })
-        const projectPickerLabel = t(registeredAdditional.some(project => project.path !== selectedDirectory)
+        const projectPickerLabel = t(registeredAdditional.some(project => project.path !== launchDirectory)
           ? 'project.chooseWithAdditional' : 'project.choose')
         const continuableSession = resolveContinuableSession({
           snapshot,
@@ -18984,7 +19069,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             type: 'button',
             className: 'dsh-agchat-start-project',
             disabled: viewing || pending || resumeBusy || historyViewBusy,
-            title: projectPickerLabel,
+            title: `${projectPickerLabel}: ${launchDirectory}`,
             'aria-label': `${projectPickerLabel}: ${selectedProjectName}${additionalCountLabel === '' ? '' : ` · ${additionalCountLabel}`}`,
             'aria-haspopup': 'dialog',
             'aria-expanded': sessionMenuOpen && sessionMenuAnchor === 'composer',
@@ -19001,9 +19086,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             type: 'button',
             className: 'dsh-agchat-button dsh-agchat-start-button dsh-agchat-continue-button',
             disabled: viewing || pending || resumeBusy || historyViewBusy || continuableSession === null,
-            title: continuableSession === null ? t('action.continueUnavailable') : t('action.continue'),
+            title: continuableSession === null ? t('action.continueUnavailable') : `${t('action.continue')}: ${continuableSession.directory}`,
             onClick: () => { void continueRecentSession() },
-          }, t('action.continue')),
+          }, t('action.continue'), continuableSession && continuableSession.directory !== launchDirectory
+            ? h('span', { className: 'dsh-agchat-start-project-label' }, ` · ${baseName(continuableSession.directory)}`) : null),
           h('button', {
             type: 'button',
             className: 'dsh-agchat-button dsh-agchat-start-button',
@@ -19020,10 +19106,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               setResumed(null)
               void run(
                  () => postAction('/connect', {
-                   ...(selectedDirectory === '' ? {} : { directory: selectedDirectory }),
+                   ...(launchDirectory === '' ? {} : { directory: launchDirectory }),
                    ...(chosenAdditional.length === 0 ? {} : { additionalDirectories: chosenAdditional }),
                  }),
-                 () => { stickRef.current = true; setAdditionalChoices(new Map()) },
+                 () => { props.workspaceSource.clearChoice(); stickRef.current = true; setAdditionalChoices(new Map()) },
               )
             },
            }, t('action.connect'))))
@@ -19537,8 +19623,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   className: 'dsh-agchat-button',
                   'data-variant': 'primary',
                   disabled: pending || resumeBusy || historyViewBusy,
-                  onClick: () => { void createNewSession(idleSession?.directory || selectedDirectory) },
-                }, t('action.connect'))))
+                  title: launchDirectory,
+                  onClick: () => { void createNewSession(launchDirectory) },
+                }, t('action.connect'), h('span', { className: 'dsh-agchat-start-project-label' }, ` · ${selectedProjectName}`))))
             : null,
           renderForkConfirm(),
           renderHandoffConfirm(),
@@ -20726,15 +20813,20 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           : null))
     }
 
-    function RightChatTab({ t, useTabInfo }) {
+    function RightChatTab({ t, useTabInfo, workspaceSource }) {
       const { tab } = useTabInfo()
-      return h(ChatPage, { t, inRightSidebar: true, visible: tab.visible })
+      return h(ChatPage, { t, inRightSidebar: true, visible: tab.visible, workspaceSource })
     }
 
     return {
       inject: ['slots', 'locale', 'layout'],
       apply(ctx) {
         const bound = ctx.locale.bind(NS)
+        const workspaceSource = createWorkspaceSource(resolveHistoryStorage())
+        ctx.inject(['sessions'], sessionCtx => {
+          sessionCtx.effect(() => workspaceSource.observe(sessionCtx.sessions.list,
+            sessionCtx.get('workspaces')?.list, ctx.layout.panelInfo), 'antigravity new session workspace')
+        })
         const t = (key, params) => bound(key, params)
         /**
          * Read the Plugins page navigation service when this composition offers
@@ -20764,6 +20856,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           key: PANEL_ID,
           locale: NS,
           inject: () => ({
+            workspaceSource,
             onClose: () => ctx.layout.selectPanel(null),
             canOpenPluginSettings: () => pluginNavigation() !== null,
             openPluginSettings: () => { pluginNavigation()?.openBundle(SETTINGS_KEY) },
@@ -20785,6 +20878,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           rightCtx.slots.inject('sidebar.right.pane.tab', () => rightCtx.slots.register({
             name: 'sidebar.right.pane.tab',
             key: PANEL_ID,
+            inject: () => ({ workspaceSource }),
             locale: NS,
           }, RightChatTab))
         })
