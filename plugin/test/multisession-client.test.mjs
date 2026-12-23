@@ -9,7 +9,7 @@ const region = (name, end) => {
   assert.ok(start >= 0 && finish > start, `missing ${name} region`)
   return SOURCE.slice(start, finish)
 }
-const slotApi = new Function(`${region('session-slots', 'session-slots')}; return { sessionSlotsOf, sessionActionBody, backgroundWaitingSessions, sessionRowLabels }`)()
+const slotApi = new Function(`${region('session-slots', 'session-slots')}; return { sessionSlotsOf, sessionActionBody, backgroundWaitingSessions, sessionRowLabels, sessionFolderLabels }`)()
 const draftApi = new Function('DRAFT_TEXT_STORAGE_KEY', 'DRAFT_DIRECTORY_STORAGE_KEY', 'QUEUED_STORAGE_KEY', `${region('session-drafts', 'session-drafts')}; return { createScopedDraftStore }`)('dsh-agchat-draft-text', 'dsh-agchat-draft-directory', 'dsh-agchat-queued-message')
 
 function storage() {
@@ -63,6 +63,18 @@ test('session mutations carry a slot fence, while legacy requests stay unchanged
   assert.deepEqual(old.body, { directory: '/w' }, 'request payload is not mutated in place')
   assert.deepEqual(slotApi.sessionActionBody('/cli-update/install', {}, { activeSlot: 'slot-a' }), {})
   assert.equal(slotApi.sessionActionBody('/permission', { expectSlot: 'old-render' }, { activeSlot: 'new' }).expectSlot, 'old-render')
+})
+
+test('main panel tabs align with the chat column and identify duplicate project folders', () => {
+  const folders = slotApi.sessionFolderLabels(['/work/dsh-service', '/work/dsh-service', '/a/lib/api', '/b/lib/api', 'C:\\dev\\web', '/'])
+  assert.equal(folders.get('/work/dsh-service'), 'dsh-service')
+  assert.equal(folders.get('/a/lib/api'), 'a/lib/api')
+  assert.equal(folders.get('/b/lib/api'), 'b/lib/api')
+  assert.equal(folders.get('C:\\dev\\web'), 'web')
+  assert.equal(folders.get('/'), '/')
+  assert.match(SOURCE, /\.dsh-agchat-live-session-notice \{[^}]*max-width:min\(var\(--dsh-chat-content-width, 760px\), 100%\); margin-inline:auto/)
+  assert.match(SOURCE, /!inRightSidebar && folder \? h\('span', \{ className: 'dsh-agchat-live-session-project'/)
+  assert.match(SOURCE, /title: description, 'aria-label': description/)
 })
 
 test('duplicate untitled sessions in one workspace receive distinct labels', () => {
