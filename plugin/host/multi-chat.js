@@ -14,6 +14,7 @@ export class MultiChat {
   #slots = new Map()
   #active = randomUUID()
   #recent = new Map()
+  #summaryCache = new Map()
   #landing = null
   #rev = 0
   #listeners = new Set()
@@ -33,15 +34,45 @@ export class MultiChat {
       env: { ...process.env, ...config.real.env },
       cwd: config.real.workingDirectory ?? config.sessionWorkingDirectory ?? process.cwd(),
     })
-    this.#create = (visible = true) => new AntigravityChat(config, listWorkspaces, history, null, null, null, gate, null, process.platform, {
-      router: this.#router, quota: this.#quota, changed: () => { if (visible) this.#bump() },
-    })
+    this.#create = (visible = true) => {
+      let chat
+      chat = new AntigravityChat(config, listWorkspaces, history, null, null, null, gate, null, process.platform, {
+        router: this.#router, quota: this.#quota, changed: () => { if (visible) this.#onSlotChanged(chat) },
+      })
+      return chat
+    }
     this.#slots.set(this.#active, this.#create())
   }
 
   get #current() { return this.#slots.get(this.#active) }
 
+  #syncSummaryCache() {
+    this.#summaryCache.clear()
+    for (const [slot, chat] of this.#slots) {
+      const summary = chat.sessionSummary(slot)
+      this.#summaryCache.set(slot, summary ? JSON.stringify(summary) : null)
+    }
+  }
+
+  #onSlotChanged(chat) {
+    if (chat === this.#current) {
+      this.#bump()
+      return
+    }
+    let ownerSlot = null
+    for (const [slot, candidate] of this.#slots) {
+      if (candidate === chat) { ownerSlot = slot; break }
+    }
+    if (ownerSlot === null) return
+    const summary = chat.sessionSummary(ownerSlot)
+    const nextKey = summary ? JSON.stringify(summary) : null
+    if (this.#summaryCache.get(ownerSlot) === nextKey) return
+    this.#summaryCache.set(ownerSlot, nextKey)
+    this.#bump()
+  }
+
   #bump() {
+    this.#syncSummaryCache()
     this.#rev++
     const listeners = [...this.#listeners]
     this.#listeners.clear()
@@ -99,12 +130,30 @@ export class MultiChat {
     return this.#exclusive(() => this.#current.withSettingsEdit(edit))
   }
 
+  async #awaitRouterStopping() {
+    if (!this.#router.closing) return true
+    const budget = Number.isFinite(this.#timeout) && this.#timeout > 0 ? this.#timeout : 5000
+    let timer = null
+    try {
+      return await Promise.race([
+        this.#router.whenStopping().then(() => true),
+        new Promise(resolve => { timer = setTimeout(() => resolve(false), budget) }),
+      ])
+    } finally {
+      if (timer !== null) clearTimeout(timer)
+    }
+  }
+
   #onlyForeground() {
     return [...this.#slots.values()].every(chat => chat === this.#current || !chat.getProcessActive())
   }
 
   installCliUpdate() {
-    return this.#exclusive(() => this.#onlyForeground() ? this.#current.installCliUpdate() : busy('End other sessions before updating.'))
+    return this.#exclusive(async () => {
+      if (!this.#onlyForeground()) return busy('End other sessions before updating.')
+      if (!(await this.#awaitRouterStopping())) return busy('The previous agent process has not exited yet; try again once it is gone.')
+      return this.#current.installCliUpdate()
+    })
   }
 
   handoff() {
@@ -115,6 +164,7 @@ export class MultiChat {
 
   listSessions(directory) {
     return this.#exclusive(async () => {
+      if (!(await this.#awaitRouterStopping())) return busy('The previous agent process has not exited yet; try again once it is gone.')
       if (!this.#current.getProcessActive()) return this.#current.listSessions(directory)
       const reader = this.#create(false)
       try { return await reader.listSessions(directory) } finally { reader.dispose() }
@@ -128,6 +178,7 @@ export class MultiChat {
     previous.closeHistory()
     if (previous !== next && !previous.sessionSummary(this.#active)) {
       this.#recent.delete(this.#active)
+      this.#summaryCache.delete(this.#active)
       this.#slots.delete(this.#active)
       previous.dispose()
     }
@@ -196,6 +247,7 @@ export class MultiChat {
 
   connect(directory, options = {}) {
     return this.#exclusive(async () => {
+      if (!(await this.#awaitRouterStopping())) return busy('The previous agent process has not exited yet; try again once it is gone.')
       if ((options.newSession || options.replace) && this.#current.sessionSummary(this.#active)) {
         return this.#open(chat => chat.connect(directory, { additionalDirectories: options.additionalDirectories }))
       }
@@ -207,6 +259,7 @@ export class MultiChat {
 
   resumeSession(directory, sessionId, historyId, options = {}) {
     return this.#exclusive(async () => {
+      if (!(await this.#awaitRouterStopping())) return busy('The previous agent process has not exited yet; try again once it is gone.')
       const current = this.#current
       if (historyId !== undefined) {
         const viewed = current.getSnapshot().viewingHistory

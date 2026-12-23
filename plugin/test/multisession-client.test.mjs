@@ -65,16 +65,83 @@ test('session mutations carry a slot fence, while legacy requests stay unchanged
   assert.equal(slotApi.sessionActionBody('/permission', { expectSlot: 'old-render' }, { activeSlot: 'new' }).expectSlot, 'old-render')
 })
 
-test('main panel tabs align with the chat column and identify duplicate project folders', () => {
+test('main panel tabs align with the chat column, use progressive disclosure, and dock workspace near composer', () => {
   const folders = slotApi.sessionFolderLabels(['/work/dsh-service', '/work/dsh-service', '/a/lib/api', '/b/lib/api', 'C:\\dev\\web', '/'])
   assert.equal(folders.get('/work/dsh-service'), 'dsh-service')
   assert.equal(folders.get('/a/lib/api'), 'a/lib/api')
   assert.equal(folders.get('/b/lib/api'), 'b/lib/api')
   assert.equal(folders.get('C:\\dev\\web'), 'web')
   assert.equal(folders.get('/'), '/')
-  assert.match(SOURCE, /\.dsh-agchat-live-session-notice \{[^}]*max-width:min\(var\(--dsh-chat-content-width, 760px\), 100%\); margin-inline:auto/)
-  assert.match(SOURCE, /!inRightSidebar && folder \? h\('span', \{ className: 'dsh-agchat-live-session-project'/)
+  assert.match(SOURCE, /\.dsh-agchat-live-session-row, \.dsh-agchat-live-session-notice, \.dsh-agchat-live-switcher-wrap \{[^}]*max-width:min\(var\(--dsh-chat-content-width, 760px\), 100%\); margin-inline:auto/)
+  assert.match(SOURCE, /const showSessionBar = hasSessionSlots && \(liveSessions\.length >= 2 \|\| liveSessions\.some\(row => row\.slot !== activeSlot\)\)/)
+  assert.match(SOURCE, /if \(!showSessionBar\) return null/)
+  assert.match(SOURCE, /showInlineFolder \? h\('span', \{ className: 'dsh-agchat-live-session-project'/)
+  assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-trigger'/)
+  assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-menu'/)
+  assert.match(SOURCE, /'data-composer-stat': 'workspace'/)
+  assert.match(SOURCE, /className: 'dsh-agchat-stat-pill dsh-agchat-workspace-pill'/)
+  assert.doesNotMatch(SOURCE, /--dsw-alias-state-warning-/, 'live-session styles must use the real Host warn tokens')
+  assert.match(SOURCE, /\.dsh-agchat-live-session-badge \{[^}]*border-radius:999px; corner-shape:round;/)
+  assert.match(SOURCE, /\.dsh-agchat-live-session-dot \{[^}]*border-radius:50%; corner-shape:round;/)
+  assert.match(SOURCE, /\.dsh-agchat-live-switcher-count \{[^}]*border-radius:999px; corner-shape:round;/)
   assert.match(SOURCE, /title: description, 'aria-label': description/)
+})
+
+test('background activity keeps polling awake and notifies for background approvals and completions', () => {
+  const syncApi = new Function('SYNC_IDLE_MS', `${region('sync-idle-math', 'sync-idle-math')}; return { canPauseSync }`)(60000)
+  assert.equal(syncApi.canPauseSync({
+    visible: true, snapshotReady: true, working: false, connecting: false,
+    permissionWaiting: false, elicitationWaiting: false, backgroundActive: true, pending: false, resumeBusy: false,
+  }), false)
+  assert.equal(syncApi.canPauseSync({
+    visible: true, snapshotReady: true, working: false, connecting: false,
+    permissionWaiting: false, elicitationWaiting: false, backgroundActive: false, pending: false, resumeBusy: false,
+  }), true)
+
+  const notifyApi = new Function(`${region('browser-notify', 'browser-notify')}; return { nextNotificationEvent }`)()
+  const t = key => key
+  const initial = { working: false, permissionKey: null, elicitationKey: null, finishedEntryId: null, bgSlots: {} }
+  const workingBg = notifyApi.nextNotificationEvent(initial, {
+    connected: true, viewing: false, working: false, permission: null, elicitation: null, lastEntry: null, hidden: false,
+    activeSlot: 'slot-a',
+    liveSessions: [
+      { slot: 'slot-a', sessionId: 's1', directory: '/w/a', title: 'A', phase: 'ready', pendingPermission: false, pendingElicitation: false },
+      { slot: 'slot-b', sessionId: 's2', directory: '/w/b', title: 'Background Task', phase: 'working', pendingPermission: false, pendingElicitation: false },
+    ],
+  }, t)
+  assert.equal(workingBg.event, null)
+
+  const waitBg = notifyApi.nextNotificationEvent(workingBg.state, {
+    connected: true, viewing: false, working: false, permission: null, elicitation: null, lastEntry: null, hidden: false,
+    activeSlot: 'slot-a',
+    liveSessions: [
+      { slot: 'slot-a', sessionId: 's1', directory: '/w/a', title: 'A', phase: 'ready', pendingPermission: false, pendingElicitation: false },
+      { slot: 'slot-b', sessionId: 's2', directory: '/w/b', title: 'Background Task', phase: 'working', pendingPermission: true, pendingElicitation: false },
+    ],
+  }, t)
+  assert.equal(waitBg.event?.title, 'notify.permissionTitle')
+  assert.equal(waitBg.event?.body, 'Background Task')
+
+  const waitDup = notifyApi.nextNotificationEvent(waitBg.state, {
+    connected: true, viewing: false, working: false, permission: null, elicitation: null, lastEntry: null, hidden: false,
+    activeSlot: 'slot-a',
+    liveSessions: [
+      { slot: 'slot-a', sessionId: 's1', directory: '/w/a', title: 'A', phase: 'ready', pendingPermission: false, pendingElicitation: false },
+      { slot: 'slot-b', sessionId: 's2', directory: '/w/b', title: 'Background Task', phase: 'working', pendingPermission: true, pendingElicitation: false },
+    ],
+  }, t)
+  assert.equal(waitDup.event, null)
+
+  const doneBg = notifyApi.nextNotificationEvent(waitDup.state, {
+    connected: true, viewing: false, working: false, permission: null, elicitation: null, lastEntry: null, hidden: false,
+    activeSlot: 'slot-a',
+    liveSessions: [
+      { slot: 'slot-a', sessionId: 's1', directory: '/w/a', title: 'A', phase: 'ready', pendingPermission: false, pendingElicitation: false },
+      { slot: 'slot-b', sessionId: 's2', directory: '/w/b', title: 'Background Task', phase: 'ready', pendingPermission: false, pendingElicitation: false },
+    ],
+  }, t)
+  assert.equal(doneBg.event?.title, 'notify.doneTitle')
+  assert.equal(doneBg.event?.body, 'Background Task')
 })
 
 test('duplicate untitled sessions in one workspace receive distinct labels', () => {

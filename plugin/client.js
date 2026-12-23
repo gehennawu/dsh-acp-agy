@@ -479,7 +479,8 @@ window.__ModuleLoader__.load({
      */
     function canPauseSync(state) {
       if (!state || state.visible !== true || state.snapshotReady !== true) return false
-      if (state.working || state.connecting || state.permissionWaiting || state.elicitationWaiting || state.pending || state.resumeBusy) return false
+      if (state.working || state.connecting || state.permissionWaiting || state.elicitationWaiting
+        || state.backgroundActive || state.pending || state.resumeBusy) return false
       return true
     }
 
@@ -1903,6 +1904,7 @@ window.__ModuleLoader__.load({
       'handoff.close': 'Close terminal instructions',
       'handoff.copy': 'Copy command',
       'handoff.unavailable': 'Available when the agent is idle.',
+      'handoff.otherSessions': 'End other active sessions before continuing in a terminal.',
       'handoff.verifyHint': 'Antigravity ACP did not return a verification link. Switch to a terminal to complete account verification, then resume here.',
       'handoff.verifyHintNoTerminal': 'Antigravity ACP did not return a verification link. Open agy in a terminal on the DSH Host to complete verification, then retry.',
       'fork.action': 'Fork session',
@@ -1943,6 +1945,8 @@ window.__ModuleLoader__.load({
       'needsYou.badge': 'Needs you',
       'slots.label': 'Open conversations',
       'slots.add': 'New chat',
+      'slots.switch': 'Switch conversation',
+      'slots.currentWorkspace': 'Current workspace',
       'slots.closeCurrent': 'End this conversation',
       'slots.closeRunning': 'Stop this conversation before ending it',
       'slots.openWaiting': 'Open {title}',
@@ -2401,6 +2405,9 @@ window.__ModuleLoader__.load({
       'stats.context.window': 'ACP window: {value}. The CLI may compact earlier.',
       'stats.context.override': 'Estimated from the configured threshold. ACP window: {value}.',
       'stats.context.cost': 'Estimated cost',
+      'stats.workspace.title': 'Workspace',
+      'stats.workspace.directory': 'Folder',
+      'stats.workspace.additional': 'Additional',
       'usage.reply.title': 'Usage summary',
       'usage.reply.context': 'Context window',
       'usage.reply.tokens': 'Cumulative tokens',
@@ -2742,6 +2749,7 @@ window.__ModuleLoader__.load({
       'handoff.close': '关闭终端继续说明',
       'handoff.copy': '复制命令',
       'handoff.unavailable': 'agent 空闲时可用。',
+      'handoff.otherSessions': '请先结束其他活跃会话，再在终端继续。',
       'handoff.verifyHint': 'agy acp 未返回浏览器验证链接。可结束当前连接并在终端继续以获取验证链接，完成验证后再回来续聊。',
       'handoff.verifyHintNoTerminal': 'agy acp 未返回浏览器验证链接。请先在 DSH 宿主终端运行 agy 完成浏览器验证，再回来重试。',
       'fork.action': '从当前会话创建分支',
@@ -2782,6 +2790,8 @@ window.__ModuleLoader__.load({
       'needsYou.badge': '待确认',
       'slots.label': '已打开的对话',
       'slots.add': '新对话',
+      'slots.switch': '切换对话',
+      'slots.currentWorkspace': '当前工作区',
       'slots.closeCurrent': '结束当前对话',
       'slots.closeRunning': '请先停止正在运行或等待审批的对话',
       'slots.openWaiting': '打开 {title}',
@@ -3240,6 +3250,9 @@ window.__ModuleLoader__.load({
       'stats.context.window': '按 ACP 窗口 {value} 计算，CLI 可能提前压缩。',
       'stats.context.override': '按配置的压缩阈值估算。ACP 窗口：{value}。',
       'stats.context.cost': '估算费用',
+      'stats.workspace.title': '工作区',
+      'stats.workspace.directory': '文件夹',
+      'stats.workspace.additional': '附加目录',
       'usage.reply.title': '用量概览',
       'usage.reply.context': '上下文窗口',
       'usage.reply.tokens': '累计 Token',
@@ -4224,12 +4237,43 @@ window.__ModuleLoader__.load({
           body: t('notify.doneBody'),
         }
       }
+      const hasBgList = Array.isArray(next.liveSessions)
+      const prevBgSlots = prev?.bgSlots && typeof prev.bgSlots === 'object' ? prev.bgSlots : {}
+      const bgSlots = hasBgList ? {} : undefined
+      if (hasBgList) {
+        const active = typeof next.activeSlot === 'string' ? next.activeSlot : ''
+        for (const row of next.liveSessions) {
+          if (!row || typeof row.slot !== 'string' || row.slot === '' || row.slot === active) continue
+          const prevRow = prevBgSlots[row.slot]
+          const waitingKind = row.pendingPermission ? 'permission' : (row.pendingElicitation ? 'elicitation' : null)
+          const waitingKey = waitingKind === null ? null : `${row.slot}:${waitingKind}:${row.sessionId ?? ''}`
+          const rowWorking = row.phase === 'working'
+          const label = (typeof row.title === 'string' && row.title.trim() !== '')
+            ? row.title.trim()
+            : (typeof row.directory === 'string' && row.directory !== '' ? row.directory.split(/[\\/]+/).filter(Boolean).at(-1) ?? row.directory : '')
+          if (event === null && waitingKey !== null && waitingKey !== prevRow?.waitingKey) {
+            event = {
+              tag: `bg-wait:${waitingKey}`,
+              title: t(waitingKind === 'permission' ? 'notify.permissionTitle' : 'notify.questionTitle'),
+              body: label !== '' ? label : t(waitingKind === 'permission' ? 'notify.permissionBody' : 'notify.questionBody'),
+            }
+          } else if (event === null && prevRow?.working === true && !rowWorking && row.phase === 'ready' && waitingKey === null) {
+            event = {
+              tag: `bg-done:${row.slot}:${row.sessionId ?? ''}`,
+              title: t('notify.doneTitle'),
+              body: label !== '' ? label : t('notify.doneBody'),
+            }
+          }
+          bgSlots[row.slot] = { working: rowWorking, waitingKey }
+        }
+      }
       return {
         state: {
           working: next.working === true,
           permissionKey,
           elicitationKey,
           finishedEntryId,
+          ...(bgSlots !== undefined ? { bgSlots } : {}),
         },
         event,
       }
@@ -4237,9 +4281,9 @@ window.__ModuleLoader__.load({
     // #endregion browser-notify
 
     /** Own browser permission, persisted opt-in and per-panel event deduplication. */
-    function useBrowserNotifications({ connected, viewing, working, permission, elicitation, transcript, t, revokedRef, setFailure }) {
+    function useBrowserNotifications({ connected, viewing, working, permission, elicitation, transcript, activeSlot, liveSessions, t, revokedRef, setFailure }) {
       const [notifyEnabled, setNotifyEnabled] = useState(() => readNotifyPreference(historyPinStore))
-      const tracker = useRef({ working: false, permissionKey: null, elicitationKey: null, finishedEntryId: null })
+      const tracker = useRef({ working: false, permissionKey: null, elicitationKey: null, finishedEntryId: null, bgSlots: {} })
       const toggleBrowserNotifications = async () => {
         const enabled = !notifyEnabled
         if (enabled) {
@@ -4260,7 +4304,7 @@ window.__ModuleLoader__.load({
       const lastEntry = transcript.at(-1) ?? null
       useEffect(() => {
         const { state, event } = nextNotificationEvent(tracker.current, {
-          connected, viewing, working, permission, elicitation, lastEntry,
+          connected, viewing, working, permission, elicitation, lastEntry, activeSlot, liveSessions,
           hidden: typeof document !== 'undefined' && document.hidden === true,
         }, t)
         tracker.current = state
@@ -4272,7 +4316,7 @@ window.__ModuleLoader__.load({
             notification.close?.()
           }
         } catch {}
-      }, [notifyEnabled, connected, viewing, working, permission, elicitation, lastEntry, t])
+      }, [notifyEnabled, connected, viewing, working, permission, elicitation, lastEntry, activeSlot, liveSessions, t])
       return { notifyEnabled, toggleBrowserNotifications }
     }
 
@@ -6321,41 +6365,59 @@ html[data-platform='darwin'] .dsh-agchat { --dsh-agchat-top-chrome: max(var(--ds
    (or without :has support) keep the strip and lose nothing. */
 body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-agchat:not([data-surface='right']) { --dsh-agchat-drawer-gutter:40px; margin-top: calc(-1 * max(0px, 48px - var(--dsh-frame-top-clearance, 0px))); }
 .dsh-agchat-header { flex:none; min-width:0; max-width:100%; border-bottom:0; background: transparent; }
-.dsh-agchat-live-sessions { flex:none; min-width:0; padding:0 var(--dsh-agchat-safe-right) 6px calc(var(--dsh-agchat-safe-left) + var(--dsh-agchat-drawer-gutter)); }
-.dsh-agchat-live-session-row, .dsh-agchat-live-session-notice { box-sizing:border-box; width:100%; max-width:min(var(--dsh-chat-content-width, 760px), 100%); margin-inline:auto; }
+.dsh-agchat-live-sessions { position:relative; flex:none; min-width:0; padding:0 var(--dsh-agchat-safe-right) 6px calc(var(--dsh-agchat-safe-left) + var(--dsh-agchat-drawer-gutter)); }
+.dsh-agchat-live-session-row, .dsh-agchat-live-session-notice, .dsh-agchat-live-switcher-wrap { box-sizing:border-box; width:100%; max-width:min(var(--dsh-chat-content-width, 760px), 100%); margin-inline:auto; }
 .dsh-agchat-live-session-row { display:flex; align-items:center; gap:6px; min-width:0; container:agy-tabs / inline-size; }
 .dsh-agchat-live-session-list:empty { display:none; }
 .dsh-agchat-live-session-list { display:flex; align-items:center; gap:6px; min-width:0; overflow-x:auto; padding-block:2px; scrollbar-width:thin; overscroll-behavior-inline:contain; }
-.dsh-agchat-live-session-copy { display:flex; flex-direction:column; align-items:stretch; gap:2px; min-width:0; text-align:start; line-height:16px; }
-.dsh-agchat-live-session-project { display:flex; align-items:center; gap:4px; min-width:0; font-size:11px; line-height:14px; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-live-session-project { display:inline-flex; align-items:center; gap:3px; flex:0 1 auto; min-width:0; max-width:96px; font-size:11px; line-height:14px; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-live-session-project svg { flex:none; }
 .dsh-agchat-live-session-project bdi { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dsh-agchat-live-session-list button:focus-visible { outline:2px solid var(--dsw-alias-state-business-primary); outline-offset:-2px; }
-.dsh-agchat-live-session { display:flex; align-items:center; flex:none; min-width:0; max-width:248px; box-sizing:border-box; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md); background:var(--dsw-alias-interactive-bg-primary); }
+.dsh-agchat-live-session { display:flex; align-items:center; flex:none; min-width:0; max-width:248px; height:30px; box-sizing:border-box; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md); background:var(--dsw-alias-interactive-bg-primary); }
 @container agy-tabs (max-width: 360px) {
   .dsh-agchat-live-session { max-width:min(224px, 80cqi); }
   .dsh-agchat-live-session-add span { display:none; }
 }
 .dsh-agchat-live-session[data-active="true"] { border-color:var(--dsw-alias-state-business-primary); background:var(--dsw-alias-interactive-bg-primary-hover); }
-.dsh-agchat-live-session[data-attention="true"] { border-color:var(--dsw-alias-state-warning-primary, var(--dsw-alias-border-l3)); }
+.dsh-agchat-live-session[data-attention="true"] { border-color:var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-live-session-tab, .dsh-agchat-live-session-close, .dsh-agchat-live-session-add { display:inline-flex; align-items:center; gap:5px; min-width:0; border:0; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; cursor:pointer; }
-.dsh-agchat-live-session-tab { padding:6px 5px 6px 8px; }
-.dsh-agchat-live-session-close { padding:6px 8px 6px 2px; color:var(--dsw-alias-label-tertiary); font-size:16px; line-height:1; }
-.dsh-agchat-live-session-add { flex:none; padding:6px 8px; border:1px dashed var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md); }
+.dsh-agchat-live-session-tab { height:100%; padding:0 6px 0 8px; }
+.dsh-agchat-live-session-close { height:100%; padding:0 7px 0 3px; color:var(--dsw-alias-label-tertiary); font-size:15px; line-height:1; }
+.dsh-agchat-live-session-add { flex:none; height:30px; padding:0 8px; border:1px dashed var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md); }
 .dsh-agchat-live-session-tab:hover:not(:disabled), .dsh-agchat-live-session-close:hover:not(:disabled), .dsh-agchat-live-session-add:hover:not(:disabled) { color:var(--dsw-alias-label-primary); }
 .dsh-agchat-live-session-tab:focus-visible, .dsh-agchat-live-session-close:focus-visible, .dsh-agchat-live-session-add:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-live-session button:disabled { opacity:.5; cursor:default; }
 .dsh-agchat-live-session-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-live-session-phase { flex:none; font-size:11px; color:var(--dsw-alias-label-tertiary); }
-.dsh-agchat-live-session-badge { flex:none; padding:1px 5px; border-radius:999px; background:var(--dsw-alias-state-warning-bg, var(--dsw-alias-interactive-bg-hover)); color:var(--dsw-alias-state-warning-primary, var(--dsw-alias-label-primary)); font-size:11px; }
-.dsh-agchat-live-session-dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--dsw-alias-label-tertiary); }
-.dsh-agchat-live-session-dot[data-phase="working"] { background:var(--dsw-alias-state-business-primary); }
-.dsh-agchat-live-session[data-attention="true"] .dsh-agchat-live-session-dot { background:var(--dsw-alias-state-warning-primary, var(--dsw-alias-label-primary)); }
-.dsh-agchat-live-session-dot[data-phase="error"] { background:var(--dsw-alias-state-error-primary, var(--dsw-alias-label-secondary)); }
-.dsh-agchat-live-session-notice { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; padding:3px 2px 0; color:var(--dsw-alias-state-warning-primary, var(--dsw-alias-label-secondary)); font-size:12px; overflow-wrap:anywhere; }
-.dsh-agchat-live-session-open-waiting { border:0; border-radius:var(--dsw-radius-sm); padding:2px 5px; background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); font:inherit; cursor:pointer; }
+.dsh-agchat-live-session-badge { flex:none; padding:1px 6px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-warn-tertiary, var(--dsw-alias-interactive-bg-hover)); color:var(--dsw-alias-state-warn-primary); font-size:11px; font-weight:500; }
+.dsh-agchat-live-session-dot { flex:none; width:7px; height:7px; border-radius:50%; corner-shape:round; background:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-live-session-dot[data-phase="ready"] { background:var(--dsw-alias-state-success-primary); }
+.dsh-agchat-live-session-dot[data-phase="working"] { background:var(--dsw-alias-state-business-primary); animation:dsh-agchat-pulse 1.4s ease-in-out infinite; }
+.dsh-agchat-live-session[data-attention="true"] .dsh-agchat-live-session-dot, .dsh-agchat-live-switcher-item[data-attention="true"] .dsh-agchat-live-session-dot { background:var(--dsw-alias-state-warn-primary); animation:none; }
+.dsh-agchat-live-session-dot[data-phase="error"] { background:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-live-session-notice { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; padding:3px 2px 0; color:var(--dsw-alias-state-warn-primary); font-size:12px; overflow-wrap:anywhere; }
+.dsh-agchat-live-session-open-waiting { border:0; border-radius:var(--dsw-radius-sm); padding:2px 6px; background:var(--dsw-alias-state-warn-tertiary, var(--dsw-alias-interactive-bg-hover)); color:var(--dsw-alias-label-primary); font:inherit; cursor:pointer; }
 .dsh-agchat-live-session-open-waiting:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-primary-hover); }
 .dsh-agchat-live-session-open-waiting:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
+.dsh-agchat-live-switcher-wrap { position:relative; display:flex; align-items:center; gap:6px; min-width:0; }
+.dsh-agchat-live-switcher-trigger { display:inline-flex; align-items:center; gap:6px; flex:1 1 auto; min-width:0; height:30px; padding:0 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md); background:var(--dsw-alias-interactive-bg-primary); color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; cursor:pointer; text-align:start; }
+.dsh-agchat-live-switcher-trigger:hover:not(:disabled), .dsh-agchat-live-switcher-trigger[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-live-switcher-trigger[data-attention="true"] { border-color:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-live-switcher-trigger:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
+.dsh-agchat-live-switcher-trigger:disabled { opacity:.5; cursor:default; }
+.dsh-agchat-live-switcher-trigger > svg { flex:none; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-live-switcher-count { flex:none; padding:0 6px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-secondary); font-size:11px; line-height:18px; font-variant-numeric:tabular-nums; }
+.dsh-agchat-live-switcher-count[data-attention="true"] { background:var(--dsw-alias-state-warn-tertiary, var(--dsw-alias-interactive-bg-hover)); color:var(--dsw-alias-state-warn-primary); font-weight:600; }
+.dsh-agchat-live-switcher-menu { position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:26; display:flex; flex-direction:column; gap:2px; max-height:min(280px, 55cqh); overflow-y:auto; overscroll-behavior:contain; padding:4px; border:0; border-radius:var(--dsw-radius-lg, 12px); --dsw-elevation-stroke-color:var(--dsw-alias-border-l1); background:var(--dsw-specific-menu); backdrop-filter:var(--dsw-menu-backdrop-filter); box-shadow:var(--dsw-elevation-prominent); }
+body[data-ds-dark-theme] .dsh-agchat-live-switcher-menu { --dsw-elevation-stroke-color:var(--dsw-alias-border-l3); }
+.dsh-agchat-live-switcher-item { display:flex; align-items:center; gap:4px; min-width:0; border-radius:var(--dsw-radius-sm, 7px); }
+.dsh-agchat-live-switcher-item[data-active="true"] { background:var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-live-switcher-item-btn { display:flex; align-items:center; gap:6px; flex:1 1 auto; min-width:0; padding:6px 8px; border:0; border-radius:var(--dsw-radius-sm, 7px); background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; cursor:pointer; text-align:start; }
+.dsh-agchat-live-switcher-item-btn:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-live-switcher-item-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
+.dsh-agchat-live-switcher-item-copy { display:flex; flex-direction:column; gap:1px; flex:1 1 auto; min-width:0; }
+.dsh-agchat-live-switcher-item-meta { display:inline-flex; align-items:center; gap:4px; min-width:0; font-size:11px; line-height:14px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-live-switcher-item-meta bdi { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dsh-agchat-statusbar { position:relative; min-width:0; max-width:100%; padding:7px var(--dsh-agchat-safe-right) 7px var(--dsh-agchat-safe-left); padding-top:calc(7px + var(--dsh-agchat-top-chrome)); padding-left:calc(var(--dsh-agchat-safe-left) + var(--dsh-agchat-drawer-gutter)); }
 /* The bar's controls ride the same column as the transcript and composer, so
    on a wide window the close button sits at the content edge, not the frame. */
@@ -7460,6 +7522,10 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-card + .dsh-agchat-composer-dock { margin-top:-2px; }
 .dsh-agchat[data-keyboard-open='true'] .dsh-agchat-composer-dock { margin-top:0; }
 .dsh-agchat-stat-anchor { display:inline-flex; min-width:0; font-size:12px; line-height:18px; }
+.dsh-agchat-composer-workspace { flex:0 1 auto; max-width:min(220px, 42%); }
+.dsh-agchat-workspace-pill { font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:11.5px; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-workspace-details dd { display:flex; flex-direction:column; gap:3px; text-align:left; }
+.dsh-agchat-workspace-details code { font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:11px; overflow-wrap:anywhere; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-stat-pill { box-sizing:border-box; display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:1px 8px; border:0; border-radius:var(--dsw-radius-sm, 6px); background:transparent; color: var(--dsw-alias-label-tertiary); font:inherit; font-variant-numeric:tabular-nums; line-height:inherit; white-space:nowrap; }
 .dsh-agchat-stat-pill svg { flex:none; width:14px; height:14px; }
 button.dsh-agchat-stat-pill { cursor:pointer; transition: background .15s ease, color .15s ease; }
@@ -7661,6 +7727,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-send::after { content:''; position:absolute; inset:-8px; }
   .dsh-agchat-toolbar .dsh-agchat-send-group { gap:20px; }
   .dsh-agchat-more-item { min-height:44px; }
+  .dsh-agchat-live-session { height:auto; min-height:40px; }
+  .dsh-agchat-live-session-tab { min-height:40px; padding:0 8px 0 10px; }
+  .dsh-agchat-live-session-close { min-width:36px; min-height:40px; justify-content:center; }
+  .dsh-agchat-live-session-add, .dsh-agchat-live-switcher-trigger { min-height:40px; }
+  .dsh-agchat-live-switcher-item-btn { min-height:44px; }
   .dsh-agchat-start-project, .dsh-agchat-start-button { height:44px; }
   .dsh-agchat-session-new, .dsh-agchat-session-item { min-height:44px; }
   .dsh-agchat-usage-refresh { min-height:44px; padding:10px 12px; }
@@ -12664,6 +12735,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const [resizingSide, setResizingSide] = useState(null)
       const [timelineTick, setTimelineTick] = useState(() => Date.now())
       const [sessionMenuExpanded, setSessionMenuExpanded] = useState(false)
+      const [slotSwitcherOpen, setSlotSwitcherOpen] = useState(false)
       const [moreExpanded, setMoreExpanded] = useState(false)
       const moreOpen = visible && moreExpanded
       const [sessionMenu, setSessionMenu] = useState(null)
@@ -12708,6 +12780,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const pageRef = useRef(null)
       const mainRef = useRef(null)
       const sessionStripRef = useRef(null)
+      const slotSwitcherRef = useRef(null)
+      const slotSwitcherTriggerRef = useRef(null)
       const readingPaneRef = useRef(null)
       const resizeBadgeRef = useRef(null)
       const dragResizeRef = useRef(null)
@@ -12725,7 +12799,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const timelinePaneRef = useRef(null)
       const timelineTriggerRef = useRef(null)
       const statDockRef = useRef(null)
-      const statTriggerRefs = useRef({ activity: null, usage: null, context: null })
+      const statTriggerRefs = useRef({ workspace: null, activity: null, usage: null, context: null })
       const sessionTriggerRef = useRef(null)
       const composerTriggerRef = useRef(null)
       const sessionMenuRef = useRef(null)
@@ -13053,6 +13127,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         setForkConfirm(false)
         setForkMessageId(null)
         setMenu(null)
+        setSlotSwitcherOpen(false)
         setSessionRowActionsId(null)
         promptAttemptRef.current = null
         questionAttemptRef.current = null
@@ -13710,9 +13785,20 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const canSelectConfig = connected && !viewing && !historyViewBusy
       const resumeOptionsWarning = snapshot?.resumeOptionsWarning ?? null
       const idleResumable = idleSession !== null && !viewing && !historyViewBusy
-      const liveAdditionalCount = connected && Array.isArray(snapshot?.additionalDirectories)
-        ? snapshot.additionalDirectories.length
-        : (idleResumable && Array.isArray(snapshot?.idleSession?.additionalDirectories) ? snapshot.idleSession.additionalDirectories.length : 0)
+      const liveAdditionalDirectories = connected && Array.isArray(snapshot?.additionalDirectories)
+        ? snapshot.additionalDirectories.filter(path => typeof path === 'string' && path !== '')
+        : (idleResumable && Array.isArray(snapshot?.idleSession?.additionalDirectories)
+          ? snapshot.idleSession.additionalDirectories.filter(path => typeof path === 'string' && path !== '')
+          : [])
+      const liveAdditionalCount = liveAdditionalDirectories.length
+      const lockedPath = connectedDirectory !== null
+        ? connectedDirectory
+        : (idleResumable ? idleSession.directory : selectedDirectory)
+      const showLockedDirectory = (connected || connecting || idleResumable) && lockedPath !== ''
+      const backgroundActive = liveSessions.some(row => row.slot !== activeSlot
+        && (row.phase === 'working' || row.phase === 'connecting' || row.pendingPermission || row.pendingElicitation))
+      const otherLiveSessions = liveSessions.filter(row => row.slot !== activeSlot
+        && (row.phase === 'ready' || row.phase === 'working' || row.phase === 'connecting'))
       const syncPausable = canPauseSync({
         visible,
         snapshotReady: snapshot !== null,
@@ -13720,6 +13806,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         connecting,
         permissionWaiting,
         elicitationWaiting,
+        backgroundActive,
         pending,
         resumeBusy,
       })
@@ -13729,7 +13816,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       // connecting / working / waiting for permission; click or send resumes.
       useEffect(() => {
         if (!syncPausable) {
-          if (syncPaused && (working || connecting || permissionWaiting || elicitationWaiting)) setSyncPaused(false)
+          if (syncPaused && (working || connecting || permissionWaiting || elicitationWaiting || backgroundActive)) setSyncPaused(false)
           return undefined
         }
         if (syncPaused) return undefined
@@ -13746,6 +13833,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             connecting,
             permissionWaiting,
             elicitationWaiting,
+            backgroundActive,
             pending,
             resumeBusy,
             hidden,
@@ -13784,7 +13872,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           }
           if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
         }
-      }, [syncPausable, syncPaused, visible, snapshot === null, working, connecting, permissionWaiting, elicitationWaiting, pending, resumeBusy, rev])
+      }, [syncPausable, syncPaused, visible, snapshot === null, working, connecting, permissionWaiting, elicitationWaiting, backgroundActive, pending, resumeBusy, rev])
       const viewingId = viewingHistory === null ? '' : viewingHistory.id
       // The Host publishes the agent's current session title from
       // `session_info_update` (and from a resumed session's listed title).
@@ -14605,12 +14693,39 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }, [currentSessionId, viewingId])
 
       useEffect(() => {
-        if (statOpen === 'activity' && sessionStats.turns <= 0) setStatOpen(null)
+        if (statOpen === 'workspace' && !showLockedDirectory && liveAdditionalCount === 0) setStatOpen(null)
+        else if (statOpen === 'activity' && sessionStats.turns <= 0) setStatOpen(null)
         else if (statOpen === 'usage' && sessionTokenUsage === null) setStatOpen(null)
         else if (statOpen === 'context' && (viewing || contextInfo === null)) setStatOpen(null)
-      }, [statOpen, sessionStats.turns, sessionTokenUsage, viewing, contextInfo])
+      }, [statOpen, showLockedDirectory, liveAdditionalCount, sessionStats.turns, sessionTokenUsage, viewing, contextInfo])
 
       // Outside pointerdown closes any open composer stat popover without stealing focus.
+      const showSessionBar = hasSessionSlots && (liveSessions.length >= 2 || liveSessions.some(row => row.slot !== activeSlot))
+      useEffect(() => {
+        if (!showSessionBar || viewing || !visible) setSlotSwitcherOpen(false)
+      }, [showSessionBar, viewing, visible])
+      useEffect(() => {
+        if (!slotSwitcherOpen) return undefined
+        const onPointerDown = (event) => {
+          const target = event.target
+          if (target instanceof Node && slotSwitcherRef.current !== null && slotSwitcherRef.current.contains(target)) return
+          setSlotSwitcherOpen(false)
+        }
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape' || isComposingKey(event)) return
+          event.preventDefault()
+          event.stopPropagation()
+          setSlotSwitcherOpen(false)
+          slotSwitcherTriggerRef.current?.focus?.()
+        }
+        document.addEventListener('pointerdown', onPointerDown, true)
+        document.addEventListener('keydown', onKeyDown, true)
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown, true)
+          document.removeEventListener('keydown', onKeyDown, true)
+        }
+      }, [slotSwitcherOpen])
+
       useEffect(() => {
         if (statOpen === null) return undefined
         const onPointerDown = (event) => {
@@ -14711,11 +14826,20 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       const renderComposerDock = () => {
+        const hasWorkspace = !viewing && (showLockedDirectory || liveAdditionalCount > 0)
         const hasActivity = sessionStats.turns > 0
         const hasUsage = sessionTokenUsage !== null
         const hasContext = !viewing && contextInfo !== null
         const hasSubagents = timelineSubagents.length > 0
-        if (!hasActivity && !hasUsage && !hasContext && !hasSubagents) return null
+        if (!hasWorkspace && !hasActivity && !hasUsage && !hasContext && !hasSubagents) return null
+
+        const workspaceShort = showLockedDirectory ? (baseName(lockedPath) || lockedPath) : ''
+        const workspaceLabel = showLockedDirectory
+          ? (liveAdditionalCount > 0 ? `${workspaceShort} +${liveAdditionalCount}` : workspaceShort)
+          : t('project.additionalCount', { count: liveAdditionalCount })
+        const workspaceTitle = showLockedDirectory
+          ? (liveAdditionalCount > 0 ? `${lockedPath} · ${t('project.additionalCount', { count: liveAdditionalCount })}` : lockedPath)
+          : t('project.additionalCount', { count: liveAdditionalCount })
 
         const activityText = sessionStats.toolCalls > 0
           ? t('stats.turnsTools', { turns: sessionStats.turns, tools: sessionStats.toolCalls })
@@ -14733,7 +14857,23 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         const usageFullText = usageCacheText === null ? usageTotalText : `${usageTotalText} · ${usageCacheText}`
 
         let dialog = null
-        if (statOpen === 'activity' && hasActivity && activityHasDialog) {
+        if (statOpen === 'workspace' && hasWorkspace) {
+          dialog = h('div', {
+            className: 'dsh-agchat-stat-panel',
+            role: 'dialog',
+            'aria-label': t('stats.workspace.title'),
+          },
+          h('div', { className: 'dsh-agchat-stat-head' },
+            h('span', { className: 'dsh-agchat-stat-title' }, h(FolderIcon, { size: 14 }), t('stats.workspace.title'))),
+          h('div', { className: 'dsh-agchat-stat-rule', 'aria-hidden': 'true' }),
+          h('dl', { className: 'dsh-agchat-stat-details dsh-agchat-workspace-details' },
+            showLockedDirectory ? h(React.Fragment, null,
+              h('dt', null, t('stats.workspace.directory')),
+              h('dd', null, h('code', null, lockedPath))) : null,
+            liveAdditionalCount > 0 ? h(React.Fragment, null,
+              h('dt', null, t('stats.workspace.additional')),
+              h('dd', null, liveAdditionalDirectories.map(path => h('code', { key: path }, path)))) : null))
+        } else if (statOpen === 'activity' && hasActivity && activityHasDialog) {
           dialog = h('div', {
             className: 'dsh-agchat-stat-panel',
             role: 'dialog',
@@ -14802,12 +14942,25 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             h('dd', null, contextInfo.cost)))
         }
 
-        const dockBar = !hasActivity && !hasUsage && !hasContext ? null : h('div', {
+        const dockBar = !hasWorkspace && !hasActivity && !hasUsage && !hasContext ? null : h('div', {
           className: 'dsh-agchat-composer-dock',
           'data-composer-dock': 'true',
           ref: statDockRef,
           onKeyDown: onStatKeyDown,
         },
+        !hasWorkspace ? null : h('span', { className: 'dsh-agchat-stat-anchor dsh-agchat-composer-workspace', 'data-composer-stat': 'workspace' },
+          h('button', {
+            ref: node => { statTriggerRefs.current.workspace = node },
+            type: 'button',
+            className: 'dsh-agchat-stat-pill dsh-agchat-workspace-pill',
+            title: workspaceTitle,
+            'aria-label': `${t('stats.workspace.title')}: ${workspaceTitle}`,
+            'aria-haspopup': 'dialog',
+            'aria-expanded': statOpen === 'workspace',
+            onClick: () => toggleStat('workspace'),
+          },
+          h(FolderIcon, { size: 13 }),
+          h('span', { className: 'dsh-agchat-stat-label' }, workspaceLabel))),
         !hasActivity ? null : h('span', { className: 'dsh-agchat-stat-anchor', 'data-composer-stat': 'activity' },
           activityHasDialog
             ? h('button', {
@@ -15661,6 +15814,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         localOpenInFlightRef.current = true
         setHistoryViewBusy(true)
         setMenu(null)
+        setSlotSwitcherOpen(false)
         setSessionRowActionsId(null)
         setSessionMenu(current => current === null ? current : {
           ...current,
@@ -16303,6 +16457,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const selectLiveSession = async (slot) => {
         if (!hasSessionSlots || slot === activeSlot || pending || resumeBusy || historyViewBusy || viewing) return
         if (localOpenInFlightRef.current || !liveSessions.some(row => row.slot === slot)) return
+        setSlotSwitcherOpen(false)
         await run(() => postAction('/connect', { selectSlot: slot }), () => {
           closeSessionMenu(false)
           closeMoreMenu(false)
@@ -16315,6 +16470,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       /** End the selected conversation only; other live slots stay alive. */
       const closeCurrentLiveSession = async () => {
         if (!hasSessionSlots || activeSlot === '' || pending || resumeBusy || historyViewBusy) return
+        setSlotSwitcherOpen(false)
         await run(() => postAction('/disconnect', {}), () => {
           closeSessionMenu(false)
           closeMoreMenu(false)
@@ -17360,7 +17516,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   statusText = t('diag.cli.latestKnown', { version: cliUpdate.latestVersion })
                 }
                 const stopHint = cliUpdate.supported && !busy && cliUpdate.updateAvailable === true
-                  && (view.session.phase === 'working' || view.session.phase === 'connecting' || (agy.foreignCount ?? 0) > 0)
+                  && (view.session.phase === 'working' || view.session.phase === 'connecting' || otherLiveSessions.length > 0 || (agy.foreignCount ?? 0) > 0)
                 return h('div', { className: 'dsh-agchat-cli-update' },
                   h('div', { className: 'dsh-agchat-cli-update-bar' },
                     h('span', {
@@ -19125,15 +19281,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   : t('queue.queued')
       const queuePreview = queuePreviewText(queued, t('queue.attachmentsOnly'))
       const queueAttachments = queued === null || !Array.isArray(queued.attachments) ? 0 : queued.attachments.length
-      const lockedPath = connectedDirectory !== null
-        ? connectedDirectory
-        : (idleResumable ? idleSession.directory : selectedDirectory)
-      const showLockedDirectory = (connected || connecting || idleResumable) && lockedPath !== ''
       // Secondary header actions live in one menu instead of a row of buttons:
       // the saved-history page (offline only), the terminal handoff and ending
       // the session. Each keeps the exact disabled rule its button had.
       const { notifyEnabled, toggleBrowserNotifications } = useBrowserNotifications({
-        connected, viewing, working, permission, elicitation, transcript, t, revokedRef, setFailure,
+        connected, viewing, working, permission, elicitation, transcript, activeSlot, liveSessions, t, revokedRef, setFailure,
       })
 
       const jumpToWaitingCard = () => {
@@ -19166,8 +19318,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           key: 'handoff',
           icon: TerminalIcon,
           label: t('handoff.action'),
-          disabled: !handoffAvailable || pending,
-          title: handoffAvailable ? t('handoff.action') : t('handoff.unavailable'),
+          disabled: !handoffAvailable || pending || otherLiveSessions.length > 0,
+          title: otherLiveSessions.length > 0
+            ? t('handoff.otherSessions')
+            : (handoffAvailable ? t('handoff.action') : t('handoff.unavailable')),
           onClick: () => { closeMoreMenu(false); setFreshConfirm(false); setHandoffConfirm(true) },
         }] : []),
         ...(typeof Notification === 'function' ? [{
@@ -19419,66 +19573,147 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
          return parent ? `${parent}/${name}` : path
        }
        const selectedProjectName = projectLabel(launchDirectory)
+       const newSessionDirectory = inRightSidebar && previewDirectory ? launchDirectory
+         : connectedDirectory ?? idleSession?.directory ?? continuableSession?.directory ?? selectedDirectory
        const renderLiveSessionBar = () => {
-         if (!hasSessionSlots) return null
+         if (!showSessionBar) return null
          const waiting = backgroundWaitingSessions(snapshot)
          const folders = sessionFolderLabels(liveSessions.map(row => row.directory))
-         const names = sessionRowLabels(liveSessions, directory => inRightSidebar ? projectLabel(directory) : t('history.untitled'))
+         const crossProject = new Set(liveSessions.map(row => row.directory).filter(Boolean)).size > 1
+         const names = sessionRowLabels(liveSessions, directory => (inRightSidebar || crossProject)
+           ? (folders.get(directory) || projectLabel(directory))
+           : t('history.untitled'))
          const namesBySlot = new Map(liveSessions.map((row, index) => [row.slot, names[index]]))
          const rowName = row => namesBySlot.get(row.slot) ?? t('history.untitled')
          const phaseKey = row => row.pendingPermission || row.pendingElicitation
            ? 'slots.phase.waiting'
            : ({ working: 'slots.phase.working', connecting: 'slots.phase.connecting', ready: 'slots.phase.ready',
              error: 'slots.phase.error', idle: 'slots.phase.idle' }[row.phase] ?? 'slots.phase.idle')
-         const newSessionDirectory = inRightSidebar && previewDirectory ? launchDirectory
-           : connectedDirectory ?? idleSession?.directory ?? continuableSession?.directory ?? selectedDirectory
+         const showPhaseText = (row, waitingRow) => waitingRow || row.phase === 'connecting' || row.phase === 'idle' || row.phase === 'error'
+         const addButton = h('button', {
+           type: 'button',
+           className: 'dsh-agchat-live-session-add',
+           title: `${t('slots.add')} · ${newSessionDirectory}`,
+           'aria-label': `${t('slots.add')} · ${newSessionDirectory}`,
+           disabled: pending || resumeBusy || historyViewBusy || viewing || connecting,
+           onClick: () => { setSlotSwitcherOpen(false); void createNewSession(newSessionDirectory, false) },
+         }, h(PlusIcon, { size: 13 }), inRightSidebar ? null : h('span', null, t('slots.add')))
+         const activeRow = liveSessions.find(row => row.slot === activeSlot) ?? null
+         const switcherTitle = activeRow ? rowName(activeRow) : t('slots.currentWorkspace')
+         const switcherAttention = waiting.length > 0 || activeRow?.pendingPermission === true || activeRow?.pendingElicitation === true
          return h(React.Fragment, null,
            h('nav', { className: 'dsh-agchat-live-sessions', 'aria-label': t('slots.label') },
-             h('div', { className: 'dsh-agchat-live-session-row' },
-              h('div', { className: 'dsh-agchat-live-session-list', ref: sessionStripRef },
-               liveSessions.map(row => {
-                 const current = row.slot === activeSlot
-                 const waitingRow = row.pendingPermission || row.pendingElicitation
-                  const name = rowName(row)
-                  const folder = folders.get(row.directory)
-                  const description = [name, row.directory, t(phaseKey(row))].filter(Boolean).join(' · ')
-                 const closingBlocked = row.phase === 'working' || row.phase === 'connecting' || waitingRow
-                 return h('div', {
-                   key: row.slot,
-                   className: 'dsh-agchat-live-session',
-                   'data-active': current ? 'true' : undefined,
-                   'data-attention': waitingRow ? 'true' : undefined,
-                 },
-                   h('button', {
-                     type: 'button',
-                     className: 'dsh-agchat-live-session-tab',
-                     'aria-current': current ? 'page' : undefined,
-                      title: description, 'aria-label': description,
-                     disabled: pending || resumeBusy || historyViewBusy || viewing,
-                     onClick: () => { void selectLiveSession(row.slot) },
+             inRightSidebar
+               ? h('div', { className: 'dsh-agchat-live-switcher-wrap', ref: slotSwitcherRef },
+                 h('button', {
+                   ref: slotSwitcherTriggerRef,
+                   type: 'button',
+                   className: 'dsh-agchat-live-switcher-trigger',
+                   'data-attention': switcherAttention ? 'true' : undefined,
+                   'aria-haspopup': 'menu',
+                   'aria-expanded': slotSwitcherOpen,
+                   'aria-label': `${t('slots.switch')}: ${switcherTitle} (${liveSessions.length})`,
+                   title: `${t('slots.switch')} · ${switcherTitle}`,
+                   disabled: pending || resumeBusy || historyViewBusy || viewing,
+                   onClick: () => {
+                     closeSessionMenu(false)
+                     closeMoreMenu(false)
+                     closeDiagnostics(false)
+                     setSlotSwitcherOpen(open => !open)
                    },
-                     h('span', { className: 'dsh-agchat-live-session-dot', 'data-phase': row.phase, 'aria-hidden': 'true' }),
-                      h('span', { className: 'dsh-agchat-live-session-copy' },
-                        h('span', { className: 'dsh-agchat-live-session-name' }, name),
-                        !inRightSidebar && folder ? h('span', { className: 'dsh-agchat-live-session-project' },
-                          h(FolderIcon, { size: 12 }), h('bdi', null, folder)) : null),
-                      h('span', { className: waitingRow ? 'dsh-agchat-live-session-badge' : 'dsh-agchat-live-session-phase' }, t(phaseKey(row)))),
-                   current ? h('button', {
-                     type: 'button',
-                     className: 'dsh-agchat-live-session-close',
-                     'aria-label': `${t(closingBlocked ? 'slots.closeRunning' : 'slots.closeCurrent')}: ${name}`,
-                     disabled: pending || resumeBusy || historyViewBusy || closingBlocked,
-                     title: closingBlocked ? t('slots.closeRunning') : t('slots.closeCurrent'),
-                     onClick: () => { void closeCurrentLiveSession() },
-                    }, '×') : null)
-                })),
-               h('button', {
-                 type: 'button',
-                 className: 'dsh-agchat-live-session-add',
-                  title: `${t('slots.add')} · ${newSessionDirectory}`, 'aria-label': `${t('slots.add')} · ${newSessionDirectory}`,
-                 disabled: pending || resumeBusy || historyViewBusy || viewing || connecting,
-                 onClick: () => { void createNewSession(newSessionDirectory, false) },
-               }, h(PlusIcon, { size: 13 }), h('span', null, t('slots.add')))),
+                 },
+                   h('span', { className: 'dsh-agchat-live-session-dot', 'data-phase': activeRow?.phase ?? 'idle', 'aria-hidden': 'true' }),
+                   h('span', { className: 'dsh-agchat-live-session-name' }, switcherTitle),
+                   h('span', { className: 'dsh-agchat-live-switcher-count', 'data-attention': waiting.length > 0 ? 'true' : undefined }, String(liveSessions.length)),
+                   h(ChevronDownIcon, { size: 12 })),
+                 addButton,
+                 slotSwitcherOpen
+                   ? h('div', { className: 'dsh-agchat-live-switcher-menu', role: 'menu', 'aria-label': t('slots.label') },
+                     liveSessions.map(row => {
+                       const current = row.slot === activeSlot
+                       const waitingRow = row.pendingPermission || row.pendingElicitation
+                       const name = rowName(row)
+                       const folder = folders.get(row.directory)
+                       const description = [name, row.directory, t(phaseKey(row))].filter(Boolean).join(' · ')
+                       const closingBlocked = row.phase === 'working' || row.phase === 'connecting' || waitingRow
+                       return h('div', {
+                         key: row.slot,
+                         className: 'dsh-agchat-live-switcher-item',
+                         'data-active': current ? 'true' : undefined,
+                         'data-attention': waitingRow ? 'true' : undefined,
+                       },
+                         h('button', {
+                           type: 'button',
+                           role: 'menuitem',
+                           className: 'dsh-agchat-live-switcher-item-btn',
+                           'aria-current': current ? 'page' : undefined,
+                           title: description,
+                           'aria-label': description,
+                           disabled: pending || resumeBusy || historyViewBusy || viewing,
+                           onClick: () => {
+                             setSlotSwitcherOpen(false)
+                             if (!current) void selectLiveSession(row.slot)
+                           },
+                         },
+                           h('span', { className: 'dsh-agchat-live-session-dot', 'data-phase': row.phase, 'aria-hidden': 'true' }),
+                           h('span', { className: 'dsh-agchat-live-switcher-item-copy' },
+                             h('span', { className: 'dsh-agchat-live-session-name' }, name),
+                             folder ? h('span', { className: 'dsh-agchat-live-switcher-item-meta' },
+                               h(FolderIcon, { size: 11 }), h('bdi', null, folder)) : null),
+                           showPhaseText(row, waitingRow)
+                             ? h('span', { className: waitingRow ? 'dsh-agchat-live-session-badge' : 'dsh-agchat-live-session-phase' }, t(phaseKey(row)))
+                             : null),
+                         current ? h('button', {
+                           type: 'button',
+                           className: 'dsh-agchat-live-session-close',
+                           'aria-label': `${t(closingBlocked ? 'slots.closeRunning' : 'slots.closeCurrent')}: ${name}`,
+                           disabled: pending || resumeBusy || historyViewBusy || closingBlocked,
+                           title: closingBlocked ? t('slots.closeRunning') : t('slots.closeCurrent'),
+                           onClick: () => { void closeCurrentLiveSession() },
+                         }, '×') : null)
+                     }))
+                   : null)
+               : h('div', { className: 'dsh-agchat-live-session-row' },
+                 h('div', { className: 'dsh-agchat-live-session-list', ref: sessionStripRef },
+                   liveSessions.map(row => {
+                     const current = row.slot === activeSlot
+                     const waitingRow = row.pendingPermission || row.pendingElicitation
+                     const name = rowName(row)
+                     const folder = folders.get(row.directory)
+                     const showInlineFolder = crossProject && folder && row.title.trim() !== '' && folder !== row.title.trim()
+                     const description = [name, row.directory, t(phaseKey(row))].filter(Boolean).join(' · ')
+                     const closingBlocked = row.phase === 'working' || row.phase === 'connecting' || waitingRow
+                     return h('div', {
+                       key: row.slot,
+                       className: 'dsh-agchat-live-session',
+                       'data-active': current ? 'true' : undefined,
+                       'data-attention': waitingRow ? 'true' : undefined,
+                     },
+                       h('button', {
+                         type: 'button',
+                         className: 'dsh-agchat-live-session-tab',
+                         'aria-current': current ? 'page' : undefined,
+                         title: description, 'aria-label': description,
+                         disabled: pending || resumeBusy || historyViewBusy || viewing,
+                         onClick: () => { void selectLiveSession(row.slot) },
+                       },
+                         h('span', { className: 'dsh-agchat-live-session-dot', 'data-phase': row.phase, 'aria-hidden': 'true' }),
+                         h('span', { className: 'dsh-agchat-live-session-name' }, name),
+                         showInlineFolder ? h('span', { className: 'dsh-agchat-live-session-project' },
+                           h(FolderIcon, { size: 11 }), h('bdi', null, folder)) : null,
+                         showPhaseText(row, waitingRow)
+                           ? h('span', { className: waitingRow ? 'dsh-agchat-live-session-badge' : 'dsh-agchat-live-session-phase' }, t(phaseKey(row)))
+                           : null),
+                       current ? h('button', {
+                         type: 'button',
+                         className: 'dsh-agchat-live-session-close',
+                         'aria-label': `${t(closingBlocked ? 'slots.closeRunning' : 'slots.closeCurrent')}: ${name}`,
+                         disabled: pending || resumeBusy || historyViewBusy || closingBlocked,
+                         title: closingBlocked ? t('slots.closeRunning') : t('slots.closeCurrent'),
+                         onClick: () => { void closeCurrentLiveSession() },
+                       }, '×') : null)
+                   })),
+                 addButton),
              waiting.length > 0
                ? h('div', { className: 'dsh-agchat-live-session-notice' },
                  h('span', { role: 'status', 'aria-live': 'polite' },
@@ -19834,20 +20069,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           },
           h(PanelIcon, { size: 15 }),
           statusTextVisible ? h('span', { className: 'dsh-agchat-status-label' }, statusLabel) : null),
-          h('div', {
-            className: 'dsh-agchat-heading',
-            'data-has-sub': showLockedDirectory || liveAdditionalCount > 0 ? 'true' : undefined,
-          },
-            h('div', { className: 'dsh-agchat-title', title: agentTitle }, t('panel')),
-            showLockedDirectory || liveAdditionalCount > 0
-              ? h('span', { className: 'dsh-agchat-head-slash', 'aria-hidden': 'true' }, '/')
-              : null,
-            showLockedDirectory
-              ? h('div', { className: 'dsh-agchat-sub', title: lockedPath },
-                h(FolderIcon, { size: 12 }),
-                 baseName(lockedPath) || lockedPath,
-                 liveAdditionalCount > 0 ? ` · ${t('project.additionalCount', { count: liveAdditionalCount })}` : null)
-               : liveAdditionalCount > 0 ? h('div', { className: 'dsh-agchat-sub' }, t('project.additionalCount', { count: liveAdditionalCount })) : null),
+          h('div', { className: 'dsh-agchat-heading' },
+            h('div', { className: 'dsh-agchat-title', title: agentTitle }, t('panel'))),
           renderDiagnostics(),
           syncPaused
             ? h('button', {
@@ -19859,13 +20082,14 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             }, h(RefreshIcon, { size: 16 }))
             : null,
           h('span', { className: 'dsh-agchat-spacer' }),
-          connected && !viewing ? h('button', {
+          connected && !viewing && !showSessionBar ? h('button', {
             ref: freshTriggerRef,
             type: 'button', className: 'dsh-agchat-iconbtn',
-            title: t('session.menu.new'), 'aria-label': t('session.menu.new'),
-            'data-open': freshConfirm ? 'true' : undefined,
-            'aria-expanded': freshConfirm,
-            disabled: !freshAvailable,
+            title: hasSessionSlots ? `${t('slots.add')} · ${newSessionDirectory}` : t('session.menu.new'),
+            'aria-label': hasSessionSlots ? `${t('slots.add')} · ${newSessionDirectory}` : t('session.menu.new'),
+            'data-open': !hasSessionSlots && freshConfirm ? 'true' : undefined,
+            'aria-expanded': hasSessionSlots ? undefined : freshConfirm,
+            disabled: hasSessionSlots ? (pending || resumeBusy || historyViewBusy || connecting) : !freshAvailable,
             onClick: () => {
               closeSessionMenu(false)
               closeMoreMenu(false)
@@ -19874,6 +20098,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               setHandoffConfirm(false)
               setForkConfirm(false)
               setForkMessageId(null)
+              if (hasSessionSlots) {
+                void createNewSession(newSessionDirectory, false)
+                return
+              }
               setFreshConfirm(current => !current)
             },
           }, h(PlusIcon, { size: 16 })) : null,

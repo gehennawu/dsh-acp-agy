@@ -2518,9 +2518,15 @@ export class AntigravityChat {
    * @param {string | null} sessionId - session the live view had adopted.
    * @returns {void}
    */
-  #retireGracefully(connection, sessionId) {
+  #retireGracefully(connection, sessionId, turnActive = false) {
     if (connection === null) return
     this.#retire(connection)
+    // On a shared router, notify cancel immediately while this virtual still
+    // owns the session id so a slow or unsupported session/close cannot leave
+    // an abandoned turn burning quota in the background.
+    if (this.#shared && turnActive && sessionId !== null) {
+      try { connection.notify('session/cancel', { sessionId }) } catch {}
+    }
     if (sessionId === null || !this.#closableConnections.has(connection)) {
       connection.close()
       return
@@ -3524,12 +3530,13 @@ export class AntigravityChat {
     const wasActive = this.#state.phase !== 'idle' || this.#state.sessionId !== null
     const closing = this.#connection
     const closingSession = this.#state.sessionId
+    const closingTurn = this.#agentTurn !== null
     const closingRecord = resumableSessionOf(this.#state)
     const previousSession = this.#state.idleSession ?? this.#state.lastSession
     this.#state.directory = null
     this.#state.additionalDirectories = []
     this.#connection = null
-    this.#retireGracefully(closing, closingSession)
+    this.#retireGracefully(closing, closingSession, closingTurn)
     if (this.#agentTurn !== null) {
       this.#agentTurn.streaming = false
       this.#agentTurn.stopReason = 'cancelled'
@@ -4159,9 +4166,10 @@ export class AntigravityChat {
     this.#epoch += 1
     this.#cancelSessionOperation()
     const closing = this.#connection
+    const closingTurn = this.#agentTurn !== null
     this.#connection = null
     if (closing !== null) {
-      this.#retireGracefully(closing, this.#state.sessionId)
+      this.#retireGracefully(closing, this.#state.sessionId, closingTurn)
     }
     this.#sessionOperation = null
     this.#optionRequest = null

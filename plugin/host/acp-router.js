@@ -264,6 +264,9 @@ export class AcpRouter {
   /** @returns {boolean} whether a shared child is starting, running or retiring. */
   get active() { return this.#real !== null }
 
+  /** @returns {boolean} whether the shared child is currently stopping. */
+  get closing() { return this.#real !== null && this.#real.closing }
+
   /**
    * Register one virtual connection.  Launch options are read only from the
    * first virtual that starts; later chats share that process and supply just
@@ -298,6 +301,15 @@ export class AcpRouter {
    */
   whenIdle() {
     return this.#real === null ? Promise.resolve() : this.#real.exitPromise
+  }
+
+  /**
+   * Wait only when the shared child is already stopping after its last virtual
+   * closed. Resolves immediately when idle or while another session is live.
+   * @returns {Promise<void>} stopping child's exit promise.
+   */
+  whenStopping() {
+    return this.#real !== null && this.#real.closing ? this.#real.exitPromise : Promise.resolve()
   }
 
   /** Detach every chat, release routes and stop the shared process. */
@@ -527,8 +539,12 @@ export class AcpRouter {
 
   #initialize(info, params, options) {
     if (info.initialize === null) {
-      info.initialize = info.real.request('initialize', params, options)
-      void info.initialize.then(value => { info.initialized = value }, () => {})
+      const request = info.real.request('initialize', params, options)
+      info.initialize = request
+      void request.then(
+        value => { info.initialized = value },
+        () => { if (info.initialize === request) info.initialize = null },
+      )
     }
     return info.initialize.then(value => cloneResult(value), error => { throw cloneError(error, 'initialize-failed') })
   }

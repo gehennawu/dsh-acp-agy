@@ -81,7 +81,7 @@ function requests(path) {
  * @param {{idleTimeoutMs?: number}} [options] - test overrides.
  * @returns {{chat: MultiChat, workspace: string, state: string, trace: string}} harness.
  */
-function makeMultiChat(t, { idleTimeoutMs = 0, teardownTimeoutMs } = {}) {
+function makeMultiChat(t, { idleTimeoutMs = 0, teardownTimeoutMs, extraArgs = [] } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'dsh-multi-chat-'))
   const createdWorkspace = join(root, 'workspace')
   mkdirSync(createdWorkspace)
@@ -93,7 +93,7 @@ function makeMultiChat(t, { idleTimeoutMs = 0, teardownTimeoutMs } = {}) {
     teardownTimeoutMs,
     sessionWorkingDirectory: workspace,
     idleTimeoutMs,
-    offline: { args: [`--state=${state}`, `--trace=${trace}`, '--close'] },
+    offline: { args: [`--state=${state}`, `--trace=${trace}`, '--close', ...extraArgs] },
   }), () => [], null)
   t.after(async () => {
     await chat.dispose()
@@ -400,4 +400,81 @@ test('disposing the multi-chat facade exits the shared stand-in and refuses furt
   assert.equal(refused.error.code, 'disposed')
   assert.equal(startedPids(trace).length, 1)
   assert.equal(requests(trace).filter(event => event.method === 'initialize').length, 1)
+})
+
+test('reconnecting from a sibling slot waits for the retiring shared process instead of failing busy', async t => {
+  const { chat, workspace, trace } = makeMultiChat(t, { idleTimeoutMs: 250, extraArgs: ['--exit-delay=250'] })
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotA = chat.getSnapshot().activeSlot
+  const sessionA = chat.getSnapshot().sessionId
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotB = chat.getSnapshot().activeSlot
+
+  // Keep slotB busy briefly so slotA suspends into an idle slot while slotB stays live.
+  assert.equal(chat.send({ text: '/fixture-paced-stream HOLD' }).ok, true)
+  await waitFor(() => chat.getSnapshot().liveSessions.some(row => row.slot === slotA && row.phase === 'idle'), 10000)
+  await waitFor(() => chat.getSnapshot().phase === 'ready', 10000)
+  const firstPid = startedPids(trace)[0]
+
+  // Closing the only remaining live slot switches to paused slotA and starts stopping the shared child.
+  const sessionB = chat.getSnapshot().sessionId
+  assert.equal(chat.disconnect().ok, true)
+  assert.equal(chat.getSnapshot().activeSlot, slotA)
+  assert.equal(chat.getSnapshot().liveSessions.some(row => row.slot === slotB), false)
+
+  // Wait until session/close finishes and the router begins its 250ms process exit delay.
+  await waitFor(() => requests(trace).some(event => event.method === 'session/close'
+    && event.params?.sessionId === sessionB), 5000)
+  await sleep(50)
+  assert.equal(exitedPids(trace).has(firstPid), false, 'old router child should still be inside its exit delay')
+
+  // Resuming slotA while the old router child is retiring must wait for real exit and succeed cleanly.
+  const resumed = await chat.resumeSession(workspace, sessionA)
+  assert.equal(resumed.ok, true, JSON.stringify(resumed))
+  assert.equal(exitedPids(trace).has(firstPid), true)
+  assert.equal(chat.getSnapshot().phase, 'ready')
+  assert.equal(chat.getSnapshot().sessionId, sessionA)
+})
+
+test('background streaming chunks do not spam state revisions while phase and summary are unchanged', async t => {
+  const { chat, workspace } = makeMultiChat(t)
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotA = chat.getSnapshot().activeSlot
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotB = chat.getSnapshot().activeSlot
+
+  assert.equal(chat.send({ text: '/fixture-paced-stream BGSTREAM' }).ok, true)
+  await waitFor(() => chat.getSnapshot().phase === 'working' && transcriptText(chat.getSnapshot().transcript).includes('BGSTREAM-chunk-'), 10000)
+  assert.equal(chat.selectSlot(slotA).ok, true)
+  const revWhileBackgroundStreams = chat.getSnapshot().rev
+
+  let wakes = 0
+  const unwatch = chat.watchState(revWhileBackgroundStreams, () => { wakes += 1 })
+  try {
+    await sleep(150)
+    assert.equal(wakes, 0, 'background text chunks must not wake foreground state watchers while summary is unchanged')
+    await waitFor(() => chat.getSnapshot().liveSessions.find(row => row.slot === slotB)?.phase === 'ready', 10000)
+    assert.equal(wakes, 1, 'watcher wakes once the background slot finishes and its summary changes')
+  } finally {
+    unwatch()
+  }
+})
+
+test('closing a working non-last session sends session/cancel fallback when session/close times out', async t => {
+  const { chat, workspace, trace } = makeMultiChat(t, { teardownTimeoutMs: 3000, extraArgs: ['--close-delay=1500'] })
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotA = chat.getSnapshot().activeSlot
+  const sessionA = chat.getSnapshot().sessionId
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotB = chat.getSnapshot().activeSlot
+
+  view(chat, slotA)
+  assert.equal(chat.send({ text: '/fixture-paced-stream SLOWCLOSE' }).ok, true)
+  await waitFor(() => chat.getSnapshot().phase === 'working' && transcriptText(chat.getSnapshot().transcript).includes('SLOWCLOSE-chunk-'), 10000)
+
+  assert.equal(chat.disconnect().ok, true)
+  await waitFor(() => traceEvents(trace).some(event => event.type === 'notification'
+    && event.method === 'session/cancel' && event.params?.sessionId === sessionA), 5000,
+  () => `expected session/cancel fallback for ${sessionA}; trace=${JSON.stringify(traceEvents(trace))}`)
+  assert.equal(view(chat, slotB).phase, 'ready')
 })

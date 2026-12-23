@@ -515,3 +515,46 @@ test('detaching a non-final virtual aborts its unanswered direct request without
     AcpConnection.prototype.request = original
   }
 })
+
+test('whenStopping resolves immediately while live and waits only while the shared child is retiring', async t => {
+  const h = harness(t, ['--exit-delay=200'])
+  const a = h.connect()
+  await a.start()
+  await initialize(a)
+  assert.equal(h.router.closing, false)
+  await h.router.whenStopping()
+
+  a.close()
+  assert.equal(h.router.closing, true)
+  let stopped = false
+  const wait = h.router.whenStopping().then(() => { stopped = true })
+  await new Promise(resolve => setTimeout(resolve, 40))
+  assert.equal(stopped, false)
+  await wait
+  assert.equal(stopped, true)
+  assert.equal(h.router.active, false)
+  assert.equal(h.router.closing, false)
+})
+
+test('a failed initialize does not stay permanently cached on a live router', async t => {
+  const h = harness(t)
+  const a = h.connect()
+  const b = h.connect()
+  await Promise.all([a.start(), b.start()])
+  const original = AcpConnection.prototype.request
+  let attempts = 0
+  AcpConnection.prototype.request = function (method, params, options) {
+    if (method === 'initialize' && attempts === 0) {
+      attempts += 1
+      return Promise.reject(new AcpError('timeout', 'simulated initialize timeout'))
+    }
+    return original.call(this, method, params, options)
+  }
+  try {
+    await assert.rejects(initialize(a), error => error instanceof AcpError && error.code === 'timeout')
+    const recovered = await initialize(b)
+    assert.equal(recovered.protocolVersion, 1)
+  } finally {
+    AcpConnection.prototype.request = original
+  }
+})
