@@ -595,6 +595,10 @@ test('client renders ElicitationCard and QuestionOptionsCard with square checkbo
   mTree = renderMulti()
   const qTabs = findAll(mTree, n => n.props?.className === 'dsh-agchat-qcard-tab')
   assert.equal(qTabs[1].props['data-active'], 'true')
+  const pendingSubmit = findAll(mTree, n => n.children.includes('question.submit'))[0]
+  assert.equal(pendingSubmit.props.disabled, true)
+  await pendingSubmit.props.onClick()
+  assert.deepEqual(sentMulti, [])
   findAll(mTree, n => n.props?.className === 'dsh-agchat-qcard-option')[0].props.onClick()
   mTree = renderMulti()
   findAll(mTree, n => n.props?.className === 'dsh-agchat-qcard-input')[0].props.onChange({ target: { value: '自定义' } })
@@ -649,8 +653,12 @@ test('client renders ElicitationCard and QuestionOptionsCard with square checkbo
   assert.deepEqual(cardText('option-desc'), ['保留说明'])
   assert.deepEqual(cardText('badge'), ['question.recommended'])
   assert.equal(findAll(elTree, n => n.props?.className === 'dsh-agchat-qcard-tab')[1].props['data-active'], 'true')
+  assert.equal(findAll(elTree, n => n.children.includes('elicitation.submit'))[0].props.disabled, true)
+  findAll(elTree, n => n.props?.className === 'dsh-agchat-qcard-option')[0].props.onClick()
+  elTree = renderEl()
+  assert.equal(findAll(elTree, n => n.children.includes('elicitation.submit'))[0].props.disabled, false)
   findAll(elTree, n => n.type === 'button' && n.children.includes('elicitation.submit'))[0].props.onClick()
-  assert.deepEqual(JSON.parse(JSON.stringify(responses)), [{ action: 'accept', content: { theme: 'dark' } }])
+  assert.deepEqual(JSON.parse(JSON.stringify(responses)), [{ action: 'accept', content: { theme: 'dark', features: ['a'] } }])
 })
 
 test('ElicitationCard keeps companion other fields inline on the same page and skips only the current page', () => {
@@ -839,12 +847,30 @@ test('ElicitationCard keeps companion other fields inline on the same page and s
   const tabsAfterSkip1 = findAll(mElTree, n => n.props?.className === 'dsh-agchat-qcard-tab')
   assert.equal(tabsAfterSkip1[0].props['data-skipped'], 'true')
   assert.equal(tabsAfterSkip1[1].props['data-active'], 'true')
+  const submit = () => findAll(mElTree, n => n.children.includes('elicitation.submit'))[0].props
+  const toggle = () => {
+    findAll(mElTree, n => n.props?.className === 'dsh-agchat-qcard-option')[0].props.onClick()
+    mElTree = renderMultiEl()
+  }
+  const typeOther = value => {
+    findAll(mElTree, n => n.props?.className === 'dsh-agchat-qcard-input')[0].props.onChange({ target: { value } })
+    mElTree = renderMultiEl()
+  }
+  assert.equal(submit().disabled, true)
+  submit().onClick()
+  assert.deepEqual(multiResponses, [])
+  toggle()
+  assert.equal(submit().disabled, false)
+  toggle()
+  assert.equal(submit().disabled, true)
+  typeOther('自定义')
+  assert.equal(submit().disabled, false)
+  typeOther('   ')
+  assert.equal(submit().disabled, true)
   // Answer page 2 with option + custom other text, then submit -> page 1 omitted, page 2 submitted.
-  findAll(mElTree, n => n.props?.className === 'dsh-agchat-qcard-option')[0].props.onClick()
-  mElTree = renderMultiEl()
-  findAll(mElTree, n => n.props?.className === 'dsh-agchat-qcard-input')[0].props.onChange({ target: { value: '自定义特性' } })
-  mElTree = renderMultiEl()
-  findAll(mElTree, n => n.type === 'button' && n.children.includes('elicitation.submit'))[0].props.onClick()
+  toggle()
+  typeOther('自定义特性')
+  submit().onClick()
   assert.deepEqual(JSON.parse(JSON.stringify(multiResponses)), [
     { action: 'accept', content: { q1: ['compact'], q1_other: '自定义特性' } },
   ])
@@ -966,20 +992,20 @@ test('ElicitationCard hides skip on required pages while keeping required valida
   assert.equal(findAll(tree, n => n.props?.className === 'dsh-agchat-qcard-tab').length, 2)
   assert.equal(skipButtons(tree).length, 0, 'required pages must not offer skip')
 
-  // Advancing without answering a required page is allowed, but Submit must
-  // run required validation and jump back to that page without responding.
+  // Advancing is allowed, but answering the last page alone cannot enable Submit.
   nextButton(tree).props.onClick()
   tree = render()
   assert.equal(findAll(tree, n => n.props?.className === 'dsh-agchat-qcard-tab')[1].props['data-active'], 'true')
   assert.equal(skipButtons(tree).length, 1, 'optional pages keep skip')
+  assert.equal(submitButton(tree).props.disabled, true)
+  findAll(tree, n => n.props?.className === 'dsh-agchat-qcard-input')[0].props.onChange({ target: { value: 'note' } })
+  tree = render()
+  assert.equal(submitButton(tree).props.disabled, true)
   submitButton(tree).props.onClick()
   assert.deepEqual(responses, [])
+  findAll(tree, n => n.props?.className === 'dsh-agchat-qcard-tab')[0].props.onClick()
   tree = render()
   assert.equal(findAll(tree, n => n.props?.className === 'dsh-agchat-qcard-tab')[0].props['data-active'], 'true')
-  assert.equal(
-    findAll(tree, n => n.props?.className === 'dsh-agchat-qcard-error')[0].children[0],
-    'error.elicitation-invalid',
-  )
   assert.equal(skipButtons(tree).length, 0)
 
   // Answer the required page, skip the optional page, then submit only the

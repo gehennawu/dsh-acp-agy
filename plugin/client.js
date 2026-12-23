@@ -6756,6 +6756,7 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-qcard-other-send { flex:none; display:inline-flex; align-items:center; gap:4px; min-height:26px; padding:3px 10px; border-radius:6px; }
 .dsh-agchat-qcard-error { font-size:11.5px; line-height:1.45; color: var(--dsw-alias-state-error-primary); }
 .dsh-agchat-qcard-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; flex:none; padding-top:8px; border-top:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-qcard-actions .dsh-agchat-button[data-variant="primary"]:disabled, .dsh-agchat-qcard-other-send:disabled { background:var(--dsw-alias-border-l1); color:var(--dsw-alias-label-tertiary); opacity:1; cursor:not-allowed; }
 .dsh-agchat-qcard-status { margin-inline-end:auto; font-size:11.5px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
 .dsh-agchat-qcard-bool { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; }
 .dsh-agchat-qcard-bool .dsh-agchat-qcard-option { min-width:0; }
@@ -9678,7 +9679,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         respond({ action: 'decline' })
       }
 
+      const submitDisabled = disabled || (pages.length > 0 && (
+        !pages.some(page => pageAnswered(page))
+        || pages.some(page => skippedPages[page.id] !== true && !pageAnswered(page))
+      ))
       const submitForm = () => {
+        if (submitDisabled) return
         const content = {}
         const failAt = (fieldName) => {
           const pageIndex = pages.findIndex(page => page.field.name === fieldName || page.otherField?.name === fieldName)
@@ -10032,7 +10038,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             type: 'button',
             className: 'dsh-agchat-button',
             'data-variant': 'primary',
-            disabled,
+            disabled: submitDisabled,
             onClick: submitForm,
           }, pages.length === 0 ? t('elicitation.accept') : t('elicitation.submit'))
           : null))
@@ -10069,6 +10075,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         return picked + (hasCustom ? 1 : 0)
       }
       const totalSelected = questions.reduce((sum, q) => sum + questionSelectedCount(q), 0)
+      const submitDisabled = disabled || totalSelected === 0
+        || questions.some(q => skipped[q.id] !== true && questionSelectedCount(q) === 0)
 
       const sendSingleCustom = async () => {
         const trimmed = currentCustom.trim()
@@ -10142,7 +10150,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       const submitMulti = async () => {
-        if (disabled || totalSelected === 0) return
+        if (submitDisabled) return
         const lines = []
         for (let i = 0; i < questions.length; i += 1) {
           const q = questions[i]
@@ -10316,8 +10324,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           h('button', {
             type: 'button',
             className: 'dsh-agchat-button',
-            'data-variant': totalSelected > 0 ? 'primary' : undefined,
-            disabled: disabled || totalSelected === 0,
+            'data-variant': 'primary',
+            disabled: submitDisabled,
             onClick: submitMulti,
           }, t('question.submit')))
         : null)
