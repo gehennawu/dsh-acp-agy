@@ -1655,6 +1655,7 @@ window.__ModuleLoader__.load({
       'autoReview.trigger.default_fallback': 'Requires confirmation in this mode',
       'autoReview.trigger.force_ask_hook': 'Requested by a PreToolUse hook',
       'elicitation.title': 'Question',
+      'elicitation.count': '{count} questions',
       'elicitation.submit': 'Submit',
       'elicitation.accept': 'Confirm',
       'elicitation.decline': 'Skip',
@@ -2480,6 +2481,7 @@ window.__ModuleLoader__.load({
       'autoReview.trigger.default_fallback': '当前模式下该操作需要确认',
       'autoReview.trigger.force_ask_hook': '由 PreToolUse 钩子要求确认',
       'elicitation.title': '提问',
+      'elicitation.count': '共 {count} 题',
       'elicitation.submit': '提交',
       'elicitation.accept': '确认',
       'elicitation.decline': '跳过',
@@ -2514,7 +2516,7 @@ window.__ModuleLoader__.load({
       'question.optionsTitle': '快捷选项',
       'question.optionsHint': '左键点选即发送',
       'question.multiHint': '勾选后点提交',
-      'question.recommended': '推荐',
+      'question.recommended': '建议',
       'question.otherPlaceholder': '其他（输入自定义回复）…',
       'question.otherSend': '发送',
       'question.skip': '跳过',
@@ -6702,6 +6704,14 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-qcard-tab-num { flex:none; font-size:11px; font-variant-numeric:tabular-nums; opacity:.8; }
 .dsh-agchat-qcard-tab-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:16em; }
 .dsh-agchat-qcard-tab-done { flex:none; display:inline-flex; color: var(--dsw-alias-state-success-primary); }
+.dsh-agchat-elicitation .dsh-agchat-qcard-tab { flex:1 1 8em; min-width:0; min-height:30px; }
+.dsh-agchat-elicitation .dsh-agchat-qcard-tab-num { display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--dsw-alias-bg-layer-1); }
+.dsh-agchat-elicitation .dsh-agchat-qcard-field-label { font-size:13px; overflow-wrap:anywhere; }
+.dsh-agchat-elicitation .dsh-agchat-qcard-field-hint { padding:1px 6px; border-radius:5px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-elicitation .dsh-agchat-qcard-option-top { align-items:center; flex-wrap:nowrap; }
+.dsh-agchat-elicitation .dsh-agchat-qcard-option-label { font-weight:500; line-height:1.55; }
+.dsh-agchat-elicitation .dsh-agchat-qcard-option-desc { font-size:12px; line-height:1.5; margin-top:2px; }
+.dsh-agchat-elicitation .dsh-agchat-qcard-option[data-selected="true"] .dsh-agchat-qcard-badge { background:var(--dsw-alias-bg-layer-1); }
 .dsh-agchat-qcard-fields { display:flex; flex-direction:column; gap:10px; min-width:0; }
 .dsh-agchat-qcard-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .dsh-agchat-qcard-field + .dsh-agchat-qcard-field { padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1); }
@@ -9722,6 +9732,19 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         respond({ action: 'accept', content })
       }
 
+      // Format agent-supplied labels for display only; selection uses the original value.
+      const renderOptionBody = (option) => {
+        const label = option.title.trim().replace(/^[（(]\s*(?:Recommended|推荐|建议)\s*[）)]\s*|\s*[（(]\s*(?:Recommended|推荐|建议)\s*[）)]$/gi, '').trim() || option.title
+        const recommended = label !== option.title.trim()
+        const detail = !option.description && /^([^（）]+)（([^（）]{8,})）$/.exec(label)
+        const description = option.description || detail?.[2]
+        return h('span', { className: 'dsh-agchat-qcard-option-body' },
+          h('span', { className: 'dsh-agchat-qcard-option-top' },
+            h('span', { className: 'dsh-agchat-qcard-option-label' }, detail ? detail[1].trim() : label),
+            recommended ? h('span', { className: 'dsh-agchat-qcard-badge' }, t('question.recommended')) : null),
+          description ? h('span', { className: 'dsh-agchat-qcard-option-desc' }, description) : null)
+      }
+
       const renderOptionCard = (option, selected, kind, onSelect) => h('button', {
         key: option.value,
         type: 'button',
@@ -9734,12 +9757,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       },
       h('span', { className: 'dsh-agchat-qcard-checkbox', 'data-kind': kind, 'aria-hidden': 'true' },
         selected ? h(CheckIcon, { size: 11 }) : null),
-      h('span', { className: 'dsh-agchat-qcard-option-body' },
-        h('span', { className: 'dsh-agchat-qcard-option-top' },
-          h('span', { className: 'dsh-agchat-qcard-option-label' }, option.title)),
-        option.description !== ''
-          ? h('span', { className: 'dsh-agchat-qcard-option-desc' }, option.description)
-          : null))
+      renderOptionBody(option))
 
       const renderInlineOtherRow = (page) => {
         const { field, otherField, otherOption } = page
@@ -9924,6 +9942,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       const visiblePage = pages.length > 1 ? pages[safeIndex] : null
+      const countMessage = /^The agent has (\d+) questions?\.?$/i.exec(elicitation.message?.trim() ?? '')
       const canSkipCurrentPage = visiblePage === null || !pageRequiresAnswer(visiblePage)
       return h('div', {
         className: 'dsh-agchat-elicitation',
@@ -9933,8 +9952,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       h('div', { className: 'dsh-agchat-qcard-head' },
         h('span', { className: 'dsh-agchat-qcard-icon', 'aria-hidden': 'true' }, h(QuestionIcon, { size: 15 })),
         h('div', { className: 'dsh-agchat-qcard-heading' },
-          h('div', { className: 'dsh-agchat-qcard-title', role: 'status' }, titleText),
-          showMessage ? h('div', { className: 'dsh-agchat-qcard-subtitle' }, elicitation.message) : null,
+          h('div', { className: 'dsh-agchat-qcard-title-row' },
+            h('div', { className: 'dsh-agchat-qcard-title', role: 'status' }, titleText),
+            showMessage && countMessage && pages.length > 1
+              ? h('span', { className: 'dsh-agchat-qcard-subtitle' }, t('elicitation.count', { count: pages.length })) : null),
+          showMessage && !countMessage ? h('div', { className: 'dsh-agchat-qcard-subtitle' }, elicitation.message) : null,
           elicitation.description ? h('div', { className: 'dsh-agchat-qcard-subtitle' }, elicitation.description) : null)),
       pages.length > 1
         ? h('div', { className: 'dsh-agchat-qcard-tabs', role: 'tablist', 'aria-label': titleText },
@@ -9943,6 +9965,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             type: 'button',
             role: 'tab',
             className: 'dsh-agchat-qcard-tab',
+            title: page.field.title,
             'data-active': index === safeIndex ? 'true' : undefined,
             'data-skipped': skippedPages[page.id] === true && !pageAnswered(page) ? 'true' : undefined,
             'aria-selected': index === safeIndex ? 'true' : 'false',

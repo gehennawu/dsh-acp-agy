@@ -625,9 +625,10 @@ test('client renders ElicitationCard and QuestionOptionsCard with square checkbo
   const elProp = {
     id: 'el-1',
     title: '配置选择',
+    message: 'The agent has 2 questions.',
     fields: [
-      { name: 'theme', title: '主题', kind: 'single_select', required: true, options: [{ value: 'dark', title: '深色', description: '' }] },
-      { name: 'features', title: '特性', kind: 'multi_select', required: false, minItems: null, maxItems: null, options: [{ value: 'a', title: 'A', description: '' }] },
+      { name: 'theme', title: '主题', kind: 'single_select', required: true, options: [{ value: 'dark', title: '(Recommended) 深色（适合夜间使用的主题）', description: '' }] },
+      { name: 'features', title: '特性', kind: 'multi_select', required: false, minItems: null, maxItems: null, options: [{ value: 'a', title: 'A (Recommended)', description: '保留说明' }] },
     ],
   }
   const renderEl = () => {
@@ -635,10 +636,18 @@ test('client renders ElicitationCard and QuestionOptionsCard with square checkbo
     return ElCard({ elicitation: elProp, t, disabled: false, respond: (p) => responses.push(p) })
   }
   let elTree = renderEl()
+  const cardText = part => findAll(elTree, n => n.props?.className === `dsh-agchat-qcard-${part}`).flatMap(n => n.children)
+  assert.deepEqual(cardText('subtitle'), ['elicitation.count:{"count":2}'])
+  assert.deepEqual(cardText('option-label'), ['深色'])
+  assert.deepEqual(cardText('option-desc'), ['适合夜间使用的主题'])
+  assert.deepEqual(cardText('badge'), ['question.recommended'])
   assert.equal(findAll(elTree, n => n.props?.className === 'dsh-agchat-qcard-tab').length, 2)
   assert.equal(findAll(elTree, n => n.props?.className === 'dsh-agchat-qcard-checkbox').length, 1)
   findAll(elTree, n => n.props?.className === 'dsh-agchat-qcard-option')[0].props.onClick()
   elTree = renderEl()
+  assert.deepEqual(cardText('option-label'), ['A'])
+  assert.deepEqual(cardText('option-desc'), ['保留说明'])
+  assert.deepEqual(cardText('badge'), ['question.recommended'])
   assert.equal(findAll(elTree, n => n.props?.className === 'dsh-agchat-qcard-tab')[1].props['data-active'], 'true')
   findAll(elTree, n => n.type === 'button' && n.children.includes('elicitation.submit'))[0].props.onClick()
   assert.deepEqual(JSON.parse(JSON.stringify(responses)), [{ action: 'accept', content: { theme: 'dark' } }])
