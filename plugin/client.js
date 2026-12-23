@@ -7824,9 +7824,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-config-pickers .dsh-agchat-model[data-picker='effort']:only-of-type { max-width:min(140px, 44vw); }
   .dsh-agchat-mode-chevron, .dsh-agchat-model-chevron { display:inline-flex; align-items:center; }
   .dsh-agchat-mode-chevron svg, .dsh-agchat-model-chevron svg { width:10px; height:10px; }
-  .dsh-agchat-composer-dock { gap:4px; padding-top:0; }
+  .dsh-agchat-composer-dock { flex-wrap:wrap; row-gap:2px; column-gap:4px; padding-top:0; }
   .dsh-agchat-workspace-pill { max-width:min(240px, 100%); font-size:11px; }
-  .dsh-agchat-stat-detail-inline { display:none; }
   .dsh-agchat-stat-panel { max-width:min(340px, calc(100vw - 24px)); }
   .dsh-agchat-stat-anchor { font-size:11px; line-height:16px; }
   .dsh-agchat-stat-pill { gap:3px; padding:1px 4px; }
@@ -7846,7 +7845,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-sub { display:none; }
   .dsh-agchat-heading { display:none; }
   .dsh-agchat-chip-title { max-width:min(196px, 48vw); }
-  .dsh-agchat-composer-dock [data-composer-stat='usage'] .dsh-agchat-stat-label { display:none; }
 }
 @media (max-width: 600px) and (pointer: coarse) {
   .dsh-agchat-add::after { inset:-8px -6px; }
