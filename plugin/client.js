@@ -3905,7 +3905,7 @@ window.__ModuleLoader__.load({
      * @param {object} [body] - JSON body.
      * @returns {Promise<{ok: boolean, value?: object, error?: {code: string, message: string}}>} outcome.
      */
-    async function postActionRoot(path, body, snapshot = latestChatSnapshot) {
+    async function postActionRoot(path, body, snapshot = latestChatSnapshot, signal) {
       try {
         const payload = sessionActionBody(path, body, snapshot)
         const response = await fetch(`${API}${path}`, {
@@ -3913,6 +3913,7 @@ window.__ModuleLoader__.load({
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           credentials: 'same-origin',
           body: JSON.stringify(payload),
+          signal,
         })
         let parsed = null
         try {
@@ -19384,7 +19385,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
            ? 'slots.phase.waiting'
            : ({ working: 'slots.phase.working', connecting: 'slots.phase.connecting', ready: 'slots.phase.ready',
              error: 'slots.phase.error', idle: 'slots.phase.idle' }[row.phase] ?? 'slots.phase.idle')
-         const newSessionDirectory = connectedDirectory ?? idleSession?.directory ?? continuableSession?.directory ?? selectedDirectory
+         const newSessionDirectory = inRightSidebar && previewDirectory ? launchDirectory
+           : connectedDirectory ?? idleSession?.directory ?? continuableSession?.directory ?? selectedDirectory
          return h(React.Fragment, null,
            h('nav', { className: 'dsh-agchat-live-sessions', 'aria-label': t('slots.label') },
              h('div', { className: 'dsh-agchat-live-session-list' },
@@ -21319,8 +21321,55 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           : null))
     }
 
+    // Resolve the right pane once per entry/workspace change, not on every
+    // streamed update. Manual switches remain possible until the next entry.
+    // Do not mount the composer with another project's draft while resolving.
     function RightChatTab({ t, useTabInfo, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot }) {
       const { tab } = useTabInfo()
+      return h(WorkspaceEntry, { t, tab, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot })
+    }
+
+    function WorkspaceEntry({ t, tab, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot }) {
+      const { active } = React.useSyncExternalStore(workspaceSource.subscribe, workspaceSource.getSnapshot)
+      const [entry, setEntry] = useState(null)
+      const [retry, setRetry] = useState(0)
+      const visible = tab.visible !== false
+      useEffect(() => {
+        setEntry(null)
+        if (!visible || !active) return
+        const controller = new AbortController()
+        const { signal } = controller
+        const timer = setTimeout(() => controller.abort(), POLL_TIMEOUT_MS)
+        let stopped = false
+        void (async () => {
+          let result = await readState(null, signal)
+          if (stopped) return
+          const view = result.value
+          // An older Host treats unknown /connect fields as a real launch.
+          if (result.ok && view?.mode !== 'setup' && view?.workspaceSelection === true && typeof view.activeSlot === 'string') {
+            if (!view.projects?.some(project => project.path === active)) {
+              result = { ok: false, error: { code: 'project-unavailable' } }
+            } else if (workspaceSource.getSnapshot().active === active) {
+              result = await postActionRoot('/connect', { selectWorkspace: active, expectSlot: view.activeSlot }, view, signal)
+              if (!stopped && result.ok) workspaceSource.clearChoice()
+            }
+          }
+          clearTimeout(timer)
+          if (!stopped) setEntry({ active, retry, ok: result.ok, error: result.error })
+        })()
+        return () => { stopped = true; clearTimeout(timer); controller.abort() }
+      }, [visible, active, retry, workspaceSource])
+      if (!visible) return null
+      if (active && (entry?.active !== active || entry.retry !== retry || !entry.ok)) {
+        const failed = entry?.active === active && entry.retry === retry && !entry.ok
+        return h('div', { className: 'dsh-agchat', 'data-surface': 'right' },
+          h('style', { 'data-dsh-plugin': 'antigravity-chat' }, STYLE),
+          h('div', { className: 'dsh-agchat-scroll', role: 'status' }, failed
+            ? h(React.Fragment, null,
+              h('p', null, `${active} · ${errorText(t, entry.error)}`),
+              h('button', { type: 'button', className: 'dsh-agchat-button', onClick: () => setRetry(value => value + 1) }, t('history.retry')))
+            : t('empty.loading')))
+      }
       return h(ChatPage, { t, inRightSidebar: true, visible: tab.visible, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot })
     }
 

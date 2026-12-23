@@ -78,7 +78,7 @@ These owner-only management actions run on the Host, not through ACP. Saving edi
 
 ## Stored history
 
-The sidebar's automatic preview is scoped to the active DSH workspace. Use the session menu in the header to browse saved conversations in other projects. Previewing does not start the CLI.
+Opening the right sidebar or changing the DSH workspace selects the last foreground conversation in that project folder, including a suspended one. Otherwise the sidebar previews only that project's latest saved chat and offers to continue or start a new chat. With no history it offers a new chat. Entry never launches the CLI, sends a prompt, or cancels another project's work. Use the session menu in the header to browse saved conversations in other projects.
 
 Search within the current project to see matching excerpts. Opening a result moves to the first match in the rendered messages; use the arrows or **Alt+↑/↓** to move between matches. Title-only results may have no message matches. Returning to the list retains the filter and scroll position. Pins are stored locally in this browser, not in the native conversation.
 

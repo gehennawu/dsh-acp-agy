@@ -104,7 +104,7 @@ test('the client registers the sidebar launcher and the panel', () => {
   assert.ok(loaded.slots.some(entry => entry.slot?.name === 'main' && typeof entry.component === 'function'))
 })
 
-test('the right-sidebar guide opens the native tab with the same chat view', () => {
+test('the right-sidebar guide resolves the workspace before mounting the shared chat view', () => {
   assert.equal(loaded.tabTypes.length, 1)
   const [type] = loaded.tabTypes
   assert.equal(type.kind, 'antigravity-chat')
@@ -116,9 +116,10 @@ test('the right-sidebar guide opens the native tab with the same chat view', () 
   assert.equal(tab.slot.key, type.id)
   for (const visible of [true, false]) {
     const body = tab.component({ useTabInfo: () => ({ tab: { visible } }) })
-    assert.equal(body.type, main.component)
-    assert.equal(body.props.inRightSidebar, true)
-    assert.equal(body.props.visible, visible)
+    assert.equal(body.type.name, 'WorkspaceEntry')
+    assert.equal(body.props.tab.visible, visible)
+    assert.equal(main.component.name, 'ChatPage')
+    assert.match(String(body.type), /return h\(ChatPage, \{ t, inRightSidebar: true, visible: tab.visible/)
   }
 })
 

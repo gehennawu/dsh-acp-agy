@@ -2602,7 +2602,7 @@ export class AntigravityChat {
       command: launch.command,
       args: this.#shared && launch.kind === 'offline' && !launch.args.includes('--close') ? [...launch.args, '--close'] : launch.args,
       cwd: launch.cwd,
-      env: launch.env,
+      env: this.#shared && launch.kind === 'offline' ? { ...launch.env, DSH_OFFLINE_ROUTER_ROOT: this.#defaultDirectory() } : launch.env,
       onNotification: (method, params) => {
         if (this.#connection === connection) this.#onNotification(method, params, override)
         else this.#onCandidateNotification(connection, method, params)

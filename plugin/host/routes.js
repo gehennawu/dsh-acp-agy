@@ -228,6 +228,10 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
   })
 
   route('/connect', post(async body => {
+    if (body.selectWorkspace !== undefined) {
+      const outcome = chat.selectWorkspace(body.selectWorkspace)
+      return outcome.ok ? { ok: true, value: chat.getSnapshot() } : outcome
+    }
     const outcome = body.selectSlot !== undefined
       ? chat.selectSlot(body.selectSlot)
       : await chat.connect(body.directory, { replace: body.replace === true, additionalDirectories: body.additionalDirectories, ...(body.newSession === true ? { newSession: true } : {}) })

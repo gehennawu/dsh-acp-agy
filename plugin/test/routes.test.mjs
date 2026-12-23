@@ -48,7 +48,8 @@ test('official ACP arguments opt in once without mutating the saved profile', ()
 test('owner routes reject stale or missing slot fences after opening a second session', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-route-slots-'))
   const config = normalizeConfig({ mode: 'offline', sessionWorkingDirectory: dir, offline: { args: [`--state=${join(dir, 'sessions.json')}`] } })
-  const chat = new MultiChat(config)
+  const other = realpathSync(process.cwd())
+  const chat = new MultiChat(config, () => [{ path: other }])
   const routes = new Map()
   const dispose = registerChatRoutes({ webServer: { register(route) {
     assert.equal(route.access, undefined)
@@ -58,7 +59,10 @@ test('owner routes reject stale or missing slot fences after opening a second se
   const server = await serveRoutes(routes)
   t.after(async () => { dispose(); await chat.dispose(); await server.close(); rmSync(dir, { recursive: true, force: true }) })
   const post = (path, body) => fetch(server.base + path, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json())
-  const a = (await post('/connect', {})).value
+  const initial = (await post('/connect', { selectWorkspace: dir, expectSlot: chat.getSnapshot().activeSlot })).value
+  assert.equal(initial.phase, 'idle')
+  assert.equal(chat.getProcessActive(), false)
+  const a = (await post('/connect', { expectSlot: initial.activeSlot })).value
   const b = (await post('/connect', { expectSlot: a.activeSlot, newSession: true })).value
   assert.notEqual(b.sessionId, a.sessionId)
   for (const path of ['/disconnect', '/cancel', '/permission', '/config-option', '/connect', '/resume']) {
@@ -68,6 +72,18 @@ test('owner routes reject stale or missing slot fences after opening a second se
   const back = await post('/connect', { expectSlot: b.activeSlot, selectSlot: a.activeSlot })
   assert.equal(back.value.sessionId, a.sessionId)
   assert.equal(back.value.liveSessions.length, 2)
+  assert.equal(chat.send({ text: '/fixture-stalled-turn' }).ok, true)
+  const empty = (await post('/connect', { expectSlot: a.activeSlot, selectWorkspace: other })).value
+  assert.equal(empty.sessionId, null)
+  assert.deepEqual(empty.transcript, [])
+  assert.equal(empty.liveSessions.length, 2)
+  const c = (await post('/connect', { expectSlot: empty.activeSlot, directory: other, newSession: true })).value
+  assert.equal(c.directory, other)
+  const reenter = (await post('/connect', { expectSlot: c.activeSlot, selectWorkspace: dir })).value
+  assert.equal(reenter.sessionId, a.sessionId, 'most recently selected, not most recently created')
+  assert.equal(reenter.phase, 'working')
+  assert.equal(reenter.liveSessions.length, 3)
+  assert.equal((await post('/connect', { expectSlot: a.activeSlot, selectWorkspace: '/unknown' })).ok, false)
   assert.equal((await post('/disconnect', { expectSlot: a.activeSlot })).value.sessionId, b.sessionId)
 })
 

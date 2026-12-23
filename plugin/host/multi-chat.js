@@ -13,6 +13,8 @@ export class MultiChat {
   #router = new AcpRouter()
   #slots = new Map()
   #active = randomUUID()
+  #recent = new Map()
+  #landing = null
   #rev = 0
   #listeners = new Set()
   #disposed = false
@@ -58,7 +60,7 @@ export class MultiChat {
       const summary = chat.sessionSummary(slot)
       if (summary) liveSessions.push(summary)
     }
-    return { ...this.#current.getSnapshot(), rev: this.#rev, activeSlot: this.#active, liveSessions }
+    return { ...this.#current.getSnapshot(), rev: this.#rev, activeSlot: this.#active, liveSessions, workspaceSelection: true }
   }
 
   // Older clients can still finish their first single session. Once a second
@@ -125,16 +127,51 @@ export class MultiChat {
     const previous = this.#current
     previous.closeHistory()
     if (previous !== next && !previous.sessionSummary(this.#active)) {
+      this.#recent.delete(this.#active)
       this.#slots.delete(this.#active)
       previous.dispose()
     }
     this.#active = slot
+    this.#rememberCurrent()
     this.#bump()
     return { ok: true }
   }
 
   selectSlot(slot) {
     if (this.#transition) return busy()
+    return this.#select(slot)
+  }
+
+  #rememberCurrent() {
+    const current = this.#current.sessionSummary(this.#active)
+    if (!current) return
+    this.#landing = null
+    this.#recent.delete(this.#active)
+    this.#recent.set(this.#active, current.directory)
+  }
+
+  // Navigation only: select the last foreground slot, never the last worker
+  // to stream a token. A landing view has no ACP connection or native ID.
+  selectWorkspace(directory) {
+    if (this.#transition || this.#disposed) return busy()
+    const view = this.#current.getSnapshot()
+    if (!view.projects.some(project => project.path === directory)) return changed()
+    this.#current.closeHistory()
+    this.#rememberCurrent()
+    for (const [slot, project] of [...this.#recent].reverse()) {
+      if (project === directory && this.#slots.get(slot)?.sessionSummary(slot)?.directory === directory) {
+        return this.#select(slot)
+      }
+    }
+    if (!this.#current.sessionSummary(this.#active) && (this.#landing === directory || view.lastSession?.directory === directory
+      || (this.#landing === null && !view.lastSession && view.phase === 'idle'))) {
+      this.#landing = directory
+      return { ok: true }
+    }
+    const slot = randomUUID()
+    this.#slots.set(slot, this.#create())
+    this.#multiple = true
+    this.#landing = directory
     return this.#select(slot)
   }
 
@@ -158,11 +195,13 @@ export class MultiChat {
   #candidate = null
 
   connect(directory, options = {}) {
-    return this.#exclusive(() => {
+    return this.#exclusive(async () => {
       if ((options.newSession || options.replace) && this.#current.sessionSummary(this.#active)) {
         return this.#open(chat => chat.connect(directory, { additionalDirectories: options.additionalDirectories }))
       }
-      return this.#current.connect(directory, options)
+      const result = await this.#current.connect(directory, options)
+      if (result.ok) this.#rememberCurrent()
+      return result
     })
   }
 
@@ -185,7 +224,11 @@ export class MultiChat {
         }
         return this.#select(slot)
       }
-      if (!current.sessionSummary(this.#active)) return current.resumeSession(directory, sessionId, historyId, options)
+      if (!current.sessionSummary(this.#active)) {
+        const result = await current.resumeSession(directory, sessionId, historyId, options)
+        if (result.ok) this.#rememberCurrent()
+        return result
+      }
       return this.#open(async chat => {
         if (historyId !== undefined) {
           const opened = await chat.openHistory(historyId)
@@ -199,9 +242,12 @@ export class MultiChat {
 
   disconnect() {
     if (this.#transition) return busy()
+    const directory = this.#current.sessionSummary(this.#active)?.directory
     const outcome = this.#current.disconnect()
+    if (outcome.ok) this.#recent.delete(this.#active)
     if (outcome.ok && this.#slots.size > 1) {
-      const next = [...this.#slots.keys()].reverse().find(id => id !== this.#active)
+      const next = [...this.#recent].reverse().find(([, project]) => project === directory)?.[0]
+        ?? [...this.#slots.keys()].reverse().find(id => id !== this.#active)
       this.#select(next)
     } else if (outcome.ok) {
       // Keep the local last-session preview and the exit barrier, but never

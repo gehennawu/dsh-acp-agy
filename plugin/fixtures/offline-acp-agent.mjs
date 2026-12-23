@@ -55,7 +55,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 
 /** Small delay so streamed chunks are observable in the UI. */
 const CHUNK_DELAY_MS = 60
@@ -123,7 +123,7 @@ const TRACE_PATH = option('trace')
 const STATE_PATH = option('state') ?? join(
   tmpdir(),
   'dsh-antigravity-chat-fixture',
-  `${createHash('sha1').update(process.cwd()).digest('hex')}.json`,
+  `${createHash('sha1').update(process.env.DSH_OFFLINE_ROUTER_ROOT || process.cwd()).digest('hex')}.json`,
 )
 
 /** @type {{sessions: Record<string, {sessionId: string, cwd: string, title: string, updatedAt: string, model?: string, level?: string, mode?: string}>}} */
@@ -1749,7 +1749,7 @@ function cursorOffset(value) {
  */
 async function handleSessionList(id, params) {
   if (LIST_DELAY_MS > 0) await sleep(LIST_DELAY_MS)
-  if (params?.cwd !== undefined && params.cwd !== process.cwd()) {
+  if (params?.cwd !== undefined && (typeof params.cwd !== 'string' || !isAbsolute(params.cwd))) {
     respondError(id, -32602, 'cwd mismatch')
     return
   }
@@ -1759,7 +1759,7 @@ async function handleSessionList(id, params) {
     return
   }
   const rows = Object.values(store.sessions)
-    .filter(record => record.cwd === process.cwd())
+    .filter(record => record.cwd === (params.cwd ?? process.cwd()))
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.sessionId.localeCompare(right.sessionId))
   const page = rows.slice(offset, offset + PAGE_SIZE)
   const result = {
@@ -1788,12 +1788,12 @@ async function handleSessionList(id, params) {
  * @returns {void}
  */
 function handleSessionResume(id, params) {
-  if (params?.cwd !== process.cwd()) {
+  if (typeof params?.cwd !== 'string' || !isAbsolute(params.cwd)) {
     respondError(id, -32602, 'cwd mismatch')
     return
   }
   const record = typeof params.sessionId === 'string' ? store.sessions[params.sessionId] : undefined
-  if (record === undefined || record.cwd !== process.cwd()) {
+  if (record === undefined || record.cwd !== params.cwd) {
     respondError(id, -32002, 'unknown session')
     return
   }
@@ -1834,7 +1834,7 @@ function handleSessionResume(id, params) {
  * @returns {void}
  */
 function handleSessionFork(id, params) {
-  if (params?.cwd !== process.cwd()) {
+  if (!params?.cwd || params.cwd !== store.sessions[params.sessionId]?.cwd) {
     respondError(id, -32602, 'cwd mismatch')
     return
   }
@@ -1878,7 +1878,7 @@ function handleSessionFork(id, params) {
     runtimeSessions.set(forkedId, forkedSession)
     store.sessions[forkedId] = {
       sessionId: forkedId,
-      cwd: process.cwd(),
+      cwd: params.cwd,
       title: `Offline ACP fork ${index}`,
       updatedAt: new Date().toISOString(),
       model: forkedSession.model,
@@ -1993,14 +1993,14 @@ async function handleRequest(id, method, params) {
         respondError(id, -32000, 'fixture-private-message')
         return
       }
-      if (params.cwd !== process.cwd()) { respondError(id, -32602, 'cwd mismatch'); return }
+      if (typeof params.cwd !== 'string' || !isAbsolute(params.cwd)) { respondError(id, -32602, 'cwd mismatch'); return }
       const index = nextSession++
       const sessionId = `offline-${process.pid}-${Date.now()}-${index}`
       const session = { id: null, cancelled: false, model: 'Fixture A', level: 'Low', mode: 'default' }
       runtimeSessions.set(sessionId, session)
       store.sessions[sessionId] = {
         sessionId,
-        cwd: process.cwd(),
+        cwd: params.cwd,
         ...(argv.has('--additional-directories') ? { additionalDirectories: params.additionalDirectories ?? [] } : {}),
         title: `Offline ACP session ${index}`,
         updatedAt: new Date().toISOString(),
