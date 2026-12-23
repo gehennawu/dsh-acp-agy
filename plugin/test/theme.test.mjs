@@ -92,3 +92,24 @@ test('cards, markdown code blocks, diffs and rings use tokens that separate surf
   assert.match(cssRule('.dsh-agchat-card'), /box-shadow: var\(--dsw-elevation-soft\)/)
   assert.match(cssRule('.dsh-agchat-permission'), /box-shadow: var\(--dsw-shadow-lv2\)/)
 })
+
+test('typography follows DSH Appearance font-family and font-size tokens with safe fallbacks', () => {
+  assert.match(cssRule('.dsh-agchat'), /font-family: var\(--dsw-font-family, var\(--dsh-font-family-text, inherit\)\)/)
+  assert.match(cssRule('.dsh-agchat-bubble'), /font-size: var\(--dsh-content-font-size, 14px\)/)
+  assert.match(cssRule('.dsh-agchat-body'), /font-size: var\(--dsh-content-font-size, 14px\)/)
+  assert.match(cssRule('.dsh-agchat-input'), /font-size: var\(--dsh-content-font-size, 14px\)/)
+  assert.match(cssRule('.dsh-agchat-body table'), /font-size: var\(--dsh-content-font-size, 14px\)/)
+  assert.match(cssRule('.dsh-agchat-body th'), /font-size: var\(--dsh-content-font-size-secondary, 13px\)/)
+
+  assert.match(cssRule('.dsh-agchat-body code'), /font-family: var\(--ds-font-family-code, monospace\)/)
+  assert.match(cssRule('.dsh-agchat-body code'), /font-size: calc\(12px \+ var\(--dsh-code-font-delta, 0px\)\)/)
+  assert.match(cssRule('.dsh-agchat-body pre code'), /font-size: var\(--dsh-code-font-size, 11px\)/)
+  assert.match(cssRule('.dsh-agchat-tool-detail'), /font-size: var\(--dsh-code-font-size, 11px\)/)
+  assert.match(cssRule('.dsh-agchat-diff-lines'), /font-size: var\(--dsh-code-font-size, 11px\)/)
+  assert.match(cssRule('.dsh-agchat-handoff-code'), /font-size: calc\(12px \+ var\(--dsh-code-font-delta, 0px\)\)/)
+
+  assert.match(cssRule('.dsh-agchat-details div'), /calc\(12px \+ var\(--dsh-content-font-delta-secondary, 0px\)\)/)
+  assert.match(cssRule('.dsh-agchat-activity-thought'), /font-size: var\(--dsh-content-font-size-secondary, 13px\)/)
+  assert.match(cssRule('.dsh-agchat-tool'), /calc\(12px \+ var\(--dsh-content-font-delta-secondary, 0px\)\)/)
+  assert.match(cssRule('.dsh-agchat-qcard-option-label'), /calc\(12\.5px \+ var\(--dsh-content-font-delta-secondary, 0px\)\)/)
+})

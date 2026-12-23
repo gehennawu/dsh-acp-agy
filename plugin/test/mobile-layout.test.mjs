@@ -209,11 +209,12 @@ test('touch controls are at least 44px and form text is 16px', () => {
   assert.match(rule(coarse, '.dsh-agchat-attachment button'), /min-height:44px/)
   assert.match(rule(coarse, '.dsh-agchat-lightbox-zoom button, .dsh-agchat-hit-nav .dsh-agchat-button, .dsh-agchat-session-pin, .dsh-agchat-session-row-more'), /min-height:44px/)
   assert.match(
-    rule(coarse, '.dsh-agchat-input, .dsh-agchat-menu-search'),
-    /font-size:16px/,
-    'iOS only zooms a focused field below 16px',
+    rule(coarse, '.dsh-agchat-input'),
+    /font-size: max\(16px, var\(--dsh-content-font-size, 14px\)\)/,
+    'iOS only zooms a focused field below 16px, while larger Appearance text sizes still apply',
   )
   const search = rule(coarse, '.dsh-agchat-menu-search')
+  assert.match(search, /font-size:16px/, 'iOS only zooms a focused field below 16px')
   assert.match(search, /min-height:44px/, 'the filter is a touch control too')
   // The desktop density stays untouched until a coarse pointer asks for it.
   const input = rule(CSS, '.dsh-agchat-input')
