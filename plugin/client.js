@@ -1833,8 +1833,10 @@ window.__ModuleLoader__.load({
       'diag.connection': 'Connection',
       'diag.turn': 'Turn',
       'diag.context': 'Context',
-      'diag.child': 'This plugin process',
+      'diag.child': 'Plugin ACP router process',
       'diag.agy': 'agy processes',
+      'diag.agy.breakdown': 'Multi-session: 1 router + {workers} session worker(s) (each active session spawns an isolated worker).',
+      'diag.agy.note': 'Multi-session mode runs 1 ACP router plus 1 isolated worker process per active session.',
       'diag.turn.running': 'Running',
       'diag.turn.idle': 'Idle',
       'diag.child.alive': 'Alive',
@@ -2678,8 +2680,10 @@ window.__ModuleLoader__.load({
       'diag.connection': '连接模式',
       'diag.turn': '本轮',
       'diag.context': '上下文',
-      'diag.child': '本插件进程',
+      'diag.child': '本插件 ACP 路由进程',
       'diag.agy': '系统内 agy 进程',
+      'diag.agy.breakdown': '多会话模式：1 个路由 + {workers} 个会话子进程（每开 1 个活跃会话独立拉起 1 个 worker）。',
+      'diag.agy.note': '多会话模式下为 1 个 ACP 路由进程 + 每个活跃会话 1 个独立 worker 进程。',
       'diag.turn.running': '运行中',
       'diag.turn.idle': '空闲',
       'diag.child.alive': '存活',
@@ -7250,6 +7254,7 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-diag-section-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 10px; min-width:0; }
 .dsh-agchat-diag-section-title { margin:0; font-size:12px; line-height:17px; font-weight:650; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-diag-card { min-width:0; padding:9px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 8px); background:var(--dsw-alias-card-fill); }
+.dsh-agchat-diag-note { margin:8px 0 0; padding-top:7px; border-top:1px solid var(--dsw-alias-border-l1); font-size:11px; line-height:15px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 .dsh-agchat-diag-card-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; margin:0 0 8px; font-size:12px; font-weight:600; line-height:17px; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-diag-badge { padding:1px 6px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-secondary); font-size:11px; line-height:16px; font-weight:500; }
 .dsh-agchat-diag-badge[data-alive='true'] { color:var(--dsw-alias-state-success-primary); }
@@ -17437,9 +17442,16 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           overview.push(
             diagRow(t('diag.turn'), turnValue),
             diagRow(t('diag.context'), formatContextUsage(contextUsage)))
-          const processCard = (title, metrics, badge) => h('div', { className: 'dsh-agchat-diag-card' },
+          const processCard = (title, metrics, badge, note = null) => h('div', { className: 'dsh-agchat-diag-card' },
             h('h4', { className: 'dsh-agchat-diag-card-head' }, title, badge),
-            h('dl', { className: 'dsh-agchat-diag-grid', 'data-columns': metrics.length === 4 ? '2' : undefined }, ...metrics))
+            h('dl', { className: 'dsh-agchat-diag-grid', 'data-columns': metrics.length === 4 ? '2' : undefined }, ...metrics),
+            note === null ? null : h('p', { className: 'dsh-agchat-diag-note' }, note))
+          const ownWorkers = hasSessionSlots && child.alive && agy.processCount !== null && agy.foreignCount !== null
+            ? Math.max(0, agy.processCount - agy.foreignCount - 1)
+            : null
+          const agyProcessNote = !hasSessionSlots
+            ? null
+            : (ownWorkers !== null ? t('diag.agy.breakdown', { workers: ownWorkers }) : t('diag.agy.note'))
           processes = h('section', { className: 'dsh-agchat-diag-section' },
             h('h3', { className: 'dsh-agchat-diag-section-title' }, t('diag.processes')),
              snapshot?.platform === 'win32' ? h('p', { className: 'dsh-agchat-settings-note' }, t('diag.processes.windows')) : processCard(t('diag.child'), [
@@ -17453,7 +17465,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               diagRow(t('diag.count'), dashValue(agy.processCount)),
               diagRow(t('diag.totalRss'), formatMegabytes(agy.totalRssBytes)),
               diagRow(t('diag.foreign'), dashValue(agy.foreignCount)),
-            ]),
+            ], null, agyProcessNote),
             h('div', { className: 'dsh-agchat-diag-card' },
               h('dl', { className: 'dsh-agchat-diag-grid', 'data-columns': '2' },
                 diagRow(t('diag.cli'), cliVersionNode),

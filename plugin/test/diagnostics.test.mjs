@@ -338,6 +338,8 @@ test('the runtime panel exposes the required states and read-only affordance', (
   assert.match(SOURCE, /\.dsh-agchat-usage-meter\[data-tone="danger"\] \.dsh-agchat-usage-meter-value/, 'danger tone uses the theme token')
   assert.match(SOURCE, /t\('diag\.child'\)/)
   assert.match(SOURCE, /t\('diag\.agy'\)/)
+  assert.match(SOURCE, /t\('diag\.agy\.breakdown', \{ workers: ownWorkers \}\)/)
+  assert.match(SOURCE, /t\('diag\.agy\.note'\)/)
   assert.match(SOURCE, /diagView\.status === 'unsupported'/)
   assert.match(SOURCE, /t\('diag\.unsupported'\)/)
   assert.match(SOURCE, /diagView\.status === 'error'/)
