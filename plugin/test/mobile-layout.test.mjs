@@ -635,3 +635,19 @@ test('UI motion stays scoped and honors prefers-reduced-motion', () => {
     /@media \(prefers-reduced-motion: reduce\) \{\n  \.dsh-agchat \*, \.dsh-agchat \*::before, \.dsh-agchat \*::after \{ animation:none !important; transition:none !important; \}\n\}/,
   )
 })
+
+test('mobile multi-session switcher and workspace dock avoid drawer-gutter holes and nowrap overflow', () => {
+  assert.doesNotMatch(
+    rule(CSS, '.dsh-agchat-live-sessions'),
+    /--dsh-agchat-drawer-gutter/,
+    'second-row session bar sits below the drawer button and must not indent by the drawer gutter',
+  )
+  assert.match(SOURCE, /const compactSessionSwitcher = inRightSidebar \|\| narrowViewport/)
+  assert.match(SOURCE, /window\.matchMedia\('\(max-width: 600px\)'\)/)
+  assert.match(narrow, /\.dsh-agchat-composer-dock \{ flex-wrap:wrap; row-gap:2px; column-gap:6px; padding-top:0; \}/)
+  assert.match(narrow, /\.dsh-agchat-composer-workspace \{ max-width:min\(160px, 46vw\); \}/)
+  assert.match(narrow, /\.dsh-agchat-stat-detail-inline \{ display:none; \}/)
+  assert.match(narrow, /\.dsh-agchat-stat-panel \{ max-width:min\(340px, calc\(100vw - 24px\)\); \}/)
+  assert.match(narrow, /\.dsh-agchat-live-switcher-trigger \{ height:32px; border-radius:8px; \}/)
+  assert.match(CSS, /\.dsh-agchat\[data-keyboard-open='true'\] \.dsh-agchat-live-sessions \{ display:none; \}/)
+})
