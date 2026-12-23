@@ -7521,11 +7521,17 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
    the stats row back 2px instead of spending the column gap on it. */
 .dsh-agchat-card + .dsh-agchat-composer-dock { margin-top:-2px; }
 .dsh-agchat[data-keyboard-open='true'] .dsh-agchat-composer-dock { margin-top:0; }
-.dsh-agchat-stat-anchor { display:inline-flex; min-width:0; font-size:12px; line-height:18px; }
-.dsh-agchat-composer-workspace { flex:0 1 auto; max-width:min(220px, 42%); }
-.dsh-agchat-workspace-pill { font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:11.5px; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-workspace-bar { position:relative; display:flex; align-items:center; justify-content:flex-start; min-width:0; max-width:100%; padding-inline:2px; }
+.dsh-agchat-workspace-bar + .dsh-agchat-card { margin-top:-2px; }
+.dsh-agchat-workspace-pill { box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; min-width:0; max-width:min(320px, 100%); height:22px; padding:0 8px; border:1px solid var(--dsw-alias-border-l1); border-radius:var(--dsw-radius-xs, 6px); background:var(--dsw-alias-card-fill); font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:11.5px; line-height:1; color:var(--dsw-alias-label-secondary); cursor:pointer; transition:background .15s ease, color .15s ease, border-color .15s ease; }
+.dsh-agchat-workspace-pill svg { flex:none; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-workspace-pill:hover, .dsh-agchat-workspace-pill[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-workspace-pill:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
+.dsh-agchat-workspace-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dsh-agchat-workspace-panel { left:0; transform:none; }
 .dsh-agchat-workspace-details dd { display:flex; flex-direction:column; gap:3px; text-align:left; }
 .dsh-agchat-workspace-details code { font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:11px; overflow-wrap:anywhere; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-stat-anchor { display:inline-flex; min-width:0; font-size:12px; line-height:18px; }
 .dsh-agchat-stat-pill { box-sizing:border-box; display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:1px 8px; border:0; border-radius:var(--dsw-radius-sm, 6px); background:transparent; color: var(--dsw-alias-label-tertiary); font:inherit; font-variant-numeric:tabular-nums; line-height:inherit; white-space:nowrap; }
 .dsh-agchat-stat-pill svg { flex:none; width:14px; height:14px; }
 button.dsh-agchat-stat-pill { cursor:pointer; transition: background .15s ease, color .15s ease; }
@@ -7818,8 +7824,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-config-pickers .dsh-agchat-model[data-picker='effort']:only-of-type { max-width:min(140px, 44vw); }
   .dsh-agchat-mode-chevron, .dsh-agchat-model-chevron { display:inline-flex; align-items:center; }
   .dsh-agchat-mode-chevron svg, .dsh-agchat-model-chevron svg { width:10px; height:10px; }
-  .dsh-agchat-composer-dock { flex-wrap:wrap; row-gap:2px; column-gap:6px; padding-top:0; }
-  .dsh-agchat-composer-workspace { max-width:min(160px, 46vw); }
+  .dsh-agchat-composer-dock { gap:4px; padding-top:0; }
+  .dsh-agchat-workspace-pill { max-width:min(240px, 100%); font-size:11px; }
   .dsh-agchat-stat-detail-inline { display:none; }
   .dsh-agchat-stat-panel { max-width:min(340px, calc(100vw - 24px)); }
   .dsh-agchat-stat-anchor { font-size:11px; line-height:16px; }
@@ -7877,7 +7883,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat[data-keyboard-open='true'] .dsh-agchat-live-sessions { display:none; }
   .dsh-agchat[data-keyboard-open='true'] .dsh-agchat-composer { padding-top:2px; gap:2px; }
   .dsh-agchat[data-keyboard-open='true'] .dsh-agchat-composer-dock,
-  .dsh-agchat[data-keyboard-open='true'] .dsh-agchat-composer-context { display:none; }
+  .dsh-agchat[data-keyboard-open='true'] .dsh-agchat-composer-context,
+  .dsh-agchat[data-keyboard-open='true'] .dsh-agchat-workspace-bar { display:none; }
   .dsh-agchat[data-keyboard-open='true'] .dsh-agchat-input { height:40px; min-height:36px; max-height:88px; }
 }
 @media (max-height: 460px) and (pointer: coarse) {
@@ -7910,8 +7917,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat[data-surface='right'] .dsh-agchat-chip-title { max-width:100%; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-toolbar { gap:4px; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-model { max-width:min(220px, 36cqw); }
-  .dsh-agchat[data-surface='right'] .dsh-agchat-composer-dock { flex-wrap:wrap; row-gap:2px; column-gap:4px; }
-  .dsh-agchat[data-surface='right'] .dsh-agchat-composer-workspace { max-width:min(140px, 42cqw); }
+  .dsh-agchat[data-surface='right'] .dsh-agchat-composer-dock { gap:4px; }
+  .dsh-agchat[data-surface='right'] .dsh-agchat-workspace-pill { max-width:100%; font-size:11px; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-stat-anchor { font-size:11px; line-height:16px; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-stat-pill { gap:3px; padding:1px 4px; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-stat-sep { margin:0 3px; }
@@ -12820,6 +12827,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const timelinePaneRef = useRef(null)
       const timelineTriggerRef = useRef(null)
       const statDockRef = useRef(null)
+      const workspaceBarRef = useRef(null)
       const statTriggerRefs = useRef({ workspace: null, activity: null, usage: null, context: null })
       const sessionTriggerRef = useRef(null)
       const composerTriggerRef = useRef(null)
@@ -14714,11 +14722,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }, [currentSessionId, viewingId])
 
       useEffect(() => {
-        if (statOpen === 'workspace' && !showLockedDirectory && liveAdditionalCount === 0) setStatOpen(null)
+        if (statOpen === 'workspace' && (!connected && !connecting || (!showLockedDirectory && liveAdditionalCount === 0))) setStatOpen(null)
         else if (statOpen === 'activity' && sessionStats.turns <= 0) setStatOpen(null)
         else if (statOpen === 'usage' && sessionTokenUsage === null) setStatOpen(null)
         else if (statOpen === 'context' && (viewing || contextInfo === null)) setStatOpen(null)
-      }, [statOpen, showLockedDirectory, liveAdditionalCount, sessionStats.turns, sessionTokenUsage, viewing, contextInfo])
+      }, [statOpen, connected, connecting, showLockedDirectory, liveAdditionalCount, sessionStats.turns, sessionTokenUsage, viewing, contextInfo])
 
       // Outside pointerdown closes any open composer stat popover without stealing focus.
       const showSessionBar = hasSessionSlots && (liveSessions.length >= 2 || liveSessions.some(row => row.slot !== activeSlot))
@@ -14763,7 +14771,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         if (statOpen === null) return undefined
         const onPointerDown = (event) => {
           const target = event.target
-          if (target instanceof Node && statDockRef.current !== null && statDockRef.current.contains(target)) return
+          if (target instanceof Node) {
+            if (statDockRef.current !== null && statDockRef.current.contains(target)) return
+            if (workspaceBarRef.current !== null && workspaceBarRef.current.contains(target)) return
+          }
           setStatOpen(null)
         }
         document.addEventListener('pointerdown', onPointerDown, true)
@@ -14858,14 +14869,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         })
       }
 
-      const renderComposerDock = () => {
-        const hasWorkspace = !viewing && (showLockedDirectory || liveAdditionalCount > 0)
-        const hasActivity = sessionStats.turns > 0
-        const hasUsage = sessionTokenUsage !== null
-        const hasContext = !viewing && contextInfo !== null
-        const hasSubagents = timelineSubagents.length > 0
-        if (!hasWorkspace && !hasActivity && !hasUsage && !hasContext && !hasSubagents) return null
-
+      const renderWorkspaceBar = () => {
+        if (viewing || (!connected && !connecting) || (!showLockedDirectory && liveAdditionalCount === 0)) return null
         const workspaceShort = showLockedDirectory ? (baseName(lockedPath) || lockedPath) : ''
         const workspaceLabel = showLockedDirectory
           ? (liveAdditionalCount > 0 ? `${workspaceShort} +${liveAdditionalCount}` : workspaceShort)
@@ -14873,6 +14878,49 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         const workspaceTitle = showLockedDirectory
           ? (liveAdditionalCount > 0 ? `${lockedPath} · ${t('project.additionalCount', { count: liveAdditionalCount })}` : lockedPath)
           : t('project.additionalCount', { count: liveAdditionalCount })
+        return h('div', {
+          className: 'dsh-agchat-workspace-bar',
+          'data-composer-workspace': 'true',
+          ref: workspaceBarRef,
+          onKeyDown: onStatKeyDown,
+        },
+        h('button', {
+          ref: node => { statTriggerRefs.current.workspace = node },
+          type: 'button',
+          className: 'dsh-agchat-workspace-pill',
+          title: workspaceTitle,
+          'aria-label': `${t('stats.workspace.title')}: ${workspaceTitle}`,
+          'aria-haspopup': 'dialog',
+          'aria-expanded': statOpen === 'workspace',
+          onClick: () => toggleStat('workspace'),
+        },
+        h(FolderIcon, { size: 12 }),
+        h('span', { className: 'dsh-agchat-workspace-label' }, workspaceLabel)),
+        statOpen === 'workspace'
+          ? h('div', {
+            className: 'dsh-agchat-stat-panel dsh-agchat-workspace-panel',
+            role: 'dialog',
+            'aria-label': t('stats.workspace.title'),
+          },
+          h('div', { className: 'dsh-agchat-stat-head' },
+            h('span', { className: 'dsh-agchat-stat-title' }, h(FolderIcon, { size: 14 }), t('stats.workspace.title'))),
+          h('div', { className: 'dsh-agchat-stat-rule', 'aria-hidden': 'true' }),
+          h('dl', { className: 'dsh-agchat-stat-details dsh-agchat-workspace-details' },
+            showLockedDirectory ? h(React.Fragment, null,
+              h('dt', null, t('stats.workspace.directory')),
+              h('dd', null, h('code', null, lockedPath))) : null,
+            liveAdditionalCount > 0 ? h(React.Fragment, null,
+              h('dt', null, t('stats.workspace.additional')),
+              h('dd', null, liveAdditionalDirectories.map(path => h('code', { key: path }, path)))) : null))
+          : null)
+      }
+
+      const renderComposerDock = () => {
+        const hasActivity = sessionStats.turns > 0
+        const hasUsage = sessionTokenUsage !== null
+        const hasContext = !viewing && contextInfo !== null
+        const hasSubagents = timelineSubagents.length > 0
+        if (!hasActivity && !hasUsage && !hasContext && !hasSubagents) return null
 
         const activityText = sessionStats.toolCalls > 0
           ? t('stats.turnsTools', { turns: sessionStats.turns, tools: sessionStats.toolCalls })
@@ -14890,23 +14938,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         const usageFullText = usageCacheText === null ? usageTotalText : `${usageTotalText} · ${usageCacheText}`
 
         let dialog = null
-        if (statOpen === 'workspace' && hasWorkspace) {
-          dialog = h('div', {
-            className: 'dsh-agchat-stat-panel',
-            role: 'dialog',
-            'aria-label': t('stats.workspace.title'),
-          },
-          h('div', { className: 'dsh-agchat-stat-head' },
-            h('span', { className: 'dsh-agchat-stat-title' }, h(FolderIcon, { size: 14 }), t('stats.workspace.title'))),
-          h('div', { className: 'dsh-agchat-stat-rule', 'aria-hidden': 'true' }),
-          h('dl', { className: 'dsh-agchat-stat-details dsh-agchat-workspace-details' },
-            showLockedDirectory ? h(React.Fragment, null,
-              h('dt', null, t('stats.workspace.directory')),
-              h('dd', null, h('code', null, lockedPath))) : null,
-            liveAdditionalCount > 0 ? h(React.Fragment, null,
-              h('dt', null, t('stats.workspace.additional')),
-              h('dd', null, liveAdditionalDirectories.map(path => h('code', { key: path }, path)))) : null))
-        } else if (statOpen === 'activity' && hasActivity && activityHasDialog) {
+        if (statOpen === 'activity' && hasActivity && activityHasDialog) {
           dialog = h('div', {
             className: 'dsh-agchat-stat-panel',
             role: 'dialog',
@@ -14975,25 +15007,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             h('dd', null, contextInfo.cost)))
         }
 
-        const dockBar = !hasWorkspace && !hasActivity && !hasUsage && !hasContext ? null : h('div', {
+        const dockBar = !hasActivity && !hasUsage && !hasContext ? null : h('div', {
           className: 'dsh-agchat-composer-dock',
           'data-composer-dock': 'true',
           ref: statDockRef,
           onKeyDown: onStatKeyDown,
         },
-        !hasWorkspace ? null : h('span', { className: 'dsh-agchat-stat-anchor dsh-agchat-composer-workspace', 'data-composer-stat': 'workspace' },
-          h('button', {
-            ref: node => { statTriggerRefs.current.workspace = node },
-            type: 'button',
-            className: 'dsh-agchat-stat-pill dsh-agchat-workspace-pill',
-            title: workspaceTitle,
-            'aria-label': `${t('stats.workspace.title')}: ${workspaceTitle}`,
-            'aria-haspopup': 'dialog',
-            'aria-expanded': statOpen === 'workspace',
-            onClick: () => toggleStat('workspace'),
-          },
-          h(FolderIcon, { size: 13 }),
-          h('span', { className: 'dsh-agchat-stat-label' }, workspaceLabel))),
         !hasActivity ? null : h('span', { className: 'dsh-agchat-stat-anchor', 'data-composer-stat': 'activity' },
           activityHasDialog
             ? h('button', {
@@ -20445,6 +20464,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
            renderPlanDock()),
           isDisconnectedIdle && resumeTarget === null && !welcomeLaunchMounted && !previewPending ? renderStartCard('welcome') : null,
           resumeTarget !== null ? renderResumeRow() : null,
+          renderWorkspaceBar(),
           !connected ? null : h('div', {
             className: 'dsh-agchat-card',
             ref: cardRef,
