@@ -7521,11 +7521,11 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
    the stats row back 2px instead of spending the column gap on it. */
 .dsh-agchat-card + .dsh-agchat-composer-dock { margin-top:-2px; }
 .dsh-agchat[data-keyboard-open='true'] .dsh-agchat-composer-dock { margin-top:0; }
-.dsh-agchat-workspace-bar { position:relative; display:flex; align-items:center; justify-content:flex-start; min-width:0; max-width:100%; padding-inline:2px; }
+.dsh-agchat-workspace-bar { position:relative; display:flex; align-items:center; justify-content:flex-start; min-width:0; max-width:100%; padding-inline:6px; }
 .dsh-agchat-workspace-bar + .dsh-agchat-card { margin-top:-2px; }
-.dsh-agchat-workspace-pill { box-sizing:border-box; display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:min(340px, 100%); height:26px; padding:0 9px; border:1px solid var(--dsw-alias-border-l1); border-radius:var(--dsw-radius-xs, 6px); background:var(--dsw-alias-card-fill); font:inherit; font-size:12.5px; font-weight:500; line-height:18px; color:var(--dsw-alias-label-primary); cursor:pointer; transition:background .15s ease, color .15s ease, border-color .15s ease; }
-.dsh-agchat-workspace-pill svg { flex:none; color:var(--dsw-alias-label-secondary); }
-.dsh-agchat-workspace-pill:hover, .dsh-agchat-workspace-pill[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); border-color:var(--dsw-alias-border-l2); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-workspace-pill { box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; min-width:0; max-width:min(340px, 100%); height:24px; padding:0 10px; border:0; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-tertiary); font:inherit; font-size:12px; font-weight:500; line-height:18px; color:var(--dsw-alias-state-business-primary); cursor:pointer; transition:background .15s ease, color .15s ease, opacity .15s ease; }
+.dsh-agchat-workspace-pill svg { flex:none; color:currentColor; opacity:.85; }
+.dsh-agchat-workspace-pill:hover, .dsh-agchat-workspace-pill[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-workspace-pill:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-workspace-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dsh-agchat-workspace-panel { left:0; transform:none; }
