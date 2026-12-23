@@ -6490,6 +6490,7 @@ body[data-ds-dark-theme] .dsh-agchat-live-switcher-menu { --dsw-elevation-stroke
 /* Opened from the bottom composer strip, the project picker rises upward;
    from the centered welcome launch card, it opens downward. */
 .dsh-agchat-session-popover[data-anchor='composer'] { top:auto; bottom:calc(100% + 6px); left:0; right:auto; }
+.dsh-agchat-session-popover[data-anchor='workspace'] { top:auto; bottom:calc(100% + 6px); left:0; right:auto; }
 .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { top:calc(100% + 6px - var(--dsh-agchat-session-shift, 0px)); bottom:auto; left:0; right:0; width:100%; max-height:var(--dsh-agchat-session-room, calc(100dvh - var(--dsh-agchat-top-chrome) - 64px)); transform-origin: top left; animation: dsh-agchat-popover-down .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-session-project svg { flex:none; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-button { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:8px; border:1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size:12px; line-height:18px; cursor:pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
@@ -7525,12 +7526,12 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-workspace-bar + .dsh-agchat-card { margin-top:-2px; }
 .dsh-agchat-workspace-pill { box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; min-width:0; max-width:min(340px, 100%); height:24px; padding:0 10px; border:0; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-tertiary); font:inherit; font-size:12px; font-weight:500; line-height:18px; color:var(--dsw-alias-state-business-primary); cursor:pointer; transition:background .15s ease, color .15s ease, opacity .15s ease; }
 .dsh-agchat-workspace-pill svg { flex:none; color:currentColor; opacity:.85; }
-.dsh-agchat-workspace-pill:hover, .dsh-agchat-workspace-pill[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-workspace-pill[aria-expanded="true"] .dsh-agchat-workspace-chevron { transform:rotate(180deg); }
+.dsh-agchat-workspace-chevron { display:inline-flex; align-items:center; flex:none; transition:transform .15s ease; }
+.dsh-agchat-workspace-pill:hover:not(:disabled), .dsh-agchat-workspace-pill[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-workspace-pill:disabled { opacity:.55; cursor:default; }
 .dsh-agchat-workspace-pill:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-workspace-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dsh-agchat-workspace-panel { left:0; transform:none; }
-.dsh-agchat-workspace-details dd { display:flex; flex-direction:column; gap:3px; text-align:left; }
-.dsh-agchat-workspace-details code { font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:11px; overflow-wrap:anywhere; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-stat-anchor { display:inline-flex; min-width:0; font-size:12px; line-height:18px; }
 .dsh-agchat-stat-pill { box-sizing:border-box; display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:1px 8px; border:0; border-radius:var(--dsw-radius-sm, 6px); background:transparent; color: var(--dsw-alias-label-tertiary); font:inherit; font-variant-numeric:tabular-nums; line-height:inherit; white-space:nowrap; }
 .dsh-agchat-stat-pill svg { flex:none; width:14px; height:14px; }
@@ -7677,6 +7678,7 @@ button.dsh-agchat-stat-pill:focus-visible { outline:none; box-shadow: 0 0 0 2px 
 .dsh-agchat-diag { transform-origin: top left; animation: dsh-agchat-popover-down .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-session-popover:not([data-anchor='composer']) { transform-origin: top right; animation: dsh-agchat-popover-down .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-session-popover[data-anchor='composer'] { transform-origin: bottom left; animation: dsh-agchat-popover-up .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.dsh-agchat-session-popover[data-anchor='workspace'] { transform-origin: bottom left; animation: dsh-agchat-popover-up .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-session-detail { animation: dsh-agchat-slide-left .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-session-body { animation: dsh-agchat-fade .14s ease both; }
 .dsh-agchat-more { transform-origin: top right; animation: dsh-agchat-popover-down .14s cubic-bezier(0.16, 1, 0.3, 1) both; }
@@ -7799,6 +7801,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='header'] { position:fixed; top:calc(var(--dsh-agchat-top-chrome) + 8px); left:8px; right:8px; width:auto; max-height:var(--dsh-agchat-session-room, calc(100dvh - var(--dsh-agchat-top-chrome) - 16px - env(safe-area-inset-bottom, 0px))); }
   .dsh-agchat-start { gap:6px; }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='composer'] { position:absolute; top:auto; bottom:calc(100% + 6px); left:0; right:0; width:100%; max-height:var(--dsh-agchat-session-room, calc(100dvh - var(--dsh-agchat-top-chrome) - 80px)); }
+  .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='workspace'] { position:absolute; top:auto; bottom:calc(100% + 6px); left:0; right:0; width:100%; max-height:var(--dsh-agchat-session-room, calc(100dvh - var(--dsh-agchat-top-chrome) - 80px)); }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { top:calc(100% + 6px - var(--dsh-agchat-session-shift, 0px)); bottom:auto; max-height:var(--dsh-agchat-session-room, calc(100dvh - var(--dsh-agchat-top-chrome) - 64px)); }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='header'] { height:min(70dvh, 440px); max-height:min(70dvh, 440px); }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='composer'] { height:min(60dvh, 440px); max-height:min(60dvh, 440px); }
@@ -7897,6 +7900,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 .dsh-agchat[data-surface='right'] .dsh-agchat-diag { position:absolute; inset:calc(100% + 6px) 0 auto; width:min(420px, 100%); max-height:min(560px, 76cqh); }
 .dsh-agchat[data-surface='right'] .dsh-agchat-session-popover { position:absolute; inset:calc(100% + 6px) 0 auto auto; max-height:var(--dsh-agchat-session-room, calc(100cqh - 56px)); }
 .dsh-agchat[data-surface='right'] .dsh-agchat-session-popover[data-anchor='composer'] { inset:auto auto calc(100% + 6px) 0; }
+.dsh-agchat[data-surface='right'] .dsh-agchat-session-popover[data-anchor='workspace'] { inset:auto 0 calc(100% + 6px) 0; }
 .dsh-agchat[data-surface='right'] .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { inset:calc(100% + 6px - var(--dsh-agchat-session-shift, 0px)) 0 auto 0; max-height:var(--dsh-agchat-session-room, calc(100cqh - 56px)); }
 .dsh-agchat[data-surface='right'] .dsh-agchat-menu { max-height:min(340px, var(--dsh-agchat-menu-room, 52cqh)); }
 /* Keep the same anchored element (and its focus) in short panes. Offset it
@@ -7937,6 +7941,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat[data-surface='right'] .dsh-agchat-statusbar { padding-block:4px; }
   .dsh-agchat[data-surface='right'] :is(.dsh-agchat-composer-dock, .dsh-agchat-composer-context) { display:none; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-session-popover[data-anchor='composer'] { bottom:0; max-height:var(--dsh-agchat-session-room, calc(100cqh - 16px)); overflow-y:auto; }
+  .dsh-agchat[data-surface='right'] .dsh-agchat-session-popover[data-anchor='workspace'] { bottom:0; max-height:var(--dsh-agchat-session-room, calc(100cqh - 16px)); overflow-y:auto; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer'] { top:calc(100% + 4px - var(--dsh-agchat-session-shift, 0px)); bottom:auto; max-height:var(--dsh-agchat-session-room, calc(100cqh - 56px)); }
   .dsh-agchat[data-surface='right'] :is(.dsh-agchat-handoff, .dsh-agchat-handoff-confirm, .dsh-agchat-permission, .dsh-agchat-elicitation, .dsh-agchat-attachments) { max-height:24cqh; overflow:auto; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-draft-attachments { --dsh-agchat-draft-room:30cqh; }
@@ -12825,8 +12830,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const timelinePaneRef = useRef(null)
       const timelineTriggerRef = useRef(null)
       const statDockRef = useRef(null)
-      const workspaceBarRef = useRef(null)
-      const statTriggerRefs = useRef({ workspace: null, activity: null, usage: null, context: null })
+      const statTriggerRefs = useRef({ activity: null, usage: null, context: null })
+      const workspaceTriggerRef = useRef(null)
       const sessionTriggerRef = useRef(null)
       const composerTriggerRef = useRef(null)
       const sessionMenuRef = useRef(null)
@@ -14401,7 +14406,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           if (!wasViewingRef.current) return
           wasViewingRef.current = false
           if (!focusComposerRef.current && !sessionMenuOpen) {
-            const trigger = sessionMenuAnchor === 'composer' ? composerTriggerRef.current : sessionTriggerRef.current
+            const trigger = sessionMenuAnchor === 'composer'
+              ? composerTriggerRef.current
+              : (sessionMenuAnchor === 'workspace' ? workspaceTriggerRef.current : sessionTriggerRef.current)
             ;(trigger ?? sessionTriggerRef.current)?.focus({ preventScroll: true })
           }
           return
@@ -14720,11 +14727,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }, [currentSessionId, viewingId])
 
       useEffect(() => {
-        if (statOpen === 'workspace' && (!connected && !connecting || (!showLockedDirectory && liveAdditionalCount === 0))) setStatOpen(null)
-        else if (statOpen === 'activity' && sessionStats.turns <= 0) setStatOpen(null)
+        if (statOpen === 'activity' && sessionStats.turns <= 0) setStatOpen(null)
         else if (statOpen === 'usage' && sessionTokenUsage === null) setStatOpen(null)
         else if (statOpen === 'context' && (viewing || contextInfo === null)) setStatOpen(null)
-      }, [statOpen, connected, connecting, showLockedDirectory, liveAdditionalCount, sessionStats.turns, sessionTokenUsage, viewing, contextInfo])
+      }, [statOpen, sessionStats.turns, sessionTokenUsage, viewing, contextInfo])
 
       // Outside pointerdown closes any open composer stat popover without stealing focus.
       const showSessionBar = hasSessionSlots && (liveSessions.length >= 2 || liveSessions.some(row => row.slot !== activeSlot))
@@ -14769,10 +14775,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         if (statOpen === null) return undefined
         const onPointerDown = (event) => {
           const target = event.target
-          if (target instanceof Node) {
-            if (statDockRef.current !== null && statDockRef.current.contains(target)) return
-            if (workspaceBarRef.current !== null && workspaceBarRef.current.contains(target)) return
-          }
+          if (target instanceof Node && statDockRef.current !== null && statDockRef.current.contains(target)) return
           setStatOpen(null)
         }
         document.addEventListener('pointerdown', onPointerDown, true)
@@ -14876,41 +14879,27 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         const workspaceTitle = showLockedDirectory
           ? (liveAdditionalCount > 0 ? `${lockedPath} · ${t('project.additionalCount', { count: liveAdditionalCount })}` : lockedPath)
           : t('project.additionalCount', { count: liveAdditionalCount })
+        const workspaceMenuOpen = sessionMenuOpen && sessionMenuAnchor === 'workspace'
         return h('div', {
           className: 'dsh-agchat-workspace-bar',
           'data-composer-workspace': 'true',
-          ref: workspaceBarRef,
-          onKeyDown: onStatKeyDown,
         },
+        workspaceMenuOpen ? renderSessionMenu() : null,
         h('button', {
-          ref: node => { statTriggerRefs.current.workspace = node },
+          ref: workspaceTriggerRef,
           type: 'button',
           className: 'dsh-agchat-workspace-pill',
-          title: workspaceTitle,
-          'aria-label': `${t('stats.workspace.title')}: ${workspaceTitle}`,
+          disabled: viewing || historyViewBusy,
+          title: `${workspaceTitle} · ${t('session.menu.open')}`,
+          'aria-label': `${workspaceTitle} · ${t('session.menu.open')}`,
           'aria-haspopup': 'dialog',
-          'aria-expanded': statOpen === 'workspace',
-          onClick: () => toggleStat('workspace'),
+          'aria-expanded': workspaceMenuOpen,
+          'aria-controls': workspaceMenuOpen ? SESSION_MENU_ID : undefined,
+          onClick: () => toggleSessionMenu('workspace'),
         },
         h(FolderIcon, { size: 13 }),
-        h('span', { className: 'dsh-agchat-workspace-label' }, workspaceLabel)),
-        statOpen === 'workspace'
-          ? h('div', {
-            className: 'dsh-agchat-stat-panel dsh-agchat-workspace-panel',
-            role: 'dialog',
-            'aria-label': t('stats.workspace.title'),
-          },
-          h('div', { className: 'dsh-agchat-stat-head' },
-            h('span', { className: 'dsh-agchat-stat-title' }, h(FolderIcon, { size: 14 }), t('stats.workspace.title'))),
-          h('div', { className: 'dsh-agchat-stat-rule', 'aria-hidden': 'true' }),
-          h('dl', { className: 'dsh-agchat-stat-details dsh-agchat-workspace-details' },
-            showLockedDirectory ? h(React.Fragment, null,
-              h('dt', null, t('stats.workspace.directory')),
-              h('dd', null, h('code', null, lockedPath))) : null,
-            liveAdditionalCount > 0 ? h(React.Fragment, null,
-              h('dt', null, t('stats.workspace.additional')),
-              h('dd', null, liveAdditionalDirectories.map(path => h('code', { key: path }, path)))) : null))
-          : null)
+        h('span', { className: 'dsh-agchat-workspace-label' }, workspaceLabel),
+        h('span', { className: 'dsh-agchat-workspace-chevron', 'aria-hidden': 'true' }, h(ChevronDownIcon, { size: 11 }))))
       }
 
       const renderComposerDock = () => {
@@ -15126,6 +15115,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             if (sessionMenuRef.current !== null && sessionMenuRef.current.contains(target)) return
             if (sessionTriggerRef.current !== null && sessionTriggerRef.current.contains(target)) return
             if (composerTriggerRef.current !== null && composerTriggerRef.current.contains(target)) return
+            if (workspaceTriggerRef.current !== null && workspaceTriggerRef.current.contains(target)) return
           }
           sessionMenuTokenRef.current += 1
           setSessionRowActionsId(null)
@@ -15216,7 +15206,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                 anchorEdge,
                 contentHeight,
               })
-            } else if (sessionMenuAnchor === 'composer') {
+            } else if (sessionMenuAnchor === 'composer' || sessionMenuAnchor === 'workspace') {
               const computedBottom = parseFloat(computed.bottom)
               const borderBottom = Math.max(0, anchorRect.height - anchor.clientTop - anchor.clientHeight)
               const anchorEdge = Number.isFinite(computedBottom)
@@ -16176,7 +16166,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         setSessionMenu(null)
         focusProjectSearchRef.current = false
         if (restoreFocus !== true) return
-        const trigger = sessionMenuAnchor === 'composer' ? composerTriggerRef.current : sessionTriggerRef.current
+        const trigger = sessionMenuAnchor === 'composer'
+          ? composerTriggerRef.current
+          : (sessionMenuAnchor === 'workspace' ? workspaceTriggerRef.current : sessionTriggerRef.current)
         if (trigger !== null && typeof trigger.focus === 'function') trigger.focus()
       }
 
@@ -16355,6 +16347,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           else {
             closeSessionProject()
             setSessionMenuAnchor(anchor)
+            if (anchor === 'workspace' && lockedPath !== '') requestSessionHistory(lockedPath)
           }
           return
         }
@@ -16362,6 +16355,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         closeDiagnostics(false)
         setMenu(null)
         setMoreExpanded(false)
+        setSlotSwitcherOpen(false)
         sessionFolderPathRef.current = null
         sessionHistoryRowRef.current = null
         clearSessionSearch()
@@ -16370,6 +16364,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         focusProjectSearchRef.current = false
         setSessionMenuAnchor(anchor)
         setSessionMenuExpanded(true)
+        if (anchor === 'workspace' && lockedPath !== '') requestSessionHistory(lockedPath)
       }
 
       /**
@@ -16935,7 +16930,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                 else void createNewSession(sessionMenu.directory)
               },
              }, h(PlusIcon, { size: 15 }), t('session.menu.new')),
-              sessionMenuAnchor === 'header' ? renderAdditionalWorkspaces(projectPath, actionBusy) : null),
+              sessionMenuAnchor !== 'composer' ? renderAdditionalWorkspaces(projectPath, actionBusy) : null),
           h('div', { className: 'dsh-agchat-session-search' },
             h('input', {
               ref: sessionSearchRef,

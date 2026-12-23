@@ -491,6 +491,12 @@ test('narrow session popovers keep a definite width under inline-size containmen
   assert.match(composerPopover, /left:0/)
   assert.match(composerPopover, /right:0/)
   assert.match(composerPopover, /width:100%/)
+  const workspacePopover = rule(narrow, ".dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='workspace']")
+  assert.match(workspacePopover, /position:absolute/)
+  assert.match(workspacePopover, /bottom:calc\(100% \+ 6px\)/)
+  assert.match(workspacePopover, /left:0/)
+  assert.match(workspacePopover, /right:0/)
+  assert.match(workspacePopover, /width:100%/)
 })
 
 test('project selection popover expands to viewport room and only scrolls when exceeding screen', () => {
