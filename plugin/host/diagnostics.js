@@ -122,7 +122,7 @@ export class RuntimeDiagnostics {
   #cacheMs
   /** @type {number} */
   #maxScan
-  /** @type {{at: number, pids: number[], totalRssBytes: number} | null} */
+  /** @type {{at: number, pids: number[], groups: Map<number, number>, totalRssBytes: number} | null} */
   #cache = null
 
   /**
@@ -211,17 +211,23 @@ export class RuntimeDiagnostics {
         pids.push(Number(name))
       }
       let totalRssBytes = 0
+      const groups = new Map()
       for (const pid of pids) {
         const status = this.#read(`/proc/${pid}/status`)
         totalRssBytes += status === null ? 0 : parseVmRssBytes(status) ?? 0
+        // The router is a private process-group leader. Its agy workers are
+        // included in total usage, but are not independent competing clients.
+        const stat = this.#read(`/proc/${pid}/stat`)
+        const end = stat?.lastIndexOf(')') ?? -1
+        if (end > 0) groups.set(pid, Number(stat.slice(end + 2).split(' ')[2]))
       }
-      cache = { at: now, pids, totalRssBytes }
+      cache = { at: now, pids, groups, totalRssBytes }
       this.#cache = cache
     }
     return {
       processCount: cache.pids.length,
       totalRssBytes: cache.totalRssBytes,
-      foreignCount: cache.pids.filter(pid => pid !== childPid).length,
+      foreignCount: cache.pids.filter(pid => pid !== childPid && cache.groups.get(pid) !== childPid).length,
     }
   }
 

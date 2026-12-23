@@ -36,7 +36,7 @@ config:
   real:
     enabled: true
     command: /absolute/path/to/agy
-    args: ['acp']
+    args: ['acp', '--process-per-session']
 ```
 
 Initial setup does not install the CLI or sign in for you. Real mode requires both `real.enabled: true` and a configured `real.command`. Keep the absolute executable path for quota reads and, on Linux, terminal handoff.
@@ -52,11 +52,14 @@ These owner-only management actions run on the Host, not through ACP. Saving edi
 | `real.env` | Optional string-valued additions or overrides for the ACP child and CLI probes. |
 | `defaultMode` | Optional native permission mode to apply when starting or continuing a chat, except when resuming after an automatic idle close. If unset, unavailable, or refused, the agent's reported mode remains in effect. |
 | `maxAttachmentBytes` | Per-file limit: 256 KiB by default, with a 4 MiB ceiling. Up to eight files per message. |
-| `idleTimeoutMs` | Close an idle ACP connection after 30 minutes by default. Set to `0` to disable idle closing. |
+| `idleTimeoutMs` | Suspend each ready session independently after 30 idle minutes. Running turns and pending approvals/questions stay active. Set to `0` to disable. |
 | `teardownTimeoutMs` | Wait for the previous ACP child to exit before starting the next; defaults to 5,000 ms. On timeout, the request reports busy. |
 | `offline.script`, `offline.args` | Optional absolute path and arguments for replacing the bundled protocol fixture. |
 
 ## Working in a conversation
+
+- **Parallel conversations.** Existing `acp` launch arguments gain `--process-per-session` in memory. The [official router](https://antigravity.google/docs/ide/extensions/acp/) assigns a worker to each active conversation, even if several share a workspace. Use a current CLI (1.6.1 or newer recommended). Switching does not cancel background turns. Return to a conversation to answer its pending approval or question. The selected conversation is shared across browser tabs. Workers share account quota and can edit the same files; use separate worktrees for conflicting edits.
+- **Closing and recovery.** Closing one conversation does not close the others. After the last logical connection closes, the router is stopped. If a close cannot be confirmed, wait for the other sessions to finish and close them before retrying that native ID. End other active sessions before handing one off to a terminal or updating the CLI.
 
 - **Composer shortcuts.** With focus in the input, **↑** recalls the latest user text only if the draft is empty. **Ctrl/⌘+K** opens project history search, and **Ctrl/⌘+;** opens the current project's new-chat action without replacing a session. **Ctrl/⌘+Enter** works like **Enter** (send or queue). These shortcuts do not take over an open command menu or an IME composition.
 - **Reuse text and quick options.** Hover over or focus a user message to edit its text again, quote the message or a selection within it, or confirm a resend of a text-only message when ready. Editing inserts into the draft; it never rewrites the conversation. Under a finished answer, single-question single-select option cards send the chosen reply directly on click (or let you type a custom reply); multi-select and multi-question cards provide checkboxes, question tabs, skip, and a final **Submit** action.
@@ -81,11 +84,11 @@ Search within the current project to see matching excerpts. Opening a result mov
 
 The session menu in the header shows one **Chat history** list for the selected workspace. Select a conversation to read its transcript in the same popup, or use a row's menu to delete the DSH-side copy after confirmation. **Back to history list** keeps the selected workspace and returns to the list. Reading history is offline: it neither starts `agy` nor changes the active conversation. When profile storage is available, the plugin keeps up to 100 conversations and 500 messages per conversation. It stores message text and bounded previews, not attachment bytes or approval cards. Without persistent storage, the copy lasts only as long as the plugin instance. Deleting a DSH record does not delete the native Antigravity conversation or Google-held interaction data.
 
-**Continue chat** is available in the preview for a record linked to a native session. Continuation requires agent support and validates the workspace roots. It reopens the native context without resending the saved transcript or sending a new prompt. Exit other Antigravity clients running on the same Host before starting or continuing a session. If a session is already open in this plugin, switching requires confirmation first.
+**Continue chat** is available in the preview for a record linked to a native session. Continuation requires agent support and validates the workspace roots. It reopens the native context without resending the saved transcript or sending a new prompt. An already active native session is selected rather than resumed twice.
 
 On Linux, **More → Continue in terminal** is available for an idle connected session with an absolute CLI path. After confirmation, the plugin closes its connection, waits for the ACP process to exit, and displays a command you can copy and run yourself (including `--no-server` on Antigravity CLI 1.6.0 or later so the terminal session stays standalone even if `Shared Server` is enabled). It does not open a terminal or run the command.
 
-The Host allows only one plugin-owned Antigravity process at a time, including across plugin reloads. In real mode it also checks for visible, running Antigravity CLI processes before starting one: `/proc` on Linux, the system `tasklist.exe` on Windows. Background `agy` processes such as `agy server` (`agy server stop`) or `agy --hub` also count as active and will make the plugin report busy until stopped. If the check is blocked, missing, or unreadable, no session starts. The scan only covers processes visible to the DSH Host; it cannot lock out a client started independently. Do not open the same native session elsewhere while it is live here.
+The Host permits only one plugin-owned ACP router, including across plugin reloads. Before starting it, real mode checks for visible Antigravity CLI processes using `/proc` on Linux or the system `tasklist.exe` on Windows. Background `agy` processes such as `agy server` or `agy --hub` also count as active and will make the plugin report busy until stopped. If the check is blocked, missing, or unreadable, no router starts. The scan cannot lock out an independently started client. Do not open the same native session elsewhere while it is live here.
 
 ## Runtime panel and plan quota
 

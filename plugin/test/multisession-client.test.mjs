@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+
+const SOURCE = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+const region = (name, end) => {
+  const start = SOURCE.indexOf(`// #region ${name}`)
+  const finish = SOURCE.indexOf(`// #endregion ${end}`, start)
+  assert.ok(start >= 0 && finish > start, `missing ${name} region`)
+  return SOURCE.slice(start, finish)
+}
+const slotApi = new Function(`${region('session-slots', 'session-slots')}; return { sessionSlotsOf, sessionActionBody, backgroundWaitingSessions, sessionRowLabels }`)()
+const draftApi = new Function('DRAFT_TEXT_STORAGE_KEY', 'DRAFT_DIRECTORY_STORAGE_KEY', 'QUEUED_STORAGE_KEY', `${region('session-drafts', 'session-drafts')}; return { createScopedDraftStore }`)('dsh-agchat-draft-text', 'dsh-agchat-draft-directory', 'dsh-agchat-queued-message')
+
+function storage() {
+  const data = new Map()
+  return { data, getItem: key => data.has(key) ? data.get(key) : null, setItem: (key, value) => data.set(key, String(value)), removeItem: key => data.delete(key) }
+}
+function draftBase(backing = null) {
+  let text = typeof backing?.getItem('dsh-agchat-draft-text') === 'string' ? backing.getItem('dsh-agchat-draft-text') : ''
+  let directory = null
+  let attachments = []
+  let queued = null
+  let auto = null
+  let hold = null
+  const listeners = new Set()
+  const emit = () => listeners.forEach(listener => listener())
+  return {
+    getSnapshot: () => ({ text, attachments, queued }),
+    getDirectory: () => directory,
+    subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener) },
+    setText: next => { text = next; backing?.setItem('dsh-agchat-draft-text', text); emit() },
+    setAttachments: next => { attachments = next; emit() },
+    setQueued: next => { queued = next; emit() },
+    setDirectory: next => { directory = next },
+    setPendingConfig() {}, clearPendingConfigs() {}, clearAllPendingConfigs() {}, nextQueueId: () => 'q', getAutoQueueId: () => auto,
+    claimAutoQueue: id => { if (auto !== null) return false; auto = id; return true }, clearAutoQueue: id => { if (id === undefined || auto === id) auto = null },
+    holdQueueEdit: (id, token) => { if (hold !== null) return false; hold = { id, token }; return true },
+    releaseQueueEdit: token => { if (hold?.token === token) hold = null }, getQueueEditHoldId: () => hold?.id ?? null,
+    claimConfigFlush: () => true, releaseConfigFlush() {},
+  }
+}
+
+test('legacy snapshots retain their shape; modern rows are normalized and bounded to known fields', () => {
+  assert.deepEqual(slotApi.sessionSlotsOf({ phase: 'ready', sessionId: 'old' }), { activeSlot: '', liveSessions: [], supported: false })
+  const view = { activeSlot: 'a', liveSessions: [
+    { slot: 'a', sessionId: 's1', directory: '/w', title: 'A', phase: 'working', pendingPermission: false, pendingElicitation: false, secret: 'drop' },
+    { slot: 'b', sessionId: 's2', directory: '/w', title: 'B', phase: 'working', pendingPermission: true, pendingElicitation: false },
+    { slot: 'b', sessionId: 'duplicate' }, null,
+  ] }
+  const normalized = slotApi.sessionSlotsOf(view)
+  assert.equal(normalized.supported, true)
+  assert.equal(normalized.liveSessions.length, 2)
+  assert.equal(normalized.liveSessions[0].secret, undefined)
+  assert.deepEqual(slotApi.backgroundWaitingSessions(view).map(row => row.slot), ['b'])
+})
+
+test('session mutations carry a slot fence, while legacy requests stay unchanged', () => {
+  const old = { body: { directory: '/w' } }
+  assert.deepEqual(slotApi.sessionActionBody('/connect', old.body, { activeSlot: '' }), old.body)
+  const modern = slotApi.sessionActionBody('/connect', old.body, { activeSlot: 'slot-a' })
+  assert.deepEqual(modern, { directory: '/w', expectSlot: 'slot-a' })
+  assert.deepEqual(old.body, { directory: '/w' }, 'request payload is not mutated in place')
+  assert.deepEqual(slotApi.sessionActionBody('/cli-update/install', {}, { activeSlot: 'slot-a' }), {})
+  assert.equal(slotApi.sessionActionBody('/permission', { expectSlot: 'old-render' }, { activeSlot: 'new' }).expectSlot, 'old-render')
+})
+
+test('duplicate untitled sessions in one workspace receive distinct labels', () => {
+  const rows = [
+    { slot: 'a', directory: '/w', title: '' },
+    { slot: 'b', directory: '/w', title: '' },
+    { slot: 'c', directory: '/w', title: 'Named' },
+  ]
+  assert.deepEqual(slotApi.sessionRowLabels(rows, () => 'Workspace'), ['Workspace · 1', 'Workspace · 2', 'Named'])
+  rows[1].title = 'Named'
+  assert.deepEqual(slotApi.sessionRowLabels(rows, () => 'Workspace'), ['Workspace', 'Named · 1', 'Named · 2'])
+})
+
+test('drafts, images, queued messages and edit holds belong to one slot', () => {
+  const facade = draftApi.createScopedDraftStore(draftBase, storage())
+  facade.selectSlot('a')
+  facade.setText('draft A')
+  facade.setAttachments([{ name: 'a.png' }])
+  facade.setQueued({ id: 'qa', text: 'A', status: 'queued' })
+  assert.equal(facade.holdQueueEdit('qa', 'view-1'), true)
+  const a = facade.forSlot('a')
+  let updates = 0
+  const stop = a.subscribe(() => { updates += 1 })
+  a.setText('draft A2')
+  assert.ok(updates > 0, 'a slot-bound store supports its own subscriptions')
+  stop()
+  a.setText('draft A')
+  facade.selectSlot('b')
+  assert.equal(facade.getSnapshot().text, '')
+  assert.deepEqual(facade.getSnapshot().attachments, [])
+  assert.equal(facade.getSnapshot().queued, null)
+  assert.equal(facade.getQueueEditHoldId(), null)
+  assert.equal(facade.claimAutoQueue('qb'), true)
+  assert.equal(facade.forSlot('a').getSnapshot().text, 'draft A')
+  assert.equal(facade.forSlot('a').getQueueEditHoldId(), 'qa')
+  assert.equal(a.getSnapshot().attachments[0].name, 'a.png')
+  facade.selectSlot('a')
+  assert.equal(facade.getSnapshot().queued.id, 'qa')
+  assert.equal(facade.getSnapshot().queued.status, 'held')
+  facade.selectSlot('b')
+  assert.equal(facade.getSnapshot().text, '')
+  assert.equal(facade.getAutoQueueId(), 'qb')
+})
+
+test('pre-connect text migrates once, clears singleton keys, and later slots never inherit it', () => {
+  const backing = storage()
+  const facade = draftApi.createScopedDraftStore(draftBase, backing)
+  facade.setText('typed before connect')
+  facade.selectSlot('new-b')
+  assert.equal(facade.getSnapshot().text, 'typed before connect')
+  assert.equal(backing.data.get('dsh-agchat-draft-text'), undefined, 'a refresh cannot revive the migrated draft')
+  facade.setText('')
+  assert.equal(backing.data.get('dsh-acp-agy:draft:new-b:dsh-agchat-draft-text'), '')
+  facade.selectSlot('new-c')
+  assert.equal(facade.getSnapshot().text, '')
+  assert.equal(facade.forSlot('new-b').getSnapshot().text, '')
+})
+
+test('bounded bucket retention drops randomized old slots and their persisted draft', () => {
+  const backing = storage()
+  const facade = draftApi.createScopedDraftStore(draftBase, backing)
+  facade.selectSlot('random-a')
+  facade.setText('old')
+  facade.selectSlot('random-b')
+  facade.setText('current')
+  facade.retainSlots(['random-b'])
+  assert.equal(backing.data.has('dsh-acp-agy:draft:random-a:dsh-agchat-draft-text'), false)
+  assert.equal(facade.forSlot('random-a').getSnapshot().text, '')
+  facade.selectSlot('random-b')
+  assert.equal(facade.getSnapshot().text, 'current')
+})
+
+test('scoped persistence uses per-slot keys and a fresh browser restores each bucket', () => {
+  const backing = storage()
+  const first = draftApi.createScopedDraftStore(draftBase, backing)
+  first.selectSlot('a')
+  first.setText('private A')
+  first.selectSlot('b')
+  first.setText('private B')
+  assert.equal(backing.data.get('dsh-acp-agy:draft:a:dsh-agchat-draft-text'), 'private A')
+  assert.equal(backing.data.get('dsh-acp-agy:draft:b:dsh-agchat-draft-text'), 'private B')
+  const reloaded = draftApi.createScopedDraftStore(draftBase, backing)
+  reloaded.selectSlot('a')
+  assert.equal(reloaded.getSnapshot().text, 'private A')
+  reloaded.selectSlot('b')
+  assert.equal(reloaded.getSnapshot().text, 'private B')
+})
+
+test('UI snapshots bind draft reads and mutations, and postAction binds the rendered slot', () => {
+  assert.match(SOURCE, /draftStoreRoot\.forSlot\(draftSlot\)/)
+  assert.match(SOURCE, /const postAction = \(path, body\) => postActionRoot\(path, body, snapshot\)/)
+  assert.match(SOURCE, /sessionActionBody\(path, body, snapshot\)/)
+  assert.match(SOURCE, /postActionRoot\(path, body, snapshot\)/)
+  assert.match(SOURCE, /current\.slot !== identity\.slot/)
+  assert.match(SOURCE, /choose: optionId => void run\(\(\) => postAction\('\/permission', \{ optionId, requestId: permission\.id \}\)\)/)
+  const paths = ['/connect', '/disconnect', '/resume', '/permission', '/elicitation', '/config-option', '/cancel', '/history', '/history/delete']
+  for (const path of paths) assert.match(SOURCE, new RegExp(`postAction\\('${path.replaceAll('/', '\\/')}'`))
+})
+
+test('the session strip switches without replacing, exposes background waiting and closes only current', () => {
+  assert.match(SOURCE, /renderLiveSessionBar\(\),/)
+  assert.match(SOURCE, /'aria-current': current \? 'page' : undefined/)
+  assert.match(SOURCE, /backgroundWaitingSessions\(snapshot\)/)
+  assert.match(SOURCE, /postAction\('\/connect', \{ selectSlot: slot \}\)/)
+  assert.match(SOURCE, /postAction\('\/disconnect', \{\}\), \(\) => \{\s*closeSessionMenu\(false\)/)
+  assert.match(SOURCE, /closingBlocked = row\.phase === 'working' \|\| row\.phase === 'connecting' \|\| waitingRow/)
+  assert.match(SOURCE, /className: 'dsh-agchat-live-session-open-waiting'/)
+  assert.match(SOURCE, /additionalBySlot\.get\(draftSlot\)/)
+  assert.match(SOURCE, /snapshot\.additionalDirectories\.filter/)
+  assert.match(SOURCE, /const postAction = postActionRoot/)
+  assert.match(SOURCE, /payload\.newSession = true/)
+  assert.match(SOURCE, /delete payload\.replace/)
+  assert.match(SOURCE, /if \(hasSessionSlots\) \{\s*void createNewSession\(connectedDirectory \?\? '', false\)/)
+  assert.match(SOURCE, /'slots\.backgroundWaiting': '后台有 \{count\} 个对话需要你处理：\{titles\}'/)
+})

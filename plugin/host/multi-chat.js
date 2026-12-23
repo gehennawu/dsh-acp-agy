@@ -1,0 +1,233 @@
+import { randomUUID } from 'node:crypto'
+import { AntigravityChat } from './chat.js'
+import { AcpRouter } from './acp-router.js'
+import { AgentProcessGate, hostAgentProcessGate } from './process-gate.js'
+import { QuotaService } from './quota.js'
+
+const busy = (message = 'Another session operation is in progress.') => ({ ok: false, error: { code: 'busy', message } })
+const changed = () => ({ ok: false, error: { code: 'session-changed', message: 'The selected conversation changed. Refresh and try again.' } })
+
+/** One owner-visible selection. Each slot retains its own turn, approvals, transcript,
+ * send ledger and idle timer. No background action ever replays or sends a prompt. */
+export class MultiChat {
+  #router = new AcpRouter()
+  #slots = new Map()
+  #active = randomUUID()
+  #rev = 0
+  #listeners = new Set()
+  #disposed = false
+  #transition = false
+  #multiple = false
+  #create
+  #timeout
+  #quota
+
+  constructor(config, listWorkspaces = () => [], history = null) {
+    const gate = config.mode === 'real' ? hostAgentProcessGate() : new AgentProcessGate()
+    this.#timeout = config.teardownTimeoutMs
+    // Quota caching and its refresh cooldown belong to the account, not a tab.
+    this.#quota = new QuotaService({
+      mode: config.mode, enabled: config.real.enabled, executable: config.real.command,
+      env: { ...process.env, ...config.real.env },
+      cwd: config.real.workingDirectory ?? config.sessionWorkingDirectory ?? process.cwd(),
+    })
+    this.#create = (visible = true) => new AntigravityChat(config, listWorkspaces, history, null, null, null, gate, null, process.platform, {
+      router: this.#router, quota: this.#quota, changed: () => { if (visible) this.#bump() },
+    })
+    this.#slots.set(this.#active, this.#create())
+  }
+
+  get #current() { return this.#slots.get(this.#active) }
+
+  #bump() {
+    this.#rev++
+    const listeners = [...this.#listeners]
+    this.#listeners.clear()
+    for (const wake of listeners) wake()
+  }
+
+  watchState(rev, wake) {
+    if (this.#disposed || rev !== this.#rev) wake()
+    else this.#listeners.add(wake)
+    return () => this.#listeners.delete(wake)
+  }
+
+  getSnapshot() {
+    const liveSessions = []
+    for (const [slot, chat] of this.#slots) {
+      const summary = chat.sessionSummary(slot)
+      if (summary) liveSessions.push(summary)
+    }
+    return { ...this.#current.getSnapshot(), rev: this.#rev, activeSlot: this.#active, liveSessions }
+  }
+
+  // Older clients can still finish their first single session. Once a second
+  // slot exists, a missing selection fence must never silently target a sibling.
+  acceptsSlot(slot) { return slot === this.#active || (slot === undefined && !this.#multiple) }
+  getProcessActive() { return this.#router.active || this.#transition }
+  getDiagnostics() {
+    const running = [...this.#slots.values()].find(chat => chat.getProcessActive())
+    return this.#current.getDiagnostics(running?.routerPid)
+  }
+  getUsage(refresh) { return this.#current.getUsage(refresh) }
+  checkCliUpdate() { return this.#current.checkCliUpdate() }
+  listHistory(...args) { return this.#current.listHistory(...args) }
+  getLatestHistory(...args) { return this.#current.getLatestHistory(...args) }
+  deleteHistory(...args) { return this.#current.deleteHistory(...args) }
+  openHistory(id) { return this.#current.openHistory(id) }
+  closeHistory() { return this.#current.closeHistory() }
+  setOption(...args) { return this.#current.setOption(...args) }
+  send(input) { return this.#current.send(input) }
+  cancel() { return this.#current.cancel() }
+  cancelSubagent(id) { return this.#current.cancelSubagent(id) }
+  choosePermission(...args) { return this.#current.choosePermission(...args) }
+  answerElicitation(input) { return this.#current.answerElicitation(input) }
+
+  // Serialize lifecycle changes only. Existing turns and permission replies
+  // remain independent while another session initializes or closes.
+  async #exclusive(action) {
+    if (this.#disposed) return { ok: false, error: { code: 'disposed', message: 'Chat has been disposed.' } }
+    if (this.#transition) return busy()
+    this.#transition = true
+    try { return await action() } finally { this.#transition = false }
+  }
+
+  withSettingsEdit(edit) {
+    if (this.#router.active) return { ok: false, error: { code: 'settings-session-active', message: 'End active sessions before saving settings.' } }
+    return this.#exclusive(() => this.#current.withSettingsEdit(edit))
+  }
+
+  #onlyForeground() {
+    return [...this.#slots.values()].every(chat => chat === this.#current || !chat.getProcessActive())
+  }
+
+  installCliUpdate() {
+    return this.#exclusive(() => this.#onlyForeground() ? this.#current.installCliUpdate() : busy('End other sessions before updating.'))
+  }
+
+  handoff() {
+    return this.#exclusive(() => this.#onlyForeground() ? this.#current.handoff() : busy('End other sessions before terminal handoff.'))
+  }
+
+  forkSession(input) { return this.#exclusive(() => this.#current.forkSession(input)) }
+
+  listSessions(directory) {
+    return this.#exclusive(async () => {
+      if (!this.#current.getProcessActive()) return this.#current.listSessions(directory)
+      const reader = this.#create(false)
+      try { return await reader.listSessions(directory) } finally { reader.dispose() }
+    })
+  }
+
+  #select(slot) {
+    const next = this.#slots.get(slot)
+    if (!next || this.#disposed) return changed()
+    const previous = this.#current
+    previous.closeHistory()
+    if (previous !== next && !previous.sessionSummary(this.#active)) {
+      this.#slots.delete(this.#active)
+      previous.dispose()
+    }
+    this.#active = slot
+    this.#bump()
+    return { ok: true }
+  }
+
+  selectSlot(slot) {
+    if (this.#transition) return busy()
+    return this.#select(slot)
+  }
+
+  async #open(action) {
+    // Publish the new slot only once setup succeeds. A failed handshake must
+    // not steal selection, close an existing worker, or drop its draft.
+    const candidate = this.#create()
+    const slot = randomUUID()
+    this.#candidate = candidate
+    try {
+      const result = await action(candidate)
+      if (!result.ok || this.#disposed) return result.ok ? changed() : result
+      this.#slots.set(slot, candidate)
+      this.#multiple = true
+      return this.#select(slot)
+    } finally {
+      this.#candidate = null
+      if (!this.#slots.has(slot)) candidate.dispose()
+    }
+  }
+  #candidate = null
+
+  connect(directory, options = {}) {
+    return this.#exclusive(() => {
+      if ((options.newSession || options.replace) && this.#current.sessionSummary(this.#active)) {
+        return this.#open(chat => chat.connect(directory, { additionalDirectories: options.additionalDirectories }))
+      }
+      return this.#current.connect(directory, options)
+    })
+  }
+
+  resumeSession(directory, sessionId, historyId, options = {}) {
+    return this.#exclusive(async () => {
+      const current = this.#current
+      if (historyId !== undefined) {
+        const viewed = current.getSnapshot().viewingHistory
+        if (!viewed || viewed.id !== historyId) return changed()
+        sessionId = viewed.nativeSessionId
+        directory = viewed.project
+      }
+      for (const [slot, chat] of this.#slots) {
+        const summary = chat.sessionSummary(slot)
+        if (!summary || summary.sessionId !== sessionId) continue
+        if (directory && summary.directory !== directory) return changed()
+        if (summary.phase === 'idle' || summary.phase === 'error') {
+          const result = await chat.resumeSession(directory, sessionId, chat === current ? historyId : undefined, options)
+          if (!result.ok) return result
+        }
+        return this.#select(slot)
+      }
+      if (!current.sessionSummary(this.#active)) return current.resumeSession(directory, sessionId, historyId, options)
+      return this.#open(async chat => {
+        if (historyId !== undefined) {
+          const opened = await chat.openHistory(historyId)
+          if (!opened.ok) return opened
+          if (chat.getSnapshot().viewingHistory?.nativeSessionId !== sessionId) return changed()
+        }
+        return chat.resumeSession(directory, sessionId, historyId, options)
+      })
+    })
+  }
+
+  disconnect() {
+    if (this.#transition) return busy()
+    const outcome = this.#current.disconnect()
+    if (outcome.ok && this.#slots.size > 1) {
+      const next = [...this.#slots.keys()].reverse().find(id => id !== this.#active)
+      this.#select(next)
+    } else if (outcome.ok) {
+      // Keep the local last-session preview and the exit barrier, but never
+      // reuse its composer or allow a delayed close to hit the next session.
+      const previous = this.#current
+      this.#slots.delete(this.#active)
+      this.#active = randomUUID()
+      this.#slots.set(this.#active, previous)
+      this.#bump()
+    }
+    return outcome
+  }
+
+  async dispose() {
+    if (this.#disposed) return
+    this.#disposed = true
+    this.#candidate?.dispose()
+    const quotaStopped = Promise.resolve(this.#quota.dispose()).catch(() => {})
+    for (const chat of this.#slots.values()) chat.dispose()
+    this.#bump()
+    let timer
+    try {
+      await Promise.race([Promise.all([this.#router.whenIdle(), quotaStopped]), new Promise(resolve => { timer = setTimeout(resolve, this.#timeout) })])
+    } finally {
+      clearTimeout(timer)
+      this.#router.dispose()
+    }
+  }
+}

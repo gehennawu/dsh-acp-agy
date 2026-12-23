@@ -360,7 +360,7 @@ test('one unified session menu reads offline history; only the preview button ca
   assert.equal((SOURCE.match(/void openLocalConversation\(/g) ?? []).length, 1)
   assert.match(SOURCE, /onClick: \(\) => openSessionHistory\(entry\)/)
   assert.equal((SOURCE.match(/void resumeViewedHistory\(/g) ?? []).length, 2)
-  assert.match(SOURCE, /if \(isLive\) setResumeConfirm\(true\)\s*\n\s*else void resumeViewedHistory\(false\)/)
+  assert.match(SOURCE, /if \(isLive && !hasSessionSlots\) setResumeConfirm\(true\)\s*\n\s*else void resumeViewedHistory\(false\)/)
   assert.match(SOURCE, /if \(!continueDisabled\) void resumeViewedHistory\(true\)/)
   assert.match(SOURCE, /const continueDisabled = !viewingHistory\.canResume \|\| historyViewBusy \|\| pending \|\| resumeBusy/)
   assert.match(SOURCE, /t\('history\.continueReplaces', \{\s*current: liveCurrentLabel,\s*target: viewingHistory\.title \|\| t\('history\.untitled'\)/)

@@ -15,7 +15,7 @@ async function sendFirst(continuableSession, overrides = {}, remembered = null) 
   const result = await runInNewContext(`${start}\n${dispatch}\ndispatchPrompt('hello', [], promptAttemptRef)`, {
     promptAttemptRef: { current: remembered }, sameSubmissionAttempt: attempt => !!attempt,
     submissionFingerprint: () => [], newSubmissionKey: () => 'key', t: key => key,
-    connected: false, idleSession: null, canContinueFromDraft: true,
+    connected: false, idleSession: null, canContinueFromDraft: true, hasSessionSlots: false,
     continuableSession, viewing: false, pending: false, resumeBusy: false, historyViewBusy: false,
     revokedRef: {}, resumeInFlightRef: {}, localHistoryTokenRef: { current: 0 }, historyReturnScrollRef: {},
     continuingRecentRef: {}, stickRef: {}, focusComposerRef: {}, isChatView: value => !!value.phase,
@@ -32,7 +32,7 @@ test('a draft without an existing session cannot connect or send, even if invoke
   const { result, calls } = await sendFirst(null)
   assert.equal(result.ok, false)
   assert.deepEqual(calls, [])
-  assert.equal(source.match(/postAction\('\/connect'/g)?.length, 1)
+  assert.equal(source.match(/postAction\('\/connect'/g)?.length, 2)
   assert.doesNotMatch(source, /startDraftSession|prepareConfig|placeholder\.fresh/)
 })
 

@@ -204,7 +204,7 @@ test('transcript action facades stay stable while dispatching to the latest hand
 
 test('ChatPage wires React.memo, reconciled setSnapshot, and TimelinePane tab scroll reset', () => {
   assert.match(SOURCE, /TranscriptEntry = typeof React\.memo === 'function'\s*\n\s*\? React\.memo\(TranscriptEntry, areTranscriptEntryPropsEqual\)/)
-  assert.match(SOURCE, /const setSnapshot = useCallback\(\(next\) => \{\s*setSnapshotRaw\(prev => reconcileSnapshot\(prev, next\)\)\s*\}, \[\]\)/)
+  assert.match(SOURCE, /const setSnapshot = useCallback\(\(next\) => \{[\s\S]*?setSnapshotRaw\(prev => reconcileSnapshot\(prev, next\)\)\s*\}, \[\]\)/)
   assert.match(SOURCE, /h\('div', \{ key: activeTab, className: 'dsh-agchat-timeline-scroll', role: 'tabpanel' \}/)
   assert.match(SOURCE, /transcriptEntryActionsRef\.current = createTranscriptEntryActions\(\)/)
   assert.match(SOURCE, /useLayoutEffect\(\(\) => \{\s*transcriptEntryActions\.update\(\{[\s\S]*?revealActivity: revealTranscriptNode/)

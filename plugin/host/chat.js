@@ -1933,6 +1933,8 @@ function accumulateSessionStats(current, turn) {
  * Live ACP chat state and the protocol calls the routes drive.
  */
 export class AntigravityChat {
+  #shared
+  #cancelTimer = null
   #config
   #authNames = new WeakMap()
   #connection = null
@@ -2006,15 +2008,17 @@ export class AntigravityChat {
    * @param {AgentProcessGate} [processGate] - shared process admission; optional for isolated fixtures.
    * @param {import('./cli-update.js').CliUpdateService} [cliUpdate] - optional CLI update checker/installer.
    * @param {string} [platform] - Host platform exposed to the page; defaults to `process.platform`.
+   * @param {object | null} [shared] - logical connection factory and revision publisher.
    */
-  constructor(config, listWorkspaces = () => [], history = null, diagnostics = null, quota = null, cliInfo = null, processGate = null, cliUpdate = null, platform = process.platform) {
+  constructor(config, listWorkspaces = () => [], history = null, diagnostics = null, quota = null, cliInfo = null, processGate = null, cliUpdate = null, platform = process.platform, shared = null) {
+    this.#shared = shared
     this.#config = config
     this.#platform = platform
     this.#processGate = processGate ?? (config.mode === 'real' ? hostAgentProcessGate() : new AgentProcessGate())
     this.#listWorkspaces = listWorkspaces
     this.#history = history
     this.#diagnostics = diagnostics ?? new RuntimeDiagnostics()
-    this.#quota = quota ?? new QuotaService({
+    this.#quota = quota ?? shared?.quota ?? new QuotaService({
       mode: config.mode,
       enabled: config.real.enabled,
       executable: config.real.command,
@@ -2108,6 +2112,19 @@ export class AntigravityChat {
     return !this.#disposed && this.#childPid() !== null
   }
 
+  // Background slots do not need transcript copies or workspace enumeration.
+  sessionSummary(slot) {
+    const s = this.#state
+    const saved = s.idleSession ?? (s.phase === 'error' ? s.lastSession : null)
+    const sessionId = s.sessionId ?? saved?.sessionId
+    if (!sessionId) return null
+    return {
+      slot, sessionId, directory: s.directory ?? saved?.directory,
+      title: s.sessionTitle ?? saved?.title ?? null, phase: s.phase,
+      pendingPermission: s.permission !== null, pendingElicitation: s.elicitation !== null,
+    }
+  }
+
   /** The profile editor can reload this instance; never save over a live child. */
   async withSettingsEdit(edit) {
     if (this.#replacing || this.#sessionOperation !== null || this.#connection !== null || this.#retiring.size > 0) {
@@ -2151,10 +2168,10 @@ export class AntigravityChat {
    * null/zero. Foreign pids are never exposed.
    * @returns {{session: {phase: string, sessionId: string | null, directory: string | null, turn: {active: boolean, startedAt: string | null}, updatedAt: string}, child: object, agy: object, cli: {path: string | null, installedAt: string | null, installedVersion: string | null, runningVersion: string | null}, supported: boolean}} diagnostics.
    */
-  getDiagnostics() {
+  getDiagnostics(routerPid = null) {
     let runtime
     try {
-      runtime = this.#diagnostics.collect(this.#childPid())
+      runtime = this.#diagnostics.collect(routerPid ?? this.#childPid())
     } catch {
       runtime = {
         supported: false,
@@ -2237,6 +2254,8 @@ export class AntigravityChat {
     const pid = connection?.pid
     return typeof pid === 'number' && Number.isInteger(pid) && pid > 0 ? pid : null
   }
+
+  get routerPid() { return this.#childPid() }
 
   #acquireProcess() {
     if (this.#settingsEdit) throw new AcpError('busy', 'Antigravity settings are being saved.')
@@ -2579,9 +2598,9 @@ export class AntigravityChat {
   #createConnection(launch, op) {
     let connection = null
     const override = this.#config.mode === 'real' ? launch.env.AGY_CLI_AUTO_COMPACT_OVERRIDE : undefined
-    connection = new AcpConnection({
+    const options = {
       command: launch.command,
-      args: launch.args,
+      args: this.#shared && launch.kind === 'offline' && !launch.args.includes('--close') ? [...launch.args, '--close'] : launch.args,
       cwd: launch.cwd,
       env: launch.env,
       onNotification: (method, params) => {
@@ -2595,16 +2614,19 @@ export class AntigravityChat {
       onExit: (exit) => {
         if (this.#connection === connection) this.#onExit(exit)
       },
-    })
+    }
+    connection = this.#shared
+      ? this.#shared.router.create({ ...options, acquire: () => this.#acquireProcess() })
+      : new AcpConnection(options)
     op.connection = connection
     return connection
   }
 
-  async #startConnection(connection, release = this.#acquireProcess()) {
+  async #startConnection(connection, release = this.#shared ? null : this.#acquireProcess()) {
     // start() assigns the child before returning its promise. Attach the lease
     // before awaiting spawn. whenExited also resolves if no child could start.
     const started = connection.start()
-    void connection.whenExited().then(release)
+    if (release) void connection.whenExited().then(release)
     await started
   }
 
@@ -2983,14 +3005,14 @@ export class AntigravityChat {
       if (this.#historyViewActive()) return failure('busy', 'close the history view before starting a session')
       let release
       try {
-        release = this.#acquireProcess()
+        release = this.#shared ? null : this.#acquireProcess()
       } catch (error) {
         return failure(error.code, error.message)
       }
       try {
         connection = this.#createConnection(launch, op)
       } catch (error) {
-        release()
+        release?.()
         throw error
       }
       this.#historyTarget = null
@@ -3980,8 +4002,26 @@ export class AntigravityChat {
     this.#answerPermission(null, 'turn-cancelled')
     this.#answerElicitation('cancel', null, 'turn-cancelled')
     this.#state.cancelRequested = true
+    // A cancel is a notification, not an acknowledged RPC. Only retire the
+    // original logical connection if its exact turn never completes.
+    if (this.#shared && this.#cancelTimer === null) {
+      const turn = this.#agentTurn
+      this.#cancelTimer = setTimeout(() => {
+        this.#cancelTimer = null
+        if (turn && this.#agentTurn === turn && this.#state.cancelRequested) this.#suspendCancelledTurn()
+      }, this.#config.teardownTimeoutMs)
+      this.#cancelTimer.unref?.()
+    }
     this.#bump()
     return { ok: true }
+  }
+
+  #suspendCancelledTurn() {
+    const saved = resumableSessionOf(this.#state)
+    this.#disconnectSession()
+    this.#state.idleSession = saved
+    this.#state.lastSession = null
+    this.#bump()
   }
 
   /**
@@ -4108,11 +4148,12 @@ export class AntigravityChat {
    * @returns {void}
    */
   dispose() {
+    clearTimeout(this.#cancelTimer)
     this.#disposed = true
     this.#cli.dispose?.()
     const cliUpdateDisposal = this.#cliUpdate.dispose?.()
     if (cliUpdateDisposal !== undefined && typeof cliUpdateDisposal.catch === 'function') cliUpdateDisposal.catch(() => {})
-    const quotaDisposal = this.#quota.dispose?.()
+    const quotaDisposal = this.#shared?.quota ? undefined : this.#quota.dispose?.()
     if (quotaDisposal !== undefined && typeof quotaDisposal.catch === 'function') quotaDisposal.catch(() => {})
     this.#clearIdleTimer()
     this.#epoch += 1
@@ -5750,6 +5791,7 @@ export class AntigravityChat {
     if (this.#agentTurn !== null || this.#optionRequest !== null || this.#forkRequest !== null || this.#sessionOperation !== null) return false
     if (this.#state.permission !== null || this.#permissionRpcId !== null) return false
     if (this.#state.elicitation !== null || this.#elicitationRpcId !== null) return false
+    if ([...this.#subagents.values()].some(child => child.state && child.state !== 'idle')) return false
     if (this.#historyViewActive()) return false
     return true
   }
@@ -5798,6 +5840,10 @@ export class AntigravityChat {
    * @returns {void}
    */
   #setPhase(phase) {
+    if (phase !== 'working') {
+      clearTimeout(this.#cancelTimer)
+      this.#cancelTimer = null
+    }
     this.#state.phase = phase
     if (phase === 'idle' || phase === 'error' || phase === 'connecting') this.#resumeOptionsReview = null
     if (phase === 'ready') this.#armIdleTimer()
@@ -5838,6 +5884,7 @@ export class AntigravityChat {
     this.#state.rev += 1
     this.#updatedAt = Date.now()
     this.#wakeStateListeners()
+    this.#shared?.changed()
   }
 }
 

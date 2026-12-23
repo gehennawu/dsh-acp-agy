@@ -106,9 +106,10 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
    * @param {(body: Record<string, unknown>) => unknown} action - action implementation.
    * @param {number} [bodyLimit] - route-specific JSON body cap.
    * @param {boolean} [requireJson] - reject browser form submissions that are not JSON.
+   * @param {boolean} [sessionAction] - check selection before dispatching session mutations.
    * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void} handler.
    */
-  const post = (action, bodyLimit = limit, requireJson = false) => (req, res) => {
+  const post = (action, bodyLimit = limit, requireJson = false, sessionAction = true) => (req, res) => {
     if (req.method !== 'POST') {
       if (res.writableEnded) return
       res.writeHead(405, { Allow: 'POST', 'Cache-Control': 'no-store' })
@@ -122,6 +123,10 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
     void (async () => {
       try {
         const body = await readJsonBody(req, bodyLimit)
+        if (sessionAction && chat.acceptsSlot && !chat.acceptsSlot(body.expectSlot)) {
+          respondJson(res, 200, { ok: false, error: { code: 'session-changed', message: 'The selected conversation changed. Refresh and try again.' } })
+          return
+        }
         const result = await action(body)
         respondJson(res, 200, result)
       } catch (error) {
@@ -199,13 +204,13 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
     respondJson(res, 200, { ok: true, value: chat.getDiagnostics() })
   })
 
-  route('/cli-update/check', post(async () => chat.checkCliUpdate()))
+  route('/cli-update/check', post(async () => chat.checkCliUpdate(), limit, false, false))
 
-  route('/cli-update/install', post(async () => chat.installCliUpdate()))
+  route('/cli-update/install', post(async () => chat.installCliUpdate(), limit, false, false))
 
-  const saveSettings = post(body => settings.save(body), 32768, true)
+  const saveSettings = post(body => settings.save(body), 32768, true, false)
   readRoute('/settings', (req, res) => respondJson(res, 200, settings.read()), saveSettings)
-  route('/settings/discover', post(body => settings.discover(body), 32768, true))
+  route('/settings/discover', post(body => settings.discover(body), 32768, true, false))
 
   readRoute('/usage', (req, res) => {
     void (async () => {
@@ -223,7 +228,9 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
   })
 
   route('/connect', post(async body => {
-    const outcome = await chat.connect(body.directory, { replace: body.replace === true, additionalDirectories: body.additionalDirectories })
+    const outcome = body.selectSlot !== undefined
+      ? chat.selectSlot(body.selectSlot)
+      : await chat.connect(body.directory, { replace: body.replace === true, additionalDirectories: body.additionalDirectories, ...(body.newSession === true ? { newSession: true } : {}) })
     return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
   }))
 
@@ -233,7 +240,8 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
   }))
 
   route('/disconnect', post(async () => {
-    chat.disconnect()
+    const outcome = chat.disconnect()
+    if (outcome?.ok === false) return outcome
     return { ok: true, value: chat.getSnapshot() }
   }))
 

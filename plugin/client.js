@@ -9,6 +9,89 @@ window.__ModuleLoader__.load({
     const NS = 'antigravityChat'
     /** Panel id shared by the sidebar launcher and the main-slot page. */
     const PANEL_ID = 'antigravity-chat'
+    // #region session-slots
+    /** POST routes that act on the selected ACP session or its local history. */
+    const SESSION_ACTION_PATHS = new Set([
+      '/connect', '/disconnect', '/resume', '/sessions', '/send', '/cancel', '/permission', '/elicitation',
+      '/config-option', '/fork', '/handoff', '/history', '/history/open', '/history/close', '/history/delete',
+    ])
+    let latestChatSnapshot = null
+
+    /**
+     * Read optional multi-session fields without changing legacy snapshots.
+     * @param {object | null} snapshot - Host view.
+     * @returns {{activeSlot: string, liveSessions: Array<object>, supported: boolean}} normalized fields.
+     */
+    function sessionSlotsOf(snapshot) {
+      const supported = snapshot !== null && typeof snapshot === 'object'
+        && (typeof snapshot.activeSlot === 'string' || Array.isArray(snapshot.liveSessions))
+      const activeSlot = typeof snapshot?.activeSlot === 'string' ? snapshot.activeSlot : ''
+      const seen = new Set()
+      const liveSessions = []
+      for (const row of Array.isArray(snapshot?.liveSessions) ? snapshot.liveSessions : []) {
+        if (row === null || typeof row !== 'object' || typeof row.slot !== 'string' || row.slot === '' || seen.has(row.slot)) continue
+        seen.add(row.slot)
+        liveSessions.push({
+          slot: row.slot,
+          sessionId: typeof row.sessionId === 'string' ? row.sessionId : '',
+          directory: typeof row.directory === 'string' ? row.directory : '',
+          title: typeof row.title === 'string' ? row.title : '',
+          phase: typeof row.phase === 'string' ? row.phase : 'idle',
+          pendingPermission: row.pendingPermission === true,
+          pendingElicitation: row.pendingElicitation === true,
+        })
+      }
+      return { activeSlot, liveSessions, supported }
+    }
+
+    /** Remember one accepted view for requests originating outside ChatPage. */
+    function rememberChatSnapshot(snapshot) {
+      if (snapshot !== null && typeof snapshot === 'object') latestChatSnapshot = snapshot
+    }
+
+    /**
+     * Add the selected slot's ownership fence to session mutations. Older hosts
+     * omit activeSlot and keep receiving the original payload unchanged.
+     * @param {string} path - route suffix.
+     * @param {object | undefined} body - caller payload.
+     * @param {object | null} [snapshot] - view that owns the action.
+     * @returns {object} payload to send.
+     */
+    function sessionActionBody(path, body, snapshot = latestChatSnapshot) {
+      const payload = body !== undefined && body !== null && typeof body === 'object' ? { ...body } : {}
+      const activeSlot = typeof snapshot?.activeSlot === 'string' ? snapshot.activeSlot : ''
+      if (SESSION_ACTION_PATHS.has(path) && activeSlot !== '' && payload.expectSlot === undefined) payload.expectSlot = activeSlot
+      return payload
+    }
+
+    /**
+     * Background rows waiting for this user, excluding the selected row.
+     * @param {object | null} snapshot - Host view.
+     * @returns {Array<object>} other waiting sessions.
+     */
+    function backgroundWaitingSessions(snapshot) {
+      const { activeSlot, liveSessions } = sessionSlotsOf(snapshot)
+      return liveSessions.filter(row => row.slot !== activeSlot && (row.pendingPermission || row.pendingElicitation))
+    }
+
+    /**
+     * Give duplicate or untitled live conversations a stable ordinal within
+     * the current strip, so several chats in one workspace remain selectable.
+     */
+    function sessionRowLabels(rows, fallback) {
+      const bases = rows.map(row => row.title.trim() !== '' ? row.title : fallback(row.directory))
+      const totals = new Map()
+      for (const base of bases) totals.set(base, (totals.get(base) ?? 0) + 1)
+      const seen = new Map()
+      return rows.map((row, index) => {
+        const base = bases[index]
+        const ordinal = (seen.get(base) ?? 0) + 1
+        seen.set(base, ordinal)
+        return totals.get(base) > 1 ? `${base} · ${ordinal}` : base
+      })
+    }
+    // #endregion session-slots
+
     /** Host route base declared by host/routes.js. */
     const API = '/dsh-antigravity-chat'
     /** Official Antigravity CLI GitHub repository linked from the CLI version row. */
@@ -1844,6 +1927,19 @@ window.__ModuleLoader__.load({
       'quotaCard.hint': 'Switch to another available model to keep chatting.',
       'quotaCard.switchModel': 'Select another model',
       'needsYou.badge': 'Needs you',
+      'slots.label': 'Open conversations',
+      'slots.add': 'New chat',
+      'slots.closeCurrent': 'End this conversation',
+      'slots.closeRunning': 'Stop this conversation before ending it',
+      'slots.openWaiting': 'Open {title}',
+      'slots.waiting': 'Needs approval',
+      'slots.backgroundWaiting': '{count} background conversation(s) need you: {titles}',
+      'slots.phase.working': 'Working',
+      'slots.phase.connecting': 'Starting',
+      'slots.phase.ready': 'Ready',
+      'slots.phase.waiting': 'Waiting',
+      'slots.phase.idle': 'Paused',
+      'slots.phase.error': 'Disconnected',
       'needsYou.title': 'Jump to waiting confirmation',
       'notify.enable': 'Enable desktop notifications',
       'notify.disable': 'Disable desktop notifications',
@@ -2670,6 +2766,19 @@ window.__ModuleLoader__.load({
       'quotaCard.hint': '可以切换到其他可用模型继续对话。',
       'quotaCard.switchModel': '切换其他模型',
       'needsYou.badge': '待确认',
+      'slots.label': '已打开的对话',
+      'slots.add': '新对话',
+      'slots.closeCurrent': '结束当前对话',
+      'slots.closeRunning': '请先停止正在运行或等待审批的对话',
+      'slots.openWaiting': '打开 {title}',
+      'slots.waiting': '等待审批',
+      'slots.backgroundWaiting': '后台有 {count} 个对话需要你处理：{titles}',
+      'slots.phase.working': '执行中',
+      'slots.phase.connecting': '启动中',
+      'slots.phase.ready': '就绪',
+      'slots.phase.waiting': '待处理',
+      'slots.phase.idle': '已暂停',
+      'slots.phase.error': '已断开',
       'needsYou.title': '定位到待确认卡片',
       'notify.enable': '开启桌面提醒',
       'notify.disable': '关闭桌面提醒',
@@ -3796,13 +3905,14 @@ window.__ModuleLoader__.load({
      * @param {object} [body] - JSON body.
      * @returns {Promise<{ok: boolean, value?: object, error?: {code: string, message: string}}>} outcome.
      */
-    async function postAction(path, body) {
+    async function postActionRoot(path, body, snapshot = latestChatSnapshot) {
       try {
+        const payload = sessionActionBody(path, body, snapshot)
         const response = await fetch(`${API}${path}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           credentials: 'same-origin',
-          body: JSON.stringify(body === undefined ? {} : body),
+          body: JSON.stringify(payload),
         })
         let parsed = null
         try {
@@ -5411,9 +5521,129 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // #region session-drafts
+    /**
+     * Keep composer text, images, queued prompts and edit holds in the bucket
+     * belonging to one Host slot. A legacy view has no slot and keeps the old
+     * singleton behaviour. The first modern slot may inherit pre-connect input,
+     * so drafting before the initial connection still works.
+     * @param {(storage: Storage | null) => object} factory - draft store factory.
+     * @param {Storage | null} storage - browser storage.
+     * @returns {object} module-wide facade over per-slot stores.
+     */
+    function createScopedDraftStore(factory, storage) {
+      let selected = null
+      let current = factory(storage)
+      const buckets = new Map()
+      const listeners = new Set()
+      const emit = () => { for (const listener of [...listeners]) listener() }
+      const forward = store => store.subscribe(emit)
+      forward(current)
+      const scopedStorage = prefix => storage === null ? null : {
+        getItem(key) { try { return storage.getItem(`${prefix}${key}`) } catch { return null } },
+        setItem(key, value) { try { storage.setItem(`${prefix}${key}`, value) } catch { /* memory only */ } },
+        removeItem(key) { try { storage.removeItem(`${prefix}${key}`) } catch { /* memory only */ } },
+      }
+      const empty = store => {
+        const state = store.getSnapshot()
+        return state.text === '' && state.attachments.length === 0 && state.queued === null
+      }
+      const bucket = slot => {
+        let store = buckets.get(slot)
+        if (store === undefined) {
+          store = factory(scopedStorage(`dsh-acp-agy:draft:${encodeURIComponent(slot)}:`))
+          forward(store)
+          buckets.set(slot, store)
+        }
+        return store
+      }
+      const bound = store => ({
+        getSnapshot: () => store.getSnapshot(),
+        getDirectory: () => store.getDirectory(),
+        subscribe: listener => store.subscribe(listener),
+        setDirectory: next => store.setDirectory(next),
+        setText: (next, origin) => store.setText(next, origin),
+        setAttachments: (next, origin) => store.setAttachments(next, origin),
+        setQueued: next => store.setQueued(next),
+        setPendingConfig: (...args) => store.setPendingConfig(...args),
+        clearPendingConfigs: ids => store.clearPendingConfigs(ids),
+        clearAllPendingConfigs: () => store.clearAllPendingConfigs(),
+        nextQueueId: () => store.nextQueueId(),
+        getAutoQueueId: () => store.getAutoQueueId(),
+        claimAutoQueue: id => store.claimAutoQueue(id),
+        clearAutoQueue: id => store.clearAutoQueue(id),
+        holdQueueEdit: (id, token) => store.holdQueueEdit(id, token),
+        releaseQueueEdit: token => store.releaseQueueEdit(token),
+        getQueueEditHoldId: () => store.getQueueEditHoldId(),
+        claimConfigFlush: id => store.claimConfigFlush(id),
+        releaseConfigFlush: id => store.releaseConfigFlush(id),
+      })
+      const facade = {
+        ...bound(current),
+        getSelectedSlot: () => selected,
+        forSlot(slot) {
+          return typeof slot === 'string' && slot !== '' ? bound(bucket(slot)) : bound(current)
+        },
+        selectSlot(slot) {
+          if (typeof slot !== 'string' || slot === '' || selected === slot) return
+          const first = selected === null
+          const outgoing = current.getSnapshot().queued
+          if (!first && outgoing?.status === 'queued') {
+            // Returning to an old tab after its turn finished is not permission
+            // to send a follow-up that was queued before switching away.
+            current.setQueued({ ...outgoing, status: 'held', reason: 'session-changed' })
+          }
+          if (first && empty(current) === false) {
+            // Pre-connect drafting happens before activeSlot exists. Carry it
+            // only into the first slot; later slots must always start empty.
+            const legacy = current
+            const next = bucket(slot)
+            if (empty(next)) {
+              const snapshot = legacy.getSnapshot()
+              next.setDirectory(legacy.getDirectory())
+              next.setText(snapshot.text)
+              next.setAttachments(snapshot.attachments)
+              next.setQueued(snapshot.queued)
+              // The singleton keys predate slot ownership. Once copied, clear
+              // them so a later refresh cannot revive an already-sent draft.
+              for (const key of [DRAFT_TEXT_STORAGE_KEY, DRAFT_DIRECTORY_STORAGE_KEY, QUEUED_STORAGE_KEY]) {
+                try { storage?.removeItem(key) } catch { /* memory-only storage */ }
+              }
+            }
+            current = next
+          } else {
+            current = bucket(slot)
+          }
+          selected = slot
+          // The facade methods must resolve the new current bucket too; a
+          // spread of the previous binding would keep writing the old slot.
+          Object.assign(facade, bound(current))
+          emit()
+        },
+        subscribe(listener) {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+        retainSlots(slots) {
+          const keep = new Set(Array.isArray(slots) ? slots : [])
+          if (selected !== null) keep.add(selected)
+          for (const slot of [...buckets.keys()]) {
+            if (keep.has(slot)) continue
+            buckets.delete(slot)
+            const prefix = `dsh-acp-agy:draft:${encodeURIComponent(slot)}:`
+            for (const key of [DRAFT_TEXT_STORAGE_KEY, DRAFT_DIRECTORY_STORAGE_KEY, QUEUED_STORAGE_KEY]) {
+              try { storage?.removeItem(`${prefix}${key}`) } catch { /* memory-only storage */ }
+            }
+          }
+        },
+      }
+      return facade
+    }
+    // #endregion session-drafts
+
     /** Per-tab storage shared by the composer, its queue and the quota cache. */
     const sessionStore = resolveSessionStorage()
-    const draftStore = createDraftStore(sessionStore)
+    const draftStoreRoot = createScopedDraftStore(createDraftStore, sessionStore)
     // #endregion draft-store
 
     /** Durable browser storage for the locally pinned saved conversations. */
@@ -5586,6 +5816,8 @@ window.__ModuleLoader__.load({
         return time.text
       }
     }
+    /** Module-scope actions read the latest accepted snapshot. */
+    const postAction = postActionRoot
 
     /**
      * Normalize the Host's advertised session config options.
@@ -6074,6 +6306,29 @@ html[data-platform='darwin'] .dsh-agchat { --dsh-agchat-top-chrome: max(var(--ds
    (or without :has support) keep the strip and lose nothing. */
 body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-agchat:not([data-surface='right']) { --dsh-agchat-drawer-gutter:40px; margin-top: calc(-1 * max(0px, 48px - var(--dsh-frame-top-clearance, 0px))); }
 .dsh-agchat-header { flex:none; min-width:0; max-width:100%; border-bottom:0; background: transparent; }
+.dsh-agchat-live-sessions { flex:none; min-width:0; padding:0 var(--dsh-agchat-safe-right) 6px calc(var(--dsh-agchat-safe-left) + var(--dsh-agchat-drawer-gutter)); }
+.dsh-agchat-live-session-list { display:flex; align-items:center; gap:6px; min-width:0; overflow-x:auto; padding:2px; scrollbar-width:thin; }
+.dsh-agchat-live-session { display:flex; align-items:center; flex:none; min-width:0; max-width:min(240px, 70%); border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md); background:var(--dsw-alias-interactive-bg-primary); }
+.dsh-agchat-live-session[data-active="true"] { border-color:var(--dsw-alias-state-business-primary); background:var(--dsw-alias-interactive-bg-primary-hover); }
+.dsh-agchat-live-session[data-attention="true"] { border-color:var(--dsw-alias-state-warning-primary, var(--dsw-alias-border-l3)); }
+.dsh-agchat-live-session-tab, .dsh-agchat-live-session-close, .dsh-agchat-live-session-add { display:inline-flex; align-items:center; gap:5px; min-width:0; border:0; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; cursor:pointer; }
+.dsh-agchat-live-session-tab { padding:6px 5px 6px 8px; }
+.dsh-agchat-live-session-close { padding:6px 8px 6px 2px; color:var(--dsw-alias-label-tertiary); font-size:16px; line-height:1; }
+.dsh-agchat-live-session-add { flex:none; padding:6px 8px; border:1px dashed var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md); }
+.dsh-agchat-live-session-tab:hover:not(:disabled), .dsh-agchat-live-session-close:hover:not(:disabled), .dsh-agchat-live-session-add:hover:not(:disabled) { color:var(--dsw-alias-label-primary); }
+.dsh-agchat-live-session-tab:focus-visible, .dsh-agchat-live-session-close:focus-visible, .dsh-agchat-live-session-add:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
+.dsh-agchat-live-session button:disabled { opacity:.5; cursor:default; }
+.dsh-agchat-live-session-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-live-session-phase { flex:none; font-size:11px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-live-session-badge { flex:none; padding:1px 5px; border-radius:999px; background:var(--dsw-alias-state-warning-bg, var(--dsw-alias-interactive-bg-hover)); color:var(--dsw-alias-state-warning-primary, var(--dsw-alias-label-primary)); font-size:11px; }
+.dsh-agchat-live-session-dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-live-session-dot[data-phase="working"] { background:var(--dsw-alias-state-business-primary); }
+.dsh-agchat-live-session[data-attention="true"] .dsh-agchat-live-session-dot { background:var(--dsw-alias-state-warning-primary, var(--dsw-alias-label-primary)); }
+.dsh-agchat-live-session-dot[data-phase="error"] { background:var(--dsw-alias-state-error-primary, var(--dsw-alias-label-secondary)); }
+.dsh-agchat-live-session-notice { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; padding:3px 2px 0; color:var(--dsw-alias-state-warning-primary, var(--dsw-alias-label-secondary)); font-size:12px; overflow-wrap:anywhere; }
+.dsh-agchat-live-session-open-waiting { border:0; border-radius:var(--dsw-radius-sm); padding:2px 5px; background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); font:inherit; cursor:pointer; }
+.dsh-agchat-live-session-open-waiting:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-primary-hover); }
+.dsh-agchat-live-session-open-waiting:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-statusbar { position:relative; min-width:0; max-width:100%; padding:7px var(--dsh-agchat-safe-right) 7px var(--dsh-agchat-safe-left); padding-top:calc(7px + var(--dsh-agchat-top-chrome)); padding-left:calc(var(--dsh-agchat-safe-left) + var(--dsh-agchat-drawer-gutter)); }
 /* The bar's controls ride the same column as the transcript and composer, so
    on a wide window the close button sits at the content edge, not the frame. */
@@ -12243,7 +12498,22 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const draftWaitingId = `${viewId}-draft-waiting`
       const turnAnchorId = id => `${viewId}-turn-${id}`
       const [snapshot, setSnapshotRaw] = useState(null)
+      // Read drafts from the slot shown in this panel, not from whichever
+      // pane most recently changed the globally selected Host slot.
+      const draftSlot = sessionSlotsOf(snapshot).activeSlot
+      const composerStore = useMemo(() => draftSlot !== '' ? draftStoreRoot.forSlot(draftSlot) : draftStoreRoot, [draftSlot])
+      const draftStore = composerStore
+      // A click uses the slot from this render, never the newest slot selected
+      // by another pane while this event was pending.
+      const postAction = (path, body) => postActionRoot(path, body, snapshot)
       const setSnapshot = useCallback((next) => {
+        if (next !== null && typeof next === 'object') {
+          rememberChatSnapshot(next)
+          const slots = sessionSlotsOf(next)
+          const { activeSlot, supported } = slots
+          if (supported && activeSlot !== '') draftStoreRoot.selectSlot(activeSlot)
+          if (supported) draftStoreRoot.retainSlots([...slots.liveSessions.map(row => row.slot), activeSlot])
+        }
         setSnapshotRaw(prev => reconcileSnapshot(prev, next))
       }, [])
       const transcriptHandlersRef = useRef(null)
@@ -12308,7 +12578,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const [pollError, setPollError] = useState(null)
       const [syncPaused, setSyncPaused] = useState(false)
       const [syncNonce, setSyncNonce] = useState(0)
-      const [draftState, setDraftState] = useState(() => draftStore.getSnapshot())
+      const [, setDraftState] = useState(() => draftStore.getSnapshot())
+      // Read the bound store in this render. A switch must never paint the
+      // previous slot's text for a frame while its subscription is replaced.
+      const draftState = draftStore.getSnapshot()
       const [, setSentImageRevision] = useState(() => sentImageCache.getRevision())
       const { text, attachments, queued } = draftState
       const draftOriginRef = useRef('')
@@ -12326,7 +12599,23 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const [stopping, setStopping] = useState(false)
       const [pending, setPending] = useState(false)
       const workspace = React.useSyncExternalStore(props.workspaceSource.subscribe, props.workspaceSource.getSnapshot)
-      const [additionalChoices, setAdditionalChoices] = useState(() => new Map())
+      // This panel remembers additional workspace choices separately per Host slot.
+      const [additionalBySlot, setAdditionalBySlot] = useState(() => new Map())
+      const liveAdditionalChoices = draftSlot !== '' && typeof snapshot?.directory === 'string' && snapshot.directory !== ''
+        && Array.isArray(snapshot.additionalDirectories)
+        ? new Map([[snapshot.directory, snapshot.additionalDirectories.filter(path => typeof path === 'string' && path !== '')]])
+        : new Map()
+      const additionalChoices = additionalBySlot.get(draftSlot) ?? liveAdditionalChoices
+      const setAdditionalChoices = (nextOrUpdater) => {
+        setAdditionalBySlot(previous => {
+          const current = previous.get(draftSlot) ?? new Map()
+          const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(current) : nextOrUpdater
+          const updated = new Map(previous)
+          if (next.size === 0) updated.delete(draftSlot)
+          else updated.set(draftSlot, next)
+          return updated
+        })
+      }
       const [configEdits, setConfigEdits] = useState({})
       const [menu, setMenu] = useState(null)
       const [statOpen, setStatOpen] = useState(null)
@@ -12720,7 +13009,26 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         return draftStore.subscribe(() => {
           setDraftState(draftStore.getSnapshot())
         })
-      }, [])
+      }, [composerStore])
+
+      // Anything awaiting an answer belongs to the slot that was on screen when
+      // it opened. A switch drops those transient cards; the Host remains the
+      // authority for live permissions and their request ids.
+      useEffect(() => {
+        setFailure(null)
+        setDismissedQuestions({})
+        setQueueEdit(null)
+        setQueueRemoveArmed(false)
+        setResumeConfirm(false)
+        setFreshConfirm(false)
+        setHandoffConfirm(false)
+        setForkConfirm(false)
+        setForkMessageId(null)
+        setMenu(null)
+        setSessionRowActionsId(null)
+        promptAttemptRef.current = null
+        questionAttemptRef.current = null
+      }, [draftSlot])
 
       useEffect(() => {
         setSentImageRevision(sentImageCache.getRevision())
@@ -13060,6 +13368,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
       const phase = snapshot === null ? 'idle' : snapshot.phase
       phaseRef.current = phase
+      const { activeSlot, liveSessions, supported: hasSessionSlots } = sessionSlotsOf(snapshot)
+      const slotIdentity = hasSessionSlots ? activeSlot : null
       const permission = snapshot === null ? null : snapshot.permission
       const elicitation = snapshot === null ? null : snapshot.elicitation
       const connecting = phase === 'connecting'
@@ -13079,8 +13389,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         stateIdentityRef.current = {
           sessionId: snapshot === null || typeof snapshot.sessionId !== 'string' ? null : snapshot.sessionId,
           directory: connectedDirectory,
+          slot: slotIdentity,
         }
-      }, [snapshot, connectedDirectory])
+      }, [snapshot, connectedDirectory, slotIdentity])
       const configOptions = snapshot === null ? [] : normalizeConfigOptions(snapshot.options)
       const directoryOptions = buildDirectoryOptions(projects, defaultDirectory, t)
       const directoryPaths = new Set(directoryOptions.map(option => option.path))
@@ -15448,7 +15759,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
        */
       const adoptSessionWorkspace = (directory) => {
         if (typeof directory !== 'string' || directory === '') return
-        draftStore.setDirectory(directory)
+        // Slots own their drafts. Moving a resumed/created conversation must
+        // not rename the origin of text still parked in the previous slot.
+        if (!hasSessionSlots) draftStore.setDirectory(directory)
         rememberSessionWorkspace(directory)
       }
 
@@ -15456,8 +15769,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const resumeViewedHistory = async (replace = false) => {
         const isLive = connected || connecting
         if (!viewingHistory?.canResume || resumeInFlightRef.current || historyViewBusy
-           || pending || (isLive && replace !== true)) return
-        if (!allowDraftTransfer(viewingHistory.project)) return
+           || pending || (isLive && replace !== true && !hasSessionSlots)) return
+        if (!hasSessionSlots && !allowDraftTransfer(viewingHistory.project)) return
         setResumeConfirm(false)
         resumeInFlightRef.current = true
         setResumeBusy(true)
@@ -15905,8 +16218,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
        * @returns {Promise<void>} resolution after the attempt.
        */
       const createNewSession = async (targetDirectory, replace = connected || idleResumable) => {
-        if (working || connecting || pending || resumeBusy || historyViewBusy || localOpenInFlightRef.current) return
-        if (!allowDraftTransfer(targetDirectory || defaultDirectory)) return
+        if ((working && !hasSessionSlots) || connecting || pending || resumeBusy || historyViewBusy || localOpenInFlightRef.current) return
+        if (!hasSessionSlots && !allowDraftTransfer(targetDirectory || defaultDirectory)) return
         setResumeConfirm(false)
         setFreshConfirm(false)
         closeSessionMenu(false)
@@ -15921,6 +16234,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               if (closed.ok !== true) return closed
             }
             const payload = targetDirectory === '' ? { replace } : { directory: targetDirectory, replace }
+            if (hasSessionSlots) {
+              // Opening another conversation must not end or replace an
+              // existing one. The Host allocates and selects a fresh slot.
+              payload.newSession = true
+              delete payload.replace
+            }
             const roots = additionalFor(targetDirectory)
             if (roots.length > 0) payload.additionalDirectories = roots
             return postAction('/connect', payload)
@@ -15931,9 +16250,31 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             else props.workspaceSource.clearChoice()
             stickRef.current = true
             focusComposerRef.current = true
-            setAdditionalChoices(new Map())
           },
         )
+      }
+
+      /** Switch the Host's selected slot. Background work continues untouched. */
+      const selectLiveSession = async (slot) => {
+        if (!hasSessionSlots || slot === activeSlot || pending || resumeBusy || historyViewBusy || viewing) return
+        if (localOpenInFlightRef.current || !liveSessions.some(row => row.slot === slot)) return
+        await run(() => postAction('/connect', { selectSlot: slot }), () => {
+          closeSessionMenu(false)
+          closeMoreMenu(false)
+          closeDiagnostics(false)
+          stickRef.current = true
+          focusComposerRef.current = true
+        })
+      }
+
+      /** End the selected conversation only; other live slots stay alive. */
+      const closeCurrentLiveSession = async () => {
+        if (!hasSessionSlots || activeSlot === '' || pending || resumeBusy || historyViewBusy) return
+        await run(() => postAction('/disconnect', {}), () => {
+          closeSessionMenu(false)
+          closeMoreMenu(false)
+          setResumed(null)
+        })
       }
 
       /**
@@ -16018,7 +16359,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           || sessionMenu?.status === 'loading' || sessionMenu?.openingId != null || sessionMenu?.deletingId != null
         const historyBusy = actionBusy || turnBusy || sessionMenu?.searching === true
         const replaceTarget = liveSession ? (currentSessionId || '__connecting__') : null
-        const confirmReplacement = liveSession && sessionMenu?.replaceSessionId === replaceTarget
+        const confirmReplacement = !hasSessionSlots && liveSession && sessionMenu?.replaceSessionId === replaceTarget
         const historyQuery = sessionMenuQuery.trim()
         const activeNativeId = hasLiveSession ? currentSessionId : ''
         const historyNow = Date.now()
@@ -16335,6 +16676,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               'aria-label': `${t('session.menu.new')}: ${projectName}`,
               disabled: actionBusy,
               onClick: () => {
+                if (hasSessionSlots) {
+                  void createNewSession(sessionMenu.directory, false)
+                  return
+                }
                 if (liveSession) setSessionMenu(current => ({ ...current, replaceSessionId: replaceTarget }))
                 else void createNewSession(sessionMenu.directory)
               },
@@ -17243,6 +17588,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           onClick: () => {
             setFreshConfirm(false)
             closeSessionMenu(false)
+            if (hasSessionSlots) {
+              void createNewSession(connectedDirectory ?? '', false)
+              return
+            }
             void run(() => postAction('/disconnect', {}), () => {
               setFreshChat(true)
               setResumed(null)
@@ -17553,7 +17902,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           }
           if (revokedRef.current) return
           const current = stateIdentityRef.current
-          if (current.sessionId !== identity.sessionId || current.directory !== identity.directory) {
+          if (current.sessionId !== identity.sessionId || current.directory !== identity.directory
+            || current.slot !== identity.slot) {
             setFailure({
               code: 'attachment-session-changed',
               message: 'the session or workspace changed while the file was read',
@@ -18934,7 +19284,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             'aria-busy': resumeBusy || undefined,
             onClick: () => {
               if (continueDisabled) return
-              if (isLive) setResumeConfirm(true)
+              if (isLive && !hasSessionSlots) setResumeConfirm(true)
               else void resumeViewedHistory(false)
             },
           }, resumeBusy ? t('history.resuming') : t('history.continueView')),
@@ -19024,6 +19374,72 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
          return parent ? `${parent}/${name}` : path
        }
        const selectedProjectName = projectLabel(launchDirectory)
+       const renderLiveSessionBar = () => {
+         if (!hasSessionSlots) return null
+         const waiting = backgroundWaitingSessions(snapshot)
+         const names = sessionRowLabels(liveSessions, directory => projectLabel(directory) || t('history.untitled'))
+         const namesBySlot = new Map(liveSessions.map((row, index) => [row.slot, names[index]]))
+         const rowName = row => namesBySlot.get(row.slot) ?? t('history.untitled')
+         const phaseKey = row => row.pendingPermission || row.pendingElicitation
+           ? 'slots.phase.waiting'
+           : ({ working: 'slots.phase.working', connecting: 'slots.phase.connecting', ready: 'slots.phase.ready',
+             error: 'slots.phase.error', idle: 'slots.phase.idle' }[row.phase] ?? 'slots.phase.idle')
+         const newSessionDirectory = connectedDirectory ?? idleSession?.directory ?? continuableSession?.directory ?? selectedDirectory
+         return h(React.Fragment, null,
+           h('nav', { className: 'dsh-agchat-live-sessions', 'aria-label': t('slots.label') },
+             h('div', { className: 'dsh-agchat-live-session-list' },
+               liveSessions.map(row => {
+                 const current = row.slot === activeSlot
+                 const waitingRow = row.pendingPermission || row.pendingElicitation
+                 const name = rowName(row)
+                 const closingBlocked = row.phase === 'working' || row.phase === 'connecting' || waitingRow
+                 return h('div', {
+                   key: row.slot,
+                   className: 'dsh-agchat-live-session',
+                   'data-active': current ? 'true' : undefined,
+                   'data-attention': waitingRow ? 'true' : undefined,
+                 },
+                   h('button', {
+                     type: 'button',
+                     className: 'dsh-agchat-live-session-tab',
+                     'aria-current': current ? 'page' : undefined,
+                     title: `${name} · ${t(phaseKey(row))}${waitingRow ? ` · ${t('slots.waiting')}` : ''}`,
+                     disabled: pending || resumeBusy || historyViewBusy || viewing,
+                     onClick: () => { void selectLiveSession(row.slot) },
+                   },
+                     h('span', { className: 'dsh-agchat-live-session-dot', 'data-phase': row.phase, 'aria-hidden': 'true' }),
+                     h('span', { className: 'dsh-agchat-live-session-name' }, name),
+                     waitingRow ? h('span', { className: 'dsh-agchat-live-session-badge' }, t('slots.waiting')) : null,
+                     h('span', { className: 'dsh-agchat-live-session-phase' }, t(phaseKey(row)))),
+                   current ? h('button', {
+                     type: 'button',
+                     className: 'dsh-agchat-live-session-close',
+                     'aria-label': `${t(closingBlocked ? 'slots.closeRunning' : 'slots.closeCurrent')}: ${name}`,
+                     disabled: pending || resumeBusy || historyViewBusy || closingBlocked,
+                     title: closingBlocked ? t('slots.closeRunning') : t('slots.closeCurrent'),
+                     onClick: () => { void closeCurrentLiveSession() },
+                   }, '×') : null)
+               }),
+               h('button', {
+                 type: 'button',
+                 className: 'dsh-agchat-live-session-add',
+                 title: t('slots.add'), 'aria-label': t('slots.add'),
+                 disabled: pending || resumeBusy || historyViewBusy || viewing || connecting,
+                 onClick: () => { void createNewSession(newSessionDirectory, false) },
+               }, h(PlusIcon, { size: 13 }), h('span', null, t('slots.add')))),
+             waiting.length > 0
+               ? h('div', { className: 'dsh-agchat-live-session-notice' },
+                 h('span', { role: 'status', 'aria-live': 'polite' },
+                   t('slots.backgroundWaiting', { count: waiting.length, titles: waiting.map(rowName).join(', ') })),
+                 ...waiting.map(row => h('button', {
+                   key: row.slot,
+                   type: 'button',
+                   className: 'dsh-agchat-live-session-open-waiting',
+                   disabled: pending || resumeBusy || historyViewBusy || viewing,
+                   onClick: () => { void selectLiveSession(row.slot) },
+                 }, t('slots.openWaiting', { title: rowName(row) }))))
+               : null))
+       }
        const renderAdditionalWorkspaces = (primary, disabled) => {
           const options = registeredAdditional.filter(project => project.path !== primary)
           const choices = additionalFor(primary)
@@ -19068,7 +19484,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
         const continueRecentSession = async (sending = false) => {
           if (continuableSession === null || viewing || pending || resumeBusy || historyViewBusy || resumeInFlightRef.current) return
-          if (!sending && !allowDraftTransfer(continuableSession.directory)) return
+          if (!hasSessionSlots && !sending && !allowDraftTransfer(continuableSession.directory)) return
           localHistoryTokenRef.current += 1
           historyReturnScrollRef.current = null
           resumeInFlightRef.current = true
@@ -19473,6 +19889,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             }, h(MoreIcon, { size: 16 })),
           renderMoreMenu(),
           h('span', { className: 'dsh-agchat-sr', role: 'status', 'aria-live': 'polite' }, statusLabel)))),
+        renderLiveSessionBar(),
         h('div', {
           className: 'dsh-agchat-reading-pane',
           ref: readingPaneRef,

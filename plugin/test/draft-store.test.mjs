@@ -262,7 +262,8 @@ test('corrupt or inaccessible sessionStorage fails soft without breaking startup
 })
 
 test('ChatPage subscribes to draftStore and waits for initial snapshot before evaluating queued', () => {
-  assert.match(SOURCE, /const \[draftState, setDraftState\] = useState\(\(\) => draftStore\.getSnapshot\(\)\)/)
+  assert.match(SOURCE, /const \[, setDraftState\] = useState\(\(\) => draftStore\.getSnapshot\(\)\)/)
+  assert.match(SOURCE, /const draftState = draftStore\.getSnapshot\(\)/)
   assert.match(SOURCE, /return draftStore\.subscribe\(\(\) => \{/)
   assert.match(SOURCE, /if \(!visible \|\| queued === null \|\| queued\.status !== 'queued'\) return\s*\n\s*if \(snapshot === null\) return/)
   assert.match(SOURCE, /if \(!draftStore\.claimAutoQueue\(queued\.id\)\) return/)

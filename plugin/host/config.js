@@ -201,10 +201,20 @@ export function describeLaunch(config) {
     if (config.real.command === null) {
       throw new ConfigError('real-command-missing', 'real mode needs real.command')
     }
+    const args = config.real.args.length ? [...config.real.args] : ['acp']
+    const acp = args.indexOf('acp')
+    if (acp !== -1) {
+      // Upgrade existing profiles in memory, never rewrite the owner's config.
+      const flags = args.filter(arg => /^--process-per-session(?:=|$)/u.test(arg))
+      if (flags.some(arg => arg !== '--process-per-session' && arg !== '--process-per-session=true')) {
+        throw new ConfigError('config-invalid', 'Multi-session chat requires --process-per-session.')
+      }
+      if (!flags.length) args.splice(acp + 1, 0, '--process-per-session')
+    }
     return {
       kind: 'real',
       command: config.real.command,
-      args: [...config.real.args],
+      args,
       cwd: config.real.workingDirectory ?? cwd,
       env: { ...process.env, ...config.real.env },
     }

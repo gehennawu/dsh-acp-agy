@@ -4,7 +4,11 @@ import test from 'node:test'
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { AntigravityChat } from '../host/chat.js'
-import { normalizeConfig } from '../host/config.js'
+import { describeLaunch, normalizeConfig } from '../host/config.js'
+import { MultiChat } from '../host/multi-chat.js'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { registerChatRoutes, ROUTE_BASE } from '../host/routes.js'
 import { createSettings } from '../host/settings.js'
 
@@ -31,6 +35,41 @@ async function serveRoutes(routes) {
     close: () => new Promise(resolve => server.close(() => resolve())),
   }
 }
+
+test('official ACP arguments opt in once without mutating the saved profile', () => {
+  const launch = args => describeLaunch(normalizeConfig({ mode: 'real', real: { enabled: true, command: '/test/agy', args } }))
+  const args = ['acp', '--sandbox']
+  assert.deepEqual(launch(args).args, ['acp', '--process-per-session', '--sandbox'])
+  assert.deepEqual(args, ['acp', '--sandbox'])
+  assert.deepEqual(launch(launch(args).args).args, launch(args).args)
+  assert.throws(() => launch(['acp', '--process-per-session=false']), /requires/)
+})
+
+test('owner routes reject stale or missing slot fences after opening a second session', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-route-slots-'))
+  const config = normalizeConfig({ mode: 'offline', sessionWorkingDirectory: dir, offline: { args: [`--state=${join(dir, 'sessions.json')}`] } })
+  const chat = new MultiChat(config)
+  const routes = new Map()
+  const dispose = registerChatRoutes({ webServer: { register(route) {
+    assert.equal(route.access, undefined)
+    routes.set(route.path, route.handler)
+    return () => routes.delete(route.path)
+  } } }, chat, config)
+  const server = await serveRoutes(routes)
+  t.after(async () => { dispose(); await chat.dispose(); await server.close(); rmSync(dir, { recursive: true, force: true }) })
+  const post = (path, body) => fetch(server.base + path, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json())
+  const a = (await post('/connect', {})).value
+  const b = (await post('/connect', { expectSlot: a.activeSlot, newSession: true })).value
+  assert.notEqual(b.sessionId, a.sessionId)
+  for (const path of ['/disconnect', '/cancel', '/permission', '/config-option', '/connect', '/resume']) {
+    assert.equal((await post(path, { expectSlot: a.activeSlot })).error.code, 'session-changed')
+    assert.equal((await post(path, {})).error.code, 'session-changed')
+  }
+  const back = await post('/connect', { expectSlot: b.activeSlot, selectSlot: a.activeSlot })
+  assert.equal(back.value.sessionId, a.sessionId)
+  assert.equal(back.value.liveSessions.length, 2)
+  assert.equal((await post('/disconnect', { expectSlot: a.activeSlot })).value.sessionId, b.sessionId)
+})
 
 test('owner settings routes discover without launch and serialize configuration edits', async t => {
   let raw = { mode: 'offline', real: { enabled: false, command: '', args: [], env: { EXAMPLE: 'private' } }, extra: 'preserved' }

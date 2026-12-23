@@ -530,6 +530,9 @@ async function handlePrompt(id, params) {
   // sends the protocol's legitimate empty list, which clears the menu without
   // ending the session.
   announceCommands(sessionId, clearing ? [] : TURN_COMMANDS)
+  // Simulate a stuck worker: neither a prompt response nor a cancellation
+  // acknowledgement arrives, but the router can still serve other sessions.
+  if (promptText === '/fixture-stalled-turn') return
   if (promptText === '/fixture-unsupported-client-request') {
     const answer = await requestPermission({ sessionId }, 'fixture/notImplemented')
     await streamText(sessionId, [answer?.error?.code === -32601 ? 'Unsupported method rejected.' : 'Unexpected client reply.'], work)
@@ -564,6 +567,19 @@ async function handlePrompt(id, params) {
     session.id = null
     runtimeSessions.delete(sessionId)
     respond(id, { stopReason: 'end_turn' })
+    return
+  }
+  if (promptText.startsWith('/fixture-paced-stream ')) {
+    // Multi-session tests need a turn that remains observably streaming while
+    // another connection waits for permission or is cancelled.
+    const marker = promptText.slice('/fixture-paced-stream '.length).trim().slice(0, 24) || 'fixture'
+    const lines = Array.from(
+      { length: 36 },
+      (_, index) => `${marker}-chunk-${String(index + 1).padStart(2, '0')} `,
+    )
+    const completed = await streamText(sessionId, lines, work)
+    session.id = null
+    respond(id, { stopReason: completed && !work.cancelled() ? 'end_turn' : 'cancelled' })
     return
   }
   if (promptText === '/fixture-fork-context') {

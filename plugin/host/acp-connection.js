@@ -9,12 +9,20 @@
  * request) or refusing (every capability this client did not advertise).
  */
 import { spawn } from 'node:child_process'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 /** Marker a request handler returns to answer the agent later. */
 export const DEFERRED = Symbol('deferred')
 
 /** Cap for the retained stderr tail shown in failure notices. */
 const STDERR_TAIL_BYTES = 8192
+
+/** Grace after SIGTERM before forcing the owned process group to stop. */
+const SIGTERM_GRACE_MS = 2000
+
+/** Poll interval for the worker process group after its leader exits. */
+const GROUP_POLL_MS = 25
 
 /** One JSON-RPC or transport failure with a stable code. */
 export class AcpError extends Error {
@@ -43,6 +51,7 @@ export class AcpConnection {
   #onRequest
   #onExit
   #child = null
+  #process = null
   #pending = new Map()
   #nextId = 1
   #buffer = ''
@@ -99,29 +108,58 @@ export class AcpConnection {
    * @returns {Promise<void>} resolution after the process reports `spawn`.
    */
   async start() {
-    if (this.#child !== null) throw new AcpError('already-started', 'the ACP process has already been started')
+    if (this.#process !== null || this.#exited) throw new AcpError('already-started', 'the ACP process has already been started')
+    if (this.#closed) throw new AcpError('connection-closed', 'the ACP connection has already been closed')
+    // A private process group is the ownership boundary for the child and any
+    // session workers it starts. Never signal the host's group: it contains
+    // the DSH process and unrelated applications.
+    const ownedGroup = process.platform !== 'win32'
     const child = spawn(this.#command, this.#args, {
       cwd: this.#cwd,
       env: this.#env,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
+      detached: ownedGroup,
     })
     this.#child = child
     this.#processStarted = true
+    const owned = {
+      child,
+      groupPid: ownedGroup && typeof child.pid === 'number' && child.pid > 0 ? child.pid : null,
+      rootExited: false,
+      termSent: false,
+      forceSent: false,
+      escalationTimer: null,
+      groupTimer: null,
+      treeKillStarted: false,
+      treeKillDone: true,
+    }
+    this.#process = owned
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
     child.stdout.on('data', chunk => { this.#consume(chunk) })
-    child.stdout.on('end', () => { this.#flush() })
+    // A severed pipe makes all sessions unusable even when the router stays
+    // alive. Give normal exits a chance to deliver the actual exit status.
+    const brokenPipe = () => {
+      if (owned.rootExited || this.#closed || owned.pipeTimer) return
+      owned.pipeTimer = setTimeout(() => {
+        if (!owned.rootExited && !this.#closed) this.#stopOwnedTree(owned)
+      }, 250)
+      owned.pipeTimer.unref?.()
+    }
+    child.stdout.on('end', () => { this.#flush(); brokenPipe() })
+    child.stdout.on('error', brokenPipe)
+    child.stderr.on('error', () => {})
     child.stderr.on('data', chunk => {
       this.#stderr = (this.#stderr + chunk).slice(-STDERR_TAIL_BYTES)
     })
-    child.stdin.on('error', () => {})
+    child.stdin.on('error', brokenPipe)
     child.on('error', error => {
       // A failed spawn has no PID and emits no exit. Other errors (e.g. a
       // failed signal) must not release the process lease before a real exit.
-      if (child.pid === undefined) this.#terminate({ code: null, signal: null, message: error.message })
+      if (child.pid === undefined) this.#terminate(owned, { code: null, signal: null, message: error.message })
     })
-    child.on('exit', (code, signal) => { this.#terminate({ code, signal, message: null }) })
+    child.on('exit', (code, signal) => { this.#terminate(owned, { code, signal, message: null }) })
     await new Promise((resolve, reject) => {
       const onSpawn = () => {
         child.off('error', onError)
@@ -140,22 +178,44 @@ export class AcpConnection {
    * Send one request and await its result.
    * @param {string} method - ACP method name.
    * @param {unknown} params - JSON-serializable parameters.
-   * @param {{timeoutMs?: number}} [options] - optional deadline.
+   * @param {{timeoutMs?: number, signal?: AbortSignal}} [options] - optional deadline and local cancellation.
    * @returns {Promise<any>} the JSON-RPC result.
    */
   request(method, params, options = {}) {
     if (this.#closed || this.#child === null) {
       return Promise.reject(new AcpError('connection-closed', 'the ACP process is not running'))
     }
+    const signal = options?.signal
+    if (signal?.aborted) {
+      return Promise.reject(new AcpError('aborted', `${method} was aborted`))
+    }
     const id = this.#nextId++
     return new Promise((resolve, reject) => {
+      const pending = { resolve, reject, timer: null, method, cleanup: () => {} }
+      const cleanup = () => {
+        if (pending.timer !== null) clearTimeout(pending.timer)
+        pending.timer = null
+        signal?.removeEventListener('abort', onAbort)
+      }
+      const onAbort = () => {
+        if (this.#pending.get(id) !== pending) return
+        this.#pending.delete(id)
+        cleanup()
+        reject(new AcpError('aborted', `${method} was aborted`))
+      }
       const timer = typeof options.timeoutMs === 'number' && options.timeoutMs > 0
         ? setTimeout(() => {
           this.#pending.delete(id)
+          cleanup()
           reject(new AcpError('timeout', `${method} did not answer within ${options.timeoutMs} ms`))
         }, options.timeoutMs)
         : null
-      this.#pending.set(id, { resolve, reject, timer, method })
+      pending.timer = timer
+      pending.cleanup = cleanup
+      this.#pending.set(id, pending)
+      if (signal !== undefined && signal !== null) {
+        signal.addEventListener('abort', onAbort, { once: true })
+      }
       this.#write({ jsonrpc: '2.0', id, method, params })
     })
   }
@@ -199,24 +259,14 @@ export class AcpConnection {
    * @returns {void}
    */
   close() {
-    const child = this.#child
+    const owned = this.#process
     this.#child = null
     this.#shutdown('connection closed')
-    if (child === null) return
-    try {
-      child.kill('SIGTERM')
-    } catch {
-      // Signal failure does not prove exit; leave the escalation in place.
-    }
-    const timer = setTimeout(() => {
-      if (this.#exited) return
-      try {
-        child.kill('SIGKILL')
-      } catch {
-        // Exited between SIGTERM and SIGKILL.
-      }
-    }, 2000)
-    timer.unref?.()
+    if (owned === null || this.#exited) return
+    // Keep stdin open until the child exits: closing it would deliver EOF and
+    // could bypass the child's own graceful SIGTERM shutdown. Pipes are
+    // released on the root's exit, including when a worker inherited them.
+    this.#stopOwnedTree(owned)
   }
 
   /**
@@ -357,7 +407,7 @@ export class AcpConnection {
     const pending = this.#pending.get(id)
     if (pending === undefined) return
     this.#pending.delete(id)
-    if (pending.timer !== null) clearTimeout(pending.timer)
+    pending.cleanup()
     if (error !== undefined && error !== null) {
       pending.reject(new AcpError(
         'agent-error',
@@ -379,24 +429,270 @@ export class AcpConnection {
     this.#closed = true
     for (const [id, pending] of this.#pending) {
       this.#pending.delete(id)
-      if (pending.timer !== null) clearTimeout(pending.timer)
+      pending.cleanup()
       pending.reject(new AcpError('connection-closed', reason))
     }
   }
 
   /**
-   * Observe the child's exit once, then shut the transport down.
-   * @param {{code: number | null, signal: string | null, message: string | null}} exit - exit details.
+   * Discard our pipe ends. A session worker may inherit them after the router
+   * exits; retaining the read ends would keep the host alive and is not an
+   * exit signal for the worker itself.
+   * @param {import('node:child_process').ChildProcess} child - owned child.
    * @returns {void}
    */
-  #terminate(exit) {
-    const wasClosed = this.#closed
-    this.#exitReason = exit.message ?? `agent process exited (${exit.signal ?? `code ${exit.code}`})`
-    this.#shutdown(this.#exitReason)
+  #destroyStdio(child) {
+    for (const stream of [child.stdin, child.stdout, child.stderr]) {
+      try {
+        stream?.destroy()
+      } catch {
+        // Streams can already be closed after a failed spawn or abrupt exit.
+      }
+    }
+  }
+
+  /**
+   * Ask the whole owned group to stop, then escalate on a fixed deadline.
+   * Only the group created for this child is signalled; the host's group and
+   * unrelated processes in it are never candidates.
+   * @param {object} owned - lifecycle record for the spawned child.
+   * @returns {void}
+   */
+  #stopOwnedTree(owned) {
+    if (this.#exited) return
+    if (owned.groupPid !== null) {
+      if (!this.#groupAlive(owned.groupPid)) {
+        if (owned.rootExited) this.#finish(owned)
+        return
+      }
+      if (!owned.termSent) {
+        owned.termSent = true
+        this.#signalGroup(owned.groupPid, 'SIGTERM')
+      }
+      if (!owned.forceSent && owned.escalationTimer === null) {
+        owned.escalationTimer = setTimeout(() => {
+          owned.escalationTimer = null
+          if (this.#exited || owned.forceSent) return
+          // An empty group cannot be signalled again: its id may be reused.
+          if (!this.#groupAlive(owned.groupPid)) {
+            if (owned.rootExited) this.#finish(owned)
+            return
+          }
+          owned.forceSent = true
+          this.#signalGroup(owned.groupPid, 'SIGKILL')
+        }, SIGTERM_GRACE_MS)
+      }
+      // A root may exit while signal-ignoring session workers remain. The
+      // root's exit event is not the barrier; the group becoming empty is.
+      if (owned.rootExited) this.#watchGroup(owned)
+      return
+    }
+    if (owned.rootExited) {
+      if (owned.treeKillDone) this.#finish(owned)
+      return
+    }
+    // Windows has no process-group signal or catchable graceful termination
+    // from Node. taskkill /T targets the live root's descendants by PID; never
+    // use an image-name kill, which would also hit unrelated agy processes.
+    if (!owned.treeKillStarted) {
+      owned.treeKillStarted = true
+      owned.termSent = true
+      owned.treeKillDone = false
+      this.#killWindowsTree(owned)
+    }
+  }
+
+  /**
+   * Stop the Windows process tree rooted at our still-live child, then release
+   * the retirement barrier after both the helper and the root have finished.
+   * @param {object} owned - lifecycle record for the spawned child.
+   * @returns {void}
+   */
+  #killWindowsTree(owned) {
+    const fallback = () => {
+      try {
+        owned.child.kill('SIGKILL')
+      } catch {
+        // The exit event still decides whether the root is gone.
+      }
+    }
+    const done = () => {
+      owned.treeKillDone = true
+      if (owned.rootExited) this.#finish(owned)
+    }
+    let helper
+    try {
+      const systemRoot = process.env.SystemRoot || process.env.windir || 'C:\\Windows'
+      helper = spawn(join(systemRoot, 'System32', 'taskkill.exe'), ['/PID', String(owned.child.pid), '/T', '/F'], {
+        windowsHide: true,
+        stdio: 'ignore',
+      })
+    } catch {
+      fallback()
+      done()
+      return
+    }
+    let settled = false
+    const settle = code => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      if (!owned.rootExited && code !== 0) fallback()
+      done()
+    }
+    const timer = setTimeout(() => {
+      try {
+        helper.kill('SIGKILL')
+      } catch {
+        // The helper may already have exited.
+      }
+      settle(-1)
+    }, SIGTERM_GRACE_MS)
+    helper.once('error', () => { settle(-1) })
+    helper.once('exit', code => { settle(code ?? -1) })
+  }
+
+  /**
+   * Poll for the owned group to disappear. The leader may already be reaped
+   * while its workers are still alive, and only an empty group is a real
+   * retirement barrier.
+   * @param {object} owned - lifecycle record for the spawned child.
+   * @returns {void}
+   */
+  #watchGroup(owned) {
+    if (owned.groupTimer !== null || this.#exited || owned.groupPid === null) return
+    if (!this.#groupAlive(owned.groupPid)) {
+      this.#finish(owned)
+      return
+    }
+    owned.groupTimer = setTimeout(() => {
+      owned.groupTimer = null
+      if (this.#exited) return
+      if (owned.rootExited && !this.#groupAlive(owned.groupPid)) {
+        this.#finish(owned)
+        return
+      }
+      this.#watchGroup(owned)
+    }, GROUP_POLL_MS)
+  }
+
+  /**
+   * Check for any process in the private process group.
+   * @param {number} groupPid - process-group id created for the child.
+   * @returns {boolean} whether the group still exists.
+   */
+  #groupAlive(groupPid) {
+    try {
+      process.kill(-groupPid, 0)
+    } catch (error) {
+      // EPERM still means the group exists. Keep the barrier rather than
+      // pretending a process we cannot inspect has exited.
+      if (error?.code !== 'EPERM') return false
+    }
+    if (process.platform !== 'linux') return true
+    // kill(2) also succeeds for a group containing only zombies. In a PID 1
+    // container that does not reap orphans, that would make whenExited wait
+    // forever after every process has already terminated. On Linux, inspect
+    // the actual group members and treat only non-zombie entries as alive.
+    return this.#linuxGroupHasLiveMember(groupPid)
+  }
+
+  /**
+   * Check `/proc` for a running member of the private group. If procfs cannot
+   * be inspected, retain the conservative kill(2) answer rather than releasing
+   * a barrier on unknown process state.
+   * @param {number} groupPid - process-group id created for the child.
+   * @returns {boolean} whether at least one live member remains.
+   */
+  #linuxGroupHasLiveMember(groupPid) {
+    let entries
+    try {
+      entries = readdirSync('/proc')
+    } catch {
+      return true
+    }
+    let inspected = 0
+    for (const entry of entries) {
+      if (!/^\d+$/.test(entry)) continue
+      let stat
+      try {
+        stat = readFileSync(`/proc/${entry}/stat`, 'utf8')
+      } catch {
+        // Processes can exit during the scan. Without any readable process
+        // table, fail closed and leave the normal group check in charge.
+        continue
+      }
+      inspected += 1
+      const close = stat.lastIndexOf(')')
+      if (close < 0) continue
+      // After the parenthesized comm: state, ppid, then process group id.
+      const fields = stat.slice(close + 2).split(' ')
+      if (Number(fields[2]) !== groupPid) continue
+      if (fields[0] !== 'Z' && fields[0] !== 'X' && fields[0] !== 'x') return true
+    }
+    return inspected === 0
+  }
+
+  /**
+   * Signal only the private child process group.
+   * @param {number} groupPid - process-group id owned by this connection.
+   * @param {NodeJS.Signals} signal - signal to send.
+   * @returns {void}
+   */
+  #signalGroup(groupPid, signal) {
+    try {
+      process.kill(-groupPid, signal)
+    } catch {
+      // ESRCH means the group exited between checks; signal failure does not
+      // resolve the barrier. A later group check decides that.
+    }
+  }
+
+  /**
+   * Mark the owned tree gone and release waiters and timers.
+   * @param {object} owned - lifecycle record for the spawned child.
+   * @returns {void}
+   */
+  #finish(owned) {
+    if (owned.escalationTimer !== null) {
+      clearTimeout(owned.escalationTimer)
+      owned.escalationTimer = null
+    }
+    if (owned.groupTimer !== null) {
+      clearTimeout(owned.groupTimer)
+      owned.groupTimer = null
+    }
+    if (this.#exited) return
     this.#exited = true
     for (const resolve of this.#exitWaiters) resolve()
     this.#exitWaiters.clear()
-    if (wasClosed) return
-    this.#onExit?.({ code: exit.code, signal: exit.signal, stderr: this.#stderr })
+  }
+
+  /**
+   * Observe the root's exit once, then shut the transport down. If its owned
+   * group still has members, stop them and defer `whenExited` until they are
+   * actually gone.
+   * @param {object} owned - lifecycle record for the spawned child.
+   * @param {{code: number | null, signal: string | null, message: string | null}} exit - exit details.
+   * @returns {void}
+   */
+  #terminate(owned, exit) {
+    if (owned.rootExited) return
+    owned.rootExited = true
+    clearTimeout(owned.pipeTimer)
+    const wasClosed = this.#closed
+    this.#exitReason = exit.message ?? `agent process exited (${exit.signal ?? `code ${exit.code}`})`
+    if (this.#child === owned.child) this.#child = null
+    this.#shutdown(this.#exitReason)
+    this.#destroyStdio(owned.child)
+    try {
+      if (!wasClosed) this.#onExit?.({ code: exit.code, signal: exit.signal, stderr: this.#stderr })
+    } finally {
+      if (owned.groupPid !== null && !this.#groupAlive(owned.groupPid)) {
+        this.#finish(owned)
+      } else if (owned.groupPid !== null || owned.treeKillDone) {
+        this.#stopOwnedTree(owned)
+      }
+    }
   }
 }

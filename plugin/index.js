@@ -1,7 +1,7 @@
 /**
  * Host half of the Antigravity chat bundle.
  *
- * It owns one ACP agent process and the in-memory view of its session; the
+ * It owns one ACP router and independent in-memory session views; the
  * browser half renders the sidebar page and drives the routes declared in
  * `host/routes.js`. DSH-side transcript history is optional: when the profile
  * mounts `storageDomain`, the records live in the `antigravity-chat` domain;
@@ -9,7 +9,7 @@
  * in-memory table and logs one warning. Nothing here registers a model
  * provider, a DSH tool, a session or a scheduler entry.
  */
-import { AntigravityChat } from './host/chat.js'
+import { MultiChat } from './host/multi-chat.js'
 import { normalizeConfig, PACKAGE_ROOT } from './host/config.js'
 import { ConversationStore, MemoryKvTable, openHistoryDomain } from './host/history-store.js'
 import { redact } from './host/redact.js'
@@ -34,7 +34,7 @@ export const inject = ['webServer']
 export function apply(ctx, rawConfig) {
   const config = normalizeConfig(rawConfig)
   const history = new ConversationStore({ logger: ctx.logger ?? null, table: new MemoryKvTable() })
-  const chat = new AntigravityChat(config, () => ctx.get('workspaceRegistry')?.list() ?? [], history)
+  const chat = new MultiChat(config, () => ctx.get('workspaceRegistry')?.list() ?? [], history)
   const settings = createSettings({ config, chat, entry: ctx.fiber?.entry, getEditor: () => ctx.get?.('configEditor') })
   let domain = null
   const persistenceReady = (async () => {
@@ -56,8 +56,8 @@ export function apply(ctx, rawConfig) {
     const stopDev = installPageRefresh(ctx, chat, PACKAGE_ROOT)
     return async () => {
       disposeRoutes()
-      chat.dispose()
       stopDev()
+      await chat.dispose()
       await persistenceReady
       if (domain !== null) {
         try {
