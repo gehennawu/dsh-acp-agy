@@ -645,7 +645,7 @@ test('mobile multi-session switcher and workspace dock avoid drawer-gutter holes
   assert.match(SOURCE, /const compactSessionSwitcher = inRightSidebar \|\| narrowViewport/)
   assert.match(SOURCE, /window\.matchMedia\('\(max-width: 600px\)'\)/)
   assert.match(narrow, /\.dsh-agchat-composer-dock \{ flex-wrap:wrap; row-gap:2px; column-gap:4px; padding-top:0; \}/)
-  assert.match(narrow, /\.dsh-agchat-workspace-pill \{ max-width:min\(240px, 100%\); font-size:11px; \}/)
+  assert.match(narrow, /\.dsh-agchat-workspace-pill \{ max-width:min\(260px, 100%\); font-size:12px; \}/)
   assert.match(CSS, /\.dsh-agchat-workspace-bar \{ position:relative; display:flex; align-items:center; justify-content:flex-start;/)
   assert.doesNotMatch(narrow, /\.dsh-agchat-stat-detail-inline \{ display:none; \}/)
   assert.doesNotMatch(narrow, /\[data-composer-stat='usage'\] \.dsh-agchat-stat-label \{ display:none; \}/)

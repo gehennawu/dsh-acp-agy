@@ -7523,9 +7523,9 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat[data-keyboard-open='true'] .dsh-agchat-composer-dock { margin-top:0; }
 .dsh-agchat-workspace-bar { position:relative; display:flex; align-items:center; justify-content:flex-start; min-width:0; max-width:100%; padding-inline:2px; }
 .dsh-agchat-workspace-bar + .dsh-agchat-card { margin-top:-2px; }
-.dsh-agchat-workspace-pill { box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; min-width:0; max-width:min(320px, 100%); height:22px; padding:0 8px; border:1px solid var(--dsw-alias-border-l1); border-radius:var(--dsw-radius-xs, 6px); background:var(--dsw-alias-card-fill); font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:11.5px; line-height:1; color:var(--dsw-alias-label-secondary); cursor:pointer; transition:background .15s ease, color .15s ease, border-color .15s ease; }
-.dsh-agchat-workspace-pill svg { flex:none; color:var(--dsw-alias-label-tertiary); }
-.dsh-agchat-workspace-pill:hover, .dsh-agchat-workspace-pill[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-workspace-pill { box-sizing:border-box; display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:min(340px, 100%); height:26px; padding:0 9px; border:1px solid var(--dsw-alias-border-l1); border-radius:var(--dsw-radius-xs, 6px); background:var(--dsw-alias-card-fill); font:inherit; font-size:12.5px; font-weight:500; line-height:18px; color:var(--dsw-alias-label-primary); cursor:pointer; transition:background .15s ease, color .15s ease, border-color .15s ease; }
+.dsh-agchat-workspace-pill svg { flex:none; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-workspace-pill:hover, .dsh-agchat-workspace-pill[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); border-color:var(--dsw-alias-border-l2); color:var(--dsw-alias-label-primary); }
 .dsh-agchat-workspace-pill:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-workspace-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dsh-agchat-workspace-panel { left:0; transform:none; }
@@ -7825,7 +7825,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-mode-chevron, .dsh-agchat-model-chevron { display:inline-flex; align-items:center; }
   .dsh-agchat-mode-chevron svg, .dsh-agchat-model-chevron svg { width:10px; height:10px; }
   .dsh-agchat-composer-dock { flex-wrap:wrap; row-gap:2px; column-gap:4px; padding-top:0; }
-  .dsh-agchat-workspace-pill { max-width:min(240px, 100%); font-size:11px; }
+  .dsh-agchat-workspace-pill { max-width:min(260px, 100%); font-size:12px; }
   .dsh-agchat-stat-panel { max-width:min(340px, calc(100vw - 24px)); }
   .dsh-agchat-stat-anchor { font-size:11px; line-height:16px; }
   .dsh-agchat-stat-pill { gap:3px; padding:1px 4px; }
@@ -7916,7 +7916,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat[data-surface='right'] .dsh-agchat-toolbar { gap:4px; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-model { max-width:min(220px, 36cqw); }
   .dsh-agchat[data-surface='right'] .dsh-agchat-composer-dock { gap:4px; }
-  .dsh-agchat[data-surface='right'] .dsh-agchat-workspace-pill { max-width:100%; font-size:11px; }
+  .dsh-agchat[data-surface='right'] .dsh-agchat-workspace-pill { max-width:100%; font-size:12px; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-stat-anchor { font-size:11px; line-height:16px; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-stat-pill { gap:3px; padding:1px 4px; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-stat-sep { margin:0 3px; }
@@ -14892,7 +14892,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           'aria-expanded': statOpen === 'workspace',
           onClick: () => toggleStat('workspace'),
         },
-        h(FolderIcon, { size: 12 }),
+        h(FolderIcon, { size: 13 }),
         h('span', { className: 'dsh-agchat-workspace-label' }, workspaceLabel)),
         statOpen === 'workspace'
           ? h('div', {
