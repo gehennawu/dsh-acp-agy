@@ -367,6 +367,8 @@ test('all new UI enhancement locale keys exist in both EN and ZH dictionaries an
   assert.match(SOURCE, /readLatestHistory\(/)
   assert.match(SOURCE, /\.dsh-agchat-md-checkbox\[data-state="in-progress"\]/)
   assert.match(SOURCE, /\.dsh-agchat-md a\[data-external="true"\]::after/)
+  const bellBlock = SOURCE.match(/function BellIcon[\s\S]*?\n    \}/)?.[0] ?? ''
+  assert.match(bellBlock, /OutlineIcon\(size,\s*\[\s*h\('path',/, 'BellIcon must pass SVG path elements rather than raw strings')
 })
 
 test('parseLatestHistoryEnvelope and resolveContinuableSession recover continuable sessions across host states', () => {

@@ -8267,8 +8267,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
     /** Bell glyph for opt-in browser notification toggles. */
     function BellIcon({ size = 16 }) {
       return OutlineIcon(size, [
-        'M6 13a2 2 0 0 0 4 0',
-        'M12.5 10.5H3.5c.8-.9 1.25-2.1 1.25-3.75a3.25 3.25 0 0 1 6.5 0c0 1.65.45 2.85 1.25 3.75Z',
+        h('path', { d: 'M12.5 10.75H3.5c.8-.9 1.25-2.1 1.25-3.75a3.25 3.25 0 0 1 6.5 0c0 1.65.45 2.85 1.25 3.75Z' }),
+        h('path', { d: 'M6.5 12.75a1.5 1.5 0 0 0 3 0' }),
+        h('path', { d: 'M8 2.5v1.25' }),
       ])
     }
 
