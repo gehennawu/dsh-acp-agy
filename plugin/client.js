@@ -8264,12 +8264,23 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       h('circle', { cx: 8, cy: 10.65, r: 0.65, fill: 'currentColor', stroke: 'none' }))
     }
 
-    /** Bell glyph for opt-in browser notification toggles. */
+    /** Bell glyph for enabling opt-in browser notifications. */
     function BellIcon({ size = 16 }) {
       return OutlineIcon(size, [
         h('path', { d: 'M12.5 10.75H3.5c.8-.9 1.25-2.1 1.25-3.75a3.25 3.25 0 0 1 6.5 0c0 1.65.45 2.85 1.25 3.75Z' }),
         h('path', { d: 'M6.5 12.75a1.5 1.5 0 0 0 3 0' }),
         h('path', { d: 'M8 2.5v1.25' }),
+      ])
+    }
+
+    /** Slashed bell glyph for disabling active browser notifications. */
+    function BellOffIcon({ size = 16 }) {
+      return OutlineIcon(size, [
+        h('path', { d: 'M2.5 2.5l11 11' }),
+        h('path', { d: 'M8 2.5v1.25' }),
+        h('path', { d: 'M6.4 4.18a3.25 3.25 0 0 1 4.85 2.82c0 1.05.22 1.95.62 2.68' }),
+        h('path', { d: 'M4.75 7c0 1.65-.45 2.85-1.25 3.75H8.9' }),
+        h('path', { d: 'M6.5 12.75a1.5 1.5 0 0 0 3 0' }),
       ])
     }
 
@@ -18758,7 +18769,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         }] : []),
         ...(typeof Notification === 'function' ? [{
           key: 'notifications',
-          icon: BellIcon,
+          icon: notifyEnabled ? BellOffIcon : BellIcon,
           label: t(notifyEnabled ? 'notify.disable' : 'notify.enable'),
           title: t(notifyEnabled ? 'notify.disable' : 'notify.enable'),
           onClick: () => { closeMoreMenu(false); void toggleBrowserNotifications() },
