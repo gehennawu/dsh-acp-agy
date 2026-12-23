@@ -87,7 +87,19 @@ export class MultiChat {
 
   getSnapshot() {
     const liveSessions = []
+    const seen = new Set()
+    // Order live sessions by most recently foregrounded first so global entry
+    // and upward switcher lists surface recent work at the top.
+    for (const slot of [...this.#recent.keys()].reverse()) {
+      const chat = this.#slots.get(slot)
+      if (!chat) continue
+      const summary = chat.sessionSummary(slot)
+      if (!summary) continue
+      seen.add(slot)
+      liveSessions.push(summary)
+    }
     for (const [slot, chat] of this.#slots) {
+      if (seen.has(slot)) continue
       const summary = chat.sessionSummary(slot)
       if (summary) liveSessions.push(summary)
     }

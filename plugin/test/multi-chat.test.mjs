@@ -478,3 +478,15 @@ test('closing a working non-last session sends session/cancel fallback when sess
   () => `expected session/cancel fallback for ${sessionA}; trace=${JSON.stringify(traceEvents(trace))}`)
   assert.equal(view(chat, slotB).phase, 'ready')
 })
+
+test('liveSessions lists the most recently foregrounded session first', async t => {
+  const { chat, workspace } = makeMultiChat(t)
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotA = chat.getSnapshot().activeSlot
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotB = chat.getSnapshot().activeSlot
+  assert.deepEqual(chat.getSnapshot().liveSessions.map(row => row.slot), [slotB, slotA])
+
+  assert.equal(chat.selectSlot(slotA).ok, true)
+  assert.deepEqual(chat.getSnapshot().liveSessions.map(row => row.slot), [slotA, slotB])
+})

@@ -9,7 +9,7 @@ const region = (name, end) => {
   assert.ok(start >= 0 && finish > start, `missing ${name} region`)
   return SOURCE.slice(start, finish)
 }
-const slotApi = new Function(`${region('session-slots', 'session-slots')}; return { sessionSlotsOf, sessionActionBody, backgroundWaitingSessions, sessionRowLabels, sessionFolderLabels }`)()
+const slotApi = new Function(`${region('session-slots', 'session-slots')}; return { sessionSlotsOf, sessionActionBody, backgroundWaitingSessions, sessionRowLabels, sessionFolderLabels, orderedLiveSessions }`)()
 const draftApi = new Function('DRAFT_TEXT_STORAGE_KEY', 'DRAFT_DIRECTORY_STORAGE_KEY', 'QUEUED_STORAGE_KEY', `${region('session-drafts', 'session-drafts')}; return { createScopedDraftStore }`)('dsh-agchat-draft-text', 'dsh-agchat-draft-directory', 'dsh-agchat-queued-message')
 
 function storage() {
@@ -65,30 +65,36 @@ test('session mutations carry a slot fence, while legacy requests stay unchanged
   assert.equal(slotApi.sessionActionBody('/permission', { expectSlot: 'old-render' }, { activeSlot: 'new' }).expectSlot, 'old-render')
 })
 
-test('main panel tabs align with the chat column, use progressive disclosure, and dock workspace near composer', () => {
+test('unified composer session bar shows status, project and title above input card and expands upward on multi-session', () => {
   const folders = slotApi.sessionFolderLabels(['/work/dsh-service', '/work/dsh-service', '/a/lib/api', '/b/lib/api', 'C:\\dev\\web', '/'])
   assert.equal(folders.get('/work/dsh-service'), 'dsh-service')
   assert.equal(folders.get('/a/lib/api'), 'a/lib/api')
   assert.equal(folders.get('/b/lib/api'), 'b/lib/api')
   assert.equal(folders.get('C:\\dev\\web'), 'web')
   assert.equal(folders.get('/'), '/')
-  assert.match(SOURCE, /\.dsh-agchat-live-session-row, \.dsh-agchat-live-session-notice, \.dsh-agchat-live-switcher-wrap \{[^}]*max-width:min\(var\(--dsh-chat-content-width, 760px\), 100%\); margin-inline:auto/)
-  assert.match(SOURCE, /const showSessionBar = hasSessionSlots && \(liveSessions\.length >= 2 \|\| liveSessions\.some\(row => row\.slot !== activeSlot\)\)/)
-  assert.match(SOURCE, /if \(!showSessionBar\) return null/)
-  assert.match(SOURCE, /showInlineFolder \? h\('span', \{ className: 'dsh-agchat-live-session-project'/)
+
+  const rows = [
+    { slot: 'recent-a', directory: '/work/a' },
+    { slot: 'recent-b', directory: '/work/b' },
+    { slot: 'older-b', directory: '/work/b' },
+  ]
+  assert.deepEqual(slotApi.orderedLiveSessions(rows, '').map(r => r.slot), ['recent-a', 'recent-b', 'older-b'])
+  assert.deepEqual(slotApi.orderedLiveSessions(rows, '/work/b').map(r => r.slot), ['recent-b', 'older-b', 'recent-a'])
+
+  assert.match(SOURCE, /renderLiveSessionBar\(\),\s*!connected \? null : h\('div', \{\s*className: 'dsh-agchat-card'/)
+  assert.match(SOURCE, /const canExpandSessionBar = hasSessionSlots && \(orderedSessions\.length >= 2 \|\| orderedSessions\.some\(row => row\.slot !== activeSlot\)\)/)
+  assert.match(SOURCE, /className: 'dsh-agchat-live-bar-project'/)
   assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-trigger'/)
   assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-menu'/)
-  assert.match(SOURCE, /renderWorkspaceBar\(\),\s*!connected \? null : h\('div', \{\s*className: 'dsh-agchat-card'/)
-  assert.match(SOURCE, /className: 'dsh-agchat-workspace-pill'/)
-  assert.match(SOURCE, /onClick: \(\) => toggleSessionMenu\('workspace'\)/)
-  assert.match(SOURCE, /workspaceMenuOpen \? renderSessionMenu\(\) : null/)
-  assert.match(SOURCE, /if \(anchor === 'workspace' && lockedPath !== ''\) requestSessionHistory\(lockedPath\)/)
-  assert.doesNotMatch(SOURCE, /'data-composer-stat': 'workspace'/, 'workspace folder must sit above the input card, not inside the bottom stats dock')
+  assert.match(SOURCE, /\.dsh-agchat-live-switcher-menu \{[^}]*bottom:calc\(100% \+ 6px\); top:auto;/)
+  assert.match(SOURCE, /: hasSessionSlots\s*\? \{ text: t\('session\.menu\.label'\), title: t\('session\.menu\.open'\) \}/)
+  assert.match(SOURCE, /void selectLiveSession\(orderedSessions\[0\]\.slot\)/)
   assert.doesNotMatch(SOURCE, /--dsw-alias-state-warning-/, 'live-session styles must use the real Host warn tokens')
   assert.match(SOURCE, /\.dsh-agchat-live-session-badge \{[^}]*border-radius:999px; corner-shape:round;/)
   assert.match(SOURCE, /\.dsh-agchat-live-session-dot \{[^}]*border-radius:50%; corner-shape:round;/)
   assert.match(SOURCE, /\.dsh-agchat-live-switcher-count \{[^}]*border-radius:999px; corner-shape:round;/)
-  assert.match(SOURCE, /title: description, 'aria-label': description/)
+  assert.match(SOURCE, /\.dsh-agchat-live-bar-project \{[^}]*border-radius:999px; corner-shape:round;/)
+  assert.match(SOURCE, /'aria-label': description/)
 })
 
 test('background activity keeps polling awake and notifies for background approvals and completions', () => {

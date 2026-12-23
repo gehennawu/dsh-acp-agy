@@ -491,12 +491,6 @@ test('narrow session popovers keep a definite width under inline-size containmen
   assert.match(composerPopover, /left:0/)
   assert.match(composerPopover, /right:0/)
   assert.match(composerPopover, /width:100%/)
-  const workspacePopover = rule(narrow, ".dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-anchor='workspace']")
-  assert.match(workspacePopover, /position:absolute/)
-  assert.match(workspacePopover, /bottom:calc\(100% \+ 6px\)/)
-  assert.match(workspacePopover, /left:0/)
-  assert.match(workspacePopover, /right:0/)
-  assert.match(workspacePopover, /width:100%/)
 })
 
 test('project selection popover expands to viewport room and only scrolls when exceeding screen', () => {
@@ -642,20 +636,18 @@ test('UI motion stays scoped and honors prefers-reduced-motion', () => {
   )
 })
 
-test('mobile multi-session switcher and workspace dock avoid drawer-gutter holes and nowrap overflow', () => {
+test('unified composer session bar expands upward and adapts cleanly on mobile viewports', () => {
   assert.doesNotMatch(
     rule(CSS, '.dsh-agchat-live-sessions'),
     /--dsh-agchat-drawer-gutter/,
-    'second-row session bar sits below the drawer button and must not indent by the drawer gutter',
+    'composer session bar must never carry header drawer-gutter indentation',
   )
-  assert.match(SOURCE, /const compactSessionSwitcher = inRightSidebar \|\| narrowViewport/)
-  assert.match(SOURCE, /window\.matchMedia\('\(max-width: 600px\)'\)/)
+  assert.match(CSS, /\.dsh-agchat-live-switcher-menu \{[^}]*bottom:calc\(100% \+ 6px\); top:auto;/)
   assert.match(narrow, /\.dsh-agchat-composer-dock \{ flex-wrap:wrap; row-gap:2px; column-gap:4px; padding-top:0; \}/)
-  assert.match(narrow, /\.dsh-agchat-workspace-pill \{ max-width:min\(260px, 100%\); font-size:12px; \}/)
-  assert.match(CSS, /\.dsh-agchat-workspace-bar \{ position:relative; display:flex; align-items:center; justify-content:flex-start;/)
+  assert.match(narrow, /\.dsh-agchat-live-bar-project \{ max-width:min\(132px, 42%\); font-size:11px; \}/)
   assert.doesNotMatch(narrow, /\.dsh-agchat-stat-detail-inline \{ display:none; \}/)
   assert.doesNotMatch(narrow, /\[data-composer-stat='usage'\] \.dsh-agchat-stat-label \{ display:none; \}/)
   assert.match(narrow, /\.dsh-agchat-stat-panel \{ max-width:min\(340px, calc\(100vw - 24px\)\); \}/)
-  assert.match(narrow, /\.dsh-agchat-live-switcher-trigger \{ height:32px; border-radius:8px; \}/)
+  assert.match(narrow, /\.dsh-agchat-live-switcher-trigger \{ height:32px; padding:0 8px; font-size:12px; \}/)
   assert.match(CSS, /\.dsh-agchat\[data-keyboard-open='true'\] \.dsh-agchat-live-sessions \{ display:none; \}/)
 })
