@@ -81,7 +81,9 @@ test('unified composer session bar shows status, project and title above input c
   assert.deepEqual(slotApi.orderedLiveSessions(rows, '').map(r => r.slot), ['recent-a', 'recent-b', 'older-b'])
   assert.deepEqual(slotApi.orderedLiveSessions(rows, '/work/b').map(r => r.slot), ['recent-b', 'older-b', 'recent-a'])
 
-  assert.match(SOURCE, /renderLiveSessionBar\(\),\s*!connected \? null : h\('div', \{\s*className: 'dsh-agchat-card'/)
+  assert.match(SOURCE, /renderLiveSessionBar\(\),\s*resumeTarget !== null \? renderResumeRow\(\) : null,\s*!connected \? null : h\('div', \{\s*className: 'dsh-agchat-card'/)
+  assert.match(SOURCE, /if \(variant === 'secondary' && hasSessionSlots && idleResumable\) return null/)
+  assert.match(SOURCE, /className: 'dsh-agchat-live-session-add'[\s\S]*?\}, t\('slots\.add'\)\)/)
   assert.match(SOURCE, /const canExpandSessionBar = hasSessionSlots && \(orderedSessions\.length >= 2 \|\| orderedSessions\.some\(row => row\.slot !== activeSlot\)\)/)
   assert.match(SOURCE, /className: 'dsh-agchat-live-bar-project'/)
   assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-trigger'/)

@@ -6413,7 +6413,7 @@ button.dsh-agchat-live-switcher-trigger:disabled { opacity:.5; cursor:default; }
 .dsh-agchat-live-switcher-count[data-attention="true"] { background:var(--dsw-alias-state-warn-tertiary, var(--dsw-alias-interactive-bg-hover)); color:var(--dsw-alias-state-warn-primary); font-weight:600; }
 .dsh-agchat-live-switcher-chevron { display:inline-flex; align-items:center; flex:none; color:var(--dsw-alias-label-tertiary); transform:rotate(180deg); transition:transform .15s ease; }
 .dsh-agchat-live-switcher-trigger[aria-expanded="true"] .dsh-agchat-live-switcher-chevron { transform:rotate(0deg); }
-.dsh-agchat-live-session-add { display:inline-flex; align-items:center; justify-content:center; flex:none; width:32px; height:32px; padding:0; border:1px solid var(--dsw-alias-border-l1); border-radius:999px; corner-shape:round; background:var(--dsw-alias-card-fill); color:var(--dsw-alias-label-secondary); font:inherit; cursor:pointer; transition:background .15s ease, color .15s ease, border-color .15s ease; }
+.dsh-agchat-live-session-add { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; flex:none; height:32px; padding:0 11px; border:1px solid var(--dsw-alias-border-l1); border-radius:var(--dsw-radius-panel, 12px); background:var(--dsw-alias-card-fill); color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; font-weight:500; line-height:1; white-space:nowrap; cursor:pointer; transition:background .15s ease, color .15s ease, border-color .15s ease; }
 .dsh-agchat-live-session-add:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); border-color:var(--dsw-alias-border-l2); color:var(--dsw-alias-label-primary); }
 .dsh-agchat-live-session-add:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-live-session-add:disabled { opacity:.45; cursor:default; }
@@ -7833,6 +7833,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-composer-context { gap:3px; font-size:11px; line-height:16px; }
   .dsh-agchat-context-ring { width:12px; height:12px; }
   .dsh-agchat-live-switcher-trigger { height:32px; padding:0 8px; font-size:12px; }
+  .dsh-agchat-live-session-add { height:32px; padding:0 9px; font-size:11.5px; }
   .dsh-agchat-live-bar-project { max-width:min(132px, 42%); font-size:11px; }
   .dsh-agchat-live-switcher-menu { max-height:min(320px, 55dvh); }
   .dsh-agchat-history-row { flex-wrap:wrap; }
@@ -19616,7 +19617,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
            'aria-label': `${t('slots.add')} · ${newSessionDirectory}`,
            disabled: pending || resumeBusy || historyViewBusy || viewing || connecting,
            onClick: () => { setSlotSwitcherOpen(false); void createNewSession(newSessionDirectory, false) },
-         }, h(PlusIcon, { size: 14 }))
+         }, t('slots.add'))
          const hasCurrentGroup = preferredSlotDirectory !== '' && orderedSessions.some(row => row.directory === preferredSlotDirectory)
          const hasOtherGroup = preferredSlotDirectory !== '' && orderedSessions.some(row => row.directory !== preferredSlotDirectory)
          let dividerInserted = false
@@ -19863,6 +19864,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           additionalCountLabel === '' ? null : h('span', { 'aria-hidden': 'true', title: additionalCountLabel }, `+${chosenAdditional.length}`),
           h(ChevronDownIcon, { size: 12 })))
         const renderStartCard = (variant = 'welcome') => {
+          if (variant === 'secondary' && hasSessionSlots && idleResumable) return null
           const isWelcome = variant === 'welcome'
           const row = h('div', { className: isWelcome ? 'dsh-agchat-start' : 'dsh-agchat-start dsh-agchat-start-strip' },
             renderProjectPicker(),
@@ -20392,8 +20394,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           renderHandoffPanel(),
            renderPlanDock()),
           isDisconnectedIdle && resumeTarget === null && !welcomeLaunchMounted && !previewPending ? renderStartCard('welcome') : null,
-          resumeTarget !== null ? renderResumeRow() : null,
           renderLiveSessionBar(),
+          resumeTarget !== null ? renderResumeRow() : null,
           !connected ? null : h('div', {
             className: 'dsh-agchat-card',
             ref: cardRef,
