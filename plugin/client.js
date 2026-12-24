@@ -6454,10 +6454,6 @@ button.dsh-agchat-live-switcher-trigger:disabled { opacity:.5; cursor:default; }
 .dsh-agchat-live-switcher-count[data-attention="true"] { background:var(--dsw-alias-state-warn-tertiary, var(--dsw-alias-interactive-bg-hover)); color:var(--dsw-alias-state-warn-primary); font-weight:600; }
 .dsh-agchat-live-switcher-chevron { display:inline-flex; align-items:center; flex:none; color:var(--dsw-alias-label-tertiary); transform:rotate(180deg); transition:transform .15s ease; }
 .dsh-agchat-live-switcher-trigger[aria-expanded="true"] .dsh-agchat-live-switcher-chevron { transform:rotate(0deg); }
-.dsh-agchat-live-session-close { display:inline-flex; align-items:center; justify-content:center; flex:none; min-width:26px; height:26px; padding:0 4px; border:0; border-radius:var(--dsw-radius-sm, 7px); background:transparent; color:var(--dsw-alias-label-tertiary); font:inherit; font-size:15px; line-height:1; cursor:pointer; }
-.dsh-agchat-live-session-close:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
-.dsh-agchat-live-session-close:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
-.dsh-agchat-live-session-close:disabled { opacity:.4; cursor:default; }
 .dsh-agchat-live-switcher-menu { position:absolute; bottom:calc(100% + 6px); top:auto; left:0; right:0; z-index:26; display:flex; flex-direction:column; gap:2px; max-height:min(320px, 55dvh, 55cqh); overflow-y:auto; overscroll-behavior:contain; padding:4px; border:0; border-radius:var(--dsw-radius-lg, 12px); --dsw-elevation-stroke-color:var(--dsw-alias-border-l1); background:var(--dsw-specific-menu); backdrop-filter:var(--dsw-menu-backdrop-filter); box-shadow:var(--dsw-elevation-prominent); transform-origin:bottom center; animation:dsh-agchat-popover-up .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
 body[data-ds-dark-theme] .dsh-agchat-live-switcher-menu { --dsw-elevation-stroke-color:var(--dsw-alias-border-l3); }
 .dsh-agchat-live-switcher-divider { height:1px; margin:3px 6px; background:var(--dsw-alias-border-l1); flex:none; }
@@ -7787,7 +7783,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   button.dsh-agchat-live-switcher-trigger::after { content:''; position:absolute; inset:-6px 0; }
   .dsh-agchat-live-session-open-waiting { padding:4px 8px; }
   .dsh-agchat-live-switcher-item-btn { min-height:44px; }
-  .dsh-agchat-live-switcher-item .dsh-agchat-live-session-close { min-width:44px; min-height:44px; }
   .dsh-agchat-start-project, .dsh-agchat-start-button { height:44px; }
   .dsh-agchat-session-new, .dsh-agchat-session-item { min-height:44px; }
   .dsh-agchat-usage-refresh { min-height:44px; padding:10px 12px; }
@@ -14753,7 +14748,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         () => orderedLiveSessions(liveSessions, preferredSlotDirectory),
         [liveSessions, preferredSlotDirectory],
       )
-      const canExpandSessionBar = hasSessionSlots && (orderedSessions.length >= 2 || orderedSessions.some(row => row.slot !== activeSlot))
+      const canExpandSessionBar = hasSessionSlots && orderedSessions.some(row => row.slot !== activeSlot)
       useEffect(() => {
         if (!canExpandSessionBar || viewing || !visible) setSlotSwitcherOpen(false)
       }, [canExpandSessionBar, viewing, visible])
@@ -16499,17 +16494,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           stickRef.current = true
           focusComposerRef.current = true
           if (shouldNavigate) props.navigateToWorkspace?.(targetRow.directory)
-        })
-      }
-
-      /** End the selected conversation only; other live slots stay alive. */
-      const closeCurrentLiveSession = async () => {
-        if (!hasSessionSlots || activeSlot === '' || pending || resumeBusy || historyViewBusy) return
-        setSlotSwitcherOpen(false)
-        await run(() => postAction('/disconnect', {}), () => {
-          closeSessionMenu(false)
-          closeMoreMenu(false)
-          setResumed(null)
         })
       }
 
@@ -19618,9 +19602,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
        const renderLiveSessionBar = () => {
          if (!hasSessionSlots || viewing) return null
          const activeRow = orderedSessions.find(row => row.slot === activeSlot) ?? null
+         const menuSessions = orderedSessions.filter(row => row.slot !== activeSlot)
          const hasCurrentSession = activeRow !== null || connected || connecting
          if (orderedSessions.length === 0 && !hasCurrentSession) return null
-         const isOtherSessionsOnly = !hasCurrentSession && orderedSessions.length > 0
+         const isOtherSessionsOnly = !hasCurrentSession && menuSessions.length > 0
          const waiting = backgroundWaitingSessions(snapshot)
          const barDirectory = activeRow?.directory || connectedDirectory || (hasCurrentSession ? lockedPath : '')
          const folders = sessionFolderLabels([...orderedSessions.map(row => row.directory), barDirectory].filter(Boolean))
@@ -19637,7 +19622,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
            ? (activeRow !== null && activeRow.slot === activeSlot && liveAdditionalCount > 0 ? `${barFolderBase} +${liveAdditionalCount}` : barFolderBase)
            : ''
          const barTitle = isOtherSessionsOnly
-           ? t('slots.otherSessions', { count: orderedSessions.length })
+           ? t('slots.otherSessions', { count: menuSessions.length })
            : activeRow
              ? rowName(activeRow)
              : (connecting ? t('session.connecting') : (sessionTitle || t('slots.currentWorkspace')))
@@ -19669,12 +19654,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
              : null,
            canExpandSessionBar
              ? h(React.Fragment, null,
-               isOtherSessionsOnly ? null : h('span', { className: 'dsh-agchat-live-switcher-count', 'data-attention': waiting.length > 0 ? 'true' : undefined }, String(orderedSessions.length)),
+               isOtherSessionsOnly ? null : h('span', { className: 'dsh-agchat-live-switcher-count', 'data-attention': waiting.length > 0 ? 'true' : undefined }, `+${menuSessions.length}`),
                h('span', { className: 'dsh-agchat-live-switcher-chevron', 'aria-hidden': 'true' }, h(ChevronDownIcon, { size: 12 })))
              : null)
          const currentWorkspaceDirectory = preferredSlotDirectory || workspace.active || ''
-         const hasCurrentGroup = preferredSlotDirectory !== '' && orderedSessions.some(row => row.directory === preferredSlotDirectory)
-         const hasOtherGroup = preferredSlotDirectory !== '' && orderedSessions.some(row => row.directory !== preferredSlotDirectory)
+         const hasCurrentGroup = preferredSlotDirectory !== '' && menuSessions.some(row => row.directory === preferredSlotDirectory)
+         const hasOtherGroup = preferredSlotDirectory !== '' && menuSessions.some(row => row.directory !== preferredSlotDirectory)
          let dividerInserted = false
          return h('nav', { className: 'dsh-agchat-live-sessions', 'aria-label': t('slots.label') },
            waiting.length > 0 && !slotSwitcherOpen
@@ -19699,7 +19684,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                  'data-attention': barAttention ? 'true' : undefined,
                  'aria-haspopup': 'menu',
                  'aria-expanded': slotSwitcherOpen,
-                 'aria-label': `${t('slots.switch')}: ${barDescription} (${orderedSessions.length})`,
+                 'aria-label': isOtherSessionsOnly ? `${t('slots.switch')}: ${barDescription}` : `${t('slots.switch')}: ${barDescription} (+${menuSessions.length})`,
                  title: `${t('slots.switch')} · ${barDescription}`,
                  disabled: pending || resumeBusy || historyViewBusy || viewing,
                  onClick: () => {
@@ -19718,14 +19703,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                }, barContent),
              canExpandSessionBar && slotSwitcherOpen
                ? h('div', { className: 'dsh-agchat-live-switcher-menu', role: 'menu', 'aria-label': t('slots.label') },
-                 orderedSessions.map(row => {
-                   const current = row.slot === activeSlot
+                 menuSessions.map(row => {
                    const waitingRow = row.pendingPermission || row.pendingElicitation
                    const name = rowName(row)
                    const folder = folders.get(row.directory)
                    const isCurrentWorkspace = currentWorkspaceDirectory !== '' && row.directory === currentWorkspaceDirectory
                    const description = [folder, isCurrentWorkspace ? t('slots.currentWorkspace') : '', name, t(phaseKey(row))].filter(Boolean).join(' · ')
-                   const closingBlocked = row.phase === 'working' || row.phase === 'connecting' || waitingRow
                    let divider = null
                    if (hasCurrentGroup && hasOtherGroup && !dividerInserted && row.directory !== preferredSlotDirectory) {
                      dividerInserted = true
@@ -19735,14 +19718,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                      divider,
                      h('div', {
                        className: 'dsh-agchat-live-switcher-item',
-                       'data-active': current ? 'true' : undefined,
                        'data-attention': waitingRow ? 'true' : undefined,
                      },
                        h('button', {
                          type: 'button',
                          role: 'menuitem',
                          className: 'dsh-agchat-live-switcher-item-btn',
-                         'aria-current': current ? 'page' : undefined,
                          title: [name, row.directory, t(phaseKey(row))].filter(Boolean).join(' · '),
                          'aria-label': description,
                          disabled: pending || resumeBusy || historyViewBusy || viewing,
@@ -19761,15 +19742,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                                : null) : null),
                          showPhaseText(row, waitingRow)
                            ? h('span', { className: waitingRow ? 'dsh-agchat-live-session-badge' : 'dsh-agchat-live-session-phase' }, t(phaseKey(row)))
-                           : null),
-                       current ? h('button', {
-                         type: 'button',
-                         className: 'dsh-agchat-live-session-close',
-                         'aria-label': `${t(closingBlocked ? 'slots.closeRunning' : 'slots.closeCurrent')}: ${name}`,
-                         disabled: pending || resumeBusy || historyViewBusy || closingBlocked,
-                         title: closingBlocked ? t('slots.closeRunning') : t('slots.closeCurrent'),
-                         onClick: () => { void closeCurrentLiveSession() },
-                       }, '×') : null))
+                           : null)))
                  }))
                : null))
        }
