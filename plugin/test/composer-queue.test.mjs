@@ -158,11 +158,11 @@ test('the queue editor accepts text and never empties a text-only message', () =
 
 test('the queued chip edits in place and holds auto-send while the editor is open', () => {
   const edit = SOURCE.slice(SOURCE.indexOf('const beginQueueEdit = '), SOURCE.indexOf('const onQueueEditKeyDown'))
-  assert.match(edit, /queued === null \|\| queued\.status === 'sending'/, 'a sending slot cannot be edited')
-  assert.match(edit, /draftStore\.holdQueueEdit\(queued\.id, viewId\)/, 'the editor pauses auto-send in the shared store')
-  assert.match(edit, /setQueueEdit\(\{ id: queued\.id, text:/)
-  assert.match(edit, /normalizeQueueEdit\(queueEdit\.text, queued\)/)
-  assert.match(edit, /setQueued\(current => current !== null && current\.id === queued\.id/)
+  assert.match(edit, /target === null \|\| target === undefined \|\| target\.status === 'sending'/, 'a sending item cannot be edited')
+  assert.match(edit, /draftStore\.holdQueueEdit\(target\.id, viewId\)/, 'the editor pauses auto-send in the shared store')
+  assert.match(edit, /setQueueEdit\(\{ id: target\.id, text:/)
+  assert.match(edit, /normalizeQueueEdit\(queueEdit\.text, target\)/)
+  assert.match(edit, /setQueue\(current => current\.map\(item => \(item\.id === target\.id/)
   assert.doesNotMatch(edit, /postAction\(/, 'editing is local-only and sends nothing by itself')
 
   const field = SOURCE.slice(SOURCE.indexOf('ref: queueEditRef'), SOURCE.indexOf('onKeyDown: onQueueEditKeyDown'))
@@ -183,36 +183,36 @@ test('the queued chip edits in place and holds auto-send while the editor is ope
   assert.match(auto, /if \(queueEdit !== null\) return/)
   assert.match(auto, /submitQueued\(queued, true\)/)
 
-  assert.match(SOURCE, /onClick: beginQueueEdit/)
+  assert.match(SOURCE, /onClick: \(\) => beginQueueEdit\(item\)/)
   assert.match(SOURCE, /t\(\'queue\.save\'\)/)
   assert.match(SOURCE, /t\(\'queue\.cancelEdit\'\)/)
-  assert.match(SOURCE, /queued\.status === 'held' \? 'queue\.editingHeld' : 'queue\.editing'/, 'the chip states that auto-send is paused while editing')
+  assert.match(SOURCE, /item\.status === 'held' \? 'queue\.editingHeld' : 'queue\.editing'/, 'the chip states that auto-send is paused while editing')
   assert.match(SOURCE, /queue\.editingPaused/)
-  assert.match(SOURCE, /const queueEditing = queued !== null && queueEdit !== null && queueEdit\.id === queued\.id/)
-  assert.match(SOURCE, /const queueEditReady = queueEditValue !== null && queueEditValue\.ok === true/)
-  assert.match(SOURCE, /disabled: !queueEditReady/)
+  assert.match(SOURCE, /const itemEditing = queueEdit !== null && queueEdit\.id === item\.id/)
+  assert.match(SOURCE, /const itemEditReady = itemEditValue !== null && itemEditValue\.ok === true/)
+  assert.match(SOURCE, /disabled: !itemEditReady/)
 
-  // The editor retires with its slot, and focus lands once per opened id.
-  assert.match(SOURCE, /if \(queued !== null && queued\.id === queueEdit\.id && queued\.status !== 'sending'\) return/)
+  // The editor retires with its item, and focus lands once per opened id.
+  assert.match(SOURCE, /if \(editingItem !== undefined && editingItem\.status !== 'sending'\) return/)
   assert.match(SOURCE, /\}, \[queueEditId\]\)/)
 })
 
 test('escaping or cancelling an edit keeps the text but stops auto-send', () => {
   const cancel = SOURCE.slice(SOURCE.indexOf('const cancelQueueEdit = '), SOURCE.indexOf('const removeQueued = '))
-  const apply = new Function('slot', 'reason', `
+  const apply = new Function('list', 'reason', `
     const viewId = 'panel', queueHoldRef = {current:{id:'one', reason}}
-    const setQueued = update => { slot = update(slot) }
-    const draftStore = {releaseQueueEdit() {}}, setQueueRemoveArmed = () => {}, setQueueEdit = () => {}
-    ${cancel}; cancelQueueEdit(); return slot`)
+    const setQueue = update => { list = update(list) }
+    const draftStore = {releaseQueueEdit() {}}, setQueueRemoveArmedId = () => {}, setQueueEdit = () => {}
+    ${cancel}; cancelQueueEdit(); return list`)
   const slot = { id: 'one', status: 'queued', text: 'draft', attachments: [{ name: 'a' }] }
   for (const reason of ['edit', 'remove']) {
-    assert.deepEqual(apply(slot, reason), { ...slot, status: 'held', reason: 'edit-cancelled' })
+    assert.deepEqual(apply([slot], reason), [{ ...slot, status: 'held', reason: 'edit-cancelled' }])
     const replaced = { ...slot, id: 'another' }
-    assert.equal(apply(replaced, reason), replaced)
+    assert.deepEqual(apply([replaced], reason), [replaced])
     const uncertain = { ...slot, status: 'held', reason: 'possibly-sent' }
-    assert.equal(apply(uncertain, reason), uncertain)
+    assert.deepEqual(apply([uncertain], reason), [uncertain])
   }
-  assert.match(cancel, /current\.status === 'queued'/)
+  assert.match(cancel, /item\.status === 'queued'/)
   assert.match(cancel, /status: 'held', reason: 'edit-cancelled'/, 'the original text waits for an explicit decision')
   assert.match(cancel, /setQueueEdit\(null\)/)
   assert.match(cancel, /draftStore\.releaseQueueEdit\(viewId\)/)
@@ -221,52 +221,52 @@ test('escaping or cancelling an edit keeps the text but stops auto-send', () => 
 })
 
 test('a normal finished turn turns Save into Save and send through the same safety check', () => {
-  assert.match(SOURCE, /const queueSaveSends = queueEditing/)
-  assert.match(SOURCE, /queueDecisionFor\(queued\)\.action === 'send'/)
+  assert.match(SOURCE, /const itemSaveSends = isHead && itemEditing/)
+  assert.match(SOURCE, /queueDecisionFor\(item\)\.action === 'send'/)
   assert.match(SOURCE, /const queueDecisionFor = \(slot\) => snapshot === null \? \{ action: 'none' \} : queueAutoDecision\(\{/)
   // The effect and the label read the same decision, so the label cannot
   // promise a send that the auto-send path would refuse.
   assert.match(SOURCE, /const decision = queueDecisionFor\(queued\)/)
-  assert.match(SOURCE, /queueSaveSends \? t\('queue\.saveAndSend'\) : t\('queue\.save'\)/)
+  assert.match(SOURCE, /itemSaveSends \? t\('queue\.saveAndSend'\) : t\('queue\.save'\)/)
   assert.match(SOURCE, /t\('queue\.editTurnDone'\)/)
   assert.match(SOURCE, /t\('queue\.editingPaused'\)/)
 })
 
 test('the queued chip can be removed without merging it into the draft', () => {
   const remove = SOURCE.slice(SOURCE.indexOf('const removeQueued = '), SOURCE.indexOf('const saveQueueEdit = '))
-  assert.match(remove, /queued === null \|\| queued\.status === 'sending'/)
-  assert.match(remove, /if \(!queueRemoveArmed\) \{[\s\S]*?draftStore\.holdQueueEdit\(queued\.id, viewId\)[\s\S]*?setQueueRemoveArmed\(true\)[\s\S]*?return/, 'the first click pauses auto-send and only arms the destructive removal')
-  assert.match(remove, /code: 'queue-edit-busy'/, 'another panel editing the slot blocks arming the removal')
-  assert.match(remove, /queueHoldRef\.current = \{ id: queued\.id, reason: 'remove' \}/)
-  assert.match(remove, /if \(!draftStore\.holdQueueEdit\(queued\.id, viewId\)\)/, 'arming pauses auto-send through the shared store')
-  assert.match(remove, /queueAutoRef\.current = null/)
+  assert.match(remove, /item === null \|\| item === undefined \|\| item\.status === 'sending'/)
+  assert.match(remove, /if \(queueRemoveArmedId !== item\.id\) \{[\s\S]*?draftStore\.holdQueueEdit\(item\.id, viewId\)[\s\S]*?setQueueRemoveArmedId\(item\.id\)[\s\S]*?return/, 'the first click pauses auto-send and only arms the destructive removal')
+  assert.match(remove, /code: 'queue-edit-busy'/, 'another panel editing the item blocks arming the removal')
+  assert.match(remove, /queueHoldRef\.current = \{ id: item\.id, reason: 'remove' \}/)
+  assert.match(remove, /if \(!draftStore\.holdQueueEdit\(item\.id, viewId\)\)/, 'arming pauses auto-send through the shared store')
+  assert.match(remove, /if \(queueAutoRef\.current === item\.id\) queueAutoRef\.current = null/)
   assert.match(remove, /draftStore\.clearAutoQueue\(item\.id\)/)
   assert.match(remove, /draftStore\.releaseQueueEdit\(viewId\)/)
-  assert.match(remove, /setQueued\(null\)/)
-  assert.match(remove, /setQueueRemoveArmed\(false\)/)
+  assert.match(remove, /setQueue\(current => current\.filter\(entry => entry\.id !== item\.id\)\)/)
+  assert.match(remove, /setQueueRemoveArmedId\(null\)/)
   assert.doesNotMatch(remove, /mergeQueuedText|mergeQueuedAttachments/, 'removing discards instead of merging')
   assert.match(SOURCE, /className: 'dsh-agchat-button dsh-agchat-queued-remove'/)
-  assert.match(SOURCE, /'data-armed': queueRemoveArmed \? 'true' : undefined/)
+  assert.match(SOURCE, /'data-armed': itemRemoveArmed \? 'true' : undefined/)
   assert.match(SOURCE, /t\('queue\.removeTitle'\)/)
   assert.match(SOURCE, /t\('queue\.removeConfirmTitle'\)/)
   assert.match(SOURCE, /t\('queue\.removeConfirm'\)/)
-  assert.match(SOURCE, /queueRemoveArmed\s*\n\s*\? t\('queue\.removeArmed'\)/, 'the chip states that auto-send is paused while removal awaits confirmation')
-  assert.match(SOURCE, /queueHoldElsewhere\s*\n\s*\? t\('queue\.pausedElsewhere'\)/, 'a sibling panel reads the shared pause instead of claiming auto-send')
-  assert.match(SOURCE, /onClick: \(event\) => removeQueued\(event\)/)
-  // The confirmation never carries over to another slot or into an edit.
-  assert.match(SOURCE, /const \[queueRemoveArmed, setQueueRemoveArmed\] = useState\(false\)/)
-  assert.match(SOURCE, /setQueueRemoveArmed\(false\)\s*\n\s*\}, \[queued === null \? null : queued\.id, queueEditId\]\)/)
+  assert.match(SOURCE, /itemRemoveArmed\s*\n\s*\? t\('queue\.removeArmed'\)/, 'the chip states that auto-send is paused while removal awaits confirmation')
+  assert.match(SOURCE, /itemHoldElsewhere\s*\n\s*\? t\('queue\.pausedElsewhere'\)/, 'a sibling panel reads the shared pause instead of claiming auto-send')
+  assert.match(SOURCE, /onClick: \(event\) => removeQueued\(item, event\)/)
+  // The confirmation never carries over to another item or into an edit.
+  assert.match(SOURCE, /const \[queueRemoveArmedId, setQueueRemoveArmedId\] = useState\(null\)/)
+  assert.match(SOURCE, /setQueueRemoveArmedId\(null\)\s*\n\s*\}\s*\n\s*\}, \[queueIdsKey, queueEditId\]\)/)
 })
 
 test('unmounting a panel mid-edit settles the slot instead of unpausing it', () => {
   const cleanup = SOURCE.slice(SOURCE.indexOf('// A panel that unmounts mid-edit'), SOURCE.indexOf('// Focus the queue editor'))
   assert.match(cleanup, /const hold = queueHoldRef\.current/)
-  assert.match(cleanup, /current\.status === 'queued'/)
+  assert.match(cleanup, /item\.status === 'queued'/)
   assert.match(cleanup, /status: 'held', reason: 'edit-cancelled'/, 'no other panel may send the held text')
   assert.match(cleanup, /draftStore\.releaseQueueEdit\(viewId\)/)
   assert.ok(
-    cleanup.indexOf('setQueued(') < cleanup.indexOf('draftStore.releaseQueueEdit(viewId)'),
-    'settle first, release second, so no panel sees an unheld queued slot',
+    cleanup.indexOf('setQueue(') < cleanup.indexOf('draftStore.releaseQueueEdit(viewId)'),
+    'settle first, release second, so no panel sees an unheld queued item',
   )
 })
 
@@ -283,8 +283,8 @@ test('an explicit send releases this panel hold and refuses a sibling panel edit
 
 test('typing while the queue is full shows the reason beside the composer', () => {
   assert.match(SOURCE, /const queueHint = readingFiles > 0/)
-  assert.match(SOURCE, /working && hasDraft && queued !== null/)
-  assert.match(SOURCE, /queued\.status === 'held' \? 'queue\.heldFull' : 'queue\.full'/)
+  assert.match(SOURCE, /working && hasDraft && queueFull/)
+  assert.match(SOURCE, /t\('queue\.fullLimit', \{ max: MAX_QUEUED_MESSAGES \}\)/)
   assert.match(SOURCE, /queueHint === ''\s*\n\s*\? null\s*\n\s*: h\('div', \{\s*\n\s*id: draftWaitingId,\s*\n\s*className: 'dsh-agchat-draft-waiting',\s*\n\s*role: 'status'/)
 })
 
@@ -389,21 +389,21 @@ test('fenced sends are bound to their session, workspace and connection fence', 
   assert.match(dispatch, /firstTry\.error\?\.code !== 'not-connected'/)
 
   const edit = SOURCE.slice(SOURCE.indexOf('const saveQueueEdit = ()'), SOURCE.indexOf('const onQueueEditKeyDown'))
-  assert.match(edit, /const uncertain = queued\.status === 'held' && isUncertainQueueReason\(queued\.reason\)/)
+  assert.match(edit, /const uncertain = target\.status === 'held' && isUncertainQueueReason\(target\.reason\)/)
   assert.match(edit, /\.\.\.\(uncertain \? \{\} : \{ requestKey: newSubmissionKey\(\) \}\)/, 'an edited definitive refusal gets a new key')
 })
 
-test('the queue is one slot bound to the session, workspace and current turn', () => {
+test('the queue is an ordered FIFO list bound to the session, workspace and current turn', () => {
   const draft = SOURCE.slice(SOURCE.indexOf('const queueDraft = () =>'), SOURCE.indexOf('const submitQueued = async'))
-  assert.match(draft, /if \(queued !== null\) \{/, 'a second message cannot silently replace the slot')
+  assert.match(draft, /if \(queue\.length >= MAX_QUEUED_MESSAGES\) \{/, 'the queue enforces a bounded FIFO cap')
   assert.match(draft, /queue-full/)
-  assert.match(draft, /queued\.status === 'held'\s*\n\s*\? \{ code: 'queue-held'/)
+  assert.match(draft, /queue\.fullLimit/)
   assert.match(draft, /sessionId: snapshot\.sessionId/)
   assert.match(draft, /directory: connectedDirectory/)
   assert.match(draft, /turnId: turn\.id/)
   assert.match(draft, /turnAt: turn\.at/)
   assert.match(draft, /status: 'queued'/)
-  assert.match(draft, /setQueued\(item\)/)
+  assert.match(draft, /setQueue\(current => \[\.\.\.current, item\]\)/)
   assert.match(draft, /setText\(''\)/)
   assert.match(draft, /setAttachments\(\[\]\)/)
   assert.match(draft, /if \(readingFiles > 0\)/)
@@ -443,13 +443,13 @@ test('auto-send carries the atomic session/turn/time expectation and never retri
 })
 
 test('undo restores both text and attachments; a held message can be sent explicitly', () => {
-  const undo = SOURCE.slice(SOURCE.indexOf('const undoQueued = () =>'), SOURCE.indexOf('const canAcceptFiles'))
+  const undo = SOURCE.slice(SOURCE.indexOf('const undoQueued = ('), SOURCE.indexOf('const canAcceptFiles'))
   assert.match(undo, /mergeQueuedText\(item\.text, text\)/)
   assert.match(undo, /mergeQueuedAttachments\(item\.attachments, attachments\)/)
-  assert.match(undo, /setQueued\(null\)/)
+  assert.match(undo, /setQueue\(current => current\.filter\(entry => entry\.id !== item\.id\)\)/)
   assert.match(undo, /attachment-restored-overflow/)
   assert.match(undo, /nextAttachments\.length > limits\.maxAttachments/)
-  assert.match(SOURCE, /onClick: \(\) => void submitQueued\(queued, false\)/, 'the held Send action does not require the original turn to have completed normally')
+  assert.match(SOURCE, /onClick: \(\) => void submitQueued\(item, false\)/, 'the held Send action does not require the original turn to have completed normally')
   assert.match(SOURCE, /className: 'dsh-agchat-queued'/)
   assert.match(SOURCE, /t\('queue\.undo'\)/)
   assert.match(SOURCE, /const withinAttachmentLimit = attachments\.length <= limits\.maxAttachments/)
@@ -460,20 +460,20 @@ test('undo restores both text and attachments; a held message can be sent explic
 
 test('queueDraft and undoQueued confirm cross-project draft transfers before mutating state', () => {
   const queueDraftSrc = SOURCE.slice(SOURCE.indexOf('const queueDraft = () =>'), SOURCE.indexOf('const submitQueued = async'))
-  const undoSrc = SOURCE.slice(SOURCE.indexOf('const undoQueued = () =>'), SOURCE.indexOf('const beginQueueEdit = () =>'))
+  const undoSrc = SOURCE.slice(SOURCE.indexOf('const undoQueued = ('), SOURCE.indexOf('const beginQueueEdit = ('))
   const transferHelper = SOURCE.slice(SOURCE.indexOf('function needsDraftTransfer('), SOURCE.indexOf('\n    }', SOURCE.indexOf('function needsDraftTransfer(')) + 6)
 
   // 1. Declining cross-project confirmation in queueDraft leaves both draft and queue untouched.
-  let queuedItem = null
+  let queueItems = []
   let cleared = false
   let confirmArgs = null
   const runQueue = new Function('deps', `
-    const { queued, connected, viewing, historyViewBusy, phase, pending, readingFiles, pollError, snapshot, text, attachments, limits, transcript, connectedDirectory, allowDraftTransfer, draftStore, queueAutoRef, setQueued, setText, setAttachments, setMenu, setFailure, t, newSubmissionKey } = deps
+    const { queue, MAX_QUEUED_MESSAGES, connected, viewing, historyViewBusy, phase, pending, readingFiles, pollError, snapshot, text, attachments, limits, transcript, connectedDirectory, allowDraftTransfer, draftStore, queueAutoRef, setQueue, setText, setAttachments, setMenu, setFailure, t, newSubmissionKey } = deps
     ${queueDraftSrc}
     queueDraft()
   `)
   runQueue({
-    queued: null, connected: true, viewing: false, historyViewBusy: false, phase: 'working',
+    queue: queueItems, MAX_QUEUED_MESSAGES: 10, connected: true, viewing: false, historyViewBusy: false, phase: 'working',
     pending: false, readingFiles: 0, pollError: null, snapshot: { sessionId: 's-b', sendFence: 'f-1' },
     text: 'from A', attachments: [], limits: { maxAttachments: 8 },
     transcript: [{ kind: 'agent', streaming: true, id: 'turn-1', at: 100 }],
@@ -481,7 +481,7 @@ test('queueDraft and undoQueued confirm cross-project draft transfers before mut
     allowDraftTransfer: (to, sending) => { confirmArgs = { to, sending }; return false },
     draftStore: { nextQueueId: () => 'q1', clearAutoQueue() {} },
     queueAutoRef: { current: null },
-    setQueued: item => { queuedItem = item },
+    setQueue: updater => { queueItems = updater(queueItems) },
     setText: () => { cleared = true },
     setAttachments: () => { cleared = true },
     setMenu: () => {},
@@ -490,7 +490,7 @@ test('queueDraft and undoQueued confirm cross-project draft transfers before mut
     newSubmissionKey: () => 'key-1',
   })
   assert.deepEqual(confirmArgs, { to: '/proj/b', sending: true })
-  assert.equal(queuedItem, null)
+  assert.deepEqual(queueItems, [])
   assert.equal(cleared, false)
 
   // 2. Undoing A's queued message into B's non-empty draft confirms and respects cancel/accept.
@@ -504,25 +504,26 @@ test('queueDraft and undoQueued confirm cross-project draft transfers before mut
       clearedQueued: false,
     }
     const run = new Function('deps', `
-      const { queued, queueHoldElsewhere, draftStore, connected, connectedDirectory, idleSession, continuableSession, snapshot, text, attachments, queueAutoRef, viewId, queueHoldRef, setQueueRemoveArmed, setQueued, setAttachments, limits, setFailure, setText, caretRef, lastCaretRef, window, t, mergeQueuedText, mergeQueuedAttachments } = deps
+      const { queued, queueEditing, queueRemoveArmedId, draftStore, connected, connectedDirectory, idleSession, continuableSession, snapshot, text, attachments, queueAutoRef, viewId, queueHoldRef, setQueueRemoveArmedId, setQueue, setAttachments, limits, setFailure, setText, caretRef, lastCaretRef, window, t, mergeQueuedText, mergeQueuedAttachments } = deps
       ${transferHelper}
       ${undoSrc}
       undoQueued()
     `)
     run({
-      queued: state.queued, queueHoldElsewhere: false,
+      queued: state.queued, queueEditing: false, queueRemoveArmedId: null,
       draftStore: {
         getSnapshot: () => ({ text: state.text, attachments: state.attachments }),
         getDirectory: () => state.dir,
         setDirectory: d => { state.dir = d },
+        getQueueEditHoldId: () => null,
         clearAutoQueue() {}, releaseQueueEdit() {},
       },
       connected: true, connectedDirectory: '/proj/b',
       idleSession: null, continuableSession: null, snapshot: { lastSession: null },
       text: state.text, attachments: state.attachments,
       queueAutoRef: { current: null }, viewId: 'v1', queueHoldRef: { current: null },
-      setQueueRemoveArmed() {},
-      setQueued: v => { if (v === null) state.clearedQueued = true },
+      setQueueRemoveArmedId() {},
+      setQueue: updater => { if (updater([state.queued]).length === 0) state.clearedQueued = true },
       setAttachments: v => { state.attachments = v },
       limits: { maxAttachments: 8 }, setFailure() {},
       setText: v => { state.text = v },
@@ -667,7 +668,7 @@ test('the composer exposes queue actions while a turn runs', () => {
   assert.match(SOURCE, /title: queueButtonTitle/)
   assert.match(SOURCE, /const queueButtonTitle = canQueue/)
   assert.match(SOURCE, /t\('queue\.action'\)/)
-  assert.match(SOURCE, /queued !== null\s*\n\s*\? t\(queued\.status === 'held' \? 'queue\.heldFull' : 'queue\.full'\)/)
+  assert.match(SOURCE, /queueFull\s*\n\s*\? t\('queue\.fullLimit', \{ max: MAX_QUEUED_MESSAGES \}\)/)
   assert.match(SOURCE, /t\('queue\.wait\.sending'\)/)
   assert.match(SOURCE, /t\('queue\.wait\.stale'\)/)
   assert.match(SOURCE, /t\('queue\.wait\.cancelling'\)/)
@@ -788,8 +789,10 @@ test('paste only updates the draft and Enter and Send submit its text and attach
 })
 
 test('held wording, reading guards and page drop effects stay explicit', () => {
-  assert.match(SOURCE, /t\(queued\.status === 'held' \? 'queue\.heldFull' : 'queue\.full'\)/)
-  assert.match(SOURCE, /code: 'queue-held'/)
+  assert.match(SOURCE, /t\('queue\.fullLimit', \{ max: MAX_QUEUED_MESSAGES \}\)/)
+  assert.match(SOURCE, /t\('queue\.count', \{ count: queue\.length \}\)/)
+  assert.match(SOURCE, /t\('queue\.waitingBehind', \{ index: index \+ 1 \}\)/)
+  assert.match(cssRule('.dsh-agchat-queue-list'), /overflow-y:auto/)
   assert.match(SOURCE, /const canAcceptFiles = \(\) => connected && !viewing && !historyViewBusy/)
   assert.match(SOURCE, /&& pending === false && readingFiles === 0/)
   assert.match(SOURCE, /if \(readingRef\.current > 0\) \{/)
@@ -1035,4 +1038,59 @@ test('sent user image attachments wire into AttachmentChip, lightbox preview, an
   assert.match(cssRule('.dsh-agchat-attachment-preview:focus-visible'), /focus-ring-color/)
   const coarse = CSS.slice(CSS.indexOf('@media (pointer: coarse) {'), CSS.indexOf('@media (max-width: 600px) {'))
   assert.match(coarse, /\.dsh-agchat-attachments \{ --dsh-agchat-draft-tile:88px; \}/)
+})
+
+test('multi-item FIFO queue restores legacy/array storage and advances turn fences after send', () => {
+  const start = SOURCE.indexOf('const QUEUED_STORAGE_KEY = ')
+  const end = SOURCE.indexOf('const CONFIG_KIND_ORDER = ')
+  const fifo = new Function(`
+    ${SOURCE.slice(start, end)}
+    return { MAX_QUEUED_MESSAGES, sanitizePersistedQueue, advanceQueueAfterSend, queueSeedFloor, writePersistedQueue }
+  `)()
+
+  // Legacy single object still restores as a 1-element array.
+  const one = { id: 'queue-2', text: 'hello', attachments: [], sessionId: 's1', directory: '/w', turnId: 't1', turnAt: 10, status: 'queued' }
+  assert.deepEqual(fifo.sanitizePersistedQueue(one).map(i => i.id), ['queue-2'])
+
+  // Arrays preserve order, downgrade sending -> held/possibly-sent, and cap at MAX_QUEUED_MESSAGES.
+  const many = Array.from({ length: fifo.MAX_QUEUED_MESSAGES + 3 }, (_, idx) => ({
+    ...one,
+    id: `queue-${idx + 1}`,
+    text: `msg ${idx + 1}`,
+    status: idx === 0 ? 'sending' : 'queued',
+  }))
+  const restored = fifo.sanitizePersistedQueue(many)
+  assert.equal(restored.length, fifo.MAX_QUEUED_MESSAGES)
+  assert.equal(restored[0].status, 'held')
+  assert.equal(restored[0].reason, 'possibly-sent')
+  assert.equal(restored[1].id, 'queue-2')
+  assert.equal(fifo.queueSeedFloor(restored), fifo.MAX_QUEUED_MESSAGES)
+
+  // Sending the head advances remaining queued items for the same session onto the new agent turn.
+  const q1 = { id: 'queue-1', text: 'first', sessionId: 's1', directory: '/w', turnId: 't1', turnAt: 10, status: 'sending', sendFence: 'f1' }
+  const q2 = { id: 'queue-2', text: 'second', sessionId: 's1', directory: '/w', turnId: 't1', turnAt: 10, status: 'queued', sendFence: 'f1' }
+  const q3Held = { id: 'queue-3', text: 'third', sessionId: 's1', directory: '/w', turnId: 't1', turnAt: 10, status: 'held', sendFence: 'f1' }
+  const q4Other = { id: 'queue-4', text: 'other', sessionId: 's2', directory: '/other', turnId: 't9', turnAt: 99, status: 'queued', sendFence: 'f9' }
+  const advanced = fifo.advanceQueueAfterSend([q1, q2, q3Held, q4Other], q1, {
+    sendFence: 'f1',
+    transcript: [{ kind: 'agent', id: 't1', at: 10, streaming: false }, { kind: 'agent', id: 't2', at: 20, streaming: true }],
+  })
+  assert.equal(advanced.length, 3)
+  assert.equal(advanced[0].id, 'queue-2')
+  assert.equal(advanced[0].turnId, 't2')
+  assert.equal(advanced[0].turnAt, 20)
+  assert.equal(advanced[1].turnId, 't1', 'held item keeps its original turn fence')
+  assert.equal(advanced[2].turnId, 't9', 'different session item is untouched')
+
+  // Without a newer turn in the response, remaining items keep their previous fence so they hold safely.
+  const noNewTurn = fifo.advanceQueueAfterSend([q1, q2], q1, {
+    transcript: [{ kind: 'agent', id: 't1', at: 10, streaming: false }],
+  })
+  assert.equal(noNewTurn.length, 1)
+  assert.equal(noNewTurn[0].turnId, 't1')
+
+  // Both dictionaries carry the new multi-queue strings.
+  for (const key of ['queue.fullLimit', 'queue.count', 'queue.waitingBehind']) {
+    assert.equal(SOURCE.split(`'${key}':`).length - 1, 2, `${key} must exist in EN and ZH`)
+  }
 })

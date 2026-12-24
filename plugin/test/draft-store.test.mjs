@@ -253,7 +253,7 @@ test('corrupt or inaccessible sessionStorage fails soft without breaking startup
   const corrupt = createMemoryStorage()
   corrupt.setItem(storeApi.QUEUED_STORAGE_KEY, '{not-json')
   const recovered = storeApi.createDraftStore(corrupt)
-  assert.deepEqual(recovered.getSnapshot(), { text: '', attachments: [], queued: null, pendingConfigs: null })
+  assert.deepEqual(recovered.getSnapshot(), { text: '', attachments: [], queue: [], queued: null, pendingConfigs: null })
 
   const throwing = createMemoryStorage({ throwOnWrite: true })
   const inMemoryOnly = storeApi.createDraftStore(throwing)

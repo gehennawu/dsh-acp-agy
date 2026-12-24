@@ -201,7 +201,7 @@ test('drafts, images, queued messages and edit holds belong to one slot', () => 
   assert.equal(a.getSnapshot().attachments[0].name, 'a.png')
   facade.selectSlot('a')
   assert.equal(facade.getSnapshot().queued.id, 'qa')
-  assert.equal(facade.getSnapshot().queued.status, 'held')
+  assert.equal(facade.getSnapshot().queued.status, 'queued', 'switching between session tabs keeps the queued item ready for its own session')
   facade.selectSlot('b')
   assert.equal(facade.getSnapshot().text, '')
   assert.equal(facade.getAutoQueueId(), 'qb')
@@ -378,5 +378,5 @@ test('scoped draft store allocates unique queue ids across slots and resets queu
   assert.notEqual(idA1, idB1)
 
   assert.match(SOURCE, /if \(queueAutoRef\.current === item\.id\) queueAutoRef\.current = null\s*draftStore\.clearAutoQueue\(item\.id\)/)
-  assert.match(SOURCE, /useEffect\(\(\) => \{\s*queueAutoRef\.current = null\s*setQueueEdit\(null\)\s*setQueueRemoveArmed\(false\)\s*\}, \[draftSlot\]\)/)
+  assert.match(SOURCE, /useEffect\(\(\) => \{\s*queueAutoRef\.current = null\s*setQueueEdit\(null\)\s*setQueueRemoveArmedId\(null\)\s*\}, \[draftSlot\]\)/)
 })

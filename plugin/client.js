@@ -1660,6 +1660,49 @@ window.__ModuleLoader__.load({
         cliUpdate: normalizeCliUpdate(value.cliUpdate),
       }
     }
+
+    /**
+     * Compare two dotted semver strings (with optional pre-release identifiers).
+     * @param {unknown} left - first version.
+     * @param {unknown} right - second version.
+     * @returns {-1 | 0 | 1 | null} comparison result, or null when either input is invalid.
+     */
+    function compareSemverStrings(left, right) {
+      if (typeof left !== 'string' || typeof right !== 'string') return null
+      const re = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
+      const a = re.exec(left.trim())
+      const b = re.exec(right.trim())
+      if (a === null || b === null) return null
+      for (let i = 1; i <= 3; i += 1) {
+        const diff = Number(a[i]) - Number(b[i])
+        if (diff !== 0) return diff < 0 ? -1 : 1
+      }
+      const preA = a[4] ?? null
+      const preB = b[4] ?? null
+      if (preA === null && preB === null) return 0
+      if (preA === null) return 1
+      if (preB === null) return -1
+      const partsA = preA.split('.')
+      const partsB = preB.split('.')
+      const count = Math.max(partsA.length, partsB.length)
+      for (let i = 0; i < count; i += 1) {
+        if (i >= partsA.length) return -1
+        if (i >= partsB.length) return 1
+        const idA = partsA[i]
+        const idB = partsB[i]
+        const numA = /^\d+$/.test(idA)
+        const numB = /^\d+$/.test(idB)
+        if (numA && numB) {
+          const diff = Number(idA) - Number(idB)
+          if (diff !== 0) return diff < 0 ? -1 : 1
+        } else if (numA !== numB) {
+          return numA ? -1 : 1
+        } else if (idA !== idB) {
+          return idA < idB ? -1 : 1
+        }
+      }
+      return 0
+    }
     // #endregion diagnostics-format
 
     const EN = {
@@ -1735,6 +1778,9 @@ window.__ModuleLoader__.load({
       'queue.editBusy': 'This message is already being edited in another panel.',
       'queue.full': 'A message is already queued. Wait for it to send, edit it in place, or remove it from the queue.',
       'queue.heldFull': 'A message is on hold. Edit it, take it back, or remove it from the queue.',
+      'queue.fullLimit': 'Queue is full (max {max}). Edit or remove a queued message first.',
+      'queue.count': '{count} queued',
+      'queue.waitingBehind': 'Queued #{index} · waits for earlier messages',
       'queue.wait': 'Available when the current turn is steady.',
       'queue.wait.sending': 'Waiting for the current request to finish.',
       'queue.wait.stale': 'Waiting for the connection to recover.',
@@ -1886,7 +1932,7 @@ window.__ModuleLoader__.load({
       'diag.cli.updateIdle': 'Not checked yet',
       'diag.cli.upToDate': 'Up to date ({version})',
       'diag.cli.updateAvailable': 'Update available: {version}',
-      'diag.cli.latestKnown': 'Release {version} found (local version pending)',
+      'diag.cli.latestKnown': 'Latest version: {version}',
       'diag.cli.updated': 'Updated to {version}',
       'diag.cli.checkedAt': 'Checked {time}',
       'diag.cli.stopBeforeUpdate': 'Wait until no active sessions or other agy processes (including agy server or --hub) are running before clicking Update.',
@@ -2593,6 +2639,9 @@ window.__ModuleLoader__.load({
       'queue.editBusy': '这条消息正在另一个面板中编辑。',
       'queue.full': '已有一条排队消息，请等待自动发送，或直接编辑、移出队列。',
       'queue.heldFull': '已有一条待确认消息，可编辑、取回或移出队列。',
+      'queue.fullLimit': '队列已满（最多 {max} 条），请先编辑或移出部分消息。',
+      'queue.count': '已排队 {count} 条',
+      'queue.waitingBehind': '排队 #{index} · 等待前序消息发送',
       'queue.wait': '本轮状态稳定后可用。',
       'queue.wait.sending': '等待当前操作完成。',
       'queue.wait.stale': '等待连接恢复。',
@@ -2744,7 +2793,7 @@ window.__ModuleLoader__.load({
       'diag.cli.updateIdle': '尚未检查更新',
       'diag.cli.upToDate': '已是最新版本（{version}）',
       'diag.cli.updateAvailable': '发现新版本 {version}',
-      'diag.cli.latestKnown': '检测到版本 {version}（本地版本待确认）',
+      'diag.cli.latestKnown': '最新版本：{version}',
       'diag.cli.updated': '已升级至 {version}',
       'diag.cli.checkedAt': '上次检查：{time}',
       'diag.cli.stopBeforeUpdate': '请等待无活跃会话及其他 agy 进程后再点击升级（含后台 agy server 或 --hub）。',
@@ -5236,8 +5285,10 @@ window.__ModuleLoader__.load({
     const DRAFT_TEXT_STORAGE_KEY = 'dsh-agchat-draft-text'
     /** Per-tab storage key for the draft's origin workspace across page reloads. */
     const DRAFT_DIRECTORY_STORAGE_KEY = 'dsh-agchat-draft-directory'
-    /** Per-tab storage key for the single queued follow-up message across page reloads. */
+    /** Per-tab storage key for the queued follow-up message list across page reloads. */
     const QUEUED_STORAGE_KEY = 'dsh-agchat-queued-message'
+    /** Maximum number of follow-up messages allowed in one session queue. */
+    const MAX_QUEUED_MESSAGES = 10
     /** Cap persisted queue JSON so large base64 attachments cannot exhaust sessionStorage. */
     const MAX_PERSISTED_QUEUE_CHARS = 1024 * 1024
 
@@ -5369,6 +5420,72 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Validate and normalize a persisted queue list (or legacy single record).
+     * @param {unknown} raw - parsed JSON candidate.
+     * @returns {Array<object>} safe ordered queue items.
+     */
+    function sanitizePersistedQueue(raw) {
+      if (Array.isArray(raw)) {
+        const items = []
+        for (const candidate of raw) {
+          const item = sanitizePersistedQueued(candidate)
+          if (item !== null) items.push(item)
+          if (items.length >= MAX_QUEUED_MESSAGES) break
+        }
+        return items
+      }
+      const single = sanitizePersistedQueued(raw)
+      return single === null ? [] : [single]
+    }
+
+    /**
+     * Remove a just-sent item from the FIFO queue and advance any remaining
+     * queued items from the same conversation onto the newly started agent turn.
+     *
+     * When the response snapshot does not carry a newer agent turn (for example
+     * a duplicate ack without a transcript), leave the remaining items on their
+     * previous fence so they safely hold rather than firing out of order.
+     * @param {Array<object>} currentQueue - current ordered queue.
+     * @param {object} sentItem - item that was just accepted by the Host.
+     * @param {object | null} nextSnapshot - snapshot returned by `/send`.
+     * @returns {Array<object>} updated queue.
+     */
+    function advanceQueueAfterSend(currentQueue, sentItem, nextSnapshot) {
+      const list = Array.isArray(currentQueue) ? currentQueue : []
+      const remaining = list.filter(item => item !== null && typeof item === 'object' && item.id !== sentItem.id)
+      if (remaining.length === 0) return []
+      const transcript = nextSnapshot !== null && typeof nextSnapshot === 'object' && Array.isArray(nextSnapshot.transcript)
+        ? nextSnapshot.transcript
+        : []
+      let nextTurn = null
+      for (let index = transcript.length - 1; index >= 0; index -= 1) {
+        const entry = transcript[index]
+        if (entry !== null && typeof entry === 'object' && entry.kind === 'agent') {
+          nextTurn = entry
+          break
+        }
+      }
+      const hasNewTurn = nextTurn !== null
+        && typeof nextTurn.id === 'string' && nextTurn.id !== ''
+        && typeof nextTurn.at === 'number' && Number.isFinite(nextTurn.at)
+        && (nextTurn.id !== sentItem.turnId || nextTurn.at !== sentItem.turnAt)
+      if (!hasNewTurn) return remaining
+      const nextFence = typeof nextSnapshot.sendFence === 'string' && nextSnapshot.sendFence !== ''
+        ? nextSnapshot.sendFence
+        : null
+      return remaining.map(item => {
+        if (item.status !== 'queued') return item
+        if (item.sessionId !== sentItem.sessionId || item.directory !== sentItem.directory) return item
+        return {
+          ...item,
+          turnId: nextTurn.id,
+          turnAt: nextTurn.at,
+          ...(nextFence === null ? {} : { sendFence: nextFence }),
+        }
+      })
+    }
+
+    /**
      * Persist the queued slot to sessionStorage within a bounded payload budget.
      *
      * If the full item with attachments exceeds storage limits, never leave a
@@ -5378,27 +5495,40 @@ window.__ModuleLoader__.load({
      * @param {object | null} item - current queued slot.
      * @returns {void}
      */
-    function writePersistedQueued(storage, item) {
+    function toPersistedQueueRecord(item) {
+      return {
+        id: item.id,
+        text: typeof item.text === 'string' ? item.text : '',
+        attachments: Array.isArray(item.attachments) ? item.attachments : [],
+        sessionId: item.sessionId,
+        directory: item.directory,
+        turnId: item.turnId,
+        turnAt: item.turnAt,
+        status: item.status,
+        reason: item.reason ?? null,
+        ...(typeof item.requestKey === 'string' && item.requestKey !== '' ? { requestKey: item.requestKey } : {}),
+        ...(typeof item.sendFence === 'string' && item.sendFence !== '' ? { sendFence: item.sendFence } : {}),
+      }
+    }
+
+    /**
+     * Persist the ordered queue to sessionStorage within a bounded payload budget.
+     * @param {Storage | null} storage - target storage.
+     * @param {Array<object>} items - current ordered queue.
+     * @returns {void}
+     */
+    function writePersistedQueue(storage, items) {
       if (storage === null) return
       try {
-        if (item === null) {
+        const list = (Array.isArray(items) ? items : [])
+          .filter(item => item !== null && typeof item === 'object')
+          .slice(0, MAX_QUEUED_MESSAGES)
+        if (list.length === 0) {
           storage.removeItem(QUEUED_STORAGE_KEY)
           return
         }
-        const record = {
-          id: item.id,
-          text: typeof item.text === 'string' ? item.text : '',
-          attachments: Array.isArray(item.attachments) ? item.attachments : [],
-          sessionId: item.sessionId,
-          directory: item.directory,
-          turnId: item.turnId,
-          turnAt: item.turnAt,
-          status: item.status,
-          reason: item.reason ?? null,
-          ...(typeof item.requestKey === 'string' && item.requestKey !== '' ? { requestKey: item.requestKey } : {}),
-          ...(typeof item.sendFence === 'string' && item.sendFence !== '' ? { sendFence: item.sendFence } : {}),
-        }
-        const serialized = JSON.stringify(record)
+        const records = list.map(toPersistedQueueRecord)
+        const serialized = JSON.stringify(records)
         if (serialized.length <= MAX_PERSISTED_QUEUE_CHARS) {
           try {
             storage.setItem(QUEUED_STORAGE_KEY, serialized)
@@ -5407,32 +5537,52 @@ window.__ModuleLoader__.load({
             // Fall through to text-only held fallback on quota failure.
           }
         }
-        if (record.text.trim() !== '') {
-          storage.setItem(QUEUED_STORAGE_KEY, JSON.stringify({
-            ...record,
-            attachments: [],
-            status: 'held',
-            reason: 'generic',
-          }))
-        } else {
+        const textOnly = records
+          .filter(record => record.text.trim() !== '')
+          .map(record => (record.attachments.length > 0
+            ? { ...record, attachments: [], status: 'held', reason: 'generic' }
+            : record))
+        if (textOnly.length === 0) {
           storage.removeItem(QUEUED_STORAGE_KEY)
+          return
         }
+        // Keep from the front of the queue until the payload fits storage.
+        for (let count = textOnly.length; count >= 1; count -= 1) {
+          const candidate = JSON.stringify(textOnly.slice(0, count))
+          if (candidate.length > MAX_PERSISTED_QUEUE_CHARS) continue
+          try {
+            storage.setItem(QUEUED_STORAGE_KEY, candidate)
+            return
+          } catch {
+            // Try a shorter prefix.
+          }
+        }
+        storage.removeItem(QUEUED_STORAGE_KEY)
       } catch {
         // Best-effort persistence; the in-memory queue still stands.
       }
     }
 
+    function writePersistedQueued(storage, item) {
+      writePersistedQueue(storage, item === null || item === undefined ? [] : [item])
+    }
+
     /**
-     * Extract the highest numeric suffix from a queue id so future ids never collide.
-     * @param {object | null} queued - restored queue slot.
+     * Extract the highest numeric suffix from a queue id or list so future ids never collide.
+     * @param {object | Array<object> | null} queued - restored queue item(s).
      * @returns {number} seed floor (>= 0).
      */
     function queueSeedFloor(queued) {
-      if (queued === null || typeof queued.id !== 'string') return 0
-      const match = /^queue-(\d+)$/.exec(queued.id)
-      if (match === null) return 0
-      const parsed = Number.parseInt(match[1], 10)
-      return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0
+      const items = Array.isArray(queued) ? queued : (queued !== null && typeof queued === 'object' ? [queued] : [])
+      let max = 0
+      for (const item of items) {
+        if (item === null || typeof item !== 'object' || typeof item.id !== 'string') continue
+        const match = /^queue-(\d+)$/.exec(item.id)
+        if (match === null) continue
+        const parsed = Number.parseInt(match[1], 10)
+        if (Number.isSafeInteger(parsed) && parsed > max) max = parsed
+      }
+      return max
     }
 
     /** Order in which deferred config changes are flushed once the turn settles. */
@@ -5501,7 +5651,7 @@ window.__ModuleLoader__.load({
     function createDraftStore(storage = null, persistDebounceMs = 0) {
       let initialText = ''
       let initialDirectory = null
-      let initialQueued = null
+      let initialQueue = []
       if (storage !== null) {
         try {
           const savedText = storage.getItem(DRAFT_TEXT_STORAGE_KEY)
@@ -5522,20 +5672,21 @@ window.__ModuleLoader__.load({
         try {
           const savedQueued = storage.getItem(QUEUED_STORAGE_KEY)
           if (typeof savedQueued === 'string' && savedQueued !== '') {
-            initialQueued = sanitizePersistedQueued(JSON.parse(savedQueued))
+            initialQueue = sanitizePersistedQueue(JSON.parse(savedQueued))
           }
         } catch {
-          initialQueued = null
+          initialQueue = []
         }
       }
       let state = {
         text: initialText,
         attachments: [],
-        queued: initialQueued,
+        queue: initialQueue,
+        queued: initialQueue[0] ?? null,
         pendingConfigs: null,
       }
       let directory = initialDirectory
-      let queueSeed = queueSeedFloor(initialQueued)
+      let queueSeed = queueSeedFloor(initialQueue)
       let autoQueueId = null
       // Panels share this store, so an open queue editor must pause auto-send
       // in every panel, not only the one that opened it. Each panel claims the
@@ -5578,11 +5729,12 @@ window.__ModuleLoader__.load({
         }
       }
       // Reload may skip React cleanup entirely. Persist a manual-review copy
-      // while an editor or removal confirmation owns the live slot.
+      // while an editor or removal confirmation owns any live queued item.
       const persistSlot = () => {
-        const slot = state.queued
-        writePersistedQueued(storage, slot?.status === 'queued' && queueEditHold?.id === slot.id
-          ? { ...slot, status: 'held', reason: 'edit-cancelled' } : slot)
+        const list = state.queue.map(item => (item.status === 'queued' && queueEditHold?.id === item.id
+          ? { ...item, status: 'held', reason: 'edit-cancelled' }
+          : item))
+        writePersistedQueue(storage, list)
       }
       const updateHold = hold => {
         queueEditHold = hold
@@ -5624,11 +5776,31 @@ window.__ModuleLoader__.load({
           syncDirectory(wasEmpty, state.text, state.attachments, originDirectory)
           emit()
         },
+        setQueue(nextOrUpdater) {
+          const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(state.queue) : nextOrUpdater
+          const normalized = Array.isArray(next)
+            ? next.filter(item => item !== null && typeof item === 'object').slice(0, MAX_QUEUED_MESSAGES)
+            : []
+          if (normalized.length === state.queue.length && normalized.every((item, index) => item === state.queue[index])) return
+          state = { ...state, queue: normalized, queued: normalized[0] ?? null }
+          persistSlot()
+          emit()
+        },
         setQueued(nextOrUpdater) {
-          const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(state.queued) : nextOrUpdater
+          const head = state.queue[0] ?? null
+          const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(head) : nextOrUpdater
           const normalized = next !== null && typeof next === 'object' ? next : null
-          if (normalized === state.queued) return
-          state = { ...state, queued: normalized }
+          if (normalized === null) {
+            if (state.queue.length === 0) return
+            const remaining = state.queue.slice(1)
+            state = { ...state, queue: remaining, queued: remaining[0] ?? null }
+          } else if (state.queue.length === 0) {
+            state = { ...state, queue: [normalized], queued: normalized }
+          } else {
+            if (normalized === head) return
+            const updated = [normalized, ...state.queue.slice(1)]
+            state = { ...state, queue: updated, queued: normalized }
+          }
           persistSlot()
           emit()
         },
@@ -5689,7 +5861,8 @@ window.__ModuleLoader__.load({
         },
         holdQueueEdit(id, token) {
           if (typeof id !== 'string' || id === '' || typeof token !== 'string' || token === '') return false
-          if (state.queued?.id !== id || state.queued.status === 'sending') return false
+          const target = state.queue.find(item => item.id === id)
+          if (target === undefined || target.status === 'sending') return false
           if (queueEditHold) return queueEditHold.token === token && queueEditHold.id === id
           updateHold({ token, id })
           return true
@@ -5725,12 +5898,18 @@ window.__ModuleLoader__.load({
       let selected = null
       let current = factory(storage)
       let sharedQueueSeed = 0
+      const readQueueOf = store => {
+        const snap = store?.getSnapshot?.()
+        if (Array.isArray(snap?.queue)) return snap.queue
+        return snap?.queued !== null && snap?.queued !== undefined ? [snap.queued] : []
+      }
       const syncQueueSeed = store => {
-        const queued = store?.getSnapshot?.()?.queued
-        const match = typeof queued?.id === 'string' ? /^queue-(\d+)$/.exec(queued.id) : null
-        if (match !== null) {
-          const parsed = Number.parseInt(match[1], 10)
-          if (Number.isSafeInteger(parsed) && parsed > sharedQueueSeed) sharedQueueSeed = parsed
+        for (const item of readQueueOf(store)) {
+          const match = typeof item?.id === 'string' ? /^queue-(\d+)$/.exec(item.id) : null
+          if (match !== null) {
+            const parsed = Number.parseInt(match[1], 10)
+            if (Number.isSafeInteger(parsed) && parsed > sharedQueueSeed) sharedQueueSeed = parsed
+          }
         }
       }
       syncQueueSeed(current)
@@ -5746,7 +5925,7 @@ window.__ModuleLoader__.load({
       }
       const empty = store => {
         const state = store.getSnapshot()
-        return state.text === '' && state.attachments.length === 0 && state.queued === null
+        return state.text === '' && state.attachments.length === 0 && readQueueOf(store).length === 0
       }
       const bucket = slot => {
         let store = buckets.get(slot)
@@ -5766,6 +5945,15 @@ window.__ModuleLoader__.load({
         setText: (next, origin) => store.setText(next, origin),
         flushDraftText: () => store.flushDraftText?.(),
         setAttachments: (next, origin) => store.setAttachments(next, origin),
+        setQueue: next => {
+          if (typeof store.setQueue === 'function') {
+            store.setQueue(next)
+            return
+          }
+          const currentList = readQueueOf(store)
+          const resolved = typeof next === 'function' ? next(currentList) : next
+          store.setQueued(Array.isArray(resolved) ? (resolved[0] ?? null) : null)
+        },
         setQueued: next => store.setQueued(next),
         setPendingConfig: (...args) => store.setPendingConfig(...args),
         clearPendingConfigs: ids => store.clearPendingConfigs(ids),
@@ -5794,12 +5982,6 @@ window.__ModuleLoader__.load({
           if (typeof slot !== 'string' || slot === '' || selected === slot) return
           current.flushDraftText?.()
           const first = selected === null
-          const outgoing = current.getSnapshot().queued
-          if (!first && outgoing?.status === 'queued') {
-            // Returning to an old tab after its turn finished is not permission
-            // to send a follow-up that was queued before switching away.
-            current.setQueued({ ...outgoing, status: 'held', reason: 'session-changed' })
-          }
           if (first && empty(current) === false) {
             // Pre-connect drafting happens before activeSlot exists. Carry it
             // only into the first slot; later slots must always start empty.
@@ -5807,10 +5989,12 @@ window.__ModuleLoader__.load({
             const next = bucket(slot)
             if (empty(next)) {
               const snapshot = legacy.getSnapshot()
+              const legacyQueue = readQueueOf(legacy)
               next.setDirectory(legacy.getDirectory())
               next.setText(snapshot.text)
               next.setAttachments(snapshot.attachments)
-              next.setQueued(snapshot.queued)
+              if (typeof next.setQueue === 'function') next.setQueue(legacyQueue)
+              else next.setQueued(legacyQueue[0] ?? null)
               // The singleton keys predate slot ownership. Once copied, clear
               // them so a later refresh cannot revive an already-sent draft.
               for (const key of [DRAFT_TEXT_STORAGE_KEY, DRAFT_DIRECTORY_STORAGE_KEY, QUEUED_STORAGE_KEY]) {
@@ -6536,7 +6720,7 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-live-sessions button:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:-2px; }
 .dsh-agchat-live-tab-close { opacity:0; }
 .dsh-agchat-live-session-name[data-unread="true"] { font-weight:650; color:var(--dsw-alias-state-business-primary); }
-.dsh-agchat-live-tab:is(:hover,:focus-within) .dsh-agchat-live-tab-close { opacity:1; }
+.dsh-agchat-live-tab:is(:hover,:focus-within) .dsh-agchat-live-tab-close, .dsh-agchat-live-tab-close[aria-expanded="true"] { opacity:1; }
 @media (hover:none) { .dsh-agchat-live-tab-close { opacity:1; } }
 .dsh-agchat-live-bar-project { position:relative; display:inline-flex; align-items:center; gap:5px; flex:0 1 auto; min-width:0; max-width:min(220px, 38%); height:32px; padding:0 8px 0 6px; color:var(--dsw-alias-label-secondary); font-size:12px; font-weight:500; line-height:1.4; white-space:nowrap; }
 .dsh-agchat-live-bar-project::after { content:''; position:absolute; right:0; top:9px; bottom:9px; width:1px; background:var(--dsw-alias-border-l2); }
@@ -7567,7 +7751,9 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-usage-meta-sync { display:inline-flex; align-items:center; gap:6px; min-width:0; }
 .dsh-agchat-usage-stale { font-size:11px; line-height:15px; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-usage-stale-badge { padding:1px 7px; border-radius:999px; corner-shape:round; background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, transparent); color:var(--dsw-alias-state-warn-primary); font-size:10.5px; line-height:15px; font-weight:500; }
+.dsh-agchat-usage-empty-copy { display:flex; flex-direction:column; gap:2px; min-width:0; }
 .dsh-agchat-usage-empty { font-size:11.5px; line-height:16px; color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-usage-empty-hint { font-size:11px; line-height:15px; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-usage-error { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 10px; border:1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent); border-radius:8px; background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 7%, var(--dsw-alias-bg-layer-1)); font-size:11.5px; line-height:1.4; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-usage-error-mark { flex:none; color:var(--dsw-alias-state-error-primary); font-weight:650; }
 .dsh-agchat-usage-reply { display:flex; flex-direction:column; gap:10px; min-width:0; max-width:100%; padding:12px 14px; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background:var(--dsw-alias-bg-layer-2); }
@@ -7703,6 +7889,8 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-stopping { display:inline-block; box-sizing:border-box; width:15px; height:15px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; corner-shape:round; animation:dsh-agchat-spin .85s linear infinite; }
 .dsh-agchat-queue { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); }
 .dsh-agchat-queue:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-queue-list { display:flex; flex-direction:column; gap:5px; min-width:0; max-width:100%; max-height:220px; overflow-y:auto; overscroll-behavior:contain; }
+.dsh-agchat-queue-head { display:flex; align-items:center; gap:6px; padding:0 4px; font-size:11px; line-height:1.4; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
 .dsh-agchat-queued { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; min-width:0; max-width:100%; padding:5px 8px 5px 10px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background: var(--dsw-alias-card-fill); font-size:11.5px; line-height:1.4; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-queued[data-status="held"] { border-color: var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-queued-main { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1 1 200px; }
@@ -13028,19 +13216,24 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       // previous slot's text for a frame while its subscription is replaced.
       const draftState = draftStore.getSnapshot()
       const [sentImageRevision, setSentImageRevision] = useState(() => sentImageCache.getRevision())
-      const { text, attachments, queued } = draftState
+      const { text, attachments, queued: rawQueued } = draftState
+      const queue = Array.isArray(draftState.queue)
+        ? draftState.queue
+        : (rawQueued !== null && rawQueued !== undefined ? [rawQueued] : [])
+      const queued = queue[0] ?? null
       const draftOriginRef = useRef('')
       const setText = (nextOrUpdater, origin) => draftStore.setText(nextOrUpdater, origin ?? draftOriginRef.current)
       const setAttachments = (nextOrUpdater, origin) => draftStore.setAttachments(nextOrUpdater, origin ?? draftOriginRef.current)
       const setQueued = draftStore.setQueued
+      const setQueue = draftStore.setQueue
       const [dragging, setDragging] = useState(false)
       const [pageDragging, setPageDragging] = useState(false)
       const [readingFiles, setReadingFiles] = useState(0)
       const [queueEdit, setQueueEdit] = useState(null)
       const queueEditId = queueEdit === null ? null : queueEdit.id
-      // Removing the queued message destroys its text, so it takes a second,
-      // explicit click. The arm resets with the slot or when an edit opens.
-      const [queueRemoveArmed, setQueueRemoveArmed] = useState(false)
+      // Removing a queued message destroys its text, so it takes a second,
+      // explicit click on that exact item. The arm resets with the slot or edit.
+      const [queueRemoveArmedId, setQueueRemoveArmedId] = useState(null)
       const [stopping, setStopping] = useState(false)
       const [pending, setPending] = useState(false)
       const workspace = React.useSyncExternalStore(props.workspaceSource.subscribe, props.workspaceSource.getSnapshot)
@@ -13134,6 +13327,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const [unreadSlots, setUnreadSlots] = useState(() => new Set())
       const lastWorkingSlots = useRef(new Set())
       const slotSwitcherTriggerRef = useRef(null)
+      const slotCloseTriggerRef = useRef(null)
+      const slotClosePopoverRef = useRef(null)
       const mainEntrySyncedRef = useRef(false)
       const readingPaneRef = useRef(null)
       const resizeBadgeRef = useRef(null)
@@ -17948,13 +18143,18 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           const cliActiveError = cliUpdateLocalError ?? (cliBusy ? null : cliUpdate.error)
           const cliCheckedTime = formatSessionTime(cliUpdate.checkedAt)
           const cliEffectiveVersion = cli.installedVersion ?? cli.runningVersion
+          const cliCompared = cliUpdate.updateAvailable === null && cliEffectiveVersion !== null && cliUpdate.latestVersion !== null
+            ? compareSemverStrings(cliEffectiveVersion, cliUpdate.latestVersion)
+            : null
+          const cliUpdateAvailable = cliUpdate.updateAvailable !== null
+            ? cliUpdate.updateAvailable
+            : (cliCompared === null ? null : cliCompared < 0)
           const cliCanUpgrade = cliUpdate.supported
             && cliUpdate.latestVersion !== null
             && (
-              cliUpdate.updateAvailable === true
+              cliUpdateAvailable === true
               || (
-                cliUpdate.updateAvailable === null
-                && (cliEffectiveVersion === null || cliEffectiveVersion !== cliUpdate.latestVersion)
+                cliUpdateAvailable === null
                 && cliUpdate.updatedToVersion !== cliUpdate.latestVersion
               )
             )
@@ -18012,18 +18212,17 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                 } else if (activeError !== null) {
                   statusText = cliUpdateErrorMessage(activeError.code)
                   statusTone = 'error'
-                } else if (cliUpdate.updateAvailable === true && cliUpdate.latestVersion !== null) {
+                } else if (cliUpdateAvailable === true && cliUpdate.latestVersion !== null) {
                   statusText = t('diag.cli.updateAvailable', { version: cliUpdate.latestVersion })
                   statusTone = 'available'
                 } else if (cliUpdate.updatedAt !== null && cliUpdate.updatedToVersion !== null
                   && (cli.installedVersion === null || cli.installedVersion === cliUpdate.updatedToVersion)) {
                   statusText = t('diag.cli.updated', { version: cliUpdate.updatedToVersion })
                   statusTone = 'updated'
-                } else if (cliUpdate.updateAvailable === false && cliUpdate.latestVersion !== null) {
+                } else if (cliUpdateAvailable === false && cliUpdate.latestVersion !== null) {
                   statusText = t('diag.cli.upToDate', { version: cliUpdate.latestVersion })
                 } else if (cliUpdate.latestVersion !== null) {
                   statusText = t('diag.cli.latestKnown', { version: cliUpdate.latestVersion })
-                  statusTone = 'available'
                 }
                 const stopHint = cliCanUpgrade && !busy && cliHasActiveProcess
                 return h('div', { className: 'dsh-agchat-cli-update' },
@@ -18929,10 +19128,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
        * @returns {void}
        */
       const queueDraft = () => {
-        if (queued !== null) {
-          setFailure(queued.status === 'held'
-            ? { code: 'queue-held', message: t('queue.heldFull') }
-            : { code: 'queue-full', message: t('queue.full') })
+        if (queue.length >= MAX_QUEUED_MESSAGES) {
+          setFailure({ code: 'queue-full', message: t('queue.fullLimit', { max: MAX_QUEUED_MESSAGES }) })
           return
         }
         if (!connected || viewing || historyViewBusy || phase !== 'working') return
@@ -18980,9 +19177,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           status: 'queued',
           reason: null,
         }
-        queueAutoRef.current = null
-        draftStore.clearAutoQueue()
-        setQueued(item)
+        if (queue.length === 0) {
+          queueAutoRef.current = null
+          draftStore.clearAutoQueue()
+        }
+        setQueue(current => [...current, item])
         setText('')
         setAttachments([])
         setMenu(null)
@@ -19005,7 +19204,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         // the same slot so the text being edited is never dispatched.
         draftStore.releaseQueueEdit(viewId)
         queueHoldRef.current = null
-        setQueueRemoveArmed(false)
+        setQueueRemoveArmedId(null)
         if (draftStore.getQueueEditHoldId() === item.id) {
           setFailure({ code: 'queue-edit-busy', message: t('queue.editBusy') })
           return
@@ -19019,12 +19218,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         // attempt uses so a manual retry after an ambiguous failure reuses it.
         const storedKey = typeof item.requestKey === 'string' && item.requestKey !== '' ? item.requestKey : null
         const wasUncertain = item.status === 'held' && isUncertainQueueReason(item.reason)
+        const patchItem = patch => setQueue(current => current.map(entry => entry.id === item.id ? { ...entry, ...patch } : entry))
         if (expected !== true && storedKey === null && wasUncertain) {
           // A legacy slot that may already have been delivered cannot become a
           // new submission automatically. Undo is the explicit review path.
-          setQueued(current => current !== null && current.id === item.id
-            ? { ...current, status: 'held', reason: 'possibly-sent' }
-            : current)
+          patchItem({ status: 'held', reason: 'possibly-sent' })
           setFailure({ code: 'send-uncertain', message: t('error.send-uncertain') })
           return
         }
@@ -19043,9 +19241,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             // connection makes its fate unknowable, so never rebind it behind
             // the user's back: Undo is the explicit path to a fresh draft.
             if (!sameConversation || sendFence !== currentFence) {
-              setQueued(current => current !== null && current.id === item.id
-                ? { ...current, status: 'held', reason: 'possibly-sent' }
-                : current)
+              patchItem({ status: 'held', reason: 'possibly-sent' })
               setFailure({ code: 'send-uncertain', message: t('error.send-uncertain') })
               return
             }
@@ -19057,9 +19253,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           }
         }
         if (requestKey !== item.requestKey || sendFence !== item.sendFence) {
-          setQueued(current => current !== null && current.id === item.id
-            ? { ...current, requestKey, sendFence }
-            : current)
+          patchItem({ requestKey, sendFence })
         }
         const body = { requestKey, sendFence, text: item.text, attachments: payload }
         body.expectSessionId = item.sessionId
@@ -19072,20 +19266,19 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         }
         setPending(true)
         setFailure(null)
-        setQueued(current => current !== null && current.id === item.id
-          ? { ...current, status: 'sending' }
-          : current)
+        patchItem({ status: 'sending' })
         try {
           const result = await postPrompt(body)
           if (result.ok === true) {
-            setQueued(current => current !== null && current.id === item.id ? null : current)
+            const nextSnapshot = typeof result.value === 'object' && result.value !== null ? result.value : null
+            setQueue(current => advanceQueueAfterSend(current, item, nextSnapshot))
             queueAutoRef.current = null
             draftStore.clearAutoQueue(item.id)
             rememberSessionWorkspace(item.directory)
             if (revokedRef.current) return
-            if (typeof result.value === 'object' && result.value !== null) {
+            if (nextSnapshot !== null) {
               advanceStateEpoch()
-              setSnapshot(result.value)
+              setSnapshot(nextSnapshot)
             }
             stickRef.current = true
             return
@@ -19094,16 +19287,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           // decision so a stale expectation cannot loop into another session.
           if (queueAutoRef.current === item.id) queueAutoRef.current = null
           draftStore.clearAutoQueue(item.id)
-          setQueued(current => current !== null && current.id === item.id
-            ? {
-              ...current,
-              status: 'held',
-              // Once a message may already have been delivered, no failure of
-              // this later attempt can prove it was not. Keep the uncertainty
-              // so the next click cannot mint a new key and resend it.
-              reason: wasUncertain ? 'possibly-sent' : queueFailureReason(result.error?.code),
-            }
-            : current)
+          patchItem({
+            status: 'held',
+            // Once a message may already have been delivered, no failure of
+            // this later attempt can prove it was not. Keep the uncertainty
+            // so the next click cannot mint a new key and resend it.
+            reason: wasUncertain ? 'possibly-sent' : queueFailureReason(result.error?.code),
+          })
           if (!revokedRef.current) setFailure(visibleSendError(result.error))
         } finally {
           if (!revokedRef.current) setPending(false)
@@ -19111,14 +19301,15 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       /**
-       * Return the queued message to the composer without losing the draft
+       * Return one queued message to the composer without losing the draft
        * written after it; duplicate attachment keys are kept once.
+       * @param {object} [target] - queued item to restore (defaults to head).
        * @returns {void}
        */
-      const undoQueued = () => {
-        if (queued === null || queued.status === 'sending') return
-        if (queueHoldElsewhere) return
-        const item = queued
+      const undoQueued = (target = queued) => {
+        if (target === null || target === undefined || target.status === 'sending') return
+        if (!queueEditing && queueRemoveArmedId === null && draftStore.getQueueEditHoldId() === target.id) return
+        const item = target
         const currentDraft = draftStore.getSnapshot()
         const existingDirectory = draftStore.getDirectory()
         const hasExistingDraft = currentDraft.text !== '' || currentDraft.attachments.length > 0
@@ -19128,12 +19319,14 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         }
         const nextText = mergeQueuedText(item.text, text)
         const nextAttachments = mergeQueuedAttachments(item.attachments, attachments)
-        queueAutoRef.current = null
+        if (queueAutoRef.current === item.id) queueAutoRef.current = null
         draftStore.clearAutoQueue(item.id)
-        draftStore.releaseQueueEdit(viewId)
-        queueHoldRef.current = null
-        setQueueRemoveArmed(false)
-        setQueued(null)
+        if (queueHoldRef.current?.id === item.id) {
+          draftStore.releaseQueueEdit(viewId)
+          queueHoldRef.current = null
+        }
+        setQueueRemoveArmedId(current => current === item.id ? null : current)
+        setQueue(current => current.filter(entry => entry.id !== item.id))
         setAttachments(nextAttachments, item.directory)
         // Attachments are never dropped on undo. If the merge exceeds the
         // message cap, keep them all and explain why Send stays disabled.
@@ -19162,71 +19355,68 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
        * mid-edit cannot dispatch the old text behind the user's back.
        * @returns {void}
        */
-      const beginQueueEdit = () => {
-        if (queued === null || queued.status === 'sending') return
+      const beginQueueEdit = (target = queued) => {
+        if (target === null || target === undefined || target.status === 'sending') return
         // Auto-send is paused in the shared store, not just this panel: two
         // open panels must not dispatch the message one of them is editing.
-        if (!draftStore.holdQueueEdit(queued.id, viewId)) {
+        if (!draftStore.holdQueueEdit(target.id, viewId)) {
           setFailure({ code: 'queue-edit-busy', message: t('queue.editBusy') })
           return
         }
-        queueHoldRef.current = { id: queued.id, reason: 'edit' }
-        setQueueRemoveArmed(false)
-        setQueueEdit({ id: queued.id, text: typeof queued.text === 'string' ? queued.text : '' })
+        queueHoldRef.current = { id: target.id, reason: 'edit' }
+        setQueueRemoveArmedId(null)
+        setQueueEdit({ id: target.id, text: typeof target.text === 'string' ? target.text : '' })
       }
 
       /**
        * Close the editor or removal confirmation without sending the original text.
        *
-       * Escape or Cancel keeps the slot but takes it out of auto-send, so the
-       * unchanged message waits for an explicit Send, Undo or Remove. A slot
-       * that was already held keeps its own reason. Marking it held in the
-       * same update as closing the editor means the release cannot dispatch
-       * text the user just declined to edit.
+       * Escape or Cancel keeps the item but takes it out of auto-send, so the
+       * unchanged message waits for an explicit Send, Undo or Remove.
        * @returns {void}
        */
       const cancelQueueEdit = () => {
         const heldId = queueHoldRef.current?.id
-        setQueued(current => current !== null && current.id === heldId && current.status === 'queued'
-          ? { ...current, status: 'held', reason: 'edit-cancelled' }
-          : current)
+        setQueue(current => current.map(item => (item.id === heldId && item.status === 'queued'
+          ? { ...item, status: 'held', reason: 'edit-cancelled' }
+          : item)))
         draftStore.releaseQueueEdit(viewId)
         queueHoldRef.current = null
-        setQueueRemoveArmed(false)
+        setQueueRemoveArmedId(null)
         setQueueEdit(null)
       }
 
       /**
-       * Drop the queued message and discard its text, leaving the composer's
-       * newer draft untouched. Undo is the merge path; this is the explicit
-       * removal, so it also retires every auto-send claim for the slot.
+       * Drop a queued message and discard its text, leaving the composer's
+       * newer draft untouched.
+       * @param {object} target - item to remove.
        * @param {object} [event] - click event, used to restore keyboard focus.
        * @returns {void}
        */
-      const removeQueued = (event) => {
-        if (queued === null || queued.status === 'sending') return
+      const removeQueued = (target, event) => {
+        const item = target ?? queued
+        if (item === null || item === undefined || item.status === 'sending') return
         // Removing is the only path that destroys text and attachments, so the
         // first click only arms it and the second one is the explicit
         // confirmation. Undo stays the non-destructive way back to the draft.
-        if (!queueRemoveArmed) {
+        if (queueRemoveArmedId !== item.id) {
           // Arming also pauses auto-send: the turn may finish before the second
           // click, and the message must not go out while removal is pending.
-          if (!draftStore.holdQueueEdit(queued.id, viewId)) {
+          if (!draftStore.holdQueueEdit(item.id, viewId)) {
             setFailure({ code: 'queue-edit-busy', message: t('queue.editBusy') })
             return
           }
-          queueHoldRef.current = { id: queued.id, reason: 'remove' }
-          setQueueRemoveArmed(true)
+          queueHoldRef.current = { id: item.id, reason: 'remove' }
+          setQueueRemoveArmedId(item.id)
           return
         }
-        const item = queued
-        queueAutoRef.current = null
+        if (queueAutoRef.current === item.id) queueAutoRef.current = null
         draftStore.clearAutoQueue(item.id)
         draftStore.releaseQueueEdit(viewId)
         queueHoldRef.current = null
         setQueueEdit(current => current !== null && current.id === item.id ? null : current)
-        setQueued(null)
-        setQueueRemoveArmed(false)
+        setQueue(current => current.filter(entry => entry.id !== item.id))
+        setQueueRemoveArmedId(null)
         setFailure(null)
         if (event !== undefined && (event.detail === 0 || !hasCoarsePointer())) {
           textareaRef.current?.focus({ preventScroll: true })
@@ -19235,32 +19425,30 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
       /**
        * Replace the queued text with the edited draft, then release the send
-       * hold. A blank edit without attachments is refused; Save stays disabled
-       * there, and the slot keeps its status (a held message stays held).
+       * hold. A blank edit without attachments is refused.
        * @returns {void}
        */
       const saveQueueEdit = () => {
-        if (queued === null || queueEdit === null || queueEdit.id !== queued.id) {
+        const target = queueEdit === null ? null : queue.find(item => item.id === queueEdit.id) ?? null
+        if (target === null || queueEdit === null) {
           draftStore.releaseQueueEdit(viewId)
           queueHoldRef.current = null
           setQueueEdit(null)
           return
         }
-        const edited = normalizeQueueEdit(queueEdit.text, queued)
+        const edited = normalizeQueueEdit(queueEdit.text, target)
         if (edited.ok !== true) return
-        if (edited.text !== queued.text) {
-          // Editing a definitively refused slot starts a fresh submission.
-          // An uncertain slot keeps its key: if the old text was accepted the
-          // Host answers conflict instead of prompting twice, and Undo remains
-          // the explicit way to review a message with an unknowable fate.
-          const uncertain = queued.status === 'held' && isUncertainQueueReason(queued.reason)
-          setQueued(current => current !== null && current.id === queued.id
+        if (edited.text !== target.text) {
+          // Editing a definitively refused item starts a fresh submission.
+          // An uncertain item keeps its key.
+          const uncertain = target.status === 'held' && isUncertainQueueReason(target.reason)
+          setQueue(current => current.map(item => (item.id === target.id
             ? {
-              ...current,
+              ...item,
               text: edited.text,
               ...(uncertain ? {} : { requestKey: newSubmissionKey() }),
             }
-            : current)
+            : item)))
         }
         draftStore.releaseQueueEdit(viewId)
         queueHoldRef.current = null
@@ -19615,43 +19803,47 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       useEffect(() => {
         queueAutoRef.current = null
         setQueueEdit(null)
-        setQueueRemoveArmed(false)
+        setQueueRemoveArmedId(null)
       }, [draftSlot])
 
-      // A sent, undone or replaced slot retires its editor; a stale draft must
+      // A sent, undone or removed item retires its editor; a stale draft must
       // never be saved into a different message.
       useEffect(() => {
         if (queueEdit === null) return
-        if (queued !== null && queued.id === queueEdit.id && queued.status !== 'sending') return
+        const editingItem = queue.find(item => item.id === queueEdit.id)
+        if (editingItem !== undefined && editingItem.status !== 'sending') return
         draftStore.releaseQueueEdit(viewId)
         queueHoldRef.current = null
         setQueueEdit(null)
-      }, [queued, queueEdit])
+      }, [queue, queueEdit])
 
-      // An armed removal belongs to one exact slot: a replaced, sent or
-      // re-opened slot must never inherit the confirmation or its pause.
+      // An armed removal belongs to one exact item: a replaced, sent or
+      // removed item must never inherit the confirmation or its pause.
+      const queueIdsKey = queue.map(item => item.id).join(',')
       useEffect(() => {
         const hold = queueHoldRef.current
-        if (hold !== null && hold.reason === 'remove' && hold.id !== (queued === null ? null : queued.id)) {
+        if (hold !== null && hold.reason === 'remove' && !queue.some(item => item.id === hold.id)) {
           draftStore.releaseQueueEdit(viewId)
           queueHoldRef.current = null
+          setQueueRemoveArmedId(null)
+        } else if (queueRemoveArmedId !== null && !queue.some(item => item.id === queueRemoveArmedId)) {
+          setQueueRemoveArmedId(null)
         }
-        setQueueRemoveArmed(false)
-      }, [queued === null ? null : queued.id, queueEditId])
+      }, [queueIdsKey, queueEditId])
 
-      // A panel that unmounts mid-edit (or mid-removal) must settle the slot,
+      // A panel that unmounts mid-edit (or mid-removal) must settle that item,
       // never merely drop its pause: another panel would otherwise auto-send
       // the very text this panel was holding. Held waits for an explicit choice.
       useEffect(() => () => {
         const hold = queueHoldRef.current
         if (hold !== null) {
-          setQueued(current => current !== null && current.id === hold.id && current.status === 'queued'
-            ? { ...current, status: 'held', reason: 'edit-cancelled' }
-            : current)
+          setQueue(current => current.map(item => (item.id === hold.id && item.status === 'queued'
+            ? { ...item, status: 'held', reason: 'edit-cancelled' }
+            : item)))
           queueHoldRef.current = null
         }
         draftStore.releaseQueueEdit(viewId)
-      }, [viewId, setQueued])
+      }, [viewId, setQueue])
 
       // Focus the queue editor when it opens and put the caret after the text;
       // when it closes, return focus to the Edit button it replaced. Keyed by
@@ -19724,9 +19916,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const canSend = viewing === false && historyViewBusy === false && pending === false
         && resumeBusy === false && readingFiles === 0 && phase === 'ready'
         && !permissionWaiting && pollError === null && !elicitationWaiting && withinAttachmentLimit && hasDraft
+      const queueFull = queue.length >= MAX_QUEUED_MESSAGES
       const canQueue = connected && viewing === false && historyViewBusy === false && pending === false
         && readingFiles === 0 && phase === 'working' && pollError === null && cancelRequested === false
-        && withinAttachmentLimit && hasDraft && queued === null
+        && withinAttachmentLimit && hasDraft && !queueFull
       // A held draft belongs to its original session/workspace. After a switch
       // only Undo is offered, so an old message cannot leak into a new session.
       const queuedSessionMatches = queued === null || (snapshot !== null
@@ -19739,8 +19932,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const queueApprovalPending = permissionWaiting || elicitationWaiting
       const queueButtonTitle = canQueue
         ? (queueApprovalPending ? `${t('queue.action')} · ${t('queue.wait.approval')}` : t('queue.action'))
-        : queued !== null
-          ? t(queued.status === 'held' ? 'queue.heldFull' : 'queue.full')
+        : queueFull
+          ? t('queue.fullLimit', { max: MAX_QUEUED_MESSAGES })
           : pending
             ? t('queue.wait.sending')
             : readingFiles > 0
@@ -19753,16 +19946,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                     ? t('queue.wait.limit', { max: limits.maxAttachments })
                     : t('queue.wait')
       // Why the draft is not queued yet, shown next to the composer instead of
-      // hiding inside the button's tooltip. A full slot is visible feedback
-      // too: typing a new draft must explain where it is going.
+      // hiding inside the button's tooltip.
       const queueHint = readingFiles > 0
         ? ''
         : canQueue
           ? (queueApprovalPending ? t('queue.wait.approval') : t('draft.waiting'))
-          : working && hasDraft && queued !== null
-            ? t(queued.status === 'sending'
-              ? 'queue.sending'
-              : queued.status === 'held' ? 'queue.heldFull' : 'queue.full')
+          : working && hasDraft && queueFull
+            ? t('queue.fullLimit', { max: MAX_QUEUED_MESSAGES })
             : working && hasDraft && cancelRequested
               ? t('queue.wait.cancelling')
               : working && hasDraft && pending
@@ -19776,36 +19966,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             ? t('status.connecting')
             : ''
       const queueEditing = queued !== null && queueEdit !== null && queueEdit.id === queued.id
-      const queueEditValue = queueEditing ? normalizeQueueEdit(queueEdit.text, queued) : null
-      const queueEditReady = queueEditValue !== null && queueEditValue.ok === true
-      // The editor only releases the slot; the auto-send effect still runs the
-      // full safety check. This flag mirrors that exact answer, so a normal
-      // end while editing offers "Save and send" and anything else offers
-      // plain "Save" (which then waits or holds).
-      const queueSaveSends = queueEditing && queued.status === 'queued' && !hasPendingConfigs
-        && queueDecisionFor(queued).action === 'send'
-      const queueEditHint = queueSaveSends
-        ? t('queue.editTurnDone')
-        : queued !== null && queued.status === 'held' ? t('queue.editHeld') : t('queue.editingPaused')
-      // Another open panel may hold the editor for this same shared slot.
-      const queueHoldElsewhere = queued !== null && !queueEditing && !queueRemoveArmed
+      const queueHoldElsewhere = queued !== null && !queueEditing && queueRemoveArmedId !== queued.id
         && draftStore.getQueueEditHoldId() === queued.id
       const queueEditorId = `${viewId}-queue-editor`
-      const queueLabel = queued === null
-        ? ''
-        : queueEditing
-          ? t(queued.status === 'held' ? 'queue.editingHeld' : 'queue.editing')
-          : queueRemoveArmed
-            ? t('queue.removeArmed')
-            : queueHoldElsewhere
-              ? t('queue.pausedElsewhere')
-              : queued.status === 'sending'
-                ? t('queue.sending')
-                : queued.status === 'held'
-                  ? t('queue.held', { reason: t(queueReasonKey(queued.reason)) })
-                  : t('queue.queued')
-      const queuePreview = queuePreviewText(queued, t('queue.attachmentsOnly'))
-      const queueAttachments = queued === null || !Array.isArray(queued.attachments) ? 0 : queued.attachments.length
       // Secondary header actions live in one menu instead of a row of buttons:
       // the saved-history page (offline only), the terminal handoff and ending
       // the session. Each keeps the exact disabled rule its button had.
@@ -20362,6 +20525,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                  closeSessionMenu(false)
                  closeMoreMenu(false)
                  closeDiagnostics(false)
+                 setSlotCloseConfirm(null)
                  setMenu(null)
                  setSlotSwitcherOpen(open => !open)
                },
@@ -20567,23 +20731,33 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           && isDisconnectedIdle && resumeTarget === null && !previewPending
 
       /**
-       * Render the queued chip's action buttons: Save/Cancel while the inline
-       * editor is open, otherwise Edit plus Send (held only) and Undo.
+       * Render one queued item's action buttons: Save/Cancel while editing,
+       * otherwise Edit plus Send (held head only), Undo and Remove.
+       * @param {object} item - queued item.
+       * @param {number} index - 0-based queue index.
        * @returns {Array<object | null>} React children.
        */
-      const renderQueueActions = () => {
-        if (queued === null || queueHoldElsewhere) return []
-        if (queueEditing) {
+      const renderQueueActions = (item, index) => {
+        const isHead = index === 0
+        const itemEditing = queueEdit !== null && queueEdit.id === item.id
+        const itemRemoveArmed = queueRemoveArmedId === item.id
+        const itemHoldElsewhere = !itemEditing && !itemRemoveArmed && draftStore.getQueueEditHoldId() === item.id
+        if (itemHoldElsewhere) return []
+        const itemEditValue = itemEditing ? normalizeQueueEdit(queueEdit.text, item) : null
+        const itemEditReady = itemEditValue !== null && itemEditValue.ok === true
+        const itemSaveSends = isHead && itemEditing && item.status === 'queued' && !hasPendingConfigs
+          && queueDecisionFor(item).action === 'send'
+        if (itemEditing) {
           return [
             h('button', {
               key: 'save',
               type: 'button',
               className: 'dsh-agchat-button dsh-agchat-queued-save',
-              title: queueSaveSends ? t('queue.saveAndSend') : t('queue.save'),
-              'data-sends': queueSaveSends ? 'true' : undefined,
-              disabled: !queueEditReady,
+              title: itemSaveSends ? t('queue.saveAndSend') : t('queue.save'),
+              'data-sends': itemSaveSends ? 'true' : undefined,
+              disabled: !itemEditReady,
               onClick: saveQueueEdit,
-            }, queueSaveSends ? t('queue.saveAndSend') : t('queue.save')),
+            }, itemSaveSends ? t('queue.saveAndSend') : t('queue.save')),
             h('button', {
               key: 'cancel',
               type: 'button',
@@ -20597,13 +20771,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           key: 'remove',
           type: 'button',
           className: 'dsh-agchat-button dsh-agchat-queued-remove',
-          'data-armed': queueRemoveArmed ? 'true' : undefined,
-          title: queueRemoveArmed ? t('queue.removeConfirmTitle') : t('queue.removeTitle'),
-          'aria-label': queueRemoveArmed ? t('queue.removeConfirmTitle') : t('queue.removeTitle'),
-          disabled: queued.status === 'sending',
-          onClick: (event) => removeQueued(event),
-        }, queueRemoveArmed ? t('queue.removeConfirm') : t('queue.remove'))
-        if (queueRemoveArmed) return [
+          'data-armed': itemRemoveArmed ? 'true' : undefined,
+          title: itemRemoveArmed ? t('queue.removeConfirmTitle') : t('queue.removeTitle'),
+          'aria-label': itemRemoveArmed ? t('queue.removeConfirmTitle') : t('queue.removeTitle'),
+          disabled: item.status === 'sending',
+          onClick: (event) => removeQueued(item, event),
+        }, itemRemoveArmed ? t('queue.removeConfirm') : t('queue.remove'))
+        if (itemRemoveArmed) return [
           h('button', {
             key: 'keep', type: 'button', className: 'dsh-agchat-button',
             onClick: cancelQueueEdit,
@@ -20613,32 +20787,105 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         return [
           h('button', {
             key: 'edit',
-            ref: queueEditTriggerRef,
+            ref: isHead ? queueEditTriggerRef : undefined,
             type: 'button',
             className: 'dsh-agchat-button dsh-agchat-queued-edit',
             title: t('queue.edit'),
             'aria-label': t('queue.edit'),
-            disabled: queued.status === 'sending',
-            onClick: beginQueueEdit,
+            disabled: item.status === 'sending',
+            onClick: () => beginQueueEdit(item),
           }, t('queue.editAction')),
-          queued.status === 'held' && canSendQueued
+          isHead && item.status === 'held' && canSendQueued
             ? h('button', {
               key: 'send',
               type: 'button',
                className: 'dsh-agchat-button dsh-agchat-queued-send',
                'aria-describedby': resumeOptionsWarning === null ? undefined : `${viewId}-resume-options`,
-               onClick: () => void submitQueued(queued, false),
+               onClick: () => void submitQueued(item, false),
              }, t(resumeOptionsWarning === null ? 'queue.send' : 'resumeOptions.send'))
             : null,
           h('button', {
             key: 'undo',
             type: 'button',
             className: 'dsh-agchat-button dsh-agchat-queued-undo',
-            disabled: queued.status === 'sending',
-            onClick: undoQueued,
+            disabled: item.status === 'sending',
+            onClick: () => undoQueued(item),
           }, t('queue.undo')),
           removeButton,
         ]
+      }
+
+      const renderQueuedItem = (item, index) => {
+        const isHead = index === 0
+        const itemEditing = queueEdit !== null && queueEdit.id === item.id
+        const itemRemoveArmed = queueRemoveArmedId === item.id
+        const itemHoldElsewhere = !itemEditing && !itemRemoveArmed && draftStore.getQueueEditHoldId() === item.id
+        const itemSaveSends = isHead && itemEditing && item.status === 'queued' && !hasPendingConfigs
+          && queueDecisionFor(item).action === 'send'
+        const itemEditHint = itemSaveSends
+          ? t('queue.editTurnDone')
+          : item.status === 'held' ? t('queue.editHeld') : t('queue.editingPaused')
+        const itemLabel = itemEditing
+          ? t(item.status === 'held' ? 'queue.editingHeld' : 'queue.editing')
+          : itemRemoveArmed
+            ? t('queue.removeArmed')
+            : itemHoldElsewhere
+              ? t('queue.pausedElsewhere')
+              : item.status === 'sending'
+                ? t('queue.sending')
+                : item.status === 'held'
+                  ? t('queue.held', { reason: t(queueReasonKey(item.reason)) })
+                  : isHead
+                    ? t('queue.queued')
+                    : t('queue.waitingBehind', { index: index + 1 })
+        const itemPreview = queuePreviewText(item, t('queue.attachmentsOnly'))
+        const itemAttachments = Array.isArray(item.attachments) ? item.attachments.length : 0
+        const itemEditorId = `${queueEditorId}-${item.id}`
+        return h('div', {
+          key: item.id,
+          className: 'dsh-agchat-queued',
+          onKeyDown: event => {
+            if (!itemRemoveArmed || event.key !== 'Escape' || isComposingKey(event)) return
+            event.stopPropagation()
+            event.preventDefault()
+            cancelQueueEdit()
+          },
+          'data-status': item.status,
+          'data-editing': itemEditing ? 'true' : undefined,
+          role: 'group',
+          'aria-label': itemLabel,
+          title: itemEditing ? undefined : itemLabel,
+        },
+        h('span', { className: 'dsh-agchat-sr', role: 'status', 'aria-live': 'polite' }, itemLabel),
+        itemEditing
+          ? h('div', { className: 'dsh-agchat-queued-main dsh-agchat-queued-edit' },
+            h('label', { className: 'dsh-agchat-queued-label', htmlFor: itemEditorId }, t('queue.edit')),
+            h('textarea', {
+              ref: queueEditRef,
+              id: itemEditorId,
+              className: 'dsh-agchat-queued-input',
+              value: queueEdit.text,
+              rows: 2,
+              spellCheck: false,
+              'aria-label': t('queue.edit'),
+              'aria-describedby': `${itemEditorId}-hint`,
+              onChange: (event) => setQueueEdit(current => current === null
+                ? current
+                : { ...current, text: event.target.value }),
+              onKeyDown: onQueueEditKeyDown,
+            }),
+            h('span', { id: `${itemEditorId}-hint`, className: 'dsh-agchat-queued-hint' }, itemEditHint))
+          : h('div', { className: 'dsh-agchat-queued-main' },
+            h('span', { className: 'dsh-agchat-queued-label', 'aria-hidden': 'true' }, itemLabel),
+            h('span', {
+              className: 'dsh-agchat-queued-text',
+              title: typeof item.text === 'string' && item.text !== '' ? item.text : itemPreview,
+            }, itemPreview)),
+        itemAttachments === 0
+          ? null
+          : h('span', { className: 'dsh-agchat-queued-count' }, t('attachments.count', { count: itemAttachments })),
+        h('span', { className: 'dsh-agchat-spacer' }),
+        ...renderQueueActions(item, index))
       }
 
       transcriptHandlersRef.current = {
@@ -21056,52 +21303,17 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               role: 'status',
               'aria-live': 'polite',
             }, queueHint),
-          queued === null
+          queue.length === 0
             ? null
-            : h('div', {
-              className: 'dsh-agchat-queued',
-              onKeyDown: event => {
-                if (!queueRemoveArmed || event.key !== 'Escape' || isComposingKey(event)) return
-                event.stopPropagation()
-                event.preventDefault()
-                cancelQueueEdit()
+            : queue.length === 1
+              ? renderQueuedItem(queue[0], 0)
+              : h('div', {
+                className: 'dsh-agchat-queue-list',
+                role: 'region',
+                'aria-label': t('queue.count', { count: queue.length }),
               },
-              'data-status': queued.status,
-              'data-editing': queueEditing ? 'true' : undefined,
-              role: 'group',
-              'aria-label': queueLabel,
-              title: queueEditing ? undefined : queueLabel,
-            },
-            h('span', { className: 'dsh-agchat-sr', role: 'status', 'aria-live': 'polite' }, queueLabel),
-            queueEditing
-              ? h('div', { className: 'dsh-agchat-queued-main dsh-agchat-queued-edit' },
-                h('label', { className: 'dsh-agchat-queued-label', htmlFor: queueEditorId }, t('queue.edit')),
-                h('textarea', {
-                  ref: queueEditRef,
-                  id: queueEditorId,
-                  className: 'dsh-agchat-queued-input',
-                  value: queueEdit.text,
-                  rows: 2,
-                  spellCheck: false,
-                  'aria-label': t('queue.edit'),
-                  'aria-describedby': `${queueEditorId}-hint`,
-                  onChange: (event) => setQueueEdit(current => current === null
-                    ? current
-                    : { ...current, text: event.target.value }),
-                  onKeyDown: onQueueEditKeyDown,
-                }),
-                h('span', { id: `${queueEditorId}-hint`, className: 'dsh-agchat-queued-hint' }, queueEditHint))
-              : h('div', { className: 'dsh-agchat-queued-main' },
-                h('span', { className: 'dsh-agchat-queued-label', 'aria-hidden': 'true' }, queueLabel),
-                h('span', {
-                  className: 'dsh-agchat-queued-text',
-                  title: typeof queued.text === 'string' && queued.text !== '' ? queued.text : queuePreview,
-                }, queuePreview)),
-            queueAttachments === 0
-              ? null
-              : h('span', { className: 'dsh-agchat-queued-count' }, t('attachments.count', { count: queueAttachments })),
-            h('span', { className: 'dsh-agchat-spacer' }),
-            ...renderQueueActions()),
+              h('div', { className: 'dsh-agchat-queue-head' }, t('queue.count', { count: queue.length })),
+              ...queue.map((item, index) => renderQueuedItem(item, index))),
           renderFreshConfirm(),
           renderForkConfirm(),
           renderHandoffConfirm(),
