@@ -13477,8 +13477,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       useEffect(() => {
         setFailure(null)
         setDismissedQuestions({})
-        setQueueEdit(null)
-        setQueueRemoveArmed(false)
         setResumeConfirm(false)
         setFreshConfirm(false)
         setHandoffConfirm(false)

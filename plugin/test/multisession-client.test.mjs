@@ -251,6 +251,13 @@ test('scoped persistence uses per-slot keys and a fresh browser restores each bu
   assert.equal(reloaded.getSnapshot().text, 'private B')
 })
 
+test('mount and slot changes reset queue state only in the dedicated queue effect', () => {
+  const resets = [...SOURCE.matchAll(/^      useEffect\(\(\) => \{\n((?:        .*\n|\n)*)      \}, \[draftSlot\]\)/gm)]
+    .map(([, body]) => body).filter(body => /setQueue/.test(body))
+  assert.equal(resets.length, 1)
+  assert.match(resets[0], /queueAutoRef\.current = null/)
+})
+
 test('UI snapshots bind draft reads and mutations, and postAction binds the rendered slot', () => {
   assert.match(SOURCE, /draftStoreRoot\.forSlot\(draftSlot\)/)
   assert.match(SOURCE, /const postAction = \(path, body\) => postActionRoot\(path, body, snapshot\)/)
