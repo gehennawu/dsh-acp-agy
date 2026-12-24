@@ -219,4 +219,38 @@ test('ChatPage wires React.memo, reconciled setSnapshot, and TimelinePane tab sc
     assert.match(SOURCE, new RegExp(`${prop}:[^\\n]*transcriptEntryActions\\.${method}`),
       `${prop} must use the stable entry action facade`)
   }
+  assert.match(SOURCE, /const renderedTranscript = useMemo\(\(\) => \{/)
+  assert.match(SOURCE, /const renderedPlanDock = useMemo\(\(\) => \{/)
+  assert.match(SOURCE, /const renderedTimelinePane = useMemo\(\(\) => \{/)
+  assert.match(SOURCE, /const renderedTurnNav = useMemo\(\(\) => \(/)
+  assert.match(SOURCE, /const textareaMetricsRef = useRef\(\{ height: 0, length: 0, newlines: 0, context: '' \}\)/)
+  assert.doesNotMatch(SOURCE, /area\.style\.height = 'auto'/, 'avoid forced layout collapse on every keystroke')
+})
+
+test('reconcileSnapshot short-circuits on rev mismatch and preserves unchanged top-level metadata references', () => {
+  const prev = {
+    rev: 1,
+    phase: 'working',
+    liveSessions: [{ slot: 'a', sessionId: 's1', phase: 'working' }],
+    options: [{ id: 'model', currentValue: 'm1' }],
+    projects: [{ path: '/p', name: 'p' }],
+    subagents: { items: [], messages: [] },
+    transcript: [{ id: 'u1', kind: 'user', text: 'hi' }, { id: 'a1', kind: 'agent', text: 'hel', streaming: true }],
+  }
+  const next = {
+    rev: 2,
+    phase: 'working',
+    liveSessions: [{ slot: 'a', sessionId: 's1', phase: 'working' }],
+    options: [{ id: 'model', currentValue: 'm1' }],
+    projects: [{ path: '/p', name: 'p' }],
+    subagents: { items: [], messages: [] },
+    transcript: [{ id: 'u1', kind: 'user', text: 'hi' }, { id: 'a1', kind: 'agent', text: 'hello', streaming: true }],
+  }
+  const reconciled = helpers.reconcileSnapshot(prev, next)
+  assert.notEqual(reconciled, prev)
+  assert.equal(reconciled.transcript[0], prev.transcript[0])
+  assert.equal(reconciled.liveSessions, prev.liveSessions)
+  assert.equal(reconciled.options, prev.options)
+  assert.equal(reconciled.projects, prev.projects)
+  assert.equal(reconciled.subagents, prev.subagents)
 })

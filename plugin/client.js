@@ -5443,9 +5443,10 @@ window.__ModuleLoader__.load({
      * queued message, while `sessionStorage` carries plain-text drafts and
      * queued messages across full browser reloads.
      * @param {Storage | null} [storage] - backing session storage.
+     * @param {number} [persistDebounceMs] - optional debounce for draft text writes.
      * @returns {object} store API.
      */
-    function createDraftStore(storage = null) {
+    function createDraftStore(storage = null, persistDebounceMs = 0) {
       let initialText = ''
       let initialDirectory = null
       let initialQueued = null
@@ -5489,6 +5490,23 @@ window.__ModuleLoader__.load({
       // hold with its own instance token.
       let queueEditHold = null
       let activeConfigFlushId = null
+      let draftPersistTimer = null
+      const flushDraftText = () => {
+        if (draftPersistTimer !== null) {
+          clearTimeout(draftPersistTimer)
+          draftPersistTimer = null
+        }
+        writePersistedDraftText(storage, state.text)
+      }
+      const scheduleDraftTextPersist = () => {
+        if (storage === null) return
+        if (persistDebounceMs > 0 && state.text !== '') {
+          if (draftPersistTimer !== null) clearTimeout(draftPersistTimer)
+          draftPersistTimer = setTimeout(flushDraftText, persistDebounceMs)
+          return
+        }
+        flushDraftText()
+      }
       const listeners = new Set()
       const emit = () => {
         for (const listener of [...listeners]) listener()
@@ -5541,9 +5559,10 @@ window.__ModuleLoader__.load({
           const wasEmpty = !hasContent(state.text, state.attachments)
           state = { ...state, text: normalized }
           syncDirectory(wasEmpty, state.text, state.attachments, originDirectory)
-          writePersistedDraftText(storage, normalized)
+          scheduleDraftTextPersist()
           emit()
         },
+        flushDraftText,
         setAttachments(nextOrUpdater, originDirectory) {
           const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(state.attachments) : nextOrUpdater
           const normalized = Array.isArray(next) ? next : []
@@ -5693,6 +5712,7 @@ window.__ModuleLoader__.load({
         subscribe: listener => store.subscribe(listener),
         setDirectory: next => store.setDirectory(next),
         setText: (next, origin) => store.setText(next, origin),
+        flushDraftText: () => store.flushDraftText?.(),
         setAttachments: (next, origin) => store.setAttachments(next, origin),
         setQueued: next => store.setQueued(next),
         setPendingConfig: (...args) => store.setPendingConfig(...args),
@@ -5720,6 +5740,7 @@ window.__ModuleLoader__.load({
         },
         selectSlot(slot) {
           if (typeof slot !== 'string' || slot === '' || selected === slot) return
+          current.flushDraftText?.()
           const first = selected === null
           const outgoing = current.getSnapshot().queued
           if (!first && outgoing?.status === 'queued') {
@@ -5763,6 +5784,7 @@ window.__ModuleLoader__.load({
           if (selected !== null) keep.add(selected)
           for (const slot of [...buckets.keys()]) {
             if (keep.has(slot)) continue
+            buckets.get(slot)?.flushDraftText?.()
             buckets.delete(slot)
             const prefix = `dsh-acp-agy:draft:${encodeURIComponent(slot)}:`
             for (const key of [DRAFT_TEXT_STORAGE_KEY, DRAFT_DIRECTORY_STORAGE_KEY, QUEUED_STORAGE_KEY]) {
@@ -5777,7 +5799,10 @@ window.__ModuleLoader__.load({
 
     /** Per-tab storage shared by the composer, its queue and the quota cache. */
     const sessionStore = resolveSessionStorage()
-    const draftStoreRoot = createScopedDraftStore(createDraftStore, sessionStore)
+    const draftStoreRoot = createScopedDraftStore(storage => createDraftStore(storage, 300), sessionStore)
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('pagehide', () => { draftStoreRoot.flushDraftText?.() })
+    }
     // #endregion draft-store
 
     /** Durable browser storage for the locally pinned saved conversations. */
@@ -12547,11 +12572,24 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       if (prev === next) return prev
       if (prev === null || prev === undefined || typeof prev !== 'object') return next
       if (next === null || next === undefined || typeof next !== 'object') return next
-      if (jsonValueEqual(prev, next)) return prev
+      if (prev.rev === next.rev && jsonValueEqual(prev, next)) return prev
       let patched = null
       const transcript = reconcileListById(prev.transcript, next.transcript, 'id', reconcileTranscriptEntry)
       if (transcript !== next.transcript) {
         patched = { ...next, transcript }
+      }
+      if (Array.isArray(prev.liveSessions) && Array.isArray(next.liveSessions)) {
+        const liveSessions = reconcileListById(prev.liveSessions, next.liveSessions, 'slot')
+        if (liveSessions !== next.liveSessions) {
+          if (patched === null) patched = { ...next }
+          patched.liveSessions = liveSessions
+        }
+      }
+      for (const field of ['options', 'projects', 'additionalWorkspaceOptions', 'subagents']) {
+        if (prev[field] !== undefined && next[field] !== undefined && jsonValueEqual(prev[field], next[field])) {
+          if (patched === null) patched = { ...next }
+          patched[field] = prev[field]
+        }
       }
       if (prev.permission !== null && typeof prev.permission === 'object'
         && next.permission !== null && typeof next.permission === 'object'
@@ -12754,7 +12792,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       // Read the bound store in this render. A switch must never paint the
       // previous slot's text for a frame while its subscription is replaced.
       const draftState = draftStore.getSnapshot()
-      const [, setSentImageRevision] = useState(() => sentImageCache.getRevision())
+      const [sentImageRevision, setSentImageRevision] = useState(() => sentImageCache.getRevision())
       const { text, attachments, queued } = draftState
       const draftOriginRef = useRef('')
       const setText = (nextOrUpdater, origin) => draftStore.setText(nextOrUpdater, origin ?? draftOriginRef.current)
@@ -13545,7 +13583,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
       const phase = snapshot === null ? 'idle' : snapshot.phase
       phaseRef.current = phase
-      const { activeSlot, liveSessions, supported: hasSessionSlots } = sessionSlotsOf(snapshot)
+      const { activeSlot, liveSessions, supported: hasSessionSlots } = useMemo(
+        () => sessionSlotsOf(snapshot),
+        [snapshot?.activeSlot, snapshot?.liveSessions],
+      )
       const slotIdentity = hasSessionSlots ? activeSlot : null
       const permission = snapshot === null ? null : snapshot.permission
       const elicitation = snapshot === null ? null : snapshot.elicitation
@@ -13555,7 +13596,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const permissionWaiting = permission !== null && permission !== undefined
       const elicitationWaiting = elicitation !== null && elicitation !== undefined
       const canConfigure = phase === 'ready' && pending === false && permissionWaiting === false && elicitationWaiting === false
-      const projects = snapshot === null ? [] : normalizeProjects(snapshot.projects)
+      const projects = useMemo(
+        () => snapshot === null ? [] : normalizeProjects(snapshot.projects),
+        [snapshot?.projects],
+      )
       const defaultDirectory = snapshot !== null && typeof snapshot.defaultDirectory === 'string' ? snapshot.defaultDirectory : ''
       const connectedDirectory = snapshot !== null && typeof snapshot.directory === 'string' && snapshot.directory !== ''
         ? snapshot.directory
@@ -13569,9 +13613,18 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           slot: slotIdentity,
         }
       }, [snapshot, connectedDirectory, slotIdentity])
-      const configOptions = snapshot === null ? [] : normalizeConfigOptions(snapshot.options)
-      const directoryOptions = buildDirectoryOptions(projects, defaultDirectory, t)
-      const directoryPaths = new Set(directoryOptions.map(option => option.path))
+      const configOptions = useMemo(
+        () => snapshot === null ? [] : normalizeConfigOptions(snapshot.options),
+        [snapshot?.options],
+      )
+      const directoryOptions = useMemo(
+        () => buildDirectoryOptions(projects, defaultDirectory, t),
+        [projects, defaultDirectory, t],
+      )
+      const directoryPaths = useMemo(
+        () => new Set(directoryOptions.map(option => option.path)),
+        [directoryOptions],
+      )
       const idleSession = phase === 'idle' ? normalizeIdleSession(snapshot?.idleSession) : null
       const isDisconnectedIdle = snapshot !== null
         && snapshot.mode !== 'setup'
@@ -13986,20 +14039,46 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
       // Auto-grow the composer textarea to the Host docked floor (36px) and
       // 14-line cap (336px) so the card matches the Host composer height for
-      // every draft size; re-fit when panel width changes.
-      const syncTextareaHeight = () => {
+      // every draft size; re-fit when panel width changes. Avoid collapsing
+      // height to 'auto' on every forward keystroke so typing does not force a
+      // full-page synchronous reflow when the line count is unchanged.
+      const textareaMetricsRef = useRef({ height: 0, length: 0, newlines: 0, context: '' })
+      const syncTextareaHeight = (forceMeasure = false) => {
         const area = textareaRef.current
         if (area === null) return
         const root = pageRef.current
         if (root !== null && root.getAttribute('data-keyboard-open') === 'true') {
           area.style.removeProperty('height')
+          textareaMetricsRef.current = { height: 0, length: 0, newlines: 0, context: '' }
           return
         }
-        area.style.height = 'auto'
-        area.style.height = `${Math.min(336, Math.max(36, area.scrollHeight))}px`
+        const context = `${connected ? 1 : 0}:${viewing ? 1 : 0}:${idleResumable ? 1 : 0}:${draftSlot}`
+        const value = area.value
+        const length = value.length
+        let newlines = 0
+        for (let i = 0; i < length; i += 1) {
+          if (value.charCodeAt(i) === 10) newlines += 1
+        }
+        const prev = textareaMetricsRef.current
+        const force = forceMeasure || prev.context !== context
+        if (length === 0) {
+          if (prev.height !== 36 || area.style.height !== '36px') area.style.height = '36px'
+          textareaMetricsRef.current = { height: 36, length: 0, newlines: 0, context }
+          return
+        }
+        if (!force && prev.height >= 36 && ((length >= prev.length && newlines >= prev.newlines) || prev.height === 36)) {
+          const nextHeight = Math.min(336, Math.max(36, area.scrollHeight))
+          if (nextHeight > prev.height) area.style.height = `${nextHeight}px`
+          textareaMetricsRef.current = { height: Math.max(prev.height, nextHeight), length, newlines, context }
+          return
+        }
+        area.style.height = '36px'
+        const nextHeight = Math.min(336, Math.max(36, area.scrollHeight))
+        area.style.height = `${nextHeight}px`
+        textareaMetricsRef.current = { height: nextHeight, length, newlines, context }
       }
       useLayoutEffect(() => {
-        syncTextareaHeight()
+        syncTextareaHeight(false)
       }, [text, connected, viewing, idleResumable])
       useLayoutEffect(() => {
         const card = cardRef.current
@@ -14008,7 +14087,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         const observer = new ResizeObserver(() => {
           if (card.clientWidth === lastWidth) return
           lastWidth = card.clientWidth
-          syncTextareaHeight()
+          syncTextareaHeight(true)
         })
         observer.observe(card)
         return () => observer.disconnect()
@@ -14851,29 +14930,44 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
       // The dock rides the composer column, directly above the input card, so
       // the plan stays in view while the user reads or types below it.
-      const renderPlanDock = () => {
+      const openPlanTimeline = useCallback(() => {
+        setTimelineOpen(current => {
+          if (current && timelineTab === 'plan') return false
+          setTimelineTab('plan')
+          setTimelinePlanIndex(null)
+          return true
+        })
+      }, [timelineTab])
+      const renderedPlanDock = useMemo(() => {
         if (viewing || dockedPlanInfo === null) return null
-         return h(PlanDock, {
-           key: dockedPlanInfo.entryId,
-           plan: dockedPlanInfo.plan,
-           progress: dockedPlanInfo.progress,
-           currentEntry: dockedPlanInfo.currentEntry,
+        return h(PlanDock, {
+          key: dockedPlanInfo.entryId,
+          plan: dockedPlanInfo.plan,
+          progress: dockedPlanInfo.progress,
+          currentEntry: dockedPlanInfo.currentEntry,
           streaming: dockedPlanInfo.streaming,
-          onOpenTimeline: canSplitTimeline ? () => toggleTimeline('plan') : undefined,
+          onOpenTimeline: canSplitTimeline ? openPlanTimeline : undefined,
           timelineOpen: timelineOpen && timelineTab === 'plan',
           now: timelineTick,
           t,
         })
-      }
+      }, [viewing, dockedPlanInfo, canSplitTimeline, openPlanTimeline, timelineOpen, timelineTab, timelineTick, t])
+      const renderPlanDock = () => renderedPlanDock
 
-      const timelineNow = timelineOpen && timelineStreaming ? timelineTick : Date.now()
-      const timelineSubagents = mergeSubagentRows(transcript, viewing || offlinePreview ? null : snapshot?.subagents, timelineNow)
+      const timelineNow = useMemo(
+        () => (timelineOpen && timelineStreaming ? timelineTick : Date.now()),
+        [timelineOpen, timelineStreaming, timelineTick, transcript, snapshot?.subagents],
+      )
+      const timelineSubagents = useMemo(
+        () => mergeSubagentRows(transcript, viewing || offlinePreview ? null : snapshot?.subagents, timelineNow),
+        [transcript, viewing, offlinePreview, snapshot?.subagents, timelineNow],
+      )
       const hasTimelineData = timelinePlans.length > 0
         || timelineActivity.totalTools > 0
         || timelineChanges.files.length > 0
         || timelineSubagents.length > 0
 
-      const renderTimelinePane = () => {
+      const renderedTimelinePane = useMemo(() => {
         if (!timelineOpen) return null
         return h(TimelinePane, {
           open: timelineOpen,
@@ -14895,7 +14989,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           t,
           paneRef: timelinePaneRef,
         })
-      }
+      }, [
+        timelineOpen, canSplitTimeline, inRightSidebar, timelineTab,
+        timelinePlans, timelinePlanIndex, timelineActivity, timelineActivityFilter,
+        timelineChanges, timelineSubagents, viewing, pending, stale, timelineNow, activeSlot, t,
+      ])
+      const renderTimelinePane = () => renderedTimelinePane
 
       const renderComposerDock = () => {
         const hasActivity = sessionStats.turns > 0
@@ -20039,6 +20138,92 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         openQuotaModelPicker: openQuotaModelPickerImpl,
       }
 
+      const hasQueuedMessage = queued !== null
+      const snapshotPlatform = snapshot?.platform
+      const renderedTranscript = useMemo(() => {
+        if (transcript.length === 0) return null
+        const lastEntryIndex = transcript.length - 1
+        const latestTurnStart = lastTurnStartIndex(transcript)
+        return transcript.map((entry, entryIndex) => {
+          const canDetectQuestion = !viewing
+            && connected
+            && phase === 'ready'
+            && !permissionWaiting
+            && !elicitationWaiting
+            && entryIndex === lastEntryIndex
+            && entry.kind === 'agent'
+            && entry.streaming !== true
+            && entry.stopReason !== 'cancelled'
+            && !entry.error
+            && dismissedQuestions[entry.id] !== true
+          const questionOptions = canDetectQuestion ? extractQuestionOptions(entry.text) : null
+          const isLatestLive = entryIndex === lastEntryIndex
+            || (entry.kind === 'agent'
+              && entryIndex === lastEntryIndex - 1
+              && transcript[lastEntryIndex]?.kind === 'notice'
+              && transcript[lastEntryIndex]?.text === 'prompt-failed')
+          const verificationHandoff = !viewing && connected && isLatestLive && needsTerminalVerification(entry)
+          const quotaSwitchModel = canSwitchQuotaModel && isLatestLive && isQuotaReachedEntry(entry)
+          return h(TranscriptEntry, {
+            key: entry.id, entry, anchorId: entry.kind === 'user' ? `${viewId}-turn-${entry.id}` : undefined,
+            latest: latestTurnStart >= 0 && entryIndex >= latestTurnStart, t, markdown,
+            isUsageReply: entry.kind === 'agent' && isUsageCommandPrompt(transcript[entryIndex - 1]),
+            suspendedNotice: idleResumable && entryIndex === lastEntryIndex,
+            hideSuspendedNotice: hasSessionSlots && idleResumable && entryIndex === lastEntryIndex,
+            disconnectedUnavailable: !connected && !connecting && !viewing && !idleResumable && continuableSession === null && entryIndex === lastEntryIndex,
+            suppressError: (entry.error === 'session-unavailable' || entry.error === 'media-rejected')
+              && transcript[entryIndex + 1]?.kind === 'notice'
+              && transcript[entryIndex + 1]?.text === entry.error,
+            elapsed: entry.streaming ? workingElapsedMs : null,
+            waiting: !viewing && (permission?.turnId === entry.id || elicitation?.turnId === entry.id),
+            approvalTool: !viewing && permission?.turnId === entry.id ? permission?.toolCall : null,
+            onRevealActivity: transcriptEntryActions.revealActivity,
+            onForkMessage: connected && forkSupported && !forkMultiRoot ? transcriptEntryActions.forkMessage : null,
+            forkDisabled: !forkAvailable || pending,
+            verificationHandoff,
+            onHandoff: connected && snapshot?.platform === 'linux' ? transcriptEntryActions.handoff : null,
+            handoffDisabled: !handoffAvailable || pending,
+            quotaSwitchModel,
+            onSwitchModel: canSwitchQuotaModel ? stableOpenQuotaModelPicker : null,
+            switchModelDisabled: !canSelectConfig || pending,
+            questionOptions,
+            questionDisabled: pending || stale || resumeBusy || historyViewBusy || resumeOptionsWarning !== null,
+            onReuse: !viewing && !historyViewBusy && !pending && connected ? stableInsertIntoComposer : null,
+            onResend: connected && phase === 'ready' && !stale && !resumeBusy && !permissionWaiting
+              && !elicitationWaiting && resumeOptionsWarning === null && !hasQueuedMessage && !hasPendingConfigs
+              ? stableSendQuestionReply : null,
+            onAnswerQuestion: stableSendQuestionReply,
+            onDismissQuestion: transcriptEntryActions.dismissQuestion,
+            onOpenRuntime: openRuntime,
+            onOpenTimelineActivity: stableOpenTimelineActivity,
+            sentImages: !viewing && entry.kind === 'user' && Array.isArray(entry.attachments) && entry.attachments.length > 0
+              ? sentImageCache.getForEntry(entry)
+              : null,
+            onPreviewAttachment: transcriptEntryActions.previewAttachment,
+            onPreviewImage: transcriptEntryActions.previewImage,
+          })
+        })
+      }, [
+        transcript, viewing, connected, connecting, phase, permissionWaiting, elicitationWaiting,
+        dismissedQuestions, canSwitchQuotaModel, viewId, t, markdown, idleResumable, hasSessionSlots,
+        continuableSession, workingElapsedMs, permission, elicitation, transcriptEntryActions,
+        forkSupported, forkMultiRoot, forkAvailable, pending, snapshotPlatform, handoffAvailable,
+        canSelectConfig, stale, resumeBusy, historyViewBusy, resumeOptionsWarning, hasQueuedMessage,
+        hasPendingConfigs, stableOpenQuotaModelPicker, stableInsertIntoComposer, stableSendQuestionReply,
+        openRuntime, stableOpenTimelineActivity, sentImageRevision,
+      ])
+
+      const renderedTurnNav = useMemo(() => (
+        h(TurnNavigation, {
+          key: viewingId || currentSessionId,
+          turns,
+          active: activeTurn,
+          onJump: jumpToTurn,
+          panelId: `${viewId}-turn-list`,
+          t,
+        })
+      ), [turns, activeTurn, viewingId, currentSessionId, viewId, viewing, t])
+
       if (snapshot?.mode === 'setup') {
         return h('div', { className: 'dsh-agchat', ref: pageRef, 'data-surface': inRightSidebar ? 'right' : undefined },
           h('style', { 'data-dsh-plugin': 'antigravity-chat' }, STYLE),
@@ -20267,72 +20452,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             h('p', { role: 'status' }, t('empty.loading')))
           : transcript.length > 0
             ? h(React.Fragment, null,
-              (() => {
-              const lastEntryIndex = transcript.length - 1
-              const latestTurnStart = lastTurnStartIndex(transcript)
-              return transcript.map((entry, entryIndex) => {
-                const canDetectQuestion = !viewing
-                  && connected
-                  && phase === 'ready'
-                  && !permissionWaiting
-                  && !elicitationWaiting
-                  && entryIndex === lastEntryIndex
-                  && entry.kind === 'agent'
-                  && entry.streaming !== true
-                  && entry.stopReason !== 'cancelled'
-                  && !entry.error
-                  && dismissedQuestions[entry.id] !== true
-                const questionOptions = canDetectQuestion ? extractQuestionOptions(entry.text) : null
-                const isLatestLive = entryIndex === lastEntryIndex
-                  || (entry.kind === 'agent'
-                    && entryIndex === lastEntryIndex - 1
-                    && transcript[lastEntryIndex]?.kind === 'notice'
-                    && transcript[lastEntryIndex]?.text === 'prompt-failed')
-                const verificationHandoff = !viewing && connected && isLatestLive && needsTerminalVerification(entry)
-                const quotaSwitchModel = canSwitchQuotaModel && isLatestLive && isQuotaReachedEntry(entry)
-                return h(TranscriptEntry, {
-                  key: entry.id, entry, anchorId: entry.kind === 'user' ? turnAnchorId(entry.id) : undefined,
-                  latest: latestTurnStart >= 0 && entryIndex >= latestTurnStart, t, markdown,
-                  isUsageReply: entry.kind === 'agent' && isUsageCommandPrompt(transcript[entryIndex - 1]),
-                  suspendedNotice: idleResumable && entryIndex === lastEntryIndex,
-                  hideSuspendedNotice: hasSessionSlots && idleResumable && entryIndex === lastEntryIndex,
-                  disconnectedUnavailable: !connected && !connecting && !viewing && !idleResumable && continuableSession === null && entryIndex === lastEntryIndex,
-                  suppressError: (entry.error === 'session-unavailable' || entry.error === 'media-rejected')
-                    && transcript[entryIndex + 1]?.kind === 'notice'
-                    && transcript[entryIndex + 1]?.text === entry.error,
-                   elapsed: entry.streaming ? workingElapsedMs : null,
-                   waiting: !viewing && (permission?.turnId === entry.id || elicitation?.turnId === entry.id),
-                   approvalTool: !viewing && permission?.turnId === entry.id ? permission?.toolCall : null,
-                   onRevealActivity: transcriptEntryActions.revealActivity,
-                   onForkMessage: connected && forkSupported && !forkMultiRoot ? transcriptEntryActions.forkMessage : null,
-                   forkDisabled: !forkAvailable || pending,
-                   verificationHandoff,
-                   onHandoff: connected && snapshot?.platform === 'linux' ? transcriptEntryActions.handoff : null,
-                   handoffDisabled: !handoffAvailable || pending,
-                   quotaSwitchModel,
-                   onSwitchModel: canSwitchQuotaModel ? stableOpenQuotaModelPicker : null,
-                   switchModelDisabled: !canSelectConfig || pending,
-                   questionOptions,
-                   questionDisabled: pending || stale || resumeBusy || historyViewBusy || resumeOptionsWarning !== null,
-                   onReuse: !viewing && !historyViewBusy && !pending && connected ? stableInsertIntoComposer : null,
-                   onResend: connected && phase === 'ready' && !stale && !resumeBusy && !permissionWaiting
-                     && !elicitationWaiting && resumeOptionsWarning === null && queued === null && !hasPendingConfigs
-                     ? stableSendQuestionReply : null,
-                   onAnswerQuestion: stableSendQuestionReply,
-                   onDismissQuestion: transcriptEntryActions.dismissQuestion,
-                   onOpenRuntime: openRuntime,
-                   onOpenTimelineActivity: stableOpenTimelineActivity,
-                   sentImages: !viewing && entry.kind === 'user' && Array.isArray(entry.attachments) && entry.attachments.length > 0
-                     ? sentImageCache.getForEntry(entry)
-                     : null,
-                   onPreviewAttachment: transcriptEntryActions.previewAttachment,
-                   onPreviewImage: transcriptEntryActions.previewImage,
-                })
-              })
-            })(),
-            showingRecentHistory
-              ? h('div', { className: 'dsh-agchat-notice' }, t(continuableSession ? 'notice.recentHistory' : 'history.continueUnavailable'))
-              : null)
+              renderedTranscript,
+              showingRecentHistory
+                ? h('div', { className: 'dsh-agchat-notice' }, t(continuableSession ? 'notice.recentHistory' : 'history.continueUnavailable'))
+                : null)
              : connected
               ? (resumed === null
                 ? h('div', { className: 'dsh-agchat-empty' },
@@ -20358,10 +20481,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                       ? h('span', { className: 'dsh-agchat-empty-mode' }, t('mode.offline'))
                        : null,
                     welcomeLaunchMounted ? renderStartCard('welcome') : null))),
-         !viewing && visible && showScrollBottom && turns.length > 0
-          ? h(TurnNavigation, { key: viewingId || currentSessionId, turns, active: activeTurn,
-            onJump: jumpToTurn, panelId: `${viewId}-turn-list`, t })
-          : null),
+         !viewing && visible && showScrollBottom && turns.length > 0 ? renderedTurnNav : null),
          viewing ? null : h('div', { className: 'dsh-agchat-composer', ref: composerRef },
            !viewing && showScrollBottom && transcript.length > 0
             ? h('button', {

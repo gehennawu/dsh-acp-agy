@@ -434,3 +434,25 @@ test('draft origin workspace persists across reload alongside plain-text draft a
   assert.equal(clean.getDirectory(), null)
   assert.equal(storage.getItem(storeApi.DRAFT_DIRECTORY_STORAGE_KEY), null)
 })
+
+test('debounced draft store batches keystroke persistence and flushes on demand or clear', async () => {
+  const storage = createMemoryStorage()
+  const store = storeApi.createDraftStore(storage, 40)
+  store.setText('h', '/proj/a')
+  store.setText('he', '/proj/a')
+  store.setText('hello', '/proj/a')
+  assert.equal(store.getSnapshot().text, 'hello')
+  assert.equal(storage.getItem(storeApi.DRAFT_TEXT_STORAGE_KEY), null, 'debounced write does not hit storage synchronously per keystroke')
+
+  store.flushDraftText()
+  assert.equal(storage.getItem(storeApi.DRAFT_TEXT_STORAGE_KEY), 'hello')
+
+  store.setText('hello world', '/proj/a')
+  assert.equal(storage.getItem(storeApi.DRAFT_TEXT_STORAGE_KEY), 'hello')
+  await new Promise(resolve => setTimeout(resolve, 65))
+  assert.equal(storage.getItem(storeApi.DRAFT_TEXT_STORAGE_KEY), 'hello world')
+
+  // Clearing flushes immediately without waiting for the debounce timer.
+  store.setText('')
+  assert.equal(storage.getItem(storeApi.DRAFT_TEXT_STORAGE_KEY), null)
+})
