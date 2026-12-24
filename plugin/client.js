@@ -5653,6 +5653,16 @@ window.__ModuleLoader__.load({
     function createScopedDraftStore(factory, storage) {
       let selected = null
       let current = factory(storage)
+      let sharedQueueSeed = 0
+      const syncQueueSeed = store => {
+        const queued = store?.getSnapshot?.()?.queued
+        const match = typeof queued?.id === 'string' ? /^queue-(\d+)$/.exec(queued.id) : null
+        if (match !== null) {
+          const parsed = Number.parseInt(match[1], 10)
+          if (Number.isSafeInteger(parsed) && parsed > sharedQueueSeed) sharedQueueSeed = parsed
+        }
+      }
+      syncQueueSeed(current)
       const buckets = new Map()
       const listeners = new Set()
       const emit = () => { for (const listener of [...listeners]) listener() }
@@ -5671,6 +5681,7 @@ window.__ModuleLoader__.load({
         let store = buckets.get(slot)
         if (store === undefined) {
           store = factory(scopedStorage(`dsh-acp-agy:draft:${encodeURIComponent(slot)}:`))
+          syncQueueSeed(store)
           forward(store)
           buckets.set(slot, store)
         }
@@ -5687,7 +5698,11 @@ window.__ModuleLoader__.load({
         setPendingConfig: (...args) => store.setPendingConfig(...args),
         clearPendingConfigs: ids => store.clearPendingConfigs(ids),
         clearAllPendingConfigs: () => store.clearAllPendingConfigs(),
-        nextQueueId: () => store.nextQueueId(),
+        nextQueueId: () => {
+          syncQueueSeed(store)
+          sharedQueueSeed += 1
+          return `queue-${sharedQueueSeed}`
+        },
         getAutoQueueId: () => store.getAutoQueueId(),
         claimAutoQueue: id => store.claimAutoQueue(id),
         clearAutoQueue: id => store.clearAutoQueue(id),
@@ -18603,6 +18618,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           }
           // A refusal never retries: the slot becomes an explicit Send/Undo
           // decision so a stale expectation cannot loop into another session.
+          if (queueAutoRef.current === item.id) queueAutoRef.current = null
+          draftStore.clearAutoQueue(item.id)
           setQueued(current => current !== null && current.id === item.id
             ? {
               ...current,
@@ -19117,7 +19134,15 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         if (!draftStore.claimAutoQueue(queued.id)) return
         queueAutoRef.current = queued.id
         void submitQueued(queued, true)
-      }, [visible, queued, snapshot, hasPendingConfigs, pending, permissionWaiting, elicitationWaiting, pollError, viewing, historyViewBusy, connectedDirectory, transcript, phase, queueEdit])
+      }, [visible, draftSlot, draftStore, queued, snapshot, hasPendingConfigs, pending, permissionWaiting, elicitationWaiting, pollError, viewing, historyViewBusy, connectedDirectory, transcript, phase, queueEdit])
+
+      // Switching between Host slots must never carry over an open inline
+      // queue editor, removal confirmation, or auto-send guard from another slot.
+      useEffect(() => {
+        queueAutoRef.current = null
+        setQueueEdit(null)
+        setQueueRemoveArmed(false)
+      }, [draftSlot])
 
       // A sent, undone or replaced slot retires its editor; a stale draft must
       // never be saved into a different message.

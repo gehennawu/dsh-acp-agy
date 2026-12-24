@@ -490,3 +490,60 @@ test('liveSessions lists the most recently foregrounded session first', async t 
   assert.equal(chat.selectSlot(slotA).ok, true)
   assert.deepEqual(chat.getSnapshot().liveSessions.map(row => row.slot), [slotA, slotB])
 })
+
+test('queued follow-up sends on foreground slot while sibling streams and is fenced against slot switches', async t => {
+  const { chat, workspace } = makeMultiChat(t)
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotA = chat.getSnapshot().activeSlot
+  const sessionA = chat.getSnapshot().sessionId
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotB = chat.getSnapshot().activeSlot
+
+  // Start a paced turn in slotB (background) and a paced turn in slotA (foreground).
+  assert.equal(chat.send({ text: '/fixture-paced-stream SIBLING' }).ok, true)
+  await waitFor(() => chat.getSnapshot().phase === 'working' && transcriptText(chat.getSnapshot().transcript).includes('SIBLING-chunk-'), 10000)
+
+  view(chat, slotA)
+  assert.equal(chat.send({ text: '/fixture-paced-stream FIRST' }).ok, true)
+  await waitFor(() => chat.getSnapshot().phase === 'working' && transcriptText(chat.getSnapshot().transcript).includes('FIRST-chunk-'), 10000)
+  const runningA = chat.getSnapshot()
+  const runningTurnA = runningA.transcript.find(entry => entry.kind === 'agent' && entry.streaming === true)
+  assert.ok(runningTurnA, 'foreground slot must expose its streaming turn for queueing')
+
+  // Switching to slotB fences slotA's queued payload on both slot and session checks.
+  view(chat, slotB)
+  assert.equal(chat.acceptsSlot(slotA), false)
+  const wrongSlotSend = chat.send({
+    text: 'queued for A',
+    requestKey: 'req-wrong-slot',
+    sendFence: runningA.sendFence,
+    expectSessionId: sessionA,
+    expectDirectory: workspace,
+    expectTurnId: runningTurnA.id,
+    expectTurnAt: runningTurnA.at,
+  })
+  assert.equal(wrongSlotSend.ok, false)
+  assert.equal(wrongSlotSend.error.code, 'session-changed')
+
+  // Return to slotA, wait for its turn to finish, and dispatch the queued follow-up with full atomic fences.
+  view(chat, slotA)
+  await waitFor(() => chat.getSnapshot().phase === 'ready', 10000)
+  const queuedSend = chat.send({
+    text: '/fixture-paced-stream FOLLOWUP-A',
+    requestKey: 'req-queued-a',
+    sendFence: runningA.sendFence,
+    expectSessionId: sessionA,
+    expectDirectory: workspace,
+    expectTurnId: runningTurnA.id,
+    expectTurnAt: runningTurnA.at,
+  })
+  assert.equal(queuedSend.ok, true, JSON.stringify(queuedSend))
+  await waitFor(() => chat.getSnapshot().phase === 'ready' && transcriptText(chat.getSnapshot().transcript).includes('FOLLOWUP-A-chunk-36'), 10000)
+  assert.doesNotMatch(transcriptText(chat.getSnapshot().transcript), /SIBLING-chunk-/)
+
+  // Slot B completed its own turn independently without receiving slot A's queued message.
+  view(chat, slotB)
+  await waitFor(() => chat.getSnapshot().phase === 'ready', 10000)
+  assert.match(transcriptText(chat.getSnapshot().transcript), /SIBLING-chunk-36/)
+  assert.doesNotMatch(transcriptText(chat.getSnapshot().transcript), /FOLLOWUP-A-chunk-/)
+})

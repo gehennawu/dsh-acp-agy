@@ -318,3 +318,28 @@ test('right-sidebar switcher jumps to target workspace and marks current workspa
   assert.match(SOURCE, /if \(shouldNavigate\) props\.navigateToWorkspace\?\.\(targetRow\.directory\)/)
   assert.match(SOURCE, /void selectLiveSession\(row\.slot, true\)/)
 })
+
+test('scoped draft store allocates unique queue ids across slots and resets queue UI state on slot switch', () => {
+  const backing = storage()
+  backing.setItem('dsh-acp-agy:draft:slot-b:dsh-agchat-queued-message', JSON.stringify({
+    id: 'queue-5', text: 'restored B', status: 'queued',
+  }))
+  const baseWithSeed = backingStore => {
+    let seed = 0
+    const base = draftBase(backingStore)
+    const raw = backingStore?.getItem('dsh-agchat-queued-message')
+    if (typeof raw === 'string') base.setQueued(JSON.parse(raw))
+    return { ...base, nextQueueId: () => `queue-${++seed}` }
+  }
+  const facade = draftApi.createScopedDraftStore(baseWithSeed, backing)
+  const idA1 = facade.forSlot('slot-a').nextQueueId()
+  const idB1 = facade.forSlot('slot-b').nextQueueId()
+  const idA2 = facade.forSlot('slot-a').nextQueueId()
+  assert.equal(idA1, 'queue-1')
+  assert.equal(idB1, 'queue-6', 'must advance past restored queue-5 in slot-b')
+  assert.equal(idA2, 'queue-7')
+  assert.notEqual(idA1, idB1)
+
+  assert.match(SOURCE, /if \(queueAutoRef\.current === item\.id\) queueAutoRef\.current = null\s*draftStore\.clearAutoQueue\(item\.id\)/)
+  assert.match(SOURCE, /useEffect\(\(\) => \{\s*queueAutoRef\.current = null\s*setQueueEdit\(null\)\s*setQueueRemoveArmed\(false\)\s*\}, \[draftSlot\]\)/)
+})
