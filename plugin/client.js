@@ -1661,7 +1661,7 @@ window.__ModuleLoader__.load({
       'setup.search': 'Detect CLI',
       'mode.real': 'Real connection',
       'meta.protocol': 'ACP v{version}',
-      'action.connect': 'New session',
+      'action.connect': 'New chat',
       'action.continue': 'Continue session',
       'action.disconnect': 'End session',
       'action.cancel': 'Cancel turn',
@@ -1964,6 +1964,7 @@ window.__ModuleLoader__.load({
       'slots.label': 'Open conversations',
       'slots.add': 'New chat',
       'slots.switch': 'Switch conversation',
+      'slots.otherSessions': '{count} other conversation(s)',
       'slots.currentWorkspace': 'Current workspace',
       'slots.closeCurrent': 'End this conversation',
       'slots.closeRunning': 'Stop this conversation before ending it',
@@ -2129,7 +2130,7 @@ window.__ModuleLoader__.load({
       'session.menu.label': 'Sessions',
       'session.menu.open': 'Open session menu',
       'session.menu.close': 'Close session menu',
-      'session.menu.new': 'New session',
+      'session.menu.new': 'New chat',
       'session.menu.replaces': 'End the current session in {current} and start a new one in {project}?',
       'session.menu.confirmNew': 'End and create',
       'session.menu.keepCurrent': 'Keep current',
@@ -2508,7 +2509,7 @@ window.__ModuleLoader__.load({
       'setup.search': '自动检测 CLI',
       'mode.real': '真实连接',
       'meta.protocol': 'ACP v{version}',
-      'action.connect': '创建新会话',
+      'action.connect': '新对话',
       'action.continue': '继续会话',
       'action.disconnect': '结束会话',
       'action.cancel': '取消本轮',
@@ -2811,6 +2812,7 @@ window.__ModuleLoader__.load({
       'slots.label': '已打开的对话',
       'slots.add': '新对话',
       'slots.switch': '切换对话',
+      'slots.otherSessions': '其他 {count} 个会话',
       'slots.currentWorkspace': '当前工作区',
       'slots.closeCurrent': '结束当前对话',
       'slots.closeRunning': '请先停止正在运行或等待审批的对话',
@@ -2976,7 +2978,7 @@ window.__ModuleLoader__.load({
       'session.menu.label': '会话',
       'session.menu.open': '打开会话菜单',
       'session.menu.close': '关闭会话菜单',
-      'session.menu.new': '新建会话',
+      'session.menu.new': '新对话',
       'session.menu.replaces': '结束 {current} 的当前会话，在 {project} 新建会话？',
       'session.menu.confirmNew': '结束并新建',
       'session.menu.keepCurrent': '保留当前会话',
@@ -6477,6 +6479,11 @@ body[data-ds-dark-theme] .dsh-agchat-live-switcher-menu { --dsw-elevation-stroke
 .dsh-agchat-launch-card .dsh-agchat-start-button { flex:0 0 auto; }
 .dsh-agchat-resume-card { box-sizing:border-box; display:flex; flex-direction:column; gap:6px; min-width:0; max-width:100%; padding:8px; border-radius:var(--dsw-radius-panel, 12px); background:var(--dsw-specific-input-major); box-shadow:var(--dsw-elevation-soft); --dsw-elevation-stroke-color:var(--dsw-alias-border-l2); }
 .dsh-agchat-resume-card[data-suspended="true"] { outline:1px solid var(--dsw-alias-state-warn-primary); outline-offset:-1px; }
+.dsh-agchat-resume-main { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; width:100%; }
+.dsh-agchat-resume-main > .dsh-agchat-resume-project { flex:1 1 140px; min-width:0; }
+.dsh-agchat-resume-actions { display:inline-flex; align-items:center; gap:6px; flex:0 0 auto; margin-inline-start:auto; }
+.dsh-agchat-resume-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-secondary); font-size:12px; }
+.dsh-agchat-resume-sep { flex:none; color:var(--dsw-alias-label-tertiary); font-size:12px; }
 .dsh-agchat-resume-draft-note { padding-inline:6px; font-size:11.5px; line-height:1.45; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-start-strip { padding:2px 2px 0; }
 .dsh-agchat-start-strip .dsh-agchat-start-project { height:28px; padding:0 8px; background:transparent; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
@@ -6484,6 +6491,7 @@ body[data-ds-dark-theme] .dsh-agchat-live-switcher-menu { --dsw-elevation-stroke
 .dsh-agchat-start-strip > .dsh-agchat-button { height:28px; padding:0 10px; font-size:12px; font-weight:500; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-start-strip > .dsh-agchat-button:hover:not(:disabled) { color:var(--dsw-alias-label-primary); }
 .dsh-agchat-resume-project { display:flex; align-items:center; gap:6px; min-width:0; padding-inline-start:6px; font-size:13px; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-resume-project > .dsh-agchat-start-project-label { flex:0 0 auto; max-width:100%; }
 .dsh-agchat-resume-project svg { flex:none; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-resume-mark { flex:none; font-size:11px; font-weight:650; color:var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-additional-workspaces { flex:none; padding:4px; color:var(--dsw-alias-label-secondary); font-size:12px; }
@@ -12137,7 +12145,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
     function TranscriptEntry(props) {
       const {
         entry, anchorId, latest, t, markdown, waiting, approvalTool, elapsed, sentImages, onPreviewAttachment, onPreviewImage, onOpenRuntime, onOpenTimelineActivity, onRevealActivity,
-        questionOptions, questionDisabled, onAnswerQuestion, onDismissQuestion, suppressError, suspendedNotice, disconnectedUnavailable,
+        questionOptions, questionDisabled, onAnswerQuestion, onDismissQuestion, suppressError, suspendedNotice, hideSuspendedNotice, disconnectedUnavailable,
         onForkMessage, forkDisabled, verificationHandoff, onHandoff, handoffDisabled, quotaSwitchModel, onSwitchModel, switchModelDisabled, onReuse, onResend, isUsageReply,
       } = props
       const [open, setOpen] = useState(false)
@@ -12173,6 +12181,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
       if (entry.kind === 'compaction') return h(CompactionRow, { entry, t, markdown })
       if (entry.kind === 'notice') {
+        if (hideSuspendedNotice === true && entry.text === 'disconnected') return null
         const baseNoticeKey = suspendedNotice === true && entry.text === 'disconnected' ? 'idleSuspended' : entry.text
         const noticeKey = baseNoticeKey === 'disconnected' && disconnectedUnavailable === true ? 'disconnectedUnavailable' : baseNoticeKey
         return h('div', {
@@ -19567,9 +19576,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
          const activeRow = orderedSessions.find(row => row.slot === activeSlot) ?? null
          const hasCurrentSession = activeRow !== null || connected || connecting
          if (orderedSessions.length === 0 && !hasCurrentSession) return null
+         const isOtherSessionsOnly = !hasCurrentSession && orderedSessions.length > 0
          const waiting = backgroundWaitingSessions(snapshot)
-         const barDirectory = activeRow?.directory || connectedDirectory || lockedPath || preferredSlotDirectory
-         const folders = sessionFolderLabels([...orderedSessions.map(row => row.directory), barDirectory])
+         const barDirectory = activeRow?.directory || connectedDirectory || (hasCurrentSession ? lockedPath : '')
+         const folders = sessionFolderLabels([...orderedSessions.map(row => row.directory), barDirectory].filter(Boolean))
          const names = sessionRowLabels(orderedSessions, () => t('history.untitled'))
          const namesBySlot = new Map(orderedSessions.map((row, index) => [row.slot, names[index]]))
          const rowName = row => namesBySlot.get(row.slot) ?? t('history.untitled')
@@ -19578,25 +19588,33 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
            : ({ working: 'slots.phase.working', connecting: 'slots.phase.connecting', ready: 'slots.phase.ready',
              error: 'slots.phase.error', idle: 'slots.phase.idle' }[row.phase] ?? 'slots.phase.idle')
          const showPhaseText = (row, waitingRow) => waitingRow || row.phase === 'connecting' || row.phase === 'idle' || row.phase === 'error'
-         const barFolderBase = folders.get(barDirectory) || baseName(barDirectory) || projectLabel(barDirectory)
+         const barFolderBase = barDirectory !== '' ? (folders.get(barDirectory) || baseName(barDirectory) || projectLabel(barDirectory)) : ''
          const barFolder = barDirectory !== ''
            ? (activeRow !== null && activeRow.slot === activeSlot && liveAdditionalCount > 0 ? `${barFolderBase} +${liveAdditionalCount}` : barFolderBase)
            : ''
-         const barTitle = activeRow
-           ? rowName(activeRow)
-           : (connecting ? t('session.connecting') : (sessionTitle || t('slots.currentWorkspace')))
-         const barPhase = activeRow ? activeRow.phase : (connecting ? 'connecting' : phase)
-         const barWaiting = activeRow ? (activeRow.pendingPermission || activeRow.pendingElicitation) : (permissionWaiting || elicitationWaiting)
+         const barTitle = isOtherSessionsOnly
+           ? t('slots.otherSessions', { count: orderedSessions.length })
+           : activeRow
+             ? rowName(activeRow)
+             : (connecting ? t('session.connecting') : (sessionTitle || t('slots.currentWorkspace')))
+         const barPhase = isOtherSessionsOnly
+           ? (waiting.length > 0 ? 'working' : 'idle')
+           : activeRow ? activeRow.phase : (connecting ? 'connecting' : phase)
+         const barWaiting = isOtherSessionsOnly
+           ? waiting.length > 0
+           : activeRow ? (activeRow.pendingPermission || activeRow.pendingElicitation) : (permissionWaiting || elicitationWaiting)
          const barAttention = waiting.length > 0 || barWaiting
          const barPhaseKey = barWaiting
            ? 'slots.phase.waiting'
            : ({ working: 'slots.phase.working', connecting: 'slots.phase.connecting', ready: 'slots.phase.ready',
              error: 'slots.phase.error', idle: 'slots.phase.idle' }[barPhase] ?? 'slots.phase.idle')
-         const barShowPhase = barWaiting || barPhase === 'connecting' || barPhase === 'idle' || barPhase === 'error'
-         const barDescription = [barFolder, barTitle, t(barPhaseKey)].filter(Boolean).join(' · ')
+         const barShowPhase = !isOtherSessionsOnly && (barWaiting || barPhase === 'connecting' || barPhase === 'idle' || barPhase === 'error')
+         const barDescription = isOtherSessionsOnly
+           ? barTitle
+           : [barFolder, barTitle, t(barPhaseKey)].filter(Boolean).join(' · ')
          const barContent = h(React.Fragment, null,
            h('span', { className: 'dsh-agchat-live-session-dot', 'data-phase': barPhase, 'aria-hidden': 'true' }),
-           barFolder !== ''
+           !isOtherSessionsOnly && barFolder !== ''
              ? h('span', { className: 'dsh-agchat-live-bar-project', title: barDirectory },
                h(FolderIcon, { size: 11 }),
                h('bdi', null, barFolder))
@@ -19607,10 +19625,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
              : null,
            canExpandSessionBar
              ? h(React.Fragment, null,
-               h('span', { className: 'dsh-agchat-live-switcher-count', 'data-attention': waiting.length > 0 ? 'true' : undefined }, String(orderedSessions.length)),
+               isOtherSessionsOnly ? null : h('span', { className: 'dsh-agchat-live-switcher-count', 'data-attention': waiting.length > 0 ? 'true' : undefined }, String(orderedSessions.length)),
                h('span', { className: 'dsh-agchat-live-switcher-chevron', 'aria-hidden': 'true' }, h(ChevronDownIcon, { size: 12 })))
              : null)
-         const addButton = h('button', {
+         const addButton = isOtherSessionsOnly ? null : h('button', {
            type: 'button',
            className: 'dsh-agchat-live-session-add',
            title: `${t('slots.add')} · ${newSessionDirectory}`,
@@ -19824,24 +19842,41 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         const resumeTarget = idleResumable ? idleSession : continuableSession
         const continueSession = idleResumable ? resumeIdleSession : continueRecentSession
         const resumeLabel = t(idleResumable ? 'action.resume' : 'action.continue')
+        const resumeNewDirectory = inRightSidebar && previewDirectory ? previewDirectory : (resumeTarget?.directory || launchDirectory)
         const renderResumeRow = () => h('div', {
           className: 'dsh-agchat-resume-card',
           'data-suspended': idleResumable ? 'true' : undefined,
         },
-        h('div', { className: 'dsh-agchat-start' },
+        h('div', { className: 'dsh-agchat-resume-main' },
           h('div', { className: 'dsh-agchat-resume-project', title: resumeTarget.directory },
             idleResumable ? h('span', { className: 'dsh-agchat-resume-mark', 'aria-hidden': 'true' }, 'Ⅱ') : h(HistoryIcon, { size: 14 }),
-            h('span', { className: 'dsh-agchat-start-project-label' }, projectLabel(resumeTarget.directory))),
-          h('button', {
-            type: 'button',
-            className: 'dsh-agchat-button dsh-agchat-start-button',
-            'data-variant': 'primary',
-            disabled: viewing || pending || resumeBusy || historyViewBusy,
-            'aria-busy': resumeBusy,
-            'aria-label': `${resumeLabel}: ${resumeTarget.directory}`,
-            title: resumeTarget.directory,
-            onClick: () => { void continueSession() },
-          }, resumeBusy ? t('history.resuming') : resumeLabel)),
+            h('span', { className: 'dsh-agchat-start-project-label' }, projectLabel(resumeTarget.directory)),
+            !idleResumable && resumeTarget.title
+              ? h(React.Fragment, null,
+                h('span', { className: 'dsh-agchat-resume-sep', 'aria-hidden': 'true' }, '·'),
+                h('span', { className: 'dsh-agchat-resume-title', title: resumeTarget.title }, resumeTarget.title))
+              : null),
+          h('div', { className: 'dsh-agchat-resume-actions' },
+            hasSessionSlots && !idleResumable
+              ? h('button', {
+                type: 'button',
+                className: 'dsh-agchat-button',
+                title: `${t('action.connect')}: ${resumeNewDirectory}`,
+                'aria-label': `${t('action.connect')}: ${resumeNewDirectory}`,
+                disabled: viewing || pending || resumeBusy || historyViewBusy,
+                onClick: () => { void createNewSession(resumeNewDirectory, false) },
+              }, t('action.connect'))
+              : null,
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-button dsh-agchat-start-button',
+              'data-variant': 'primary',
+              disabled: viewing || pending || resumeBusy || historyViewBusy,
+              'aria-busy': resumeBusy,
+              'aria-label': `${resumeLabel}: ${resumeTarget.directory}`,
+              title: resumeTarget.directory,
+              onClick: () => { void continueSession() },
+            }, resumeBusy ? t('history.resuming') : resumeLabel))),
         hasDraft ? h('div', { className: 'dsh-agchat-resume-draft-note', role: 'status' }, t('idle.draftPreserved')) : null)
         const renderProjectPicker = () => h(React.Fragment, null,
           sessionMenuAnchor === 'composer' ? renderSessionMenu() : null,
@@ -19864,7 +19899,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           additionalCountLabel === '' ? null : h('span', { 'aria-hidden': 'true', title: additionalCountLabel }, `+${chosenAdditional.length}`),
           h(ChevronDownIcon, { size: 12 })))
         const renderStartCard = (variant = 'welcome') => {
-          if (variant === 'secondary' && hasSessionSlots && idleResumable) return null
+          if (variant === 'secondary' && hasSessionSlots) return null
           const isWelcome = variant === 'welcome'
           const row = h('div', { className: isWelcome ? 'dsh-agchat-start' : 'dsh-agchat-start dsh-agchat-start-strip' },
             renderProjectPicker(),
@@ -20222,6 +20257,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   latest: latestTurnStart >= 0 && entryIndex >= latestTurnStart, t, markdown,
                   isUsageReply: entry.kind === 'agent' && isUsageCommandPrompt(transcript[entryIndex - 1]),
                   suspendedNotice: idleResumable && entryIndex === lastEntryIndex,
+                  hideSuspendedNotice: hasSessionSlots && idleResumable && entryIndex === lastEntryIndex,
                   disconnectedUnavailable: !connected && !connecting && !viewing && !idleResumable && continuableSession === null && entryIndex === lastEntryIndex,
                   suppressError: (entry.error === 'session-unavailable' || entry.error === 'media-rejected')
                     && transcript[entryIndex + 1]?.kind === 'notice'
