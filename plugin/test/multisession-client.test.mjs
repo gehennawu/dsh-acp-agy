@@ -9,7 +9,7 @@ const region = (name, end) => {
   assert.ok(start >= 0 && finish > start, `missing ${name} region`)
   return SOURCE.slice(start, finish)
 }
-const slotApi = new Function(`${region('session-slots', 'session-slots')}; return { sessionSlotsOf, sessionActionBody, backgroundWaitingSessions, sessionRowLabels, sessionFolderLabels, orderedLiveSessions }`)()
+const slotApi = new Function(`${region('session-slots', 'session-slots')}; return { sessionSlotsOf, sessionActionBody, backgroundWaitingSessions, sessionRowLabels, sessionFolderLabels, orderedLiveSessions, liveTabLayout, livePhase }`)()
 const draftApi = new Function('DRAFT_TEXT_STORAGE_KEY', 'DRAFT_DIRECTORY_STORAGE_KEY', 'QUEUED_STORAGE_KEY', `${region('session-drafts', 'session-drafts')}; return { createScopedDraftStore }`)('dsh-agchat-draft-text', 'dsh-agchat-draft-directory', 'dsh-agchat-queued-message')
 
 function storage() {
@@ -83,19 +83,14 @@ test('unified composer session bar shows status, project and title above input c
 
   assert.match(SOURCE, /renderLiveSessionBar\(\),\s*resumeTarget !== null \? renderResumeRow\(\) : null,\s*!connected \? null : h\('div', \{\s*className: 'dsh-agchat-card'/)
   assert.match(SOURCE, /if \(variant === 'secondary' && hasSessionSlots\) return null/)
-  assert.match(SOURCE, /const isOtherSessionsOnly = !hasCurrentSession && menuSessions\.length > 0/)
-  assert.match(SOURCE, /t\('slots\.otherSessions', \{ count: menuSessions\.length \}\)/)
-  assert.doesNotMatch(SOURCE, /dsh-agchat-live-session-add/)
-  assert.match(SOURCE, /\.dsh-agchat-live-bar-project \{[^}]*flex:none; white-space:nowrap;/)
-  assert.doesNotMatch(SOURCE, /\.dsh-agchat-live-bar-project \{[^}]*max-width:/)
+  assert.match(SOURCE, /tabs.map\(renderTab\)/)
+  assert.match(SOURCE, /!inRightSidebar \? renderQuickNew\(\) : null/)
+  assert.match(SOURCE, /\.dsh-agchat-live-bar-project \{[^}]*max-width:44%/)
   assert.match(SOURCE, /\.dsh-agchat-live-session-name \{[^}]*min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;/)
-  assert.doesNotMatch(SOURCE, /^\.dsh-agchat-live-session-name \{[^}]*flex:1 1 0;/m, 'column switcher rows must not collapse session title height to 0')
-  assert.match(SOURCE, /\.dsh-agchat-live-switcher-trigger > \.dsh-agchat-live-session-name \{ flex:1 1 0; \}/)
   assert.match(SOURCE, /className: 'dsh-agchat-resume-actions'/)
   assert.match(SOURCE, /hideSuspendedNotice: hasSessionSlots && idleResumable && entryIndex === lastEntryIndex/)
   assert.match(SOURCE, /const canExpandSessionBar = hasSessionSlots && orderedSessions\.some\(row => row\.slot !== activeSlot\)/)
-  assert.match(SOURCE, /const menuSessions = orderedSessions\.filter\(row => row\.slot !== activeSlot\)/)
-  assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-count'[^}]*\}, `\+\$\{menuSessions\.length\}`\)/)
+  assert.match(SOURCE, /`\+\$\{hidden\}`/)
   assert.match(SOURCE, /className: 'dsh-agchat-live-bar-project'/)
   assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-trigger'/)
   assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-menu'/)
@@ -103,10 +98,10 @@ test('unified composer session bar shows status, project and title above input c
   assert.match(SOURCE, /: hasSessionSlots\s*\? \{ text: t\('session\.menu\.label'\), title: t\('session\.menu\.open'\) \}/)
   assert.match(SOURCE, /void selectLiveSession\(orderedSessions\[0\]\.slot\)/)
   assert.doesNotMatch(SOURCE, /--dsw-alias-state-warning-/, 'live-session styles must use the real Host warn tokens')
-  assert.match(SOURCE, /\.dsh-agchat-live-session-badge \{[^}]*border-radius:999px; corner-shape:round;/)
-  assert.match(SOURCE, /\.dsh-agchat-live-session-dot \{[^}]*border-radius:50%; corner-shape:round;/)
-  assert.match(SOURCE, /\.dsh-agchat-live-switcher-count \{[^}]*border-radius:999px; corner-shape:round;/)
-  assert.match(SOURCE, /\.dsh-agchat-live-bar-project \{[^}]*border-radius:999px; corner-shape:round;/)
+  assert.match(SOURCE, /\.dsh-agchat-live-session-phase \{[^}]*margin-inline-start:auto; white-space:nowrap;/)
+  assert.match(SOURCE, /\.dsh-agchat-live-session-dot \{[^}]*width:6px; height:6px; border-radius:50%;/)
+  assert.doesNotMatch(SOURCE, /\.dsh-agchat-live-session-dot[^{}]*\{[^}]*animation:/)
+  assert.match(SOURCE, /className: 'dsh-agchat-live-session-phase' \}, dot\(row\), phaseLabel\(row\)/)
   assert.match(SOURCE, /'aria-label': description/)
 })
 
@@ -267,10 +262,30 @@ test('UI snapshots bind draft reads and mutations, and postAction binds the rend
   for (const path of paths) assert.match(SOURCE, new RegExp(`postAction\\('${path.replaceAll('/', '\\/')}'`))
 })
 
-test('the session strip switches without replacing, omits current row from popup and exposes background waiting', () => {
+test('compact tabs pin the selected slot and count only hidden conversations; groups include every project', () => {
+  const rows = ['a','b','c','d'].map((slot, i) => ({ slot, directory: i % 2 ? '/b' : '/a' }))
+  const layout = (width, sidebar = true, slot = 'd') => slotApi.liveTabLayout(rows, slot, sidebar, width)
+  assert.deepEqual(layout(250).tabs, [rows[3]])
+  assert.equal(layout(250).hidden, 3)
+  assert.deepEqual(layout(340).tabs, [rows[3], rows[0]])
+  assert.deepEqual(layout(340, true, '').tabs, rows.slice(0, 2))
+  assert.deepEqual(layout(300, false).tabs, rows)
+  assert.equal(layout(800).hidden, 0)
+  assert.deepEqual([...layout(250).groups], [['/a', [rows[0], rows[2]]], ['/b', [rows[1], rows[3]]]])
+})
+
+test('waiting overrides running only for the affected slot; idle is paused rather than ready', () => {
+  for (const phase of ['ready','working','idle','error','connecting']) assert.equal(slotApi.livePhase({ phase }), phase)
+  for (const flag of ['pendingPermission','pendingElicitation']) assert.equal(slotApi.livePhase({ phase: 'working', [flag]: true }), 'waiting')
+  for (const [phase, label] of Object.entries({ ready: '空闲', working: '执行', idle: '暂停' })) {
+    assert.ok(SOURCE.includes(`'slots.phase.${phase}': '${label}'`))
+  }
+})
+
+test('the session strip switches without replacing, marks current row and exposes background waiting', () => {
   assert.match(SOURCE, /renderLiveSessionBar\(\),/)
-  assert.match(SOURCE, /menuSessions\.map\(row => \{/)
-  assert.doesNotMatch(SOURCE, /dsh-agchat-live-session-close/)
+  assert.match(SOURCE, /Array.from\(groups, renderGroup\)/)
+  assert.match(SOURCE, /const showClose = current && rows.length > 1 && disconnect && !working && !connecting/)
   assert.match(SOURCE, /backgroundWaitingSessions\(snapshot\)/)
   assert.match(SOURCE, /postAction\('\/connect', \{ selectSlot: slot \}\)/)
   assert.match(SOURCE, /postAction\('\/disconnect', \{\}\), \(\) => \{\s*setResumed\(null\)/)
