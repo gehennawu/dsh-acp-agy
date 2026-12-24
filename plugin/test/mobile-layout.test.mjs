@@ -229,7 +229,7 @@ test('touch controls are at least 44px and form text is 16px', () => {
 })
 
 test('narrow panels and short keyboards recompute space instead of hiding the composer', () => {
-  assert.match(narrow, /\.dsh-agchat \{ --dsh-agchat-pad-inline:12px; --dsh-agchat-pad-block:12px; \}/)
+  assert.match(narrow, /\.dsh-agchat \{ --dsh-agchat-pad-inline:20px; --dsh-agchat-pad-block:12px; \}/)
   assert.match(narrow, /\.dsh-agchat-statusbar-inner \{ gap:6px; \}/)
   assert.match(narrow, /\.dsh-agchat-status \{ flex:none; min-width:32px; height:32px; max-width:min\(96px, 26vw\);/)
   assert.match(narrow, /\.dsh-agchat-status > svg \{ width:15px; height:15px; \}/)
@@ -303,7 +303,7 @@ test('the right-side tab responds to pane dimensions and keeps short-pane overla
   assert.match(rule(condensed, `${pane} > :is(.dsh-agchat-header, .dsh-agchat-reading-pane, .dsh-agchat-composer)`), /--dsh-agchat-pad-inline:24px/)
   assert.match(rule(condensed, `${pane} .dsh-agchat-model`), /36cqw/)
   const veryNarrow = mediaBlock('@container dsh-agchat-pane (max-width: 300px)', '@container dsh-agchat-pane (max-height: 460px)')
-  assert.match(rule(veryNarrow, `${pane} > :is(.dsh-agchat-header, .dsh-agchat-reading-pane, .dsh-agchat-composer)`), /--dsh-agchat-pad-inline:16px/)
+  assert.match(rule(veryNarrow, `${pane} > :is(.dsh-agchat-header, .dsh-agchat-reading-pane, .dsh-agchat-composer)`), /--dsh-agchat-pad-inline:20px/)
   assert.match(rule(veryNarrow, `${pane} .dsh-agchat-toolbar`), /flex-wrap:wrap/)
   const low = mediaBlock('@container dsh-agchat-pane (max-height: 460px)', null)
   assert.match(low, /max-height:24cqh; overflow:auto/)
