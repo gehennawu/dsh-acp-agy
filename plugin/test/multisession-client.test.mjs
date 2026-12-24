@@ -380,3 +380,18 @@ test('scoped draft store allocates unique queue ids across slots and resets queu
   assert.match(SOURCE, /if \(queueAutoRef\.current === item\.id\) queueAutoRef\.current = null\s*draftStore\.clearAutoQueue\(item\.id\)/)
   assert.match(SOURCE, /useEffect\(\(\) => \{\s*queueAutoRef\.current = null\s*setQueueEdit\(null\)\s*setQueueRemoveArmedId\(null\)\s*\}, \[draftSlot\]\)/)
 })
+
+test('live tab close button uses an anchored in-app popover above X instead of window.confirm', () => {
+  const bar = SOURCE.slice(SOURCE.indexOf('const renderLiveSessionBar = () => {'), SOURCE.indexOf('const renderAdditionalWorkspaces ='))
+  assert.doesNotMatch(bar, /window\.confirm/, 'tab close must never trigger a browser confirm dialog')
+  assert.match(bar, /className: 'dsh-agchat-live-close-confirm'/)
+  assert.match(bar, /'aria-haspopup': 'dialog'/)
+  assert.match(bar, /'aria-expanded': slotCloseConfirm\?\.slot === row\.slot/)
+  assert.match(bar, /'--dsh-close-caret':/)
+  assert.match(bar, /t\('slots\.confirmCloseCancel'\)/)
+  assert.match(bar, /t\('slots\.confirmCloseAction'\)/)
+  assert.match(SOURCE, /\.dsh-agchat-live-close-confirm \{ position:absolute; bottom:calc\(100% \+ 8px\);/)
+  for (const key of ['slots.confirmCloseCancel', 'slots.confirmCloseAction']) {
+    assert.equal(SOURCE.split(`'${key}':`).length - 1 >= 2, true, `both EN and ZH define ${key}`)
+  }
+})

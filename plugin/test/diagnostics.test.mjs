@@ -15,7 +15,7 @@ const start = SOURCE.indexOf('// #region diagnostics-format')
 const end = SOURCE.indexOf('// #endregion diagnostics-format')
 assert.ok(start >= 0 && end > start, 'client.js must expose the diagnostics-format region')
 const format = new Function(
-  `${SOURCE.slice(start, end)}; return { DIAG_POLL_MS, formatMegabytes, formatDurationMs, formatCpuPercent, formatTokens, formatExactTokens, formatCompactDuration, formatCacheHitPercent, normalizeSessionTokenUsage, deriveTranscriptStats, formatContextUsage, formatUsageCost, formatEntryTime, toolStatusTone, contextMetrics, formatUsagePercent, usageTone, normalizeUsage, shortSessionId, dashValue, epochMs, normalizeCliUpdate, normalizeDiagnostics }`,
+  `${SOURCE.slice(start, end)}; return { DIAG_POLL_MS, formatMegabytes, formatDurationMs, formatCpuPercent, formatTokens, formatExactTokens, formatCompactDuration, formatCacheHitPercent, normalizeSessionTokenUsage, deriveTranscriptStats, formatContextUsage, formatUsageCost, formatEntryTime, toolStatusTone, contextMetrics, formatUsagePercent, usageTone, normalizeUsage, shortSessionId, dashValue, epochMs, normalizeCliUpdate, normalizeDiagnostics, compareSemverStrings }`,
 )()
 
 const usageStart = SOURCE.indexOf('// #region usage-cache')
@@ -526,14 +526,22 @@ test('runtime popover keeps CLI upgrade button visible when updates are detected
   assert.match(render, /className: 'dsh-agchat-diag-head-pill'/)
   assert.match(render, /t\('diag\.cli\.title'\)/)
   assert.match(render, /const cliCanUpgrade = cliUpdate\.supported/)
-  assert.match(render, /cliUpdate\.updateAvailable === true/)
-  assert.match(render, /cliUpdate\.updateAvailable === null/)
+  assert.match(render, /const cliUpdateAvailable = cliUpdate\.updateAvailable !== null/)
+  assert.match(render, /compareSemverStrings\(cliEffectiveVersion, cliUpdate\.latestVersion\)/)
+  assert.match(render, /cliUpdateAvailable === true/)
+  assert.match(render, /cliUpdateAvailable === null/)
+  assert.equal(format.compareSemverStrings('1.6.4', '1.6.4'), 0)
+  assert.equal(format.compareSemverStrings('1.6.3', '1.6.4'), -1)
+  assert.equal(format.compareSemverStrings('1.6.5', '1.6.4'), 1)
+  assert.equal(format.compareSemverStrings('bad', '1.6.4'), null)
   assert.match(render, /const cliHasActiveProcess = child\.alive/)
   assert.match(render, /className: 'dsh-agchat-cli-update-callout'/)
   assert.match(render, /t\('diag\.cli\.waitNoProcess'\)/)
   assert.match(render, /t\('diag\.cli\.stopBeforeUpdate'\)/)
   assert.doesNotMatch(render, /\$\{dashValue\(cli\.installedVersion\)\} · \$\{t\('diag\.cli\.running'/, 'running-only CLI version omits leading dash')
-  for (const key of ['diag.cli.title', 'diag.cli.waitNoProcess']) {
+  for (const key of ['diag.cli.title', 'diag.cli.waitNoProcess', 'usage.idleTip']) {
     assert.equal(SOURCE.split(`'${key}':`).length - 1 >= 2, true, `both EN and ZH define ${key}`)
   }
+  const usageRender = SOURCE.slice(SOURCE.indexOf('const renderUsage = () => {'), SOURCE.indexOf('const renderSubagents = () => {'))
+  assert.match(usageRender, /t\('usage\.idleTip'\)/, 'unsynced quota card recommends /usage in chat')
 })

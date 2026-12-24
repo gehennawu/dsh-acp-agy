@@ -2020,6 +2020,7 @@ window.__ModuleLoader__.load({
       'usage.refresh': 'Refresh',
       'usage.loading': 'Loading quota…',
       'usage.idle': 'Not synced yet. Click Refresh to check plan quota.',
+      'usage.idleTip': 'Tip: send /usage in the chat to check quota directly.',
       'usage.syncedAt': 'Updated {time}',
       'usage.empty': 'No quota groups reported.',
       'usage.stale': 'Cached',
@@ -2043,6 +2044,8 @@ window.__ModuleLoader__.load({
       'slots.currentWorkspace': 'Current workspace',
       'slots.closeCurrent': 'End this conversation',
       'slots.confirmClose': 'End “{title}”? Unsent drafts may be lost.',
+      'slots.confirmCloseCancel': 'Cancel',
+      'slots.confirmCloseAction': 'End chat',
       'slots.unread': 'New reply',
       'slots.closeRunning': 'Stop this conversation before ending it',
       'slots.openWaiting': 'Open {title}',
@@ -2881,6 +2884,7 @@ window.__ModuleLoader__.load({
       'usage.refresh': '刷新',
       'usage.loading': '正在获取套餐额度…',
       'usage.idle': '尚未同步，点击右上角「刷新」查询额度。',
+      'usage.idleTip': '建议在对话里使用 /usage 查询额度。',
       'usage.syncedAt': '更新于 {time}',
       'usage.empty': '未返回可用的额度分组。',
       'usage.stale': '缓存数据',
@@ -2904,6 +2908,8 @@ window.__ModuleLoader__.load({
       'slots.currentWorkspace': '当前工作区',
       'slots.closeCurrent': '结束当前对话',
       'slots.confirmClose': '结束“{title}”吗？未发送的草稿可能丢失。',
+      'slots.confirmCloseCancel': '取消',
+      'slots.confirmCloseAction': '结束对话',
       'slots.unread': '有新回复',
       'slots.closeRunning': '请先停止正在运行或等待审批的对话',
       'slots.openWaiting': '打开 {title}',
@@ -6740,6 +6746,13 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-live-switcher-trigger[aria-expanded="true"] .dsh-agchat-live-switcher-chevron { transform:rotate(0deg); }
 .dsh-agchat-live-switcher-menu { position:absolute; bottom:calc(100% + 6px); top:auto; left:0; right:0; z-index:26; display:flex; flex-direction:column; gap:2px; max-height:min(320px, 55dvh, 55cqh); overflow-y:auto; overscroll-behavior:contain; padding:4px; border:0; border-radius:var(--dsw-radius-lg, 12px); --dsw-elevation-stroke-color:var(--dsw-alias-border-l1); background:var(--dsw-specific-menu); backdrop-filter:var(--dsw-menu-backdrop-filter); box-shadow:var(--dsw-elevation-prominent); transform-origin:bottom center; animation:dsh-agchat-popover-up .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
 body[data-ds-dark-theme] .dsh-agchat-live-switcher-menu { --dsw-elevation-stroke-color:var(--dsw-alias-border-l3); }
+.dsh-agchat-live-close-confirm { position:absolute; bottom:calc(100% + 8px); z-index:28; display:flex; flex-direction:column; gap:8px; width:min(256px, 100%); box-sizing:border-box; padding:10px 12px; border:0; border-radius:var(--dsw-radius-md, 10px); --dsw-elevation-stroke-color:var(--dsw-alias-border-l1); background:var(--dsw-specific-menu); backdrop-filter:var(--dsw-menu-backdrop-filter); box-shadow:var(--dsw-elevation-prominent); transform-origin:bottom center; animation:dsh-agchat-popover-up .14s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.dsh-agchat-live-close-confirm::after { content:''; position:absolute; top:100%; left:var(--dsh-close-caret, 50%); width:8px; height:8px; transform:translate(-50%, -4px) rotate(45deg); background:var(--dsw-specific-menu); border-right:1px solid var(--dsw-elevation-stroke-color); border-bottom:1px solid var(--dsw-elevation-stroke-color); pointer-events:none; }
+body[data-ds-dark-theme] .dsh-agchat-live-close-confirm { --dsw-elevation-stroke-color:var(--dsw-alias-border-l3); }
+.dsh-agchat-live-close-confirm-text { font-size:12px; line-height:17px; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
+.dsh-agchat-live-close-confirm-actions { display:flex; align-items:center; justify-content:flex-end; gap:6px; }
+.dsh-agchat-live-close-confirm-danger { border-color:transparent; background:var(--dsw-alias-state-error-primary); color:var(--dsw-alias-label-on-color); font-weight:550; }
+.dsh-agchat-live-close-confirm-danger:hover:not(:disabled) { opacity:.9; }
 .dsh-agchat-live-switcher-divider { height:1px; margin:3px 6px; background:var(--dsw-alias-border-l1); flex:none; }
 .dsh-agchat-live-switcher-item { display:flex; align-items:center; gap:4px; min-width:0; border-radius:var(--dsw-radius-sm, 7px); }
 .dsh-agchat-live-switcher-item[data-active="true"] { background:var(--dsw-alias-interactive-bg-hover); }
@@ -13276,6 +13289,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const [timelineTick, setTimelineTick] = useState(() => Date.now())
       const [sessionMenuExpanded, setSessionMenuExpanded] = useState(false)
       const [slotSwitcherOpen, setSlotSwitcherOpen] = useState(false)
+      const [slotCloseConfirm, setSlotCloseConfirm] = useState(null)
       const [moreExpanded, setMoreExpanded] = useState(false)
       const moreOpen = visible && moreExpanded
       const [sessionMenu, setSessionMenu] = useState(null)
@@ -15327,6 +15341,40 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       useEffect(() => {
         if (!canExpandSessionBar || viewing || !visible) setSlotSwitcherOpen(false)
       }, [canExpandSessionBar, viewing, visible])
+      useEffect(() => {
+        if (slotCloseConfirm === null) return
+        if (!stripMounted || viewing || !visible || slotCloseConfirm.slot !== activeSlot
+          || working || connecting || permissionWaiting || elicitationWaiting || orderedSessions.length <= 1) {
+          setSlotCloseConfirm(null)
+        }
+      }, [slotCloseConfirm, stripMounted, viewing, visible, activeSlot, working, connecting, permissionWaiting, elicitationWaiting, orderedSessions.length])
+      useEffect(() => {
+        if (slotCloseConfirm === null) return undefined
+        const popup = slotClosePopoverRef.current
+        ;(popup?.querySelector('.dsh-agchat-live-close-confirm-danger:not(:disabled)')
+          ?? popup?.querySelector('button:not(:disabled)'))?.focus?.()
+        const onPointerDown = (event) => {
+          const target = event.target
+          if (target instanceof Node) {
+            if (slotClosePopoverRef.current?.contains(target)) return
+            if (slotCloseTriggerRef.current?.contains(target)) return
+          }
+          setSlotCloseConfirm(null)
+        }
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape' || isComposingKey(event)) return
+          event.preventDefault()
+          event.stopPropagation()
+          setSlotCloseConfirm(null)
+          slotCloseTriggerRef.current?.focus?.()
+        }
+        document.addEventListener('pointerdown', onPointerDown, true)
+        document.addEventListener('keydown', onKeyDown, true)
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown, true)
+          document.removeEventListener('keydown', onKeyDown, true)
+        }
+      }, [slotCloseConfirm !== null])
       useEffect(() => {
         if (!visible) { mainEntrySyncedRef.current = false; return }
         if (inRightSidebar || !hasSessionSlots || snapshot === null || mainEntrySyncedRef.current) return
@@ -17851,7 +17899,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         if (view === null) {
           parts.push(h('div', { className: 'dsh-agchat-usage-state-card', role: 'status', 'aria-live': 'polite' },
             usageRing(usageBusy ? 65 : 0, 'normal'),
-            h('div', { className: 'dsh-agchat-usage-empty' }, usageBusy ? t('usage.loading') : t('usage.idle'))))
+            h('div', { className: 'dsh-agchat-usage-empty-copy' },
+              h('div', { className: 'dsh-agchat-usage-empty' }, usageBusy ? t('usage.loading') : t('usage.idle')),
+              usageBusy ? null : h('div', { className: 'dsh-agchat-usage-empty-hint' }, t('usage.idleTip')))))
         } else if (data !== null) {
           if (usageBusy) {
             parts.push(h('div', { className: 'dsh-agchat-diag-status', role: 'status' }, t('usage.loading')))
@@ -20460,14 +20510,33 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                title: describe(row), 'aria-label': describe(row), 'aria-pressed': current,
                onClick: () => { void selectLiveSession(row.slot, true) },
              }, dot(row), titleNode(row)),
-             showClose ? h('button', {
-               type: 'button', className: 'dsh-agchat-iconbtn dsh-agchat-live-tab-close', disabled,
-               title: t('slots.closeCurrent'), 'aria-label': `${t('slots.closeCurrent')}: ${rowName(row)}`,
-               onClick: () => {
-                 setSlotSwitcherOpen(false)
-                 if (window.confirm(t('slots.confirmClose', { title: rowName(row) }))) disconnect.onClick()
-               },
-             }, h(CloseIcon, { size: 13 })) : null)
+            showClose ? h('button', {
+              type: 'button', className: 'dsh-agchat-iconbtn dsh-agchat-live-tab-close', disabled,
+              title: t('slots.closeCurrent'), 'aria-label': `${t('slots.closeCurrent')}: ${rowName(row)}`,
+              'aria-haspopup': 'dialog',
+              'aria-expanded': slotCloseConfirm?.slot === row.slot,
+              onClick: (event) => {
+                setSlotSwitcherOpen(false)
+                if (slotCloseConfirm?.slot === row.slot) {
+                  setSlotCloseConfirm(null)
+                  return
+                }
+                slotCloseTriggerRef.current = event.currentTarget
+                const wrap = slotSwitcherRef.current
+                const btn = event.currentTarget
+                let left = 0
+                let caretOffset = 16
+                if (wrap && btn) {
+                  const wrapRect = wrap.getBoundingClientRect()
+                  const btnRect = btn.getBoundingClientRect()
+                  const popWidth = Math.min(256, Math.max(180, wrapRect.width))
+                  const center = (btnRect.left - wrapRect.left) + (btnRect.width / 2)
+                  left = Math.max(0, Math.min(Math.round(center - popWidth / 2), Math.max(0, Math.round(wrapRect.width - popWidth))))
+                  caretOffset = Math.max(12, Math.min(Math.round(center - left), Math.round(popWidth) - 12))
+                }
+                setSlotCloseConfirm({ slot: row.slot, title: rowName(row), left, caretOffset })
+              },
+            }, h(CloseIcon, { size: 13 })) : null)
          }
          const renderGroup = ([directory, sessions]) => {
            const isCurrentWorkspace = directory && directory === (preferredSlotDirectory || workspace.active)
@@ -20543,7 +20612,36 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                    onClick: () => startNewChat(newChatDirectory) }, h(PlusIcon, { size: 14 }), t('session.menu.new')),
                  h('button', { type: 'button', className: 'dsh-agchat-live-switcher-item-btn', disabled,
                    onClick: () => { toggleSessionMenu('header'); requestSessionHistory(newChatDirectory) } },
-                 h(HistoryIcon, { size: 14 }), t('history.local.open'))) : null))
+                 h(HistoryIcon, { size: 14 }), t('history.local.open'))) : null,
+             slotCloseConfirm !== null && slotCloseConfirm.slot === activeSlot && disconnect
+               ? h('div', {
+                 ref: slotClosePopoverRef,
+                 className: 'dsh-agchat-live-close-confirm',
+                 role: 'dialog',
+                 'aria-modal': 'false',
+                 'aria-label': t('slots.closeCurrent'),
+                 style: { left: `${slotCloseConfirm.left}px`, '--dsh-close-caret': `${slotCloseConfirm.caretOffset}px` },
+               },
+               h('div', { className: 'dsh-agchat-live-close-confirm-text' }, t('slots.confirmClose', { title: slotCloseConfirm.title })),
+               h('div', { className: 'dsh-agchat-live-close-confirm-actions' },
+                 h('button', {
+                   type: 'button',
+                   className: 'dsh-agchat-button',
+                   onClick: () => {
+                     setSlotCloseConfirm(null)
+                     slotCloseTriggerRef.current?.focus?.()
+                   },
+                 }, t('slots.confirmCloseCancel')),
+                 h('button', {
+                   type: 'button',
+                   className: 'dsh-agchat-button dsh-agchat-live-close-confirm-danger',
+                   disabled,
+                   onClick: () => {
+                     setSlotCloseConfirm(null)
+                     disconnect.onClick()
+                   },
+                 }, t('slots.confirmCloseAction'))))
+               : null))
        }
        const renderAdditionalWorkspaces = (primary, disabled) => {
           const options = registeredAdditional.filter(project => project.path !== primary)
