@@ -456,7 +456,7 @@ test('project picker reuses DSH directory browser flow to create and select a wo
   const entry = CLIENT_SOURCE.slice(CLIENT_SOURCE.indexOf('function RightChatTab('), CLIENT_SOURCE.indexOf('const workspaceSource = createWorkspaceSource('))
   assert.match(entry, /if \(!visible \|\| !active\) return/)
   assert.match(entry, /view\?\.workspaceSelection === true/)
-  assert.match(entry, /selectWorkspace: active, expectSlot: view.activeSlot/)
+  assert.match(entry, /postActionRoot\('\/select-workspace', \{ directory: active, expectSlot: view\.activeSlot \}/)
   assert.match(entry, /\[visible, active, retry, workspaceSource\]/)
   assert.doesNotMatch(entry, /newSession: true|['"]\/resume['"]|['"]\/send['"]/)
   assert.match(CLIENT_SOURCE, /return h\(ChatPage, \{ t, inRightSidebar: true, visible: tab\.visible, workspaceSource, canCreateProject, createWorkspaceProject, navigateToWorkspace, renderFactorySlot \}\)/)

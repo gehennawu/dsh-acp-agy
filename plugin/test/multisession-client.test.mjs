@@ -306,7 +306,7 @@ test('the session strip switches without replacing, marks current row and expose
   assert.match(SOURCE, /Array.from\(groups, renderGroup\)/)
   assert.match(SOURCE, /const showClose = current && rows.length > 1 && disconnect && !working && !connecting/)
   assert.match(SOURCE, /backgroundWaitingSessions\(snapshot\)/)
-  assert.match(SOURCE, /postAction\('\/connect', \{ selectSlot: slot \}\)/)
+  assert.match(SOURCE, /postAction\('\/select-slot', \{ slot \}\)/)
   assert.match(SOURCE, /postAction\('\/disconnect', \{\}\), \(\) => \{\s*setResumed\(null\)/)
   assert.match(SOURCE, /className: 'dsh-agchat-live-session-open-waiting'/)
   assert.match(SOURCE, /additionalBySlot\.get\(draftSlot\)/)
@@ -394,4 +394,33 @@ test('live tab close button uses an anchored in-app popover above X instead of w
   for (const key of ['slots.confirmCloseCancel', 'slots.confirmCloseAction']) {
     assert.equal(SOURCE.split(`'${key}':`).length - 1 >= 2, true, `both EN and ZH define ${key}`)
   }
+})
+
+test('background slot queues auto-dispatch via targetSlot without stealing foreground focus', () => {
+  const backing = storage()
+  const facade = draftApi.createScopedDraftStore(draftBase, backing)
+  assert.equal(facade.peekSlot('never-created'), null, 'peekSlot does not allocate empty buckets')
+  facade.selectSlot('slot-a')
+  facade.setQueued({ id: 'qa', text: 'follow up', status: 'queued' })
+  facade.selectSlot('slot-b')
+  const peekedA = facade.peekSlot('slot-a')
+  assert.ok(peekedA !== null)
+  assert.equal(peekedA.getSnapshot().queued.id, 'qa')
+
+  // sessionSlotsOf preserves lastAgentTurn for background queue decisions.
+  const slots = slotApi.sessionSlotsOf({
+    activeSlot: 'slot-b',
+    liveSessions: [{
+      slot: 'slot-a', sessionId: 's1', directory: '/w', title: 'A', phase: 'ready',
+      pendingPermission: false, pendingElicitation: false,
+      lastAgentTurn: { id: 't1', at: 100, streaming: false, stopReason: 'end_turn' },
+    }],
+  })
+  assert.deepEqual(slots.liveSessions[0].lastAgentTurn, { id: 't1', at: 100, streaming: false, stopReason: 'end_turn' })
+
+  assert.match(SOURCE, /const submitBackgroundQueued = async \(slot, slotStore, item\) => \{/)
+  assert.match(SOURCE, /targetSlot: slot,/)
+  assert.match(SOURCE, /slotStore\.setQueue\(current => advanceQueueAfterSend\(current, item, targetSnapshot\)\)/)
+  assert.match(SOURCE, /const slotStore = draftStoreRoot\.peekSlot\?\.\(row\.slot\) \?\? null/)
+  assert.match(SOURCE, /void submitBackgroundQueued\(row\.slot, slotStore, head\)/)
 })

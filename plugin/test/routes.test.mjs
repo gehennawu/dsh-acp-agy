@@ -4,7 +4,7 @@ import test from 'node:test'
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { AntigravityChat } from '../host/chat.js'
-import { describeLaunch, normalizeConfig } from '../host/config.js'
+import { describeLaunch, multiSessionMinVersion, normalizeConfig, supportsMultiSession } from '../host/config.js'
 import { MultiChat } from '../host/multi-chat.js'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -36,13 +36,30 @@ async function serveRoutes(routes) {
   }
 }
 
-test('official ACP arguments opt in once without mutating the saved profile', () => {
-  const launch = args => describeLaunch(normalizeConfig({ mode: 'real', real: { enabled: true, command: '/test/agy', args } }))
+test('official ACP arguments opt in once without mutating the saved profile and enforce version floors', () => {
+  const realConfig = args => normalizeConfig({ mode: 'real', real: { enabled: true, command: '/test/agy', args } })
+  const launch = (args, options) => describeLaunch(realConfig(args), options)
   const args = ['acp', '--sandbox']
   assert.deepEqual(launch(args).args, ['acp', '--process-per-session', '--sandbox'])
   assert.deepEqual(args, ['acp', '--sandbox'])
   assert.deepEqual(launch(launch(args).args).args, launch(args).args)
   assert.throws(() => launch(['acp', '--process-per-session=false']), /requires/)
+
+  // Single-session fallback omits or strips --process-per-session for older/unknown CLIs.
+  assert.deepEqual(launch(args, { multiSession: false }).args, ['acp', '--sandbox'])
+  assert.deepEqual(launch(['acp', '--process-per-session', '--sandbox'], { multiSession: false }).args, ['acp', '--sandbox'])
+  assert.deepEqual(launch(['acp', '--process-per-session=false', '--sandbox'], { multiSession: false }).args, ['acp', '--sandbox'])
+
+  // Version floor checks: >= 1.5.28 normally, >= 1.6.1 under container PID 1, fail-closed when unknown.
+  assert.equal(multiSessionMinVersion(42), '1.5.28')
+  assert.equal(multiSessionMinVersion(1), '1.6.1')
+  const cfg = realConfig(['acp'])
+  assert.equal(supportsMultiSession(cfg, null, 42), false)
+  assert.equal(supportsMultiSession(cfg, '1.5.27', 42), false)
+  assert.equal(supportsMultiSession(cfg, '1.5.28', 42), true)
+  assert.equal(supportsMultiSession(cfg, '1.6.0', 1), false)
+  assert.equal(supportsMultiSession(cfg, '1.6.1', 1), true)
+  assert.equal(supportsMultiSession(normalizeConfig({ mode: 'offline' }), null, 1), true)
 })
 
 test('owner routes reject stale or missing slot fences after opening a second session', async t => {
@@ -59,31 +76,53 @@ test('owner routes reject stale or missing slot fences after opening a second se
   const server = await serveRoutes(routes)
   t.after(async () => { dispose(); await chat.dispose(); await server.close(); rmSync(dir, { recursive: true, force: true }) })
   const post = (path, body) => fetch(server.base + path, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json())
-  const initial = (await post('/connect', { selectWorkspace: dir, expectSlot: chat.getSnapshot().activeSlot })).value
+  const initial = (await post('/select-workspace', { directory: dir, expectSlot: chat.getSnapshot().activeSlot })).value
   assert.equal(initial.phase, 'idle')
   assert.equal(chat.getProcessActive(), false)
   const a = (await post('/connect', { expectSlot: initial.activeSlot })).value
   const b = (await post('/connect', { expectSlot: a.activeSlot, newSession: true })).value
   assert.notEqual(b.sessionId, a.sessionId)
-  for (const path of ['/disconnect', '/cancel', '/permission', '/config-option', '/connect', '/resume']) {
+  for (const path of ['/disconnect', '/cancel', '/permission', '/config-option', '/connect', '/select-slot', '/select-workspace', '/resume']) {
     assert.equal((await post(path, { expectSlot: a.activeSlot })).error.code, 'session-changed')
     assert.equal((await post(path, {})).error.code, 'session-changed')
   }
-  const back = await post('/connect', { expectSlot: b.activeSlot, selectSlot: a.activeSlot })
+  const back = await post('/select-slot', { expectSlot: b.activeSlot, slot: a.activeSlot })
   assert.equal(back.value.sessionId, a.sessionId)
   assert.equal(back.value.liveSessions.length, 2)
   assert.equal(chat.send({ text: '/fixture-stalled-turn' }).ok, true)
-  const empty = (await post('/connect', { expectSlot: a.activeSlot, selectWorkspace: other })).value
+  const empty = (await post('/select-workspace', { expectSlot: a.activeSlot, directory: other })).value
   assert.equal(empty.sessionId, null)
   assert.deepEqual(empty.transcript, [])
   assert.equal(empty.liveSessions.length, 2)
   const c = (await post('/connect', { expectSlot: empty.activeSlot, directory: other, newSession: true })).value
   assert.equal(c.directory, other)
-  const reenter = (await post('/connect', { expectSlot: c.activeSlot, selectWorkspace: dir })).value
+  // Background /send with targetSlot dispatches directly to slot B without changing foreground slot C.
+  const bgSend = await post('/send', {
+    targetSlot: b.activeSlot,
+    requestKey: 'bg-route-1',
+    sendFence: b.sendFence,
+    expectSessionId: b.sessionId,
+    expectDirectory: dir,
+    text: 'background ping',
+  })
+  assert.equal(bgSend.ok, true)
+  assert.equal(bgSend.value.activeSlot, c.activeSlot, 'foreground slot must not change')
+  assert.equal(bgSend.targetSnapshot.sessionId, b.sessionId)
+  const unknownTarget = await post('/send', {
+    targetSlot: 'no-such-slot',
+    requestKey: 'bg-route-bad',
+    sendFence: b.sendFence,
+    expectSessionId: b.sessionId,
+    expectDirectory: dir,
+    text: 'bad target',
+  })
+  assert.equal(unknownTarget.ok, false)
+  assert.equal(unknownTarget.error.code, 'session-changed')
+  const reenter = (await post('/select-workspace', { expectSlot: c.activeSlot, directory: dir })).value
   assert.equal(reenter.sessionId, a.sessionId, 'most recently selected, not most recently created')
   assert.equal(reenter.phase, 'working')
   assert.equal(reenter.liveSessions.length, 3)
-  assert.equal((await post('/connect', { expectSlot: a.activeSlot, selectWorkspace: '/unknown' })).ok, false)
+  assert.equal((await post('/select-workspace', { expectSlot: a.activeSlot, directory: '/unknown' })).ok, false)
   assert.equal((await post('/disconnect', { expectSlot: a.activeSlot })).value.sessionId, b.sessionId)
 })
 
@@ -245,7 +284,7 @@ test('the sidebar routes expose one ACP conversation over HTTP', async t => {
     },
   }
   const disposeRoutes = registerChatRoutes(ctx, chat, config)
-  assert.equal(routes.size, 22)
+  assert.equal(routes.size, 24)
   const server = await serveRoutes(routes)
   t.after(async () => {
     disposeRoutes()

@@ -571,3 +571,106 @@ test('queued follow-up sends on foreground slot while sibling streams and is fen
   assert.match(transcriptText(chat.getSnapshot().transcript), /SIBLING-chunk-36/)
   assert.doesNotMatch(transcriptText(chat.getSnapshot().transcript), /FOLLOWUP-A-chunk-/)
 })
+
+test('background slot reports lastAgentTurn and accepts sendToSlot without changing foreground selection', async t => {
+  const { chat, workspace } = makeMultiChat(t)
+
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotA = chat.getSnapshot().activeSlot
+  const sessionA = chat.getSnapshot().sessionId
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotB = chat.getSnapshot().activeSlot
+
+  // Start a turn in slotA, then switch foreground to slotB.
+  view(chat, slotA)
+  assert.equal(chat.send({ text: '/fixture-paced-stream BG-FIRST' }).ok, true)
+  await waitFor(() => chat.getSnapshot().phase === 'working', 10000)
+  const runningA = chat.getSnapshot()
+  const runningTurnA = runningA.transcript.find(entry => entry.kind === 'agent')
+  assert.ok(runningTurnA)
+
+  view(chat, slotB)
+  // Wait for slotA to finish in the background and advertise its finished lastAgentTurn in liveSessions.
+  await waitFor(() => {
+    const row = chat.getSnapshot().liveSessions.find(entry => entry.slot === slotA)
+    return row?.phase === 'ready' && row?.lastAgentTurn?.id === runningTurnA.id && row?.lastAgentTurn?.stopReason === 'end_turn'
+  }, 10000)
+
+  // Dispatch slotA's queued follow-up directly via sendToSlot while slotB stays foregrounded.
+  const bg = chat.sendToSlot(slotA, {
+    text: '/fixture-paced-stream BG-SECOND',
+    requestKey: 'req-bg-2',
+    sendFence: runningA.sendFence,
+    expectSessionId: sessionA,
+    expectDirectory: workspace,
+    expectTurnId: runningTurnA.id,
+    expectTurnAt: runningTurnA.at,
+  })
+  assert.equal(bg.ok, true, JSON.stringify(bg))
+  assert.equal(chat.getSnapshot().activeSlot, slotB, 'foreground slot remains slotB')
+  assert.equal(bg.targetSnapshot.sessionId, sessionA)
+
+  await waitFor(() => {
+    const row = chat.getSnapshot().liveSessions.find(entry => entry.slot === slotA)
+    return row?.phase === 'ready' && row?.lastAgentTurn?.id !== runningTurnA.id && row?.lastAgentTurn?.stopReason === 'end_turn'
+  }, 10000)
+
+  view(chat, slotA)
+  assert.match(transcriptText(chat.getSnapshot().transcript), /BG-SECOND-chunk-36/)
+})
+
+test('real mode falls back to single-session and returns busy when CLI is below the version floor', async t => {
+  const workspace = mkdtempSync(join(tmpdir(), 'agy-multi-floor-'))
+  t.after(() => rmSync(workspace, { recursive: true, force: true }))
+  const { OFFLINE_AGENT_PATH } = await import('../host/config.js')
+  const { AgentProcessGate } = await import('../host/process-gate.js')
+  const makeStubCli = version => ({
+    read: () => ({ path: process.execPath, installedAt: '2026-01-01T00:00:00.000Z', installedVersion: version }),
+    ensure: async () => ({ path: process.execPath, installedAt: '2026-01-01T00:00:00.000Z', installedVersion: version }),
+    dispose() {},
+  })
+  const realCfg = normalizeConfig({
+    mode: 'real',
+    sessionWorkingDirectory: workspace,
+    real: {
+      enabled: true,
+      command: process.execPath,
+      args: [OFFLINE_AGENT_PATH, `--state=${join(workspace, 'sessions.json')}`, '--close'],
+    },
+  })
+
+  // Below 1.5.28 on a non-PID-1 host: first session works, second connect/resume/listSessions returns busy.
+  const oldChat = new MultiChat(realCfg, () => [], null, new AgentProcessGate(), { cliInfo: makeStubCli('1.5.27'), pid: 42 })
+  t.after(() => oldChat.dispose())
+  assert.equal((await oldChat.connect(workspace)).ok, true)
+  const second = await oldChat.connect(workspace, { newSession: true })
+  assert.equal(second.ok, false)
+  assert.equal(second.error.code, 'busy')
+  assert.match(second.error.message, /1\.5\.28/)
+  const resumed = await oldChat.resumeSession(workspace, 'other-session')
+  assert.equal(resumed.ok, false)
+  assert.equal(resumed.error.code, 'busy')
+  const listed = await oldChat.listSessions(workspace)
+  assert.equal(listed.ok, false)
+  assert.equal(listed.error.code, 'busy')
+  assert.equal(oldChat.disconnect().ok, true)
+  await waitFor(() => !oldChat.getProcessActive(), 5000)
+
+  // Under container PID 1, 1.6.0 also falls back to single-session requiring 1.6.1.
+  const pid1Old = new MultiChat(realCfg, () => [], null, new AgentProcessGate(), { cliInfo: makeStubCli('1.6.0'), pid: 1 })
+  t.after(() => pid1Old.dispose())
+  assert.equal((await pid1Old.connect(workspace)).ok, true)
+  const pid1Second = await pid1Old.connect(workspace, { newSession: true })
+  assert.equal(pid1Second.ok, false)
+  assert.equal(pid1Second.error.code, 'busy')
+  assert.match(pid1Second.error.message, /1\.6\.1/)
+  assert.equal(pid1Old.disconnect().ok, true)
+  await waitFor(() => !pid1Old.getProcessActive(), 5000)
+
+  // At 1.6.1 under PID 1, multi-session succeeds.
+  const pid1Ok = new MultiChat(realCfg, () => [], null, new AgentProcessGate(), { cliInfo: makeStubCli('1.6.1'), pid: 1 })
+  t.after(() => pid1Ok.dispose())
+  assert.equal((await pid1Ok.connect(workspace)).ok, true)
+  assert.equal((await pid1Ok.connect(workspace, { newSession: true })).ok, true)
+  assert.equal(pid1Ok.getSnapshot().liveSessions.length, 2)
+})

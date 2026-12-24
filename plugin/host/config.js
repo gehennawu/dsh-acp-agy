@@ -19,9 +19,44 @@
  */
 import { isAbsolute, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { compareSemver } from './cli-update.js'
 
 /** Plugin version sent as ACP client metadata; `scripts/build.mjs` keeps it equal to package.json. */
 export const PLUGIN_VERSION = '0.3.0'
+
+/** Minimum official Antigravity CLI version that safely supports `--process-per-session`. */
+export const MULTI_SESSION_MIN_VERSION = '1.5.28'
+
+/** Minimum official Antigravity CLI version when the host runs as container PID 1. */
+export const MULTI_SESSION_PID1_MIN_VERSION = '1.6.1'
+
+/**
+ * Required CLI version floor for multi-session `--process-per-session` mode.
+ * @param {number} [pid] - current host PID (defaults to `process.pid`).
+ * @returns {string} inclusive minimum semver string.
+ */
+export function multiSessionMinVersion(pid = process.pid) {
+  return pid === 1 ? MULTI_SESSION_PID1_MIN_VERSION : MULTI_SESSION_MIN_VERSION
+}
+
+/**
+ * Whether multi-session `--process-per-session` is allowed for this config and CLI version.
+ *
+ * `offline` mode uses the bundled stand-in which always supports multi-session.
+ * `real` mode fails closed to single-session when the CLI version is missing,
+ * unparseable, or below the floor (`1.5.28`, or `1.6.1` when `pid === 1`).
+ * @param {ReturnType<typeof normalizeConfig>} config - normalized config.
+ * @param {unknown} version - reported CLI version string.
+ * @param {number} [pid] - current host PID.
+ * @returns {boolean} true when `--process-per-session` is safe to enable.
+ */
+export function supportsMultiSession(config, version, pid = process.pid) {
+  if (config?.mode === 'offline') return true
+  if (config?.mode !== 'real') return false
+  if (typeof version !== 'string' || version.trim() === '') return false
+  const cmp = compareSemver(version.trim(), multiSessionMinVersion(pid))
+  return cmp !== null && cmp >= 0
+}
 
 /** Default cap for one attachment payload. */
 const DEFAULT_MAX_ATTACHMENT_BYTES = 262144
@@ -177,10 +212,11 @@ export function displayMode(config) {
  * environment (minus nothing) because the agent authenticates itself; this
  * plugin adds no credentials and forwards no login tokens of its own.
  * @param {ReturnType<typeof normalizeConfig>} config - normalized config.
+ * @param {{multiSession?: boolean}} [options] - launch options; defaults to multi-session unless `false`.
  * @returns {{kind: 'offline' | 'real', command: string, args: string[], cwd: string, env: Record<string, string>}} launch description.
  * @throws {ConfigError} when the requested mode cannot be launched safely.
  */
-export function describeLaunch(config) {
+export function describeLaunch(config, options = {}) {
   const cwd = config.sessionWorkingDirectory ?? process.cwd()
   if (config.mode === 'offline') {
     return {
@@ -201,15 +237,24 @@ export function describeLaunch(config) {
     if (config.real.command === null) {
       throw new ConfigError('real-command-missing', 'real mode needs real.command')
     }
+    const multiSession = options?.multiSession !== false
     const args = config.real.args.length ? [...config.real.args] : ['acp']
     const acp = args.indexOf('acp')
     if (acp !== -1) {
-      // Upgrade existing profiles in memory, never rewrite the owner's config.
-      const flags = args.filter(arg => /^--process-per-session(?:=|$)/u.test(arg))
-      if (flags.some(arg => arg !== '--process-per-session' && arg !== '--process-per-session=true')) {
-        throw new ConfigError('config-invalid', 'Multi-session chat requires --process-per-session.')
+      if (multiSession) {
+        // Upgrade existing profiles in memory, never rewrite the owner's config.
+        const flags = args.filter(arg => /^--process-per-session(?:=|$)/u.test(arg))
+        if (flags.some(arg => arg !== '--process-per-session' && arg !== '--process-per-session=true')) {
+          throw new ConfigError('config-invalid', 'Multi-session chat requires --process-per-session.')
+        }
+        if (!flags.length) args.splice(acp + 1, 0, '--process-per-session')
+      } else {
+        // Single-session fallback for older or unknown CLI versions: never pass
+        // `--process-per-session` even if an operator profile had it configured.
+        for (let i = args.length - 1; i >= 0; i -= 1) {
+          if (/^--process-per-session(?:=|$)/u.test(args[i])) args.splice(i, 1)
+        }
       }
-      if (!flags.length) args.splice(acp + 1, 0, '--process-per-session')
     }
     return {
       kind: 'real',

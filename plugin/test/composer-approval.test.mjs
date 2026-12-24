@@ -32,7 +32,7 @@ test('a draft without an existing session cannot connect or send, even if invoke
   const { result, calls } = await sendFirst(null)
   assert.equal(result.ok, false)
   assert.deepEqual(calls, [])
-  assert.equal(source.match(/postAction\('\/connect'/g)?.length, 2)
+  assert.equal(source.match(/postAction\('\/connect'/g)?.length, 1)
   assert.doesNotMatch(source, /startDraftSession|prepareConfig|placeholder\.fresh/)
 })
 

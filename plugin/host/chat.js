@@ -2119,10 +2119,24 @@ export class AntigravityChat {
     const saved = s.idleSession ?? (s.phase === 'error' ? s.lastSession : null)
     const sessionId = s.sessionId ?? saved?.sessionId
     if (!sessionId) return null
+    let lastAgentTurn = null
+    for (let i = s.transcript.length - 1; i >= 0; i -= 1) {
+      const entry = s.transcript[i]
+      if (entry?.kind === 'agent') {
+        lastAgentTurn = {
+          id: entry.id,
+          at: entry.at,
+          streaming: entry.streaming === true,
+          stopReason: entry.stopReason ?? null,
+        }
+        break
+      }
+    }
     return {
       slot, sessionId, directory: s.directory ?? saved?.directory,
       title: s.sessionTitle ?? saved?.title ?? null, phase: s.phase,
       pendingPermission: s.permission !== null, pendingElicitation: s.elicitation !== null,
+      lastAgentTurn,
     }
   }
 
@@ -2916,9 +2930,16 @@ export class AntigravityChat {
    * @param {unknown} directory - requested workspace or configured default.
    * @returns {{ok: true} | {ok: false, error: {code: string, message: string}}} outcome.
    */
+  #describeLaunch() {
+    return describeLaunch(
+      this.#config,
+      typeof this.#shared?.multiSession === 'function' ? { multiSession: this.#shared.multiSession() } : undefined,
+    )
+  }
+
   #checkReplaceDirectory(directory) {
     try {
-      const checkLaunch = describeLaunch(this.#config)
+      const checkLaunch = this.#describeLaunch()
       this.#resolveDirectory(directory, checkLaunch.cwd)
       return { ok: true }
     } catch (error) {
@@ -3000,7 +3021,7 @@ export class AntigravityChat {
     try {
       let launch
       try {
-        launch = describeLaunch(this.#config)
+        launch = this.#describeLaunch()
         launch.cwd = this.#resolveDirectory(requestedDirectory, launch.cwd)
       } catch (error) {
         return this.#failPhase(error.code ?? 'config-invalid', error.message)
@@ -3151,7 +3172,7 @@ export class AntigravityChat {
     try {
       let launch
       try {
-        launch = describeLaunch(this.#config)
+        launch = this.#describeLaunch()
         launch.cwd = this.#resolveDirectory(directory, launch.cwd)
       } catch (error) {
         return failure(error.code ?? 'config-invalid', error.message)
@@ -3237,7 +3258,7 @@ export class AntigravityChat {
     try {
       let launch
       try {
-        launch = describeLaunch(this.#config)
+        launch = this.#describeLaunch()
         launch.cwd = this.#resolveDirectory(directory, launch.cwd)
       } catch (error) {
         return failure(error.code ?? 'config-invalid', error instanceof Error ? error.message : 'invalid config')

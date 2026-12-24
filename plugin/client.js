@@ -12,8 +12,9 @@ window.__ModuleLoader__.load({
     // #region session-slots
     /** POST routes that act on the selected ACP session or its local history. */
     const SESSION_ACTION_PATHS = new Set([
-      '/connect', '/disconnect', '/resume', '/sessions', '/send', '/cancel', '/permission', '/elicitation',
-      '/config-option', '/fork', '/handoff', '/history', '/history/open', '/history/close', '/history/delete',
+      '/connect', '/select-slot', '/select-workspace', '/disconnect', '/resume', '/sessions', '/send', '/cancel',
+      '/permission', '/elicitation', '/config-option', '/fork', '/handoff', '/history', '/history/open',
+      '/history/close', '/history/delete',
     ])
     let latestChatSnapshot = null
 
@@ -39,6 +40,16 @@ window.__ModuleLoader__.load({
           phase: typeof row.phase === 'string' ? row.phase : 'idle',
           pendingPermission: row.pendingPermission === true,
           pendingElicitation: row.pendingElicitation === true,
+          lastAgentTurn: row.lastAgentTurn !== null && typeof row.lastAgentTurn === 'object'
+            && typeof row.lastAgentTurn.id === 'string' && row.lastAgentTurn.id !== ''
+            && typeof row.lastAgentTurn.at === 'number' && Number.isFinite(row.lastAgentTurn.at)
+            ? {
+              id: row.lastAgentTurn.id,
+              at: row.lastAgentTurn.at,
+              streaming: row.lastAgentTurn.streaming === true,
+              stopReason: typeof row.lastAgentTurn.stopReason === 'string' ? row.lastAgentTurn.stopReason : null,
+            }
+            : null,
         })
       }
       return { activeSlot, liveSessions, supported }
@@ -5748,6 +5759,12 @@ window.__ModuleLoader__.load({
         persistSlot()
         emit()
       }
+      const commitQueue = (normalized) => {
+        if (normalized.length === state.queue.length && normalized.every((item, index) => item === state.queue[index])) return
+        state = { ...state, queue: normalized, queued: normalized[0] ?? null }
+        persistSlot()
+        emit()
+      }
       return {
         getSnapshot: () => state,
         getDirectory: () => directory,
@@ -5787,10 +5804,7 @@ window.__ModuleLoader__.load({
           const normalized = Array.isArray(next)
             ? next.filter(item => item !== null && typeof item === 'object').slice(0, MAX_QUEUED_MESSAGES)
             : []
-          if (normalized.length === state.queue.length && normalized.every((item, index) => item === state.queue[index])) return
-          state = { ...state, queue: normalized, queued: normalized[0] ?? null }
-          persistSlot()
-          emit()
+          commitQueue(normalized)
         },
         setQueued(nextOrUpdater) {
           const head = state.queue[0] ?? null
@@ -5798,17 +5812,13 @@ window.__ModuleLoader__.load({
           const normalized = next !== null && typeof next === 'object' ? next : null
           if (normalized === null) {
             if (state.queue.length === 0) return
-            const remaining = state.queue.slice(1)
-            state = { ...state, queue: remaining, queued: remaining[0] ?? null }
+            commitQueue(state.queue.slice(1))
           } else if (state.queue.length === 0) {
-            state = { ...state, queue: [normalized], queued: normalized }
+            commitQueue([normalized])
           } else {
             if (normalized === head) return
-            const updated = [normalized, ...state.queue.slice(1)]
-            state = { ...state, queue: updated, queued: normalized }
+            commitQueue([normalized, ...state.queue.slice(1)])
           }
-          persistSlot()
-          emit()
         },
         setPendingConfig(sessionId, directory, configId, value) {
           if (typeof sessionId !== 'string' || sessionId === '' || typeof directory !== 'string' || directory === '') return
@@ -5983,6 +5993,18 @@ window.__ModuleLoader__.load({
         getSelectedSlot: () => selected,
         forSlot(slot) {
           return typeof slot === 'string' && slot !== '' ? bound(bucket(slot)) : bound(current)
+        },
+        peekSlot(slot) {
+          if (typeof slot !== 'string' || slot === '') return null
+          const existing = buckets.get(slot)
+          if (existing !== undefined) return bound(existing)
+          if (storage !== null) {
+            try {
+              const key = `dsh-acp-agy:draft:${encodeURIComponent(slot)}:${QUEUED_STORAGE_KEY}`
+              if (storage.getItem(key) !== null) return bound(bucket(slot))
+            } catch { /* memory only */ }
+          }
+          return null
         },
         selectSlot(slot) {
           if (typeof slot !== 'string' || slot === '' || selected === slot) return
@@ -17178,7 +17200,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           if (shouldNavigate) props.navigateToWorkspace?.(targetRow.directory)
           return
         }
-        await run(() => postAction('/connect', { selectSlot: slot }), () => {
+        await run(() => postAction('/select-slot', { slot }), () => {
           closeSessionMenu(false)
           closeMoreMenu(false)
           closeDiagnostics(false)
@@ -19351,6 +19373,72 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       /**
+       * Dispatch one queued message for a background conversation tab without
+       * stealing foreground focus, pending state, or composer drafts.
+       * @param {string} slot - owning background Host slot id.
+       * @param {object} slotStore - draft store bound to that slot.
+       * @param {object} item - queued message at the head of that slot.
+       * @returns {Promise<void>} resolution after the attempt.
+       */
+      const submitBackgroundQueued = async (slot, slotStore, item) => {
+        if (revokedRef.current) {
+          slotStore.clearAutoQueue(item.id)
+          return
+        }
+        if (slotStore.getQueueEditHoldId() === item.id) {
+          slotStore.clearAutoQueue(item.id)
+          return
+        }
+        wakeSync()
+        const payload = (Array.isArray(item.attachments) ? item.attachments : []).map(attachment => ({
+          name: attachment.name,
+          mimeType: attachment.mimeType,
+          data: attachment.data,
+        }))
+        const requestKey = typeof item.requestKey === 'string' && item.requestKey !== '' ? item.requestKey : newSubmissionKey()
+        const sendFence = typeof item.sendFence === 'string' ? item.sendFence : ''
+        const patchSlotItem = patch => slotStore.setQueue(current => current.map(entry => (entry.id === item.id
+          ? { ...entry, ...patch }
+          : entry)))
+        patchSlotItem({ requestKey, sendFence, status: 'sending' })
+        const body = {
+          targetSlot: slot,
+          requestKey,
+          sendFence,
+          text: item.text,
+          attachments: payload,
+          expectSessionId: item.sessionId,
+          expectDirectory: item.directory,
+          expectTurnId: item.turnId,
+          expectTurnAt: item.turnAt,
+        }
+        try {
+          const result = await postPrompt(body)
+          if (result.ok === true) {
+            const targetSnapshot = typeof result.targetSnapshot === 'object' && result.targetSnapshot !== null
+              ? result.targetSnapshot
+              : null
+            slotStore.setQueue(current => advanceQueueAfterSend(current, item, targetSnapshot))
+            slotStore.clearAutoQueue(item.id)
+            rememberSessionWorkspace(item.directory)
+            wakeSync()
+            return
+          }
+          slotStore.clearAutoQueue(item.id)
+          patchSlotItem({
+            status: 'held',
+            reason: queueFailureReason(result.error?.code),
+          })
+        } catch {
+          slotStore.clearAutoQueue(item.id)
+          patchSlotItem({
+            status: 'held',
+            reason: 'possibly-sent',
+          })
+        }
+      }
+
+      /**
        * Return one queued message to the composer without losing the draft
        * written after it; duplicate attachment keys are kept once.
        * @param {object} [target] - queued item to restore (defaults to head).
@@ -19847,6 +19935,54 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         queueAutoRef.current = queued.id
         void submitQueued(queued, true)
       }, [visible, draftSlot, draftStore, queued, snapshot, hasPendingConfigs, pending, permissionWaiting, elicitationWaiting, pollError, viewing, historyViewBusy, connectedDirectory, transcript, phase, queueEdit])
+
+      // Advance queued messages for background conversation tabs when their
+      // own turn finishes cleanly, without stealing foreground focus or draft state.
+      useEffect(() => {
+        if (!visible || snapshot === null || !hasSessionSlots) return
+        if (pollError !== null) return
+        for (const row of liveSessions) {
+          if (row === null || typeof row !== 'object' || typeof row.slot !== 'string' || row.slot === '') continue
+          if (row.slot === activeSlot) continue
+          const slotStore = draftStoreRoot.peekSlot?.(row.slot) ?? null
+          if (slotStore === null) continue
+          const slotSnap = slotStore.getSnapshot()
+          const slotQueue = Array.isArray(slotSnap?.queue) ? slotSnap.queue : (slotSnap?.queued ? [slotSnap.queued] : [])
+          const head = slotQueue[0] ?? null
+          if (head === null || head.status !== 'queued') continue
+          if (slotSnap?.pendingConfigs !== null && slotSnap?.pendingConfigs !== undefined
+            && slotSnap.pendingConfigs.sessionId === row.sessionId
+            && slotSnap.pendingConfigs.directory === row.directory
+            && Object.keys(slotSnap.pendingConfigs.edits ?? {}).length > 0) continue
+          if (slotStore.getQueueEditHoldId() === head.id) continue
+          if (slotStore.getAutoQueueId() === head.id) continue
+          const bgTranscript = row.lastAgentTurn !== null && row.lastAgentTurn !== undefined
+            ? [{ kind: 'agent', ...row.lastAgentTurn }]
+            : []
+          const decision = queueAutoDecision({
+            queued: head,
+            phase: row.phase,
+            sessionId: typeof row.sessionId === 'string' ? row.sessionId : '',
+            directory: typeof row.directory === 'string' ? row.directory : '',
+            transcript: bgTranscript,
+            pending: false,
+            permission: row.pendingPermission === true,
+            elicitation: row.pendingElicitation === true,
+            pollError: false,
+            viewing: false,
+            historyViewBusy: false,
+          })
+          if (decision.action === 'hold') {
+            slotStore.setQueue(current => current.map(entry => (entry.id === head.id && entry.status === 'queued'
+              ? { ...entry, status: 'held', reason: decision.reason }
+              : entry)))
+            continue
+          }
+          if (decision.action !== 'send') continue
+          if (!slotStore.claimAutoQueue(head.id)) continue
+          void submitBackgroundQueued(row.slot, slotStore, head)
+        }
+      }, [visible, snapshot, hasSessionSlots, liveSessions, activeSlot, pollError])
 
       // Switching between Host slots must never carry over an open inline
       // queue editor, removal confirmation, or auto-send guard from another slot.
@@ -22637,7 +22773,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             if (!view.projects?.some(project => project.path === active)) {
               result = { ok: false, error: { code: 'project-unavailable' } }
             } else if (workspaceSource.getSnapshot().active === active) {
-              result = await postActionRoot('/connect', { selectWorkspace: active, expectSlot: view.activeSlot }, view, signal)
+              result = await postActionRoot('/select-workspace', { directory: active, expectSlot: view.activeSlot }, view, signal)
               if (!stopped && result.ok) workspaceSource.clearChoice()
             }
           }

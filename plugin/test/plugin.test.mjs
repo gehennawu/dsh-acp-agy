@@ -8,7 +8,7 @@ test('the host entry declares the Web server dependency', () => {
   assert.deepEqual(inject, ['webServer'])
 })
 
-test('the host entry mounts twenty-two routes and removes them on disposal', async () => {
+test('the host entry mounts twenty-four routes and removes them on disposal', async () => {
   const routes = new Map()
   const cleanups = []
   const ctx = {
@@ -24,7 +24,7 @@ test('the host entry mounts twenty-two routes and removes them on disposal', asy
     },
   }
   apply(ctx, { mode: 'offline' })
-  assert.equal(routes.size, 22)
+  assert.equal(routes.size, 24)
   assert.deepEqual([...routes.keys()].sort(), [
     '/dsh-antigravity-chat/cancel',
     '/dsh-antigravity-chat/cli-update/check',
@@ -42,6 +42,8 @@ test('the host entry mounts twenty-two routes and removes them on disposal', asy
     '/dsh-antigravity-chat/history/open',
     '/dsh-antigravity-chat/permission',
     '/dsh-antigravity-chat/resume',
+    '/dsh-antigravity-chat/select-slot',
+    '/dsh-antigravity-chat/select-workspace',
     '/dsh-antigravity-chat/send',
     '/dsh-antigravity-chat/sessions',
     '/dsh-antigravity-chat/settings',
@@ -73,7 +75,7 @@ test('a missing storage domain keeps the plugin mounted and only costs durabilit
   }
   assert.doesNotThrow(() => apply(ctx, { mode: 'offline' }))
   await Promise.resolve()
-  assert.equal(routes.size, 22)
+  assert.equal(routes.size, 24)
   assert.equal(warnings.length, 1)
   assert.match(warnings[0], /stays in memory/)
   for (const cleanup of cleanups) await cleanup()
@@ -99,7 +101,7 @@ test('a rejecting storage domain never throws from apply and is backed by memory
   }
   assert.doesNotThrow(() => apply(ctx, { mode: 'offline' }))
   await new Promise(resolve => setTimeout(resolve, 50))
-  assert.equal(routes.size, 22)
+  assert.equal(routes.size, 24)
   assert.equal(warnings.length, 1)
   assert.match(warnings[0], /could not open the history domain|storageDomain is unavailable/)
   for (const cleanup of cleanups) await cleanup()

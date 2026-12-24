@@ -4,33 +4,44 @@ import { AntigravityChat } from './chat.js'
 import { AcpRouter } from './acp-router.js'
 import { CliInfoService } from './cli-info.js'
 import { CliUpdateService } from './cli-update.js'
+import { multiSessionMinVersion, supportsMultiSession } from './config.js'
 import { AgentProcessGate, hostAgentProcessGate } from './process-gate.js'
 import { QuotaService } from './quota.js'
 
+const STOPPING_BUSY_MESSAGE = 'The previous agent process has not exited yet; try again once it is gone.'
 const busy = (message = 'Another session operation is in progress.') => ({ ok: false, error: { code: 'busy', message } })
-const changed = () => ({ ok: false, error: { code: 'session-changed', message: 'The selected conversation changed. Refresh and try again.' } })
+export const SESSION_CHANGED_ERROR = Object.freeze({
+  ok: false,
+  error: Object.freeze({ code: 'session-changed', message: 'The selected conversation changed. Refresh and try again.' }),
+})
+const changed = () => ({ ok: false, error: { ...SESSION_CHANGED_ERROR.error } })
 
 /** One owner-visible selection. Each slot retains its own turn, approvals, transcript,
  * send ledger and idle timer. No background action ever replays or sends a prompt. */
 export class MultiChat {
+  #config
+  #pid
   #router = new AcpRouter()
+  #routerMultiSession = null
   #slots = new Map()
   #active = randomUUID()
   #recent = new Map()
   #summaryCache = new Map()
-  #landing = null
+  #landingDirectory = null
   #rev = 0
   #listeners = new Set()
   #disposed = false
-  #transition = false
-  #multiple = false
+  #lifecycleBusy = false
+  #hasMultipleSlots = false
   #create
   #timeout
   #quota
   #cli
   #cliUpdate
 
-  constructor(config, listWorkspaces = () => [], history = null, processGate = null) {
+  constructor(config, listWorkspaces = () => [], history = null, processGate = null, options = {}) {
+    this.#config = config
+    this.#pid = Number.isInteger(options?.pid) && options.pid > 0 ? options.pid : process.pid
     const gate = processGate ?? (config.mode === 'real' ? hostAgentProcessGate() : new AgentProcessGate())
     this.#timeout = config.teardownTimeoutMs
     // Account quota and CLI version/update state belong to the Host binary, not a single tab.
@@ -39,7 +50,7 @@ export class MultiChat {
       env: { ...process.env, ...config.real.env },
       cwd: config.real.workingDirectory ?? config.sessionWorkingDirectory ?? process.cwd(),
     })
-    this.#cli = new CliInfoService({
+    this.#cli = options?.cliInfo ?? new CliInfoService({
       executable: config.mode === 'real' && config.real.enabled ? config.real.command : null,
       env: { ...process.env, ...config.real.env },
       runExclusive: task => {
@@ -57,7 +68,7 @@ export class MultiChat {
       runExclusive: async task => {
         if (this.#disposed) throw new AcpError('disposed', 'This plugin instance has been disposed.')
         if (!this.#onlyForeground()) throw new AcpError('busy', 'End other sessions before updating.')
-        if (!(await this.#awaitRouterStopping())) throw new AcpError('busy', 'The previous agent process has not exited yet; try again once it is gone.')
+        if (!(await this.#awaitRouterStopping())) throw new AcpError('busy', STOPPING_BUSY_MESSAGE)
         return await this.#current.runUpdateExclusive(task)
       },
     })
@@ -65,11 +76,45 @@ export class MultiChat {
       let chat
       chat = new AntigravityChat(config, listWorkspaces, history, null, null, null, gate, null, process.platform, {
         router: this.#router, quota: this.#quota, cli: this.#cli, cliUpdate: this.#cliUpdate,
+        multiSession: () => this.#multiSessionForRouter(),
         changed: () => { if (visible) this.#onSlotChanged(chat) },
       })
       return chat
     }
     this.#slots.set(this.#active, this.#create())
+  }
+
+  #multiSessionForRouter() {
+    if (this.#router.active && this.#routerMultiSession !== null) return this.#routerMultiSession
+    return supportsMultiSession(this.#config, this.#runningVersion() ?? this.#cli.read().installedVersion, this.#pid)
+  }
+
+  async #prepareMultiSession() {
+    if (!this.#router.active) {
+      this.#routerMultiSession = null
+      if (this.#config.mode === 'real' && this.#config.real.enabled) {
+        await this.#cli.ensure()
+      }
+      const allowed = supportsMultiSession(this.#config, this.#cli.read().installedVersion, this.#pid)
+      this.#routerMultiSession = allowed
+      return allowed
+    }
+    if (this.#routerMultiSession === null) {
+      this.#routerMultiSession = supportsMultiSession(
+        this.#config,
+        this.#runningVersion() ?? this.#cli.read().installedVersion,
+        this.#pid,
+      )
+    }
+    return this.#routerMultiSession
+  }
+
+  #hasLiveSession() {
+    return this.#router.active || [...this.#slots.values()].some(chat => chat.getProcessActive())
+  }
+
+  #singleSessionBusy() {
+    return busy(`Multi-session chat requires Antigravity CLI ${multiSessionMinVersion(this.#pid)} or newer. End the active conversation first.`)
   }
 
   #runningVersion() {
@@ -144,8 +189,8 @@ export class MultiChat {
 
   // Older clients can still finish their first single session. Once a second
   // slot exists, a missing selection fence must never silently target a sibling.
-  acceptsSlot(slot) { return slot === this.#active || (slot === undefined && !this.#multiple) }
-  getProcessActive() { return this.#router.active || this.#transition }
+  acceptsSlot(slot) { return slot === this.#active || (slot === undefined && !this.#hasMultipleSlots) }
+  getProcessActive() { return this.#router.active || this.#lifecycleBusy }
   getDiagnostics() {
     const running = [...this.#slots.values()].find(chat => chat.getProcessActive())
     return this.#current.getDiagnostics(running?.routerPid)
@@ -159,6 +204,15 @@ export class MultiChat {
   closeHistory() { return this.#current.closeHistory() }
   setOption(...args) { return this.#current.setOption(...args) }
   send(input) { return this.#current.send(input) }
+  sendToSlot(slot, input) {
+    if (this.#disposed) return { ok: false, error: { code: 'disposed', message: 'Chat has been disposed.' } }
+    const target = this.#slots.get(slot)
+    if (!target) return changed()
+    const outcome = target.send(input)
+    return outcome.ok === true
+      ? { ok: true, targetSnapshot: target.getSnapshot(), duplicate: outcome.duplicate === true }
+      : outcome
+  }
   cancel() { return this.#current.cancel() }
   cancelSubagent(id) { return this.#current.cancelSubagent(id) }
   choosePermission(...args) { return this.#current.choosePermission(...args) }
@@ -168,9 +222,9 @@ export class MultiChat {
   // remain independent while another session initializes or closes.
   async #exclusive(action) {
     if (this.#disposed) return { ok: false, error: { code: 'disposed', message: 'Chat has been disposed.' } }
-    if (this.#transition) return busy()
-    this.#transition = true
-    try { return await action() } finally { this.#transition = false }
+    if (this.#lifecycleBusy) return busy()
+    this.#lifecycleBusy = true
+    try { return await action() } finally { this.#lifecycleBusy = false }
   }
 
   withSettingsEdit(edit) {
@@ -199,7 +253,7 @@ export class MultiChat {
   installCliUpdate() {
     return this.#exclusive(async () => {
       if (!this.#onlyForeground()) return busy('End other sessions before updating.')
-      if (!(await this.#awaitRouterStopping())) return busy('The previous agent process has not exited yet; try again once it is gone.')
+      if (!(await this.#awaitRouterStopping())) return busy(STOPPING_BUSY_MESSAGE)
       return this.#current.installCliUpdate()
     })
   }
@@ -212,7 +266,11 @@ export class MultiChat {
 
   listSessions(directory) {
     return this.#exclusive(async () => {
-      if (!(await this.#awaitRouterStopping())) return busy('The previous agent process has not exited yet; try again once it is gone.')
+      if (!(await this.#awaitRouterStopping())) return busy(STOPPING_BUSY_MESSAGE)
+      const allowMulti = await this.#prepareMultiSession()
+      if (!allowMulti && this.#hasLiveSession()) {
+        return busy('End the active session before listing sessions on this CLI version.')
+      }
       if (!this.#current.getProcessActive()) return this.#current.listSessions(directory)
       const reader = this.#create(false)
       try { return await reader.listSessions(directory) } finally { reader.dispose() }
@@ -237,14 +295,14 @@ export class MultiChat {
   }
 
   selectSlot(slot) {
-    if (this.#transition) return busy()
+    if (this.#lifecycleBusy) return busy()
     return this.#select(slot)
   }
 
   #rememberCurrent() {
     const current = this.#current.sessionSummary(this.#active)
     if (!current) return
-    this.#landing = null
+    this.#landingDirectory = null
     this.#recent.delete(this.#active)
     this.#recent.set(this.#active, current.directory)
   }
@@ -252,7 +310,7 @@ export class MultiChat {
   // Navigation only: select the last foreground slot, never the last worker
   // to stream a token. A landing view has no ACP connection or native ID.
   selectWorkspace(directory) {
-    if (this.#transition || this.#disposed) return busy()
+    if (this.#lifecycleBusy || this.#disposed) return busy()
     const view = this.#current.getSnapshot()
     if (!view.projects.some(project => project.path === directory)) return changed()
     this.#current.closeHistory()
@@ -262,15 +320,15 @@ export class MultiChat {
         return this.#select(slot)
       }
     }
-    if (!this.#current.sessionSummary(this.#active) && (this.#landing === directory || view.lastSession?.directory === directory
-      || (this.#landing === null && !view.lastSession && view.phase === 'idle'))) {
-      this.#landing = directory
+    if (!this.#current.sessionSummary(this.#active) && (this.#landingDirectory === directory || view.lastSession?.directory === directory
+      || (this.#landingDirectory === null && !view.lastSession && view.phase === 'idle'))) {
+      this.#landingDirectory = directory
       return { ok: true }
     }
     const slot = randomUUID()
     this.#slots.set(slot, this.#create())
-    this.#multiple = true
-    this.#landing = directory
+    this.#hasMultipleSlots = true
+    this.#landingDirectory = directory
     return this.#select(slot)
   }
 
@@ -284,7 +342,7 @@ export class MultiChat {
       const result = await action(candidate)
       if (!result.ok || this.#disposed) return result.ok ? changed() : result
       this.#slots.set(slot, candidate)
-      this.#multiple = true
+      this.#hasMultipleSlots = true
       return this.#select(slot)
     } finally {
       this.#candidate = null
@@ -295,8 +353,14 @@ export class MultiChat {
 
   connect(directory, options = {}) {
     return this.#exclusive(async () => {
-      if (!(await this.#awaitRouterStopping())) return busy('The previous agent process has not exited yet; try again once it is gone.')
-      if ((options.newSession || options.replace) && this.#current.sessionSummary(this.#active)) {
+      if (!(await this.#awaitRouterStopping())) return busy(STOPPING_BUSY_MESSAGE)
+      const allowMulti = await this.#prepareMultiSession()
+      if (!allowMulti && this.#hasLiveSession()) {
+        if (options.newSession || options.replace || !this.#current.getProcessActive()) {
+          return this.#singleSessionBusy()
+        }
+      }
+      if (allowMulti && (options.newSession || options.replace) && this.#current.sessionSummary(this.#active)) {
         return this.#open(chat => chat.connect(directory, { additionalDirectories: options.additionalDirectories }))
       }
       const result = await this.#current.connect(directory, options)
@@ -307,7 +371,7 @@ export class MultiChat {
 
   resumeSession(directory, sessionId, historyId, options = {}) {
     return this.#exclusive(async () => {
-      if (!(await this.#awaitRouterStopping())) return busy('The previous agent process has not exited yet; try again once it is gone.')
+      if (!(await this.#awaitRouterStopping())) return busy(STOPPING_BUSY_MESSAGE)
       const current = this.#current
       if (historyId !== undefined) {
         const viewed = current.getSnapshot().viewingHistory
@@ -320,11 +384,15 @@ export class MultiChat {
         if (!summary || summary.sessionId !== sessionId) continue
         if (directory && summary.directory !== directory) return changed()
         if (summary.phase === 'idle' || summary.phase === 'error') {
+          const allowMulti = await this.#prepareMultiSession()
+          if (!allowMulti && this.#hasLiveSession()) return this.#singleSessionBusy()
           const result = await chat.resumeSession(directory, sessionId, chat === current ? historyId : undefined, options)
           if (!result.ok) return result
         }
         return this.#select(slot)
       }
+      const allowMulti = await this.#prepareMultiSession()
+      if (!allowMulti && this.#hasLiveSession()) return this.#singleSessionBusy()
       if (!current.sessionSummary(this.#active)) {
         const result = await current.resumeSession(directory, sessionId, historyId, options)
         if (result.ok) this.#rememberCurrent()
@@ -342,7 +410,7 @@ export class MultiChat {
   }
 
   disconnect() {
-    if (this.#transition) return busy()
+    if (this.#lifecycleBusy) return busy()
     const directory = this.#current.sessionSummary(this.#active)?.directory
     const outcome = this.#current.disconnect()
     if (outcome.ok) this.#recent.delete(this.#active)

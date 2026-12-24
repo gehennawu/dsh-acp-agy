@@ -65,7 +65,7 @@ npm run build:markdown                    # 改了 src/markdown.js 之后必须�
 
 ## 改动纪律
 
-- **一次只有一个 ACP 子进程**。任何新流程（列表、续接、预热、交接）都必须经过既有的 `exit` 屏障，超时按 fail-closed 返回 busy。
+- **插件只持有一个 ACP 路由子进程**：多会话走官方 `agy acp --process-per-session`（由 `agy` 按会话派生 worker，不跨进程复用同一原生会话 ID）。启用 `--process-per-session` 须满足 CLI 版本下限（≥ 1.5.28；容器 `PID 1` 时 ≥ 1.6.1），低于下限或版本未知时回退单会话。同一原生会话 ID 同时只能由一个进程/槽位独占；非最后会话关闭失败或超时时隔离该 ID，直到路由退出前不得继续。任何新流程（列表、续接、预热、交接、CLI 更新）都必须经过既有的退出屏障，超时按 fail-closed 返回 busy。
 - **会话选项只保留 `model`、`thought_level`、`mode` 三类**，其余类别丢弃；切换统一走 `POST /config-option` 这一条路径。
 - **打开历史 / 查看历史不得启动 `agy`**，也不得改写活动会话状态。
 - 前端样式只用 `--dsw-alias-*` 等主题 token，不引入 DSH 内部客户端包；外观参照宿主组件时**复制标记与 CSS**，不 import。

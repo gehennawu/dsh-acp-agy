@@ -8,6 +8,7 @@
  */
 
 import { randomUUID } from 'node:crypto'
+import { SESSION_CHANGED_ERROR } from './multi-chat.js'
 import { redact } from './redact.js'
 import { createSettings } from './settings.js'
 
@@ -104,12 +105,10 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
   /**
    * Wrap one mutating action with method checking, body parsing and error folding.
    * @param {(body: Record<string, unknown>) => unknown} action - action implementation.
-   * @param {number} [bodyLimit] - route-specific JSON body cap.
-   * @param {boolean} [requireJson] - reject browser form submissions that are not JSON.
-   * @param {boolean} [sessionAction] - check selection before dispatching session mutations.
+   * @param {{bodyLimit?: number, requireJson?: boolean, sessionAction?: boolean, allowTargetSlot?: boolean}} [options] - route guards.
    * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void} handler.
    */
-  const post = (action, bodyLimit = limit, requireJson = false, sessionAction = true) => (req, res) => {
+  const post = (action, { bodyLimit = limit, requireJson = false, sessionAction = true, allowTargetSlot = false } = {}) => (req, res) => {
     if (req.method !== 'POST') {
       if (res.writableEnded) return
       res.writeHead(405, { Allow: 'POST', 'Cache-Control': 'no-store' })
@@ -123,8 +122,9 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
     void (async () => {
       try {
         const body = await readJsonBody(req, bodyLimit)
-        if (sessionAction && chat.acceptsSlot && !chat.acceptsSlot(body.expectSlot)) {
-          respondJson(res, 200, { ok: false, error: { code: 'session-changed', message: 'The selected conversation changed. Refresh and try again.' } })
+        const targeted = allowTargetSlot && typeof body.targetSlot === 'string' && body.targetSlot !== ''
+        if (sessionAction && !targeted && chat.acceptsSlot && !chat.acceptsSlot(body.expectSlot)) {
+          respondJson(res, 200, SESSION_CHANGED_ERROR)
           return
         }
         const result = await action(body)
@@ -204,13 +204,13 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
     respondJson(res, 200, { ok: true, value: chat.getDiagnostics() })
   })
 
-  route('/cli-update/check', post(async () => chat.checkCliUpdate(), limit, false, false))
+  route('/cli-update/check', post(async () => chat.checkCliUpdate(), { sessionAction: false }))
 
-  route('/cli-update/install', post(async () => chat.installCliUpdate(), limit, false, false))
+  route('/cli-update/install', post(async () => chat.installCliUpdate(), { sessionAction: false }))
 
-  const saveSettings = post(body => settings.save(body), 32768, true, false)
+  const saveSettings = post(body => settings.save(body), { bodyLimit: 32768, requireJson: true, sessionAction: false })
   readRoute('/settings', (req, res) => respondJson(res, 200, settings.read()), saveSettings)
-  route('/settings/discover', post(body => settings.discover(body), 32768, true, false))
+  route('/settings/discover', post(body => settings.discover(body), { bodyLimit: 32768, requireJson: true, sessionAction: false }))
 
   readRoute('/usage', (req, res) => {
     void (async () => {
@@ -228,13 +228,23 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
   })
 
   route('/connect', post(async body => {
-    if (body.selectWorkspace !== undefined) {
-      const outcome = chat.selectWorkspace(body.selectWorkspace)
-      return outcome.ok ? { ok: true, value: chat.getSnapshot() } : outcome
-    }
-    const outcome = body.selectSlot !== undefined
-      ? chat.selectSlot(body.selectSlot)
-      : await chat.connect(body.directory, { replace: body.replace === true, additionalDirectories: body.additionalDirectories, ...(body.newSession === true ? { newSession: true } : {}) })
+    const outcome = await chat.connect(body.directory, {
+      replace: body.replace === true,
+      additionalDirectories: body.additionalDirectories,
+      ...(body.newSession === true ? { newSession: true } : {}),
+    })
+    return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
+  }))
+
+  route('/select-slot', post(async body => {
+    if (typeof chat.selectSlot !== 'function') return SESSION_CHANGED_ERROR
+    const outcome = chat.selectSlot(body.slot)
+    return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
+  }))
+
+  route('/select-workspace', post(async body => {
+    if (typeof chat.selectWorkspace !== 'function') return SESSION_CHANGED_ERROR
+    const outcome = chat.selectWorkspace(body.directory)
     return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
   }))
 
@@ -331,16 +341,24 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
       || typeof body.expectDirectory !== 'string' || body.expectDirectory === '') {
       throw new HttpError(400, 'invalid-request', 'a send request needs its bound session and workspace')
     }
-    const outcome = chat.send({
+    const input = {
       text: body.text, attachments: body.attachments, requestKey: body.requestKey, sendFence: body.sendFence,
       expectSessionId: body.expectSessionId, expectDirectory: body.expectDirectory,
       expectTurnId: body.expectTurnId, expectTurnAt: body.expectTurnAt,
       resumeOptionsAck: body.resumeOptionsAck,
-    })
+    }
+    if (typeof body.targetSlot === 'string' && body.targetSlot !== '') {
+      if (typeof chat.sendToSlot !== 'function') return SESSION_CHANGED_ERROR
+      const outcome = chat.sendToSlot(body.targetSlot, input)
+      return outcome.ok === true
+        ? { ok: true, value: chat.getSnapshot(), targetSnapshot: outcome.targetSnapshot, duplicate: outcome.duplicate === true }
+        : outcome
+    }
+    const outcome = chat.send(input)
     return outcome.ok === true
       ? { ok: true, value: chat.getSnapshot(), duplicate: outcome.duplicate === true }
       : outcome
-  }))
+  }, { allowTargetSlot: true }))
 
   route('/cancel', post(async body => {
     // An optional child id cancels one announced subagent's work; a bodyless
