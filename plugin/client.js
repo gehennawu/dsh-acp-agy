@@ -3451,6 +3451,44 @@ window.__ModuleLoader__.load({
     function resolveNewSessionDirectory({ explicit, active, remembered }, fallback, paths) {
       return [explicit, active, remembered, fallback].find(path => paths.has(path)) ?? paths.values().next().value ?? ''
     }
+
+    /**
+     * Pick the DSH navigation target for a workspace directory. Prefer an
+     * existing non-archived main session in that workspace so jumping there
+     * does not create an extra blank session; fall back to opening the
+     * workspace itself when it has no sessions yet.
+     * @param {string} directory - target workspace path.
+     * @param {object | null | undefined} workspacesSnapshot - DSH workspaces.list snapshot.
+     * @param {object | null | undefined} sessionsSnapshot - DSH sessions.list snapshot.
+     * @returns {{kind: 'session', sessionId: string, workspaceId: string} | {kind: 'workspace', workspaceId: string} | null} target.
+     */
+    function resolveWorkspaceNavigationTarget(directory, workspacesSnapshot, sessionsSnapshot) {
+      if (typeof directory !== 'string' || directory === '') return null
+      const items = Array.isArray(workspacesSnapshot?.items) ? workspacesSnapshot.items : []
+      const target = items.find(item => item && item.path === directory)
+      if (!target || typeof target.id !== 'string' || target.id === '') return null
+      const archived = new Set(Array.isArray(workspacesSnapshot?.archivedSessionIds) ? workspacesSnapshot.archivedSessionIds : [])
+      const byId = sessionsSnapshot && typeof sessionsSnapshot.byId === 'object' && sessionsSnapshot.byId !== null
+        ? sessionsSnapshot.byId : {}
+      const ids = Array.isArray(target.sessionIds) ? target.sessionIds : []
+      let bestId = null
+      let bestTime = -1
+      for (const id of ids) {
+        if (typeof id !== 'string' || id === '' || archived.has(id)) continue
+        const row = byId[id]
+        if (row && (row.archived === true || row.origin === 'subagent' || row.origin === 'side')) continue
+        const rawTime = row?.updatedAt ?? row?.lastActivityAt ?? row?.createdAt
+        const time = typeof rawTime === 'number' && Number.isFinite(rawTime)
+          ? rawTime
+          : (typeof rawTime === 'string' && rawTime !== '' ? Date.parse(rawTime) : Number.NaN)
+        if (bestId === null || (Number.isFinite(time) && time > bestTime)) {
+          bestId = id
+          if (Number.isFinite(time)) bestTime = time
+        }
+      }
+      if (bestId !== null) return { kind: 'session', sessionId: bestId, workspaceId: target.id }
+      return { kind: 'workspace', workspaceId: target.id }
+    }
     // #endregion new-workspace
 
     // #region continue-session
@@ -6429,8 +6467,10 @@ body[data-ds-dark-theme] .dsh-agchat-live-switcher-menu { --dsw-elevation-stroke
 .dsh-agchat-live-switcher-item-btn:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-live-switcher-item-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-live-switcher-item-copy { display:flex; flex-direction:column; gap:2px; flex:1 1 auto; min-width:0; }
-.dsh-agchat-live-switcher-item-meta { display:inline-flex; align-items:center; gap:4px; min-width:0; font-size:11px; line-height:14px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-live-switcher-item-meta { display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px; min-width:0; font-size:11px; line-height:14px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-live-switcher-item-meta svg { flex:none; }
 .dsh-agchat-live-switcher-item-meta bdi { white-space:normal; overflow-wrap:anywhere; }
+.dsh-agchat-live-switcher-item-current { flex:none; padding:0 5px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-tertiary); color:var(--dsw-alias-state-business-primary); font-size:10px; font-weight:500; line-height:15px; white-space:nowrap; }
 .dsh-agchat-statusbar { position:relative; min-width:0; max-width:100%; padding:7px var(--dsh-agchat-safe-right) 7px var(--dsh-agchat-safe-left); padding-top:calc(7px + var(--dsh-agchat-top-chrome)); padding-left:calc(var(--dsh-agchat-safe-left) + var(--dsh-agchat-drawer-gutter)); }
 /* The bar's controls ride the same column as the transcript and composer, so
    on a wide window the close button sits at the content edge, not the frame. */
@@ -16439,16 +16479,26 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       /** Switch the Host's selected slot. Background work continues untouched. */
-      const selectLiveSession = async (slot) => {
-        if (!hasSessionSlots || slot === activeSlot || pending || resumeBusy || historyViewBusy || viewing) return
-        if (localOpenInFlightRef.current || !liveSessions.some(row => row.slot === slot)) return
+      const selectLiveSession = async (slot, navigateWorkspace = false) => {
+        if (!hasSessionSlots || pending || resumeBusy || historyViewBusy || viewing) return
+        if (localOpenInFlightRef.current) return
+        const targetRow = liveSessions.find(row => row.slot === slot)
+        if (!targetRow) return
+        const shouldNavigate = navigateWorkspace && inRightSidebar
+          && typeof targetRow.directory === 'string' && targetRow.directory !== ''
+          && targetRow.directory !== workspace.active
         setSlotSwitcherOpen(false)
+        if (slot === activeSlot) {
+          if (shouldNavigate) props.navigateToWorkspace?.(targetRow.directory)
+          return
+        }
         await run(() => postAction('/connect', { selectSlot: slot }), () => {
           closeSessionMenu(false)
           closeMoreMenu(false)
           closeDiagnostics(false)
           stickRef.current = true
           focusComposerRef.current = true
+          if (shouldNavigate) props.navigateToWorkspace?.(targetRow.directory)
         })
       }
 
@@ -19622,6 +19672,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                isOtherSessionsOnly ? null : h('span', { className: 'dsh-agchat-live-switcher-count', 'data-attention': waiting.length > 0 ? 'true' : undefined }, String(orderedSessions.length)),
                h('span', { className: 'dsh-agchat-live-switcher-chevron', 'aria-hidden': 'true' }, h(ChevronDownIcon, { size: 12 })))
              : null)
+         const currentWorkspaceDirectory = preferredSlotDirectory || workspace.active || ''
          const hasCurrentGroup = preferredSlotDirectory !== '' && orderedSessions.some(row => row.directory === preferredSlotDirectory)
          const hasOtherGroup = preferredSlotDirectory !== '' && orderedSessions.some(row => row.directory !== preferredSlotDirectory)
          let dividerInserted = false
@@ -19635,7 +19686,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                  type: 'button',
                  className: 'dsh-agchat-live-session-open-waiting',
                  disabled: pending || resumeBusy || historyViewBusy || viewing,
-                 onClick: () => { void selectLiveSession(row.slot) },
+                 onClick: () => { void selectLiveSession(row.slot, true) },
                }, t('slots.openWaiting', { title: rowName(row) }))))
              : null,
            h('div', { className: 'dsh-agchat-live-switcher-wrap', ref: slotSwitcherRef },
@@ -19672,7 +19723,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                    const waitingRow = row.pendingPermission || row.pendingElicitation
                    const name = rowName(row)
                    const folder = folders.get(row.directory)
-                   const description = [folder, name, t(phaseKey(row))].filter(Boolean).join(' · ')
+                   const isCurrentWorkspace = currentWorkspaceDirectory !== '' && row.directory === currentWorkspaceDirectory
+                   const description = [folder, isCurrentWorkspace ? t('slots.currentWorkspace') : '', name, t(phaseKey(row))].filter(Boolean).join(' · ')
                    const closingBlocked = row.phase === 'working' || row.phase === 'connecting' || waitingRow
                    let divider = null
                    if (hasCurrentGroup && hasOtherGroup && !dividerInserted && row.directory !== preferredSlotDirectory) {
@@ -19696,14 +19748,17 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                          disabled: pending || resumeBusy || historyViewBusy || viewing,
                          onClick: () => {
                            setSlotSwitcherOpen(false)
-                           if (!current) void selectLiveSession(row.slot)
+                           void selectLiveSession(row.slot, true)
                          },
                        },
                          h('span', { className: 'dsh-agchat-live-session-dot', 'data-phase': row.phase, 'aria-hidden': 'true' }),
                          h('span', { className: 'dsh-agchat-live-switcher-item-copy' },
                            h('span', { className: 'dsh-agchat-live-session-name' }, name),
                            folder ? h('span', { className: 'dsh-agchat-live-switcher-item-meta' },
-                             h(FolderIcon, { size: 11 }), h('bdi', null, folder)) : null),
+                             h(FolderIcon, { size: 11 }), h('bdi', null, folder),
+                             isCurrentWorkspace
+                               ? h('span', { className: 'dsh-agchat-live-switcher-item-current' }, t('slots.currentWorkspace'))
+                               : null) : null),
                          showPhaseText(row, waitingRow)
                            ? h('span', { className: waitingRow ? 'dsh-agchat-live-session-badge' : 'dsh-agchat-live-session-phase' }, t(phaseKey(row)))
                            : null),
@@ -21608,12 +21663,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
     // Resolve the right pane once per entry/workspace change, not on every
     // streamed update. Manual switches remain possible until the next entry.
     // Do not mount the composer with another project's draft while resolving.
-    function RightChatTab({ t, useTabInfo, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot }) {
+    function RightChatTab({ t, useTabInfo, workspaceSource, canCreateProject, createWorkspaceProject, navigateToWorkspace, renderFactorySlot }) {
       const { tab } = useTabInfo()
-      return h(WorkspaceEntry, { t, tab, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot })
+      return h(WorkspaceEntry, { t, tab, workspaceSource, canCreateProject, createWorkspaceProject, navigateToWorkspace, renderFactorySlot })
     }
 
-    function WorkspaceEntry({ t, tab, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot }) {
+    function WorkspaceEntry({ t, tab, workspaceSource, canCreateProject, createWorkspaceProject, navigateToWorkspace, renderFactorySlot }) {
       const { active } = React.useSyncExternalStore(workspaceSource.subscribe, workspaceSource.getSnapshot)
       const [entry, setEntry] = useState(null)
       const [retry, setRetry] = useState(0)
@@ -21654,7 +21709,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
               h('button', { type: 'button', className: 'dsh-agchat-button', onClick: () => setRetry(value => value + 1) }, t('history.retry')))
             : t('empty.loading')))
       }
-      return h(ChatPage, { t, inRightSidebar: true, visible: tab.visible, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot })
+      return h(ChatPage, { t, inRightSidebar: true, visible: tab.visible, workspaceSource, canCreateProject, createWorkspaceProject, navigateToWorkspace, renderFactorySlot })
     }
 
     return {
@@ -21701,6 +21756,31 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           }
           return workspaces.create({ path })
         }
+        const navigateToWorkspace = (directory) => {
+          try {
+            const uiWorkspace = ctx.get('uiWorkspace')
+            const workspaces = ctx.get('workspaces')
+            if (!uiWorkspace || !workspaces?.list) return false
+            const sessions = ctx.get('sessions')
+            const target = resolveWorkspaceNavigationTarget(
+              directory,
+              workspaces.list.getSnapshot?.(),
+              sessions?.list?.getSnapshot?.(),
+            )
+            if (target === null) return false
+            if (target.kind === 'session' && typeof uiWorkspace.openSession === 'function') {
+              uiWorkspace.openSession(target.sessionId)
+              return true
+            }
+            if (typeof uiWorkspace.openWorkspace === 'function') {
+              void Promise.resolve(uiWorkspace.openWorkspace(target.workspaceId)).catch(() => {})
+              return true
+            }
+            return false
+          } catch {
+            return false
+          }
+        }
         ctx.effect(() => ctx.locale.register(NS, { en: EN, zh: ZH }), 'antigravity chat dictionaries')
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
@@ -21738,7 +21818,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           rightCtx.slots.inject('sidebar.right.pane.tab', () => rightCtx.slots.register({
             name: 'sidebar.right.pane.tab',
             key: PANEL_ID,
-            inject: () => ({ workspaceSource, canCreateProject, createWorkspaceProject }),
+            inject: () => ({ workspaceSource, canCreateProject, createWorkspaceProject, navigateToWorkspace }),
             locale: NS,
           }, RightChatTab))
         })

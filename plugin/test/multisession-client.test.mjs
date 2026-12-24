@@ -278,3 +278,41 @@ test('the session strip switches without replacing, exposes background waiting a
   assert.match(SOURCE, /if \(hasSessionSlots\) \{\s*void createNewSession\(connectedDirectory \?\? '', false\)/)
   assert.match(SOURCE, /'slots\.backgroundWaiting': '后台有 \{count\} 个对话需要你处理：\{titles\}'/)
 })
+
+test('right-sidebar switcher jumps to target workspace and marks current workspace rows', () => {
+  const workspaceApi = new Function('PANEL_ID', `${region('new-workspace', 'new-workspace')}; return { resolveWorkspaceNavigationTarget }`)('antigravity-chat')
+  const workspacesSnapshot = {
+    archivedSessionIds: ['sess-archived'],
+    items: [
+      { id: 'ws-a', path: '/work/a', sessionIds: ['sess-a1'] },
+      { id: 'ws-b', path: '/work/b', sessionIds: ['sess-archived', 'sess-sub', 'sess-b1', 'sess-b2'] },
+      { id: 'ws-empty', path: '/work/empty', sessionIds: [] },
+    ],
+  }
+  const sessionsSnapshot = {
+    byId: {
+      'sess-a1': { id: 'sess-a1', updatedAt: 100 },
+      'sess-archived': { id: 'sess-archived', updatedAt: 999 },
+      'sess-sub': { id: 'sess-sub', origin: 'subagent', updatedAt: 888 },
+      'sess-b1': { id: 'sess-b1', updatedAt: 200 },
+      'sess-b2': { id: 'sess-b2', updatedAt: 500 },
+    },
+  }
+  assert.deepEqual(
+    workspaceApi.resolveWorkspaceNavigationTarget('/work/b', workspacesSnapshot, sessionsSnapshot),
+    { kind: 'session', sessionId: 'sess-b2', workspaceId: 'ws-b' },
+  )
+  assert.deepEqual(
+    workspaceApi.resolveWorkspaceNavigationTarget('/work/empty', workspacesSnapshot, sessionsSnapshot),
+    { kind: 'workspace', workspaceId: 'ws-empty' },
+  )
+  assert.equal(workspaceApi.resolveWorkspaceNavigationTarget('/work/missing', workspacesSnapshot, sessionsSnapshot), null)
+  assert.equal(workspaceApi.resolveWorkspaceNavigationTarget('', workspacesSnapshot, sessionsSnapshot), null)
+
+  assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-item-current' \}, t\('slots\.currentWorkspace'\)/)
+  assert.match(SOURCE, /\.dsh-agchat-live-switcher-item-current \{[^}]*border-radius:999px; corner-shape:round;/)
+  assert.match(SOURCE, /const uiWorkspace = ctx\.get\('uiWorkspace'\)/)
+  assert.doesNotMatch(SOURCE, /ctx\.uiWorkspace\b/, 'must access optional uiWorkspace through ctx.get')
+  assert.match(SOURCE, /if \(shouldNavigate\) props\.navigateToWorkspace\?\.\(targetRow\.directory\)/)
+  assert.match(SOURCE, /void selectLiveSession\(row\.slot, true\)/)
+})
