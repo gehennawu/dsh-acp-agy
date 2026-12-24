@@ -644,7 +644,7 @@ test('unified composer session bar expands upward and adapts cleanly on mobile v
   )
   assert.match(CSS, /\.dsh-agchat-live-switcher-menu \{[^}]*bottom:calc\(100% \+ 6px\); top:auto;/)
   assert.match(narrow, /\.dsh-agchat-composer-dock \{ flex-wrap:wrap; row-gap:2px; column-gap:4px; padding-top:0; \}/)
-  assert.match(narrow, /\.dsh-agchat-live-bar-project \{ max-width:min\(132px, 42%\); font-size:11px; \}/)
+  assert.match(narrow, /\.dsh-agchat-live-bar-project \{ font-size:11px; \}/)
   assert.doesNotMatch(narrow, /\.dsh-agchat-stat-detail-inline \{ display:none; \}/)
   assert.doesNotMatch(narrow, /\[data-composer-stat='usage'\] \.dsh-agchat-stat-label \{ display:none; \}/)
   assert.match(narrow, /\.dsh-agchat-stat-panel \{ max-width:min\(340px, calc\(100vw - 24px\)\); \}/)

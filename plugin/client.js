@@ -6400,10 +6400,10 @@ button.dsh-agchat-live-switcher-trigger:hover:not(:disabled), button.dsh-agchat-
 .dsh-agchat-live-switcher-trigger[data-attention="true"] { border-color:var(--dsw-alias-state-warn-primary); }
 button.dsh-agchat-live-switcher-trigger:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
 button.dsh-agchat-live-switcher-trigger:disabled { opacity:.5; cursor:default; }
-.dsh-agchat-live-bar-project { display:inline-flex; align-items:center; gap:4px; flex:0 1 auto; min-width:0; max-width:min(168px, 42%); height:20px; padding:0 7px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-tertiary); color:var(--dsw-alias-state-business-primary); font-size:11.5px; font-weight:500; line-height:1; }
+.dsh-agchat-live-bar-project { display:inline-flex; align-items:center; gap:4px; flex:none; white-space:nowrap; height:20px; padding:0 7px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-tertiary); color:var(--dsw-alias-state-business-primary); font-size:11.5px; font-weight:500; line-height:1; }
 .dsh-agchat-live-bar-project svg { flex:none; color:currentColor; opacity:.85; }
-.dsh-agchat-live-bar-project bdi { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dsh-agchat-live-session-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-live-bar-project bdi { white-space:nowrap; }
+.dsh-agchat-live-session-name { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-live-session-phase { flex:none; font-size:11px; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-live-session-badge { flex:none; padding:1px 6px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-warn-tertiary, var(--dsw-alias-interactive-bg-hover)); color:var(--dsw-alias-state-warn-primary); font-size:11px; font-weight:500; }
 .dsh-agchat-live-session-dot { flex:none; width:7px; height:7px; border-radius:50%; corner-shape:round; background:var(--dsw-alias-label-tertiary); }
@@ -6415,10 +6415,6 @@ button.dsh-agchat-live-switcher-trigger:disabled { opacity:.5; cursor:default; }
 .dsh-agchat-live-switcher-count[data-attention="true"] { background:var(--dsw-alias-state-warn-tertiary, var(--dsw-alias-interactive-bg-hover)); color:var(--dsw-alias-state-warn-primary); font-weight:600; }
 .dsh-agchat-live-switcher-chevron { display:inline-flex; align-items:center; flex:none; color:var(--dsw-alias-label-tertiary); transform:rotate(180deg); transition:transform .15s ease; }
 .dsh-agchat-live-switcher-trigger[aria-expanded="true"] .dsh-agchat-live-switcher-chevron { transform:rotate(0deg); }
-.dsh-agchat-live-session-add { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; flex:none; height:32px; padding:0 11px; border:1px solid var(--dsw-alias-border-l1); border-radius:var(--dsw-radius-panel, 12px); background:var(--dsw-alias-card-fill); color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; font-weight:500; line-height:1; white-space:nowrap; cursor:pointer; transition:background .15s ease, color .15s ease, border-color .15s ease; }
-.dsh-agchat-live-session-add:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); border-color:var(--dsw-alias-border-l2); color:var(--dsw-alias-label-primary); }
-.dsh-agchat-live-session-add:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
-.dsh-agchat-live-session-add:disabled { opacity:.45; cursor:default; }
 .dsh-agchat-live-session-close { display:inline-flex; align-items:center; justify-content:center; flex:none; min-width:26px; height:26px; padding:0 4px; border:0; border-radius:var(--dsw-radius-sm, 7px); background:transparent; color:var(--dsw-alias-label-tertiary); font:inherit; font-size:15px; line-height:1; cursor:pointer; }
 .dsh-agchat-live-session-close:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
 .dsh-agchat-live-session-close:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
@@ -6433,7 +6429,7 @@ body[data-ds-dark-theme] .dsh-agchat-live-switcher-menu { --dsw-elevation-stroke
 .dsh-agchat-live-switcher-item-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-live-switcher-item-copy { display:flex; flex-direction:column; gap:2px; flex:1 1 auto; min-width:0; }
 .dsh-agchat-live-switcher-item-meta { display:inline-flex; align-items:center; gap:4px; min-width:0; font-size:11px; line-height:14px; color:var(--dsw-alias-label-tertiary); }
-.dsh-agchat-live-switcher-item-meta bdi { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dsh-agchat-live-switcher-item-meta bdi { white-space:normal; overflow-wrap:anywhere; }
 .dsh-agchat-statusbar { position:relative; min-width:0; max-width:100%; padding:7px var(--dsh-agchat-safe-right) 7px var(--dsh-agchat-safe-left); padding-top:calc(7px + var(--dsh-agchat-top-chrome)); padding-left:calc(var(--dsh-agchat-safe-left) + var(--dsh-agchat-drawer-gutter)); }
 /* The bar's controls ride the same column as the transcript and composer, so
    on a wide window the close button sits at the content edge, not the frame. */
@@ -7746,8 +7742,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-send::after { content:''; position:absolute; inset:-8px; }
   .dsh-agchat-toolbar .dsh-agchat-send-group { gap:20px; }
   .dsh-agchat-more-item { min-height:44px; }
-  .dsh-agchat-live-session-add, button.dsh-agchat-live-switcher-trigger { position:relative; }
-  .dsh-agchat-live-session-add::after, button.dsh-agchat-live-switcher-trigger::after { content:''; position:absolute; inset:-6px 0; }
+  button.dsh-agchat-live-switcher-trigger { position:relative; }
+  button.dsh-agchat-live-switcher-trigger::after { content:''; position:absolute; inset:-6px 0; }
   .dsh-agchat-live-session-open-waiting { padding:4px 8px; }
   .dsh-agchat-live-switcher-item-btn { min-height:44px; }
   .dsh-agchat-live-switcher-item .dsh-agchat-live-session-close { min-width:44px; min-height:44px; }
@@ -7841,8 +7837,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-composer-context { gap:3px; font-size:11px; line-height:16px; }
   .dsh-agchat-context-ring { width:12px; height:12px; }
   .dsh-agchat-live-switcher-trigger { height:32px; padding:0 8px; font-size:12px; }
-  .dsh-agchat-live-session-add { height:32px; padding:0 9px; font-size:11.5px; }
-  .dsh-agchat-live-bar-project { max-width:min(132px, 42%); font-size:11px; }
+  .dsh-agchat-live-bar-project { font-size:11px; }
   .dsh-agchat-live-switcher-menu { max-height:min(320px, 55dvh); }
   .dsh-agchat-history-row { flex-wrap:wrap; }
   .dsh-agchat-history-row-continue { margin-inline-start:auto; }
@@ -7922,7 +7917,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat[data-surface='right'] .dsh-agchat-toolbar { gap:4px; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-model { max-width:min(220px, 36cqw); }
   .dsh-agchat[data-surface='right'] .dsh-agchat-composer-dock { gap:4px; }
-  .dsh-agchat[data-surface='right'] .dsh-agchat-live-bar-project { max-width:min(130px, 42cqw); font-size:11px; }
+  .dsh-agchat[data-surface='right'] .dsh-agchat-live-bar-project { font-size:11px; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-stat-anchor { font-size:11px; line-height:16px; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-stat-pill { gap:3px; padding:1px 4px; }
   .dsh-agchat[data-surface='right'] .dsh-agchat-stat-sep { margin:0 3px; }
@@ -19569,8 +19564,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
          return parent ? `${parent}/${name}` : path
        }
        const selectedProjectName = projectLabel(launchDirectory)
-       const newSessionDirectory = inRightSidebar && previewDirectory ? launchDirectory
-         : connectedDirectory ?? idleSession?.directory ?? continuableSession?.directory ?? selectedDirectory
        const renderLiveSessionBar = () => {
          if (!hasSessionSlots || viewing) return null
          const activeRow = orderedSessions.find(row => row.slot === activeSlot) ?? null
@@ -19628,14 +19621,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                isOtherSessionsOnly ? null : h('span', { className: 'dsh-agchat-live-switcher-count', 'data-attention': waiting.length > 0 ? 'true' : undefined }, String(orderedSessions.length)),
                h('span', { className: 'dsh-agchat-live-switcher-chevron', 'aria-hidden': 'true' }, h(ChevronDownIcon, { size: 12 })))
              : null)
-         const addButton = isOtherSessionsOnly ? null : h('button', {
-           type: 'button',
-           className: 'dsh-agchat-live-session-add',
-           title: `${t('slots.add')} · ${newSessionDirectory}`,
-           'aria-label': `${t('slots.add')} · ${newSessionDirectory}`,
-           disabled: pending || resumeBusy || historyViewBusy || viewing || connecting,
-           onClick: () => { setSlotSwitcherOpen(false); void createNewSession(newSessionDirectory, false) },
-         }, t('slots.add'))
          const hasCurrentGroup = preferredSlotDirectory !== '' && orderedSessions.some(row => row.directory === preferredSlotDirectory)
          const hasOtherGroup = preferredSlotDirectory !== '' && orderedSessions.some(row => row.directory !== preferredSlotDirectory)
          let dividerInserted = false
@@ -19679,7 +19664,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                  'data-attention': barAttention ? 'true' : undefined,
                  title: barDescription,
                }, barContent),
-             addButton,
              canExpandSessionBar && slotSwitcherOpen
                ? h('div', { className: 'dsh-agchat-live-switcher-menu', role: 'menu', 'aria-label': t('slots.label') },
                  orderedSessions.map(row => {
