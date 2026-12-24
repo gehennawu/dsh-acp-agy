@@ -14,9 +14,9 @@
  *   unrecognized `mode`, so a fresh install never falls back to the stand-in
  *   or an unconfigured real command.
  *
- * Nothing in this module reads credentials, environment secrets, or the
- * Antigravity/Google login state.
+ * Only the opt-in relay launch reads its dedicated key, never Google login state.
  */
+import { anyRouterKey } from './anyrouter.js'
 import { isAbsolute, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compareSemver } from './cli-update.js'
@@ -167,6 +167,7 @@ export function normalizeConfig(raw) {
     offlineArgs: stringList(offlineInput.args),
     real: {
       enabled: realInput.enabled === true,
+      anyRouter: realInput.anyRouter === true,
       command: stringOrNull(realInput.command),
       args: stringList(realInput.args),
       env: environment(realInput.env),
@@ -208,9 +209,8 @@ export function displayMode(config) {
  * Describe the child process one connection must start.
  *
  * `real` refuses unless the operator enabled it in the row config; the plugin
- * never substitutes a real program on its own. The child inherits the host
- * environment (minus nothing) because the agent authenticates itself; this
- * plugin adds no credentials and forwards no login tokens of its own.
+ * never substitutes a real program on its own. Only the real ACP child in
+ * AnyRouter mode gets the relay key and endpoint, never the usage probe.
  * @param {ReturnType<typeof normalizeConfig>} config - normalized config.
  * @param {{multiSession?: boolean}} [options] - launch options; defaults to multi-session unless `false`.
  * @returns {{kind: 'offline' | 'real', command: string, args: string[], cwd: string, env: Record<string, string>}} launch description.
@@ -256,12 +256,23 @@ export function describeLaunch(config, options = {}) {
         }
       }
     }
+    const env = { ...process.env, ...config.real.env }
+    if (config.real.anyRouter) {
+      if (acp !== 0 || args.slice(1).some(arg => !/^--process-per-session(?:=true)?$/.test(arg))) {
+        throw new ConfigError('config-invalid', 'AnyRouter requires standard agy acp arguments.')
+      }
+      const key = (options.readRelayKey ?? anyRouterKey)()
+      if (!key) throw new ConfigError('relay-key-missing', 'Check ~/.config/dsh-acp-agy/anyrouter.key (mode 600).')
+      args.unshift('--settings', JSON.stringify({ modelProvider: 'gemini' }))
+      env.GEMINI_API_KEY = key
+      env.GOOGLE_GEMINI_BASE_URL = 'https://anyrouter.top'
+    }
     return {
       kind: 'real',
       command: config.real.command,
       args,
       cwd: config.real.workingDirectory ?? cwd,
-      env: { ...process.env, ...config.real.env },
+      env,
     }
   }
   // `setup` (and anything that bypassed normalization) never launches.

@@ -1,19 +1,21 @@
 import { discoverAgy } from './cli-discovery.js'
 import { displayMode, MAX_ATTACHMENT_BYTES_CEILING, MIN_IDLE_TIMEOUT_MS, MAX_IDLE_TIMEOUT_MS, normalizeConfig } from './config.js'
 import { redact } from './redact.js'
+import { anyRouterKey } from './anyrouter.js'
 
 const ok = value => ({ ok: true, value })
 const fail = (code, message) => ({ ok: false, error: { code, message } })
 const validCommand = value => typeof value === 'string' && value.length <= 4096 && !/[\u0000-\u001f\u007f]/.test(value)
 
 /** Owner-only settings. Discover never spawns a process; save never starts a session. */
-export function createSettings({ config, entry, getEditor, chat, platform = process.platform, discover = discoverAgy }) {
+export function createSettings({ config, entry, getEditor, chat, platform = process.platform, discover = discoverAgy, readRelayKey = anyRouterKey }) {
   let effective = config
   const editor = () => entry == null ? undefined : getEditor?.()
   const locate = command => discover({ command, platform, requireNativeName: true })
   const read = () => ok({
     mode: displayMode(effective),
     command: effective.real.command,
+    ...(effective.real.anyRouter ? { anyRouter: true } : {}),
     idleTimeoutMs: effective.idleTimeoutMs,
     maxAttachmentBytes: effective.maxAttachmentBytes,
     platform,
@@ -26,10 +28,11 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
       if (!validCommand(command)) return fail('invalid-request', 'Enter a valid CLI path or leave it blank to search.')
       return ok(locate(command.trim()))
     },
-    async save({ mode, command, idleTimeoutMs, maxAttachmentBytes }) {
+    async save({ mode, command, idleTimeoutMs, maxAttachmentBytes, anyRouter = effective.real.anyRouter }) {
       const target = editor()
       if (typeof target?.edit !== 'function') return fail('settings-read-only', 'This DSH profile does not allow saving plugin settings.')
-      if ((mode !== 'real' && mode !== 'offline') || !validCommand(command)
+      if (typeof anyRouter !== 'boolean' || (anyRouter && platform !== 'linux')
+        || (mode !== 'real' && mode !== 'offline') || !validCommand(command)
         || !Number.isSafeInteger(idleTimeoutMs) || (idleTimeoutMs !== 0 && (idleTimeoutMs < MIN_IDLE_TIMEOUT_MS || idleTimeoutMs > MAX_IDLE_TIMEOUT_MS))
         || !Number.isSafeInteger(maxAttachmentBytes) || maxAttachmentBytes < 1 || maxAttachmentBytes > MAX_ATTACHMENT_BYTES_CEILING) {
         return fail('invalid-request', 'Check the mode, executable path and numeric limits.')
@@ -58,7 +61,9 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
           if (selected === null) return fail('cli-not-found', 'No usable Antigravity CLI was found. Check the path or install the official CLI first.')
         }
         const before = read().value
+        if (mode === 'real' && anyRouter && !readRelayKey()) return fail('relay-key-missing', 'Check the AnyRouter key file.')
         if (mode === effective.mode && effective.real.enabled === (mode === 'real') && selected === before.command
+          && anyRouter === effective.real.anyRouter
           && idleTimeoutMs === before.idleTimeoutMs && maxAttachmentBytes === before.maxAttachmentBytes) return read()
 
         let next
@@ -69,6 +74,7 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
               ...current, mode, idleTimeoutMs, maxAttachmentBytes,
               real: {
                 ...real, enabled: mode === 'real', command: selected ?? '',
+                ...(anyRouter || real.anyRouter ? { anyRouter } : {}),
                 // The offline bundle starts with an empty args list; fill it
                 // only when enabling real mode, unless it was set up already.
                 ...(mode === 'real' && !(Array.isArray(real.args) && (real.args.length > 0 || (current.mode === 'real' && real.enabled === true)))

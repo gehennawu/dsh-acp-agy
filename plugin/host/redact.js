@@ -1,7 +1,7 @@
 /**
  * Redaction for every Host string that can reach the page or a log.
  *
- * The plugin never intentionally handles credentials, but child stderr, a
+ * Child stderr, a
  * wrapped CLI error, or a future agent message can still carry something
  * token-shaped. This single function keeps diagnostics useful while removing
  * the dangerous parts:
@@ -19,7 +19,7 @@
 export const REDACT_MAX_CHARS = 400
 
 /** Keys whose values must never survive. */
-const SECRET_KEY = /((?:access_token|refresh_token|id_token|cookie|authorization)\s*["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi
+const SECRET_KEY = /((?:gemini_api_key|x-goog-api-key|access_token|refresh_token|id_token|cookie|authorization)\s*["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi
 
 /** Header-style authorization/cookie values run to the end of the line. */
 const SECRET_HEADER = /(\b(?:authorization|cookie)\s*["']?\s*:\s*)[^\r\n]+/gi
@@ -79,7 +79,7 @@ export function redact(value, maxChars = REDACT_MAX_CHARS) {
   text = text.replace(SECRET_KEY, '$1<redacted>')
   text = text.replace(SECRET_HEADER, '$1<redacted>')
   text = text.replace(URL_WITH_QUERY, (match, base, query) => (
-    /(?:^|[?&])(?:code|token)=/i.test(query) ? `${base}?<redacted>` : match
+    /(?:^|[?&])(?:code|token|key)=/i.test(query) ? `${base}?<redacted>` : match
   ))
   text = text.replace(TOKEN_RUN, redactTokenRun)
   const cap = Number.isSafeInteger(maxChars) && maxChars > 0 ? maxChars : REDACT_MAX_CHARS

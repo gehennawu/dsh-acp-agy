@@ -170,7 +170,7 @@ test('the page uses the three Host settings routes and sends string commands', (
   assert.doesNotMatch(page, /discover-empty|discoverEmpty/, 'empty discovery is a PATH search, not an error')
   assert.match(page, /const command = draft\.command\.trim\(\)/)
   assert.match(page, /discoverSettingsCommand\(command\)/)
-  assert.match(page, /const sent = \{\s*mode,\s*command,\s*idleTimeoutMs,\s*maxAttachmentBytes,\s*\}/)
+  assert.match(page, /const sent = \{\s*mode,\s*command,\s*anyRouter: draft\.anyRouter,\s*idleTimeoutMs,\s*maxAttachmentBytes,\s*\}/)
   assert.doesNotMatch(page, /command: command === '' \? null/, 'the Host requires a string command')
 })
 

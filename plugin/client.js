@@ -1735,6 +1735,7 @@ window.__ModuleLoader__.load({
       'setup.help': 'Select “Use this path” for the detected agy, or enter its absolute path on the DSH host. If agy is not installed, follow the official guide to install it and sign in, then check again. Saving does not start a session.',
       'setup.search': 'Detect CLI',
       'mode.real': 'Real connection',
+      'mode.relay': 'AnyRouter · Third-party API · Quota is for Google only',
       'meta.protocol': 'ACP v{version}',
       'action.connect': 'New chat',
       'action.continue': 'Continue session',
@@ -2535,6 +2536,9 @@ window.__ModuleLoader__.load({
       'settings.realUnavailable': 'CLI sessions require a Linux or Windows DSH host.',
       'settings.windowsPathHint': 'Enter the native agy.exe path on the DSH host. Detection checks %LOCALAPPDATA%\\agy\\bin and PATH; WSL paths and .cmd or .bat wrappers are not accepted.',
       'settings.command': 'Antigravity CLI path',
+      'settings.relay': 'Use custom Gemini API (AnyRouter) instead of CLI default sign-in',
+      'settings.relayHint': 'Prompts, files and resumed context may go to https://anyrouter.top. Start a new chat and choose gemini-4-neon if offered. Quota shows your Google plan, not relay credit.',
+      'settings.relayKey': 'Check ~/.config/dsh-acp-agy/anyrouter.key on the Host (owner only, mode 600, GEMINI_API_KEY=…).',
       'settings.commandPlaceholder': 'Absolute path, or leave blank to auto-detect',
       'settings.limits': 'Session limits',
       'settings.updates': 'CLI updates',
@@ -2637,6 +2641,7 @@ window.__ModuleLoader__.load({
       'setup.help': '检测到 agy 后点「使用此路径」，也可以填写它在 DSH 宿主上的绝对路径。还没安装？请按官方指南在 DSH 宿主安装并登录，然后重新检测。保存不会启动会话。',
       'setup.search': '自动检测 CLI',
       'mode.real': '真实连接',
+      'mode.relay': 'AnyRouter · 第三方中转 · 套餐额度仅指 Google',
       'meta.protocol': 'ACP v{version}',
       'action.connect': '新对话',
       'action.continue': '继续会话',
@@ -3437,6 +3442,9 @@ window.__ModuleLoader__.load({
       'settings.realUnavailable': 'CLI 会话需要 Linux 或 Windows DSH 宿主。',
       'settings.windowsPathHint': '请填写 DSH 宿主上的原生 agy.exe 路径。检测会查找 %LOCALAPPDATA%\\agy\\bin 和 PATH；不接受 WSL 路径或 .cmd、.bat 包装脚本。',
       'settings.command': 'Antigravity CLI 路径',
+      'settings.relay': '使用自定义 Gemini API（AnyRouter）替代 CLI 默认登录',
+      'settings.relayHint': '消息、文件和续接的历史上下文可能发送到 https://anyrouter.top。建议新建会话，若列表提供则选择 gemini-4-neon。套餐额度仍指 Google 账号，不是中转余额。',
+      'settings.relayKey': '请检查宿主机 ~/.config/dsh-acp-agy/anyrouter.key（仅本人可读写，权限 600，内容为 GEMINI_API_KEY=…）。',
       'settings.commandPlaceholder': '绝对路径，留空则自动查找',
       'settings.limits': '会话限制',
       'settings.updates': 'CLI 更新',
@@ -21991,6 +21999,7 @@ ${PLUGIN_UPDATE_STYLE}
                     welcomeLaunchMounted ? renderStartCard('welcome') : null))),
          !viewing && visible && showScrollBottom && turns.length > 0 ? renderedTurnNav : null),
          viewing ? null : h('div', { className: 'dsh-agchat-composer', ref: composerRef },
+           snapshot?.anyRouter ? h('div', { className: 'dsh-agchat-settings-warning' }, t('mode.relay')) : null,
            !viewing && showScrollBottom && transcript.length > 0
             ? h('button', {
               type: 'button',
@@ -22435,6 +22444,7 @@ ${PLUGIN_UPDATE_STYLE}
         'attachment-size-out-of-range': 'settings.error.attachment-size-out-of-range',
         'invalid-value': 'settings.error.invalid-value',
         'settings-save-failed': 'settings.error.save-failed',
+        'relay-key-missing': 'settings.relayKey',
       }
       const key = known[error.code]
       if (key !== undefined) return t(key)
@@ -22503,6 +22513,7 @@ ${PLUGIN_UPDATE_STYLE}
       return {
         mode,
         command: typeof value.command === 'string' && value.command !== '' ? value.command : null,
+        anyRouter: value.anyRouter === true,
         idleTimeoutMs: idle,
         maxAttachmentBytes: max,
         platform: typeof value.platform === 'string' && value.platform !== '' ? value.platform : 'unknown',
@@ -22518,6 +22529,7 @@ ${PLUGIN_UPDATE_STYLE}
     function settingsDraft(value) {
       return {
         command: value.command ?? '',
+        anyRouter: value.anyRouter === true,
         idleMinutes: String(value.idleTimeoutMs / 60_000),
         attachmentMB: String(value.maxAttachmentBytes / 1_000_000),
       }
@@ -22543,6 +22555,7 @@ ${PLUGIN_UPDATE_STYLE}
      */
     function settingsDraftIsDirty(value, draft) {
       return draft.command.trim() !== (value.command ?? '')
+        || draft.anyRouter !== (value.anyRouter === true)
         || parseSettingsUnit(draft.idleMinutes, 60_000) !== value.idleTimeoutMs
         || parseSettingsUnit(draft.attachmentMB, 1_000_000) !== value.maxAttachmentBytes
     }
@@ -22567,6 +22580,7 @@ ${PLUGIN_UPDATE_STYLE}
     function settingsMatchAttempt(value, sent) {
       return value !== null
         && value.mode === sent.mode
+        && (value.anyRouter === true) === (sent.anyRouter === true)
         && (value.command ?? '') === sent.command
         && value.idleTimeoutMs === sent.idleTimeoutMs
         && value.maxAttachmentBytes === sent.maxAttachmentBytes
@@ -23094,6 +23108,7 @@ ${PLUGIN_UPDATE_STYLE}
         const sent = {
           mode,
           command,
+          anyRouter: draft.anyRouter,
           idleTimeoutMs,
           maxAttachmentBytes,
         }
@@ -23276,6 +23291,12 @@ ${PLUGIN_UPDATE_STYLE}
           : h('p', { className: 'dsh-agchat-settings-warning', role: 'status' }, t('settings.readOnly')),
         supportsReal ? null : h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.realUnavailable')),
         settings.mode === 'setup' ? h('p', { className: 'dsh-agchat-settings-note' }, t('setup.help')) : null,
+        settings.platform === 'linux' || draft.anyRouter ? h('div', { className: 'dsh-agchat-settings-field' },
+          h('label', { className: 'dsh-agchat-settings-label' },
+            h('input', { type: 'checkbox', checked: draft.anyRouter, disabled: fieldsDisabled,
+              onChange: event => updateDraft({ anyRouter: event.target.checked }) }), ' ', t('settings.relay')),
+          draft.anyRouter ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.relayHint')) : null,
+          draft.anyRouter ? h('p', { className: 'dsh-agchat-settings-note' }, t('settings.relayKey')) : null) : null,
         settings.platform === 'win32' ? h('p', { id: `${commandId}-windows-hint`, className: 'dsh-agchat-settings-note' }, t('settings.windowsPathHint')) : null,
         h('div', { className: 'dsh-agchat-settings-field' },
           h('label', { className: 'dsh-agchat-settings-label', htmlFor: commandId }, t('settings.command')),

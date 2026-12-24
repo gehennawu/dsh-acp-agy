@@ -2044,6 +2044,7 @@ export class AntigravityChat {
       // `setup` so the sidebar offers recovery, while the launch guard and
       // its error codes keep reading the internal `real` mode.
       mode: displayMode(config),
+      ...(config.mode === 'real' && config.real.anyRouter ? { anyRouter: true } : {}),
       phase: 'idle',
       error: null,
       agent: null,
