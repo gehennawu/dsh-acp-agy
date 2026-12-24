@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url'
 import { compareSemver } from './cli-update.js'
 
 /** Plugin version sent as ACP client metadata; `scripts/build.mjs` keeps it equal to package.json. */
-export const PLUGIN_VERSION = '0.3.0'
+export const PLUGIN_VERSION = '0.4.0'
 
 /** Minimum official Antigravity CLI version that safely supports `--process-per-session`. */
 export const MULTI_SESSION_MIN_VERSION = '1.5.28'

@@ -4,7 +4,7 @@ An unofficial, single-user chat panel for Antigravity. It connects DSH Web to th
 
 ## Installation
 
-In DSH Web, open **Plugins → Add plugin** and enter `dsh-acp-agy@0.3.0` (or `dsh-acp-agy`). For a source checkout, select this package directory (`plugin/`), not the repository root. After installing, refresh the page and use the sidebar setup flow below.
+In DSH Web, open **Plugins → Add plugin** and enter `dsh-acp-agy@0.4.0` (or `dsh-acp-agy`). For a source checkout, select this package directory (`plugin/`), not the repository root. After installing, refresh the page and use the sidebar setup flow below.
 
 **Platform support:** Linux supports real sessions, in-plugin CLI updates, terminal handoff, and process metrics. Windows (DSH Desktop) supports native Windows `agy.exe` (not WSL paths), without in-plugin CLI self-update, terminal handoff, or detailed process metrics. macOS supports CLI discovery only; real sessions are not supported on macOS.
 
