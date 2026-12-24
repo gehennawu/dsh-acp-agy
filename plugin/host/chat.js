@@ -1939,6 +1939,8 @@ export class AntigravityChat {
   #cancelTimer = null
   #config
   #authNames = new WeakMap()
+  #keyAuthenticated = new WeakSet()
+  #launchSpec
   #connection = null
   #state
   #agentTurn = null
@@ -2010,7 +2012,8 @@ export class AntigravityChat {
    * @param {string} [platform] - Host platform exposed to the page; defaults to `process.platform`.
    * @param {object | null} [shared] - logical connection factory and revision publisher.
    */
-  constructor(config, listWorkspaces = () => [], history = null, diagnostics = null, quota = null, cliInfo = null, processGate = null, cliUpdate = null, platform = process.platform, shared = null) {
+  constructor(config, listWorkspaces = () => [], history = null, diagnostics = null, quota = null, cliInfo = null, processGate = null, cliUpdate = null, platform = process.platform, shared = null, launchSpec = describeLaunch) {
+    this.#launchSpec = launchSpec
     this.#shared = shared
     this.#config = config
     this.#platform = platform
@@ -2091,6 +2094,9 @@ export class AntigravityChat {
       : [...additionalWorkspaceOptions, { path: defaultDirectory, name: basename(defaultDirectory) || defaultDirectory }]
     return {
       ...this.#state,
+      ...(this.#state.anyRouter ? { relayAuth: this.#keyAuthenticated.has(this.#connection) && this.#connection.live
+        ? 'accepted' : ['relay-auth-failed', 'relay-auth-unsupported', 'relay-key-missing'].includes(this.#state.error?.code)
+          ? 'failed' : 'configured' } : {}),
       // The Host platform the page is currently talking to. The browser hides
       // platform-specific affordances (the POSIX-only native handoff) from it;
       // it is never used as a launch decision by this process.
@@ -2700,6 +2706,20 @@ export class AntigravityChat {
     const antigravityMeta = initialized.agentCapabilities?._meta?.antigravity
     const advertised = value => typeof value === 'object' ? value !== null : value === true
     this.#authNames.set(connection, authMethodNames(initialized.authMethods))
+    if (this.#state.anyRouter) {
+      // Do not let a cached Google sign-in satisfy session setup. Only the
+      // method ID crosses ACP; the CLI reads the key from its environment.
+      const methodId = 'gemini-api-key'
+      if (!Array.isArray(initialized.authMethods) || !initialized.authMethods.some(item => item?.id === methodId)) {
+        throw new AcpError('relay-auth-unsupported', 'The CLI did not advertise Gemini API key authentication.')
+      }
+      const reply = await connection.request('authenticate', { methodId }, { timeoutMs: SETUP_TIMEOUT_MS })
+        .catch(() => null)
+      if (!reply || typeof reply !== 'object' || Array.isArray(reply) || Object.keys(reply).some(key => key !== '_meta')) {
+        throw new AcpError('relay-auth-failed', 'Gemini API key authentication failed. Session setup stopped.')
+      }
+      this.#keyAuthenticated.add(connection)
+    }
     return {
       protocolVersion: initialized.protocolVersion,
       agentInfo: normalizeAgentInfo(initialized.agentInfo),
@@ -2751,6 +2771,13 @@ export class AntigravityChat {
   }
 
   #authFailure(error, connection) {
+    if (this.#state.anyRouter && error instanceof AcpError) {
+      if (error.code === 'relay-auth-unsupported' || error.code === 'relay-auth-failed') return failure(error.code, error.message)
+      if (error.code === 'agent-error' && error.cause?.code === -32000) {
+        this.#keyAuthenticated.delete(connection)
+        return failure('relay-auth-failed', 'Gemini API key authentication required.')
+      }
+    }
     if (!(error instanceof AcpError) || error.code !== 'agent-error' || error.cause?.code !== -32000) return null
     // Do not forward the error payload or stderr: either can contain sensitive
     // information about how the agent attempted to authenticate.
@@ -2932,7 +2959,7 @@ export class AntigravityChat {
    * @returns {{ok: true} | {ok: false, error: {code: string, message: string}}} outcome.
    */
   #describeLaunch() {
-    return describeLaunch(
+    return this.#launchSpec(
       this.#config,
       typeof this.#shared?.multiSession === 'function' ? { multiSession: this.#shared.multiSession() } : undefined,
     )

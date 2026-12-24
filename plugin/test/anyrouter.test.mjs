@@ -4,7 +4,9 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { anyRouterKey } from '../host/anyrouter.js'
-import { describeLaunch, normalizeConfig } from '../host/config.js'
+import { describeLaunch, normalizeConfig, supportsMultiSession } from '../host/config.js'
+import { AntigravityChat } from '../host/chat.js'
+import { AgentProcessGate } from '../host/process-gate.js'
 import { createSettings } from '../host/settings.js'
 import { redact } from '../host/redact.js'
 
@@ -40,7 +42,8 @@ test('switch only persists opt-in and scopes relay credentials to real ACP', asy
   assert.equal((await settings.save(form)).value.anyRouter, true)
   assert.ok(!JSON.stringify([row, settings.read()]).includes(key))
   const launch = describeLaunch(normalizeConfig(row), { readRelayKey })
-  assert.deepEqual(launch.args, ['--settings', '{"modelProvider":"gemini"}', 'acp', '--process-per-session'])
+  assert.equal(supportsMultiSession(normalizeConfig(row), '1.6.4'), false)
+  assert.deepEqual(launch.args, ['--settings', '{"modelProvider":"gemini"}', 'acp'])
   assert.equal(launch.env.GEMINI_API_KEY, key)
   assert.equal(launch.env.GOOGLE_GEMINI_BASE_URL, 'https://anyrouter.top')
   key = null
@@ -50,4 +53,22 @@ test('switch only persists opt-in and scopes relay credentials to real ACP', asy
   for (const text of ['GEMINI_API_KEY=fixture', 'x-goog-api-key: fixture', 'https://example.org/?key=fixture']) {
     assert.ok(!redact(text).includes('fixture'))
   }
+})
+
+for (const [scenario, args, expected] of [
+  ['accepted', ['--require-key'], null],
+  ['not advertised', [], 'relay-auth-unsupported'],
+  ['rejected', ['--require-key', '--reject-key'], 'relay-auth-failed'],
+  ['negative result', ['--require-key', '--bad-key-result'], 'relay-auth-failed'],
+]) test(`relay ACP authentication: ${scenario}`, async t => {
+  const fixture = normalizeConfig({ mode: 'offline', offline: { args } })
+  const config = normalizeConfig({ mode: 'real', real: { enabled: true, command: '/invalid/fixture-only', anyRouter: true } })
+  const chat = new AntigravityChat(config, undefined, null, null, null, null, new AgentProcessGate(), null, process.platform, null,
+    () => describeLaunch(fixture))
+  t.after(() => chat.dispose())
+  const result = await chat.connect()
+  assert.equal(result.error?.code ?? null, expected)
+  assert.equal(chat.getSnapshot().relayAuth, expected ? 'failed' : 'accepted')
+  assert.equal(chat.getSnapshot().sessionId === null, !!expected)
+  assert.ok(!JSON.stringify(result).includes('fixture-private'))
 })

@@ -53,6 +53,8 @@ export function multiSessionMinVersion(pid = process.pid) {
 export function supportsMultiSession(config, version, pid = process.pid) {
   if (config?.mode === 'offline') return true
   if (config?.mode !== 'real') return false
+  // A separate worker may reuse cached OAuth rather than the front's key auth.
+  if (config.real?.anyRouter) return false
   if (typeof version !== 'string' || version.trim() === '') return false
   const cmp = compareSemver(version.trim(), multiSessionMinVersion(pid))
   return cmp !== null && cmp >= 0
@@ -237,7 +239,7 @@ export function describeLaunch(config, options = {}) {
     if (config.real.command === null) {
       throw new ConfigError('real-command-missing', 'real mode needs real.command')
     }
-    const multiSession = options?.multiSession !== false
+    const multiSession = !config.real.anyRouter && options?.multiSession !== false
     const args = config.real.args.length ? [...config.real.args] : ['acp']
     const acp = args.indexOf('acp')
     if (acp !== -1) {

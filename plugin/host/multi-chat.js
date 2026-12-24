@@ -114,6 +114,7 @@ export class MultiChat {
   }
 
   #singleSessionBusy() {
+    if (this.#config.real.anyRouter) return busy('AnyRouter uses one authenticated process. End the active conversation first.')
     return busy(`Multi-session chat requires Antigravity CLI ${multiSessionMinVersion(this.#pid)} or newer. End the active conversation first.`)
   }
 

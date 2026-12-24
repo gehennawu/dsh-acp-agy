@@ -1735,7 +1735,12 @@ window.__ModuleLoader__.load({
       'setup.help': 'Select “Use this path” for the detected agy, or enter its absolute path on the DSH host. If agy is not installed, follow the official guide to install it and sign in, then check again. Saving does not start a session.',
       'setup.search': 'Detect CLI',
       'mode.real': 'Real connection',
-      'mode.relay': 'AnyRouter · Third-party API · Quota is for Google only',
+      'diag.relay': 'AnyRouter',
+      'diag.relay.configured': 'Configured · Not authenticated',
+      'diag.relay.accepted': 'ACP accepted API key mode · Route unverified',
+      'diag.relay.failed': 'API key authentication failed',
+      'error.relay-auth-failed': 'Gemini API key authentication failed. Check the relay key and retry.',
+      'error.relay-auth-unsupported': 'This CLI does not offer Gemini API key authentication over ACP.',
       'meta.protocol': 'ACP v{version}',
       'action.connect': 'New chat',
       'action.continue': 'Continue session',
@@ -2641,7 +2646,12 @@ window.__ModuleLoader__.load({
       'setup.help': '检测到 agy 后点「使用此路径」，也可以填写它在 DSH 宿主上的绝对路径。还没安装？请按官方指南在 DSH 宿主安装并登录，然后重新检测。保存不会启动会话。',
       'setup.search': '自动检测 CLI',
       'mode.real': '真实连接',
-      'mode.relay': 'AnyRouter · 第三方中转 · 套餐额度仅指 Google',
+      'diag.relay': 'AnyRouter',
+      'diag.relay.configured': '已配置 · 未认证',
+      'diag.relay.accepted': 'ACP 已接受 API Key 模式 · 请求去向未验证',
+      'diag.relay.failed': 'API Key 认证失败',
+      'error.relay-auth-failed': 'Gemini API Key 认证失败，请检查中转密钥后重试。',
+      'error.relay-auth-unsupported': '当前 CLI 未提供 ACP Gemini API Key 认证，已停止连接。',
       'meta.protocol': 'ACP v{version}',
       'action.connect': '新对话',
       'action.continue': '继续会话',
@@ -18663,6 +18673,10 @@ ${PLUGIN_UPDATE_STYLE}
           view = diagView.data
         }
         const overview = [diagRow(t('diag.connection'), connectionValue)]
+        if (snapshot?.anyRouter) {
+          const auth = ['accepted', 'failed'].includes(snapshot.relayAuth) ? snapshot.relayAuth : 'configured'
+          overview.push(diagRow(t('diag.relay'), t(`diag.relay.${auth}`)))
+        }
         let processes = null
         if (view !== null) {
           const suspendedDiag = view.session.phase === 'idle' && idleSession !== null ? idleSession : null
@@ -21999,7 +22013,6 @@ ${PLUGIN_UPDATE_STYLE}
                     welcomeLaunchMounted ? renderStartCard('welcome') : null))),
          !viewing && visible && showScrollBottom && turns.length > 0 ? renderedTurnNav : null),
          viewing ? null : h('div', { className: 'dsh-agchat-composer', ref: composerRef },
-           snapshot?.anyRouter ? h('div', { className: 'dsh-agchat-settings-warning' }, t('mode.relay')) : null,
            !viewing && showScrollBottom && transcript.length > 0
             ? h('button', {
               type: 'button',

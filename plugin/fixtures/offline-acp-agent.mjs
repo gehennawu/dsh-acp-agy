@@ -68,6 +68,7 @@ const MAX_STORED_SESSIONS = 200
 
 /** @type {Set<string>} */
 const argv = new Set(process.argv.slice(2))
+let keyAuthenticated = false
 
 /** Commands the scripted session advertises when it is created or resumed. */
 const SESSION_COMMANDS = [
@@ -2194,7 +2195,20 @@ function handleSessionClose(id, params) {
  * @returns {Promise<void>} resolution after the answer.
  */
 async function handleRequest(id, method, params) {
+  if (argv.has('--require-key') && method.startsWith('session/') && !keyAuthenticated) {
+    respondError(id, -32000, 'expected explicit key authentication before session access')
+    return
+  }
   switch (method) {
+    case 'authenticate': {
+      if (!argv.has('--require-key') || params?.methodId !== 'gemini-api-key' || Object.keys(params).length !== 1 || argv.has('--reject-key')) {
+        respondError(id, -32000, 'fixture-private-message')
+        return
+      }
+      keyAuthenticated = true
+      respond(id, argv.has('--bad-key-result') ? { authenticated: false } : {})
+      return
+    }
     case 'initialize': {
       const sessionCapabilities = {}
       if (!argv.has('--no-list')) sessionCapabilities.list = {}
@@ -2233,7 +2247,7 @@ async function handleRequest(id, method, params) {
           sessionCapabilities,
           ...(argv.has('--auto-review') ? { _meta: { antigravity: { autoReview: true } } } : {}),
         },
-         authMethods: argv.has('--auth-methods') ? [
+         authMethods: argv.has('--require-key') ? [{ id: 'gemini-api-key', name: 'Gemini API key' }] : argv.has('--auth-methods') ? [
            { id: 'fixture-auth-id', name: 'Fixture\nSign-in', description: 'fixture-description', env: { SECRET: 'fixture-environment' } },
            { id: 'fixture-auth-duplicate', name: 'Fixture Sign-in' },
            { id: 'fixture-auth-empty', name: '' },
