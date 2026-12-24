@@ -541,10 +541,26 @@ test('project selection popover expands to viewport room and only scrolls when e
   assert.match(narrowEmpty, /--dsh-agchat-session-shift/)
 
   const rightPopover = rule(CSS, ".dsh-agchat[data-surface='right'] .dsh-agchat-session-popover")
+  const rightPreview = rule(CSS, ".dsh-agchat[data-surface='right'] .dsh-agchat-session-popover[data-history-preview='true']")
   const rightEmpty = rule(CSS, ".dsh-agchat[data-surface='right'] .dsh-agchat-empty .dsh-agchat-session-popover[data-anchor='composer']")
   assert.match(rightPopover, /max-height:var\(--dsh-agchat-session-room,/)
+  assert.match(rightPreview, /height:var\(--dsh-agchat-session-room,/)
+  assert.doesNotMatch(rightPreview, /420px|440px/)
   assert.match(rightEmpty, /max-height:var\(--dsh-agchat-session-room,/)
   assert.match(rightEmpty, /--dsh-agchat-session-shift/)
+
+  const basePreview = rule(CSS, ".dsh-agchat-session-popover[data-history-preview='true']")
+  assert.match(basePreview, /height:var\(--dsh-agchat-session-room,/)
+  assert.doesNotMatch(basePreview, /420px|440px/)
+
+  const narrowHeaderPreview = rule(narrow, ".dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='header']")
+  const narrowComposerPreview = rule(narrow, ".dsh-agchat:not([data-surface='right']) .dsh-agchat-session-popover[data-history-preview='true'][data-anchor='composer']")
+  assert.match(narrowHeaderPreview, /height:var\(--dsh-agchat-session-room,/)
+  assert.match(narrowHeaderPreview, /max-height:var\(--dsh-agchat-session-room,/)
+  assert.doesNotMatch(narrowHeaderPreview, /440px/)
+  assert.match(narrowComposerPreview, /height:var\(--dsh-agchat-session-room,/)
+  assert.match(narrowComposerPreview, /max-height:var\(--dsh-agchat-session-room,/)
+  assert.doesNotMatch(narrowComposerPreview, /440px/)
 
   assert.match(SOURCE, /popoverElement\.style\.setProperty\('--dsh-agchat-session-room'/)
   assert.match(SOURCE, /popoverElement\.style\.setProperty\('--dsh-agchat-session-shift'/)
