@@ -6530,9 +6530,11 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-live-session-name[data-unread="true"] { font-weight:650; color:var(--dsw-alias-state-business-primary); }
 .dsh-agchat-live-tab:is(:hover,:focus-within) .dsh-agchat-live-tab-close { opacity:1; }
 @media (hover:none) { .dsh-agchat-live-tab-close { opacity:1; } }
-.dsh-agchat-live-bar-project { display:inline-flex; align-items:center; gap:4px; min-width:0; max-width:44%; color:var(--dsw-alias-label-secondary); font-size:11.5px; }
-.dsh-agchat-live-bar-project svg { flex:none; }
-.dsh-agchat-live-bar-project bdi, .dsh-agchat-live-session-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-live-bar-project { display:inline-flex; align-items:center; gap:4px; flex:0 1 auto; min-width:0; max-width:min(220px, 38%); height:22px; padding:0 8px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-tertiary); color:var(--dsw-alias-state-business-primary); font-size:11.5px; font-weight:500; line-height:1; white-space:nowrap; }
+.dsh-agchat-live-bar-project svg { flex:none; color:currentColor; opacity:.85; }
+.dsh-agchat-live-bar-project bdi { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dsh-agchat-live-bar-project-extra { flex:none; }
+.dsh-agchat-live-session-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-live-session-phase { display:inline-flex; align-items:center; gap:6px; flex:none; margin-inline-start:auto; white-space:nowrap; font-size:12px; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-live-session-dot { flex:none; width:6px; height:6px; border-radius:50%; corner-shape:round; background:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-live-session-dot[data-phase="ready"] { background:var(--dsw-alias-state-success-primary); }
@@ -15077,13 +15079,17 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       useLayoutEffect(() => {
         const strip = slotSwitcherRef.current
         if (!stripMounted || !strip || !inRightSidebar) return
-        const measure = () => setStripWidth(strip.clientWidth)
+        const measure = () => {
+          const project = strip.querySelector('.dsh-agchat-live-bar-project')
+          const reserved = project ? project.offsetWidth + 6 : 0
+          setStripWidth(Math.max(0, strip.clientWidth - reserved))
+        }
         measure()
         if (typeof ResizeObserver === 'undefined') return
         const observer = new ResizeObserver(measure)
         observer.observe(strip)
         return () => observer.disconnect()
-      }, [stripMounted, inRightSidebar, visible])
+      }, [stripMounted, inRightSidebar, visible, activeSlot, connectedDirectory, liveAdditionalCount])
       useLayoutEffect(() => {
         if (inRightSidebar || !visible) return
         const tab = slotSwitcherRef.current?.querySelector('.dsh-agchat-live-tab[data-active="true"]')
@@ -20188,9 +20194,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
            rows.unshift({ slot: activeSlot, phase, title: sessionTitle || t('session.connecting'),
              directory: connectedDirectory || lockedPath || '', pendingPermission: permissionWaiting, pendingElicitation: elicitationWaiting })
          }
+         const activeRow = rows.find(row => row.slot === activeSlot) ?? null
+         const barDirectory = activeRow?.directory || connectedDirectory || ((connected || connecting) ? lockedPath : '') || ''
          const { groups, tabs, hidden } = liveTabLayout(rows, activeSlot, inRightSidebar, stripWidth)
          const waiting = backgroundWaitingSessions(snapshot)
-         const folders = sessionFolderLabels(rows.map(row => row.directory))
+         const folders = sessionFolderLabels([...rows.map(row => row.directory), barDirectory].filter(Boolean))
+         const barFolder = barDirectory !== '' ? (folders.get(barDirectory) || baseName(barDirectory) || projectLabel(barDirectory)) : ''
          const names = sessionRowLabels(rows, () => t('history.untitled'))
          const namesBySlot = new Map(rows.map((row, index) => [row.slot, names[index]]))
          const rowName = row => namesBySlot.get(row.slot)
@@ -20202,7 +20211,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
          const disconnect = moreItems.find(item => item.key === 'disconnect')
          const renderTab = row => {
            const current = row.slot === activeSlot
-           const folder = folders.get(row.directory)
            const showClose = current && rows.length > 1 && disconnect && !working && !connecting
              && !permissionWaiting && !elicitationWaiting && ['ready', 'idle'].includes(livePhase(row))
            return h('div', { key: row.slot, className: 'dsh-agchat-live-tab', 'data-active': current && rows.length > 1 },
@@ -20210,11 +20218,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                type: 'button', className: 'dsh-agchat-live-tab-select', disabled,
                title: describe(row), 'aria-label': describe(row), 'aria-pressed': current,
                onClick: () => { void selectLiveSession(row.slot, true) },
-             }, dot(row), rows.length === 1 && folder
-               ? h('span', { className: 'dsh-agchat-live-bar-project', title: row.directory },
-                 h(FolderIcon, { size: 12 }), h('bdi', null, folder),
-                 current && liveAdditionalCount > 0 ? `+${liveAdditionalCount}` : null, '/') : null,
-             titleNode(row)),
+             }, dot(row), titleNode(row)),
              showClose ? h('button', {
                type: 'button', className: 'dsh-agchat-iconbtn dsh-agchat-live-tab-close', disabled,
                title: t('slots.closeCurrent'), 'aria-label': `${t('slots.closeCurrent')}: ${rowName(row)}`,
@@ -20257,6 +20261,14 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                }, t('slots.openWaiting', { title: rowName(row) }))))
              : null,
            h('div', { className: 'dsh-agchat-live-switcher-wrap', ref: slotSwitcherRef },
+             barFolder !== ''
+               ? h('span', { className: 'dsh-agchat-live-bar-project', title: barDirectory },
+                 h(FolderIcon, { size: 12 }),
+                 h('bdi', null, barFolder),
+                 liveAdditionalCount > 0
+                   ? h('span', { className: 'dsh-agchat-live-bar-project-extra' }, `+${liveAdditionalCount}`)
+                   : null)
+               : null,
              h('div', { className: 'dsh-agchat-live-tabs' }, tabs.map(renderTab)),
              !inRightSidebar ? renderQuickNew() : null,
              canExpandSessionBar ? h('button', {

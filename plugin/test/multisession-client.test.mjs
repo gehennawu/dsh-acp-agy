@@ -83,9 +83,10 @@ test('unified composer session bar shows status, project and title above input c
 
   assert.match(SOURCE, /renderLiveSessionBar\(\),\s*resumeTarget !== null \? renderResumeRow\(\) : null,\s*!connected \? null : h\('div', \{\s*className: 'dsh-agchat-card'/)
   assert.match(SOURCE, /if \(variant === 'secondary' && hasSessionSlots\) return null/)
-  assert.match(SOURCE, /tabs.map\(renderTab\)/)
+  assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-wrap', ref: slotSwitcherRef \},\s*barFolder !== ''\s*\? h\('span', \{ className: 'dsh-agchat-live-bar-project', title: barDirectory \}[\s\S]*?h\('div', \{ className: 'dsh-agchat-live-tabs' \}, tabs\.map\(renderTab\)\)/)
   assert.match(SOURCE, /!inRightSidebar \? renderQuickNew\(\) : null/)
-  assert.match(SOURCE, /\.dsh-agchat-live-bar-project \{[^}]*max-width:44%/)
+  assert.match(SOURCE, /\.dsh-agchat-live-bar-project \{[^}]*max-width:min\(220px, 38%\);[^}]*border-radius:999px;/)
+  assert.match(SOURCE, /const project = strip\.querySelector\('\.dsh-agchat-live-bar-project'\)/)
   assert.match(SOURCE, /\.dsh-agchat-live-session-name \{[^}]*min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;/)
   assert.match(SOURCE, /className: 'dsh-agchat-resume-actions'/)
   assert.match(SOURCE, /hideSuspendedNotice: hasSessionSlots && idleResumable && entryIndex === lastEntryIndex/)
