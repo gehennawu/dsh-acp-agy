@@ -2025,16 +2025,17 @@ export class AntigravityChat {
       env: { ...process.env, ...config.real.env },
       cwd: config.real.workingDirectory ?? config.sessionWorkingDirectory ?? process.cwd(),
     })
-    this.#cli = cliInfo ?? new CliInfoService({
+    this.#cli = cliInfo ?? shared?.cli ?? new CliInfoService({
       executable: config.mode === 'real' && config.real.enabled ? config.real.command : null,
       env: { ...process.env, ...config.real.env },
       runExclusive: task => this.#runUsageExclusive(task),
     })
-    this.#cliUpdate = cliUpdate ?? new CliUpdateService({
+    this.#cliUpdate = cliUpdate ?? shared?.cliUpdate ?? new CliUpdateService({
       mode: config.mode,
       enabled: config.real.enabled,
       executable: config.real.command,
       cliInfo: this.#cli,
+      getRunningVersion: () => this.#state.agent?.version ?? null,
       runExclusive: task => this.#runUpdateExclusive(task),
     })
     this.#state = {
@@ -2256,6 +2257,12 @@ export class AntigravityChat {
   }
 
   get routerPid() { return this.#childPid() }
+
+  get runningAgentVersion() { return this.#state.agent?.version ?? null }
+
+  runReadOnlyExclusive(task) { return this.#runUsageExclusive(task) }
+
+  runUpdateExclusive(task) { return this.#runUpdateExclusive(task) }
 
   #acquireProcess() {
     if (this.#settingsEdit) throw new AcpError('busy', 'Antigravity settings are being saved.')
@@ -4147,8 +4154,8 @@ export class AntigravityChat {
   dispose() {
     clearTimeout(this.#cancelTimer)
     this.#disposed = true
-    this.#cli.dispose?.()
-    const cliUpdateDisposal = this.#cliUpdate.dispose?.()
+    if (!this.#shared?.cli) this.#cli.dispose?.()
+    const cliUpdateDisposal = this.#shared?.cliUpdate ? undefined : this.#cliUpdate.dispose?.()
     if (cliUpdateDisposal !== undefined && typeof cliUpdateDisposal.catch === 'function') cliUpdateDisposal.catch(() => {})
     const quotaDisposal = this.#shared?.quota ? undefined : this.#quota.dispose?.()
     if (quotaDisposal !== undefined && typeof quotaDisposal.catch === 'function') quotaDisposal.catch(() => {})

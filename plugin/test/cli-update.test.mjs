@@ -8,6 +8,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { AntigravityChat } from '../host/chat.js'
+import { MultiChat } from '../host/multi-chat.js'
 import { CliInfoService } from '../host/cli-info.js'
 import {
   CliUpdateService,
@@ -816,4 +817,99 @@ test('closeWriteStream waits until the underlying file descriptor is closed', as
   writer.write('#!/usr/bin/env node\nconsole.log("1.5.24")\n')
   await closeWriteStream(writer)
   assert.equal(writer.closed, true)
+})
+
+test('CliUpdateService falls back to runningVersion when installedVersion cannot be probed while agy is active', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-agy-running-ver-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const binPath = join(dir, 'agy')
+  writeFileSync(binPath, `#!/usr/bin/env node\nconsole.log('1.5.23')\n`, { mode: 0o755 })
+
+  const archive = buildTarGz([{ name: 'antigravity', content: `#!/usr/bin/env node\nconsole.log('1.5.24')\n` }])
+  const routes = new Map()
+  const server = await startFixtureServer(routes)
+  t.after(() => server.close())
+  routes.set('/manifests/linux_amd64.json', () => ({
+    contentType: 'application/json',
+    body: JSON.stringify({
+      version: '1.5.24',
+      url: `${server.origin}/packages/agy.tar.gz`,
+      sha512: sha512Hex(archive),
+    }),
+  }))
+
+  let installedVersion = null
+  const runningVersion = '1.5.23'
+  const cliInfo = {
+    read: () => ({ path: binPath, installedAt: null, installedVersion }),
+    ensure: async () => ({ path: binPath, installedAt: null, installedVersion }),
+    invalidate: () => {},
+  }
+  const service = new CliUpdateService({
+    mode: 'real',
+    enabled: true,
+    executable: binPath,
+    cliInfo,
+    getRunningVersion: () => runningVersion,
+    manifestBaseUrl: `${server.origin}/manifests`,
+    allowedDownloadPrefixes: [`${server.origin}/packages/`],
+    platformInfo: { platform: 'linux', arch: 'x64', isMusl: false },
+  })
+  t.after(() => service.dispose())
+
+  // While installedVersion is null (blocked by active agy), runningVersion still detects the update.
+  const checked = await service.check()
+  assert.equal(checked.ok, true)
+  assert.equal(checked.value.installedVersion, null)
+  assert.equal(checked.value.latestVersion, '1.5.24')
+  assert.equal(checked.value.updateAvailable, true)
+  assert.ok(checked.value.logs.some(entry => entry.code === 'check-available'))
+
+  // Once the on-disk binary is already on 1.5.24, installedVersion takes precedence over older runningVersion.
+  installedVersion = '1.5.24'
+  assert.equal(service.getStatus().updateAvailable, false)
+})
+
+test('MultiChat shares CLI update state across slots while sessions are open', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-agy-multichat-update-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const binPath = join(dir, 'agy')
+  writeFileSync(binPath, `#!/usr/bin/env node\nconsole.log('1.5.23')\n`, { mode: 0o755 })
+
+  const platformKey = resolveManifestPlatform()
+  assert.ok(platformKey)
+  const archive = buildTarGz([{ name: 'antigravity', content: `#!/usr/bin/env node\nconsole.log('1.5.24')\n` }])
+  const packageUrl = 'https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.24/agy.tar.gz'
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith(`/manifests/${platformKey}.json`)) {
+      return new Response(JSON.stringify({
+        version: '1.5.24',
+        url: packageUrl,
+        sha512: sha512Hex(archive),
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }
+    return originalFetch(url, init)
+  }
+  t.after(() => { globalThis.fetch = originalFetch })
+
+  const wsA = join(dir, 'ws-a')
+  const wsB = join(dir, 'ws-b')
+  writeFileSync(join(dir, 'placeholder'), '')
+  const config = normalizeConfig({ mode: 'real', real: { enabled: true, command: binPath, args: [] }, sessionWorkingDirectory: dir })
+  const gate = new AgentProcessGate(() => 'clear')
+  const chat = new MultiChat(config, () => [{ path: dir, title: 'root' }, { path: wsA, title: 'A' }, { path: wsB, title: 'B' }], null, gate)
+  t.after(() => chat.dispose())
+
+  const checked = await chat.checkCliUpdate()
+  assert.equal(checked.ok, true, JSON.stringify(checked))
+  assert.equal(checked.value.latestVersion, '1.5.24')
+  assert.equal(checked.value.updateAvailable, true)
+
+  // Selecting another workspace creates a new slot, which must retain the shared update check result.
+  const switched = chat.selectWorkspace(wsB)
+  assert.equal(switched.ok, true, JSON.stringify(switched))
+  const diag = chat.getDiagnostics()
+  assert.equal(diag.cliUpdate.latestVersion, '1.5.24')
+  assert.equal(diag.cliUpdate.updateAvailable, true)
 })

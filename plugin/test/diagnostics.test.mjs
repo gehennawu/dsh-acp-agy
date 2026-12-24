@@ -520,3 +520,20 @@ test('CLI update polling deduplicates, avoids duplicating header text, and recov
   assert.match(SOURCE, /const terminalStage = update\?\.stage === 'done' \|\| update\?\.stage === 'error'/)
   assert.match(SOURCE, /busyAction !== null \|\| \(!terminalStage && \(update\?\.checking === true \|\| update\?\.installing === true\)\)/)
 })
+
+test('runtime popover keeps CLI upgrade button visible when updates are detected and warns while processes are active', () => {
+  const render = SOURCE.slice(SOURCE.indexOf('const renderDiagnostics ='), SOURCE.indexOf('const closeHandoff ='))
+  assert.match(render, /className: 'dsh-agchat-diag-head-pill'/)
+  assert.match(render, /t\('diag\.cli\.title'\)/)
+  assert.match(render, /const cliCanUpgrade = cliUpdate\.supported/)
+  assert.match(render, /cliUpdate\.updateAvailable === true/)
+  assert.match(render, /cliUpdate\.updateAvailable === null/)
+  assert.match(render, /const cliHasActiveProcess = child\.alive/)
+  assert.match(render, /className: 'dsh-agchat-cli-update-callout'/)
+  assert.match(render, /t\('diag\.cli\.waitNoProcess'\)/)
+  assert.match(render, /t\('diag\.cli\.stopBeforeUpdate'\)/)
+  assert.doesNotMatch(render, /\$\{dashValue\(cli\.installedVersion\)\} · \$\{t\('diag\.cli\.running'/, 'running-only CLI version omits leading dash')
+  for (const key of ['diag.cli.title', 'diag.cli.waitNoProcess']) {
+    assert.equal(SOURCE.split(`'${key}':`).length - 1 >= 2, true, `both EN and ZH define ${key}`)
+  }
+})

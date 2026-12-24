@@ -208,6 +208,7 @@ export class CliUpdateService {
   #enabled
   #executable
   #cliInfo
+  #getRunningVersion
   #runExclusive
   #fetch
   #manifestBaseUrl
@@ -235,13 +236,14 @@ export class CliUpdateService {
   }
 
   /**
-   * @param {{mode?: unknown, enabled?: unknown, executable?: unknown, cliInfo?: {read: () => object, ensure?: () => Promise<object>, invalidate?: () => void}, runExclusive?: Function, fetchImpl?: typeof fetch, manifestBaseUrl?: string, allowedDownloadPrefixes?: readonly string[], platformInfo?: {platform?: string, arch?: string, isMusl?: boolean | (() => boolean)}, now?: () => number, checkTimeoutMs?: number, installTimeoutMs?: number}} [options] - service seams.
+   * @param {{mode?: unknown, enabled?: unknown, executable?: unknown, cliInfo?: {read: () => object, ensure?: () => Promise<object>, invalidate?: () => void}, getRunningVersion?: () => string | null, runExclusive?: Function, fetchImpl?: typeof fetch, manifestBaseUrl?: string, allowedDownloadPrefixes?: readonly string[], platformInfo?: {platform?: string, arch?: string, isMusl?: boolean | (() => boolean)}, now?: () => number, checkTimeoutMs?: number, installTimeoutMs?: number}} [options] - service seams.
    */
   constructor(options = {}) {
     this.#mode = options.mode
     this.#enabled = options.enabled
     this.#executable = options.executable ?? null
     this.#cliInfo = options.cliInfo ?? { read: () => ({ path: null, installedAt: null, installedVersion: null }) }
+    this.#getRunningVersion = typeof options.getRunningVersion === 'function' ? options.getRunningVersion : null
     this.#runExclusive = typeof options.runExclusive === 'function' ? options.runExclusive : null
     this.#fetch = options.fetchImpl ?? globalThis.fetch
     this.#manifestBaseUrl = (options.manifestBaseUrl ?? DEFAULT_MANIFEST_BASE_URL).replace(/\/+$/, '')
@@ -257,15 +259,33 @@ export class CliUpdateService {
   }
 
   /**
+   * Resolve the best known local version for update comparison.
+   * Prefers the probed on-disk binary version; falls back to the active ACP
+   * session's reported version when `--version` cannot run while agy is active.
+   * @returns {{installedVersion: string | null, effectiveVersion: string | null}} version snapshot.
+   */
+  #currentVersions() {
+    const cli = this.#cliInfo.read()
+    const installedVersion = typeof cli?.installedVersion === 'string' && cli.installedVersion !== '' ? cli.installedVersion : null
+    let runningVersion = null
+    if (this.#getRunningVersion !== null) {
+      try {
+        const raw = this.#getRunningVersion()
+        if (typeof raw === 'string' && raw.trim() !== '') runningVersion = raw.trim()
+      } catch {}
+    }
+    return { installedVersion, effectiveVersion: installedVersion ?? runningVersion }
+  }
+
+  /**
    * Synchronous update status snapshot for `/diagnostics`.
    * @returns {object} JSON-safe status view.
    */
   getStatus() {
     const supported = this.#unavailable() === null
-    const cli = this.#cliInfo.read()
-    const installedVersion = typeof cli?.installedVersion === 'string' && cli.installedVersion !== '' ? cli.installedVersion : null
+    const { installedVersion, effectiveVersion } = this.#currentVersions()
     const latestVersion = this.#state.latestVersion
-    const compared = installedVersion !== null && latestVersion !== null ? compareSemver(installedVersion, latestVersion) : null
+    const compared = effectiveVersion !== null && latestVersion !== null ? compareSemver(effectiveVersion, latestVersion) : null
     return {
       supported,
       checking: this.#checking,
@@ -442,8 +462,8 @@ export class CliUpdateService {
       if (controller.signal.aborted) {
         throw updateError('update-aborted', 'update check timed out')
       }
-      const installedVersion = this.#cliInfo.read()?.installedVersion ?? null
-      const compared = installedVersion !== null ? compareSemver(installedVersion, manifest.version) : null
+      const { effectiveVersion } = this.#currentVersions()
+      const compared = effectiveVersion !== null ? compareSemver(effectiveVersion, manifest.version) : null
       this.#state = {
         ...this.#state,
         checkedAt: new Date(this.#now()).toISOString(),

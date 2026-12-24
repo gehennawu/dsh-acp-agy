@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto'
+import { AcpError } from './acp-connection.js'
 import { AntigravityChat } from './chat.js'
 import { AcpRouter } from './acp-router.js'
+import { CliInfoService } from './cli-info.js'
+import { CliUpdateService } from './cli-update.js'
 import { AgentProcessGate, hostAgentProcessGate } from './process-gate.js'
 import { QuotaService } from './quota.js'
 
@@ -24,24 +27,57 @@ export class MultiChat {
   #create
   #timeout
   #quota
+  #cli
+  #cliUpdate
 
-  constructor(config, listWorkspaces = () => [], history = null) {
-    const gate = config.mode === 'real' ? hostAgentProcessGate() : new AgentProcessGate()
+  constructor(config, listWorkspaces = () => [], history = null, processGate = null) {
+    const gate = processGate ?? (config.mode === 'real' ? hostAgentProcessGate() : new AgentProcessGate())
     this.#timeout = config.teardownTimeoutMs
-    // Quota caching and its refresh cooldown belong to the account, not a tab.
+    // Account quota and CLI version/update state belong to the Host binary, not a single tab.
     this.#quota = new QuotaService({
       mode: config.mode, enabled: config.real.enabled, executable: config.real.command,
       env: { ...process.env, ...config.real.env },
       cwd: config.real.workingDirectory ?? config.sessionWorkingDirectory ?? process.cwd(),
     })
+    this.#cli = new CliInfoService({
+      executable: config.mode === 'real' && config.real.enabled ? config.real.command : null,
+      env: { ...process.env, ...config.real.env },
+      runExclusive: task => {
+        if (this.#disposed) throw new AcpError('disposed', 'This plugin instance has been disposed.')
+        if (this.#router.active) throw new AcpError('busy', 'End the active Antigravity session before running a separate CLI command.')
+        return this.#current.runReadOnlyExclusive(task)
+      },
+    })
+    this.#cliUpdate = new CliUpdateService({
+      mode: config.mode,
+      enabled: config.real.enabled,
+      executable: config.real.command,
+      cliInfo: this.#cli,
+      getRunningVersion: () => this.#runningVersion(),
+      runExclusive: async task => {
+        if (this.#disposed) throw new AcpError('disposed', 'This plugin instance has been disposed.')
+        if (!this.#onlyForeground()) throw new AcpError('busy', 'End other sessions before updating.')
+        if (!(await this.#awaitRouterStopping())) throw new AcpError('busy', 'The previous agent process has not exited yet; try again once it is gone.')
+        return await this.#current.runUpdateExclusive(task)
+      },
+    })
     this.#create = (visible = true) => {
       let chat
       chat = new AntigravityChat(config, listWorkspaces, history, null, null, null, gate, null, process.platform, {
-        router: this.#router, quota: this.#quota, changed: () => { if (visible) this.#onSlotChanged(chat) },
+        router: this.#router, quota: this.#quota, cli: this.#cli, cliUpdate: this.#cliUpdate,
+        changed: () => { if (visible) this.#onSlotChanged(chat) },
       })
       return chat
     }
     this.#slots.set(this.#active, this.#create())
+  }
+
+  #runningVersion() {
+    if (this.#current?.runningAgentVersion) return this.#current.runningAgentVersion
+    for (const chat of this.#slots.values()) {
+      if (chat.runningAgentVersion) return chat.runningAgentVersion
+    }
+    return null
   }
 
   get #current() { return this.#slots.get(this.#active) }
@@ -330,12 +366,14 @@ export class MultiChat {
     if (this.#disposed) return
     this.#disposed = true
     this.#candidate?.dispose()
+    this.#cli.dispose()
+    const cliUpdateStopped = Promise.resolve(this.#cliUpdate.dispose()).catch(() => {})
     const quotaStopped = Promise.resolve(this.#quota.dispose()).catch(() => {})
     for (const chat of this.#slots.values()) chat.dispose()
     this.#bump()
     let timer
     try {
-      await Promise.race([Promise.all([this.#router.whenIdle(), quotaStopped]), new Promise(resolve => { timer = setTimeout(resolve, this.#timeout) })])
+      await Promise.race([Promise.all([this.#router.whenIdle(), quotaStopped, cliUpdateStopped]), new Promise(resolve => { timer = setTimeout(resolve, this.#timeout) })])
     } finally {
       clearTimeout(timer)
       this.#router.dispose()

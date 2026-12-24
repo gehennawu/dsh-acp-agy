@@ -1851,46 +1851,48 @@ window.__ModuleLoader__.load({
       'question.dismiss': 'Hide options',
       'question.chooseAria': 'Send reply: {label}',
       'diag.open': 'Runtime status',
-      'diag.title': 'Runtime',
+      'diag.title': 'Runtime status',
       'diag.close': 'Close runtime status',
-      'diag.overview': 'Session overview',
-      'diag.processes': 'Processes and version',
-      'diag.processes.windows': 'Detailed process readings are not available on Windows.',
-      'diag.session': 'Session',
+      'diag.overview': 'Session',
+      'diag.processes': 'Processes & CLI',
+      'diag.processes.windows': 'Detailed process metrics are unavailable on Windows.',
+      'diag.session': 'Current session',
       'diag.connection': 'Connection',
-      'diag.turn': 'Turn',
+      'diag.turn': 'Response',
       'diag.context': 'Context',
-      'diag.child': 'Plugin ACP router process',
-      'diag.agy': 'agy processes',
-      'diag.agy.breakdown': 'Multi-session: 1 router + {workers} worker process(es) (agy may keep closed workers alive until the router exits after all active sessions suspend or end).',
-      'diag.agy.note': 'Multi-session mode runs 1 ACP router plus worker processes managed by agy; all exit together once every active session suspends or ends.',
-      'diag.turn.running': 'Running',
+      'diag.child': 'ACP router',
+      'diag.agy': 'Local agy processes',
+      'diag.agy.breakdown': '1 router + {workers} worker(s); all exit together once every active session ends.',
+      'diag.agy.note': 'Runs 1 router plus on-demand worker processes; all exit together once every active session ends.',
+      'diag.turn.running': 'Streaming',
       'diag.turn.idle': 'Idle',
-      'diag.child.alive': 'Alive',
+      'diag.child.alive': 'Running',
       'diag.child.dead': 'Exited',
       'diag.pid': 'PID',
-      'diag.rss': 'RSS',
+      'diag.rss': 'Memory',
       'diag.uptime': 'Uptime',
       'diag.cpu': 'CPU',
-      'diag.count': 'Processes',
-      'diag.totalRss': 'Total RSS',
-      'diag.foreign': 'Outside this plugin',
-      'diag.cli': 'Antigravity CLI',
-      'diag.cli.installedAt': 'CLI installed',
+      'diag.count': 'Total',
+      'diag.totalRss': 'Total memory',
+      'diag.foreign': 'External',
+      'diag.cli': 'Installed version',
+      'diag.cli.title': 'Antigravity CLI',
+      'diag.cli.installedAt': 'Installed',
       'diag.cli.running': 'session {version}',
-      'diag.cli.checkUpdate': 'Check for updates',
+      'diag.cli.checkUpdate': 'Check updates',
       'diag.cli.checking': 'Checking for updates…',
       'diag.cli.installUpdate': 'Update to {version}',
-      'diag.cli.updating': 'Downloading and installing update…',
-      'diag.cli.updateIdle': 'Update status not checked yet.',
+      'diag.cli.updating': 'Downloading and updating…',
+      'diag.cli.updateIdle': 'Not checked yet',
       'diag.cli.upToDate': 'Up to date ({version})',
       'diag.cli.updateAvailable': 'Update available: {version}',
-      'diag.cli.latestKnown': 'Latest version: {version}',
+      'diag.cli.latestKnown': 'Release {version} found (local version pending)',
       'diag.cli.updated': 'Updated to {version}',
       'diag.cli.checkedAt': 'Checked {time}',
-      'diag.cli.stopBeforeUpdate': 'End the active session and exit other agy clients (including any background agy server or --hub) before updating.',
+      'diag.cli.stopBeforeUpdate': 'Wait until no active sessions or other agy processes (including agy server or --hub) are running before clicking Update.',
+      'diag.cli.waitNoProcess': 'Active agy process detected. Wait until all sessions finish and exit other agy processes before clicking Update.',
       'diag.cli.updateUnavailable': 'Updates require real mode with an absolute CLI command.',
-      'diag.cli.updateBusy': 'Close the active Antigravity session or exit the other Antigravity client (including any background agy server or --hub), then update.',
+      'diag.cli.updateBusy': 'An agy process is still active. Wait until all sessions end and exit other agy clients (including agy server or --hub), then retry.',
       'diag.cli.updateProcessCheckUnavailable': 'Could not verify that no Antigravity process is running, so the update was skipped.',
       'diag.cli.updatePlatformUnsupported': 'Automatic updates are not supported on this platform.',
       'diag.cli.updatePermissionDenied': 'Cannot write to the CLI path. Update the binary manually in a terminal.',
@@ -1971,10 +1973,10 @@ window.__ModuleLoader__.load({
       'usage.windowUnavailable': 'Quota info unavailable',
       'usage.refresh': 'Refresh',
       'usage.loading': 'Loading quota…',
-      'usage.idle': 'Not synced yet. Press Refresh to read the plan quota.',
-      'usage.syncedAt': 'Last synced {time}',
+      'usage.idle': 'Not synced yet. Click Refresh to check plan quota.',
+      'usage.syncedAt': 'Updated {time}',
       'usage.empty': 'No quota groups reported.',
-      'usage.stale': 'Cached quota data',
+      'usage.stale': 'Cached',
       'usage.error': 'Quota is unavailable right now.',
       'usage.formatUnsupported': 'Could not read quota from the CLI output. Quota refresh requires Antigravity CLI 1.5.22 or later.',
       'usage.dataUnavailable': 'Quota info is unavailable right now.',
@@ -2111,7 +2113,7 @@ window.__ModuleLoader__.load({
       'subagents.total': '{count} launched',
       'subagents.active': '{count} active',
       'subagents.none': 'none',
-      'subagents.empty': 'No subagent launch recorded in this session.',
+      'subagents.empty': 'No subagents recorded in this session.',
       'subagents.unnamed': 'Subagent',
       'subagents.badge': 'Subagents {count}',
       'subagents.badge.title': 'Open runtime panel',
@@ -2710,43 +2712,45 @@ window.__ModuleLoader__.load({
       'diag.title': '运行状态',
       'diag.close': '关闭运行状态',
       'diag.overview': '会话概览',
-      'diag.processes': '进程与版本',
-      'diag.processes.windows': 'Windows 暂不提供详细进程指标。',
-      'diag.session': '会话状态',
-      'diag.connection': '连接模式',
-      'diag.turn': '本轮',
-      'diag.context': '上下文',
-      'diag.child': '本插件 ACP 路由进程',
-      'diag.agy': '系统内 agy 进程',
-      'diag.agy.breakdown': '多会话模式：1 个路由 + {workers} 个 worker 子进程（agy 可能在路由存活期间保留已关闭的 worker，全部活跃会话挂起或结束后统一回收）。',
-      'diag.agy.note': '多会话模式下为 1 个 ACP 路由进程 + 按需拉起的 worker 子进程；全部活跃会话挂起或结束后统一回收。',
-      'diag.turn.running': '运行中',
+      'diag.processes': '进程与 CLI',
+      'diag.processes.windows': 'Windows 暂不支持详细进程监控。',
+      'diag.session': '当前会话',
+      'diag.connection': '连接方式',
+      'diag.turn': '回复状态',
+      'diag.context': '上下文占用',
+      'diag.child': 'ACP 路由进程',
+      'diag.agy': '本机 agy 进程',
+      'diag.agy.breakdown': '含 1 个路由与 {workers} 个工作子进程，全部会话结束后统一回收。',
+      'diag.agy.note': '由 1 个路由与按需创建的工作子进程组成，全部会话结束后统一回收。',
+      'diag.turn.running': '生成中',
       'diag.turn.idle': '空闲',
-      'diag.child.alive': '存活',
+      'diag.child.alive': '运行中',
       'diag.child.dead': '已退出',
       'diag.pid': 'PID',
       'diag.rss': '内存',
       'diag.uptime': '运行时长',
       'diag.cpu': 'CPU',
-      'diag.count': '数量',
+      'diag.count': '进程总数',
       'diag.totalRss': '总内存',
-      'diag.foreign': '非本插件进程',
-      'diag.cli': 'Antigravity CLI 版本',
+      'diag.foreign': '外部进程',
+      'diag.cli': '当前版本',
+      'diag.cli.title': 'Antigravity CLI',
       'diag.cli.installedAt': '安装时间',
       'diag.cli.running': '当前会话 {version}',
       'diag.cli.checkUpdate': '检查更新',
       'diag.cli.checking': '正在检查更新…',
-      'diag.cli.installUpdate': '更新到 {version}',
-      'diag.cli.updating': '正在下载并安装更新…',
+      'diag.cli.installUpdate': '升级到 {version}',
+      'diag.cli.updating': '正在下载并升级…',
       'diag.cli.updateIdle': '尚未检查更新',
-      'diag.cli.upToDate': '已是最新版本 ({version})',
+      'diag.cli.upToDate': '已是最新版本（{version}）',
       'diag.cli.updateAvailable': '发现新版本 {version}',
-      'diag.cli.latestKnown': '最新版本：{version}',
-      'diag.cli.updated': '已更新至 {version}',
-      'diag.cli.checkedAt': '检查于 {time}',
-      'diag.cli.stopBeforeUpdate': '更新前请先结束当前会话并退出其他 agy 进程（含后台 agy server 或 --hub）。',
+      'diag.cli.latestKnown': '检测到版本 {version}（本地版本待确认）',
+      'diag.cli.updated': '已升级至 {version}',
+      'diag.cli.checkedAt': '上次检查：{time}',
+      'diag.cli.stopBeforeUpdate': '请等待无活跃会话及其他 agy 进程后再点击升级（含后台 agy server 或 --hub）。',
+      'diag.cli.waitNoProcess': '当前存在活跃的 agy 进程，请等待所有会话结束并退出其他 agy 进程后再点击升级。',
       'diag.cli.updateUnavailable': '仅启用 real 模式并配置绝对 CLI 路径后可检查或安装更新。',
-      'diag.cli.updateBusy': '请先结束当前 Antigravity 会话，或退出其他 Antigravity 客户端（含后台 agy server 或 --hub），再更新。',
+      'diag.cli.updateBusy': '当前仍有活跃的 agy 进程，请等待所有会话结束并退出其他 agy 客户端（含后台 agy server 或 --hub）后再升级。',
       'diag.cli.updateProcessCheckUnavailable': '无法确认当前没有 Antigravity 进程在运行，已跳过更新。',
       'diag.cli.updatePlatformUnsupported': '当前平台暂不支持自动更新。',
       'diag.cli.updatePermissionDenied': '没有写入该 CLI 路径的权限，请在终端手动更新。',
@@ -2827,10 +2831,10 @@ window.__ModuleLoader__.load({
       'usage.windowUnavailable': '额度信息暂不可用',
       'usage.refresh': '刷新',
       'usage.loading': '正在获取套餐额度…',
-      'usage.idle': '尚未同步，点「刷新」查询套餐额度。',
-      'usage.syncedAt': '上次同步于 {time}',
-      'usage.empty': '没有可用的套餐额度分组。',
-      'usage.stale': '当前为缓存的额度数据',
+      'usage.idle': '尚未同步，点击右上角「刷新」查询额度。',
+      'usage.syncedAt': '更新于 {time}',
+      'usage.empty': '未返回可用的额度分组。',
+      'usage.stale': '缓存数据',
       'usage.error': '暂时无法获取套餐额度。',
       'usage.formatUnsupported': '无法从 CLI 输出中识别套餐额度。额度刷新需要 Antigravity CLI 1.5.22 或更新版本。',
       'usage.dataUnavailable': '当前无法获取套餐额度信息。',
@@ -2967,7 +2971,7 @@ window.__ModuleLoader__.load({
       'subagents.total': '共派出 {count} 个',
       'subagents.active': '{count} 个进行中',
       'subagents.none': '无',
-      'subagents.empty': '本次会话还没有子代理记录。',
+      'subagents.empty': '当前会话暂无子代理记录。',
       'subagents.unnamed': '子代理',
       'subagents.badge': '子代理 {count}',
       'subagents.badge.title': '打开运行面板',
@@ -7415,45 +7419,66 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-session-item-meta { flex:0 1 auto; min-width:0; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; line-height:15px; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-session-note { margin:0; padding:2px 4px; font-size:11px; line-height:1.45; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-status.dsh-agchat-diag-trigger { font-family:inherit; cursor:pointer; }
-.dsh-agchat-diag { position:absolute; top:calc(100% + 6px); left:0; z-index:30; display:flex; flex-direction:column; width:min(420px, 100%); max-height:min(76dvh, 560px); box-sizing:border-box; padding:0; border:0; --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); border-radius:var(--dsw-radius-lg, 12px); background: var(--dsw-specific-menu); backdrop-filter: var(--dsw-menu-backdrop-filter); box-shadow: var(--dsw-elevation-prominent); --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); overflow:hidden; }
+.dsh-agchat-diag { position:absolute; top:calc(100% + 6px); left:0; z-index:30; display:flex; flex-direction:column; width:min(440px, 100%); max-height:min(78dvh, 600px); box-sizing:border-box; padding:0; border:0; --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); border-radius:var(--dsw-radius-lg, 12px); background: var(--dsw-specific-menu); backdrop-filter: var(--dsw-menu-backdrop-filter); box-shadow: var(--dsw-elevation-prominent); --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); overflow:hidden; }
 .dsh-agchat-diag:focus { outline:none; }
-.dsh-agchat-diag-head { flex:none; display:flex; align-items:center; gap:8px; min-width:0; padding:8px 12px; border-bottom:1px solid var(--dsw-alias-border-l2); }
+.dsh-agchat-diag-head { flex:none; display:flex; align-items:center; gap:8px; min-width:0; padding:10px 14px; border-bottom:1px solid var(--dsw-alias-border-l2); }
 .dsh-agchat-diag-head > svg { flex:none; color:var(--dsw-alias-label-secondary); }
-.dsh-agchat-diag-title { flex:1 1 auto; min-width:0; margin:0; font-size:14px; line-height:20px; font-weight:650; color:var(--dsw-alias-label-primary); }
-.dsh-agchat-diag-body { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:12px; display:flex; flex-direction:column; gap:14px; }
+.dsh-agchat-diag-title { flex:0 1 auto; min-width:0; margin:0; font-size:13.5px; line-height:20px; font-weight:650; color:var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dsh-agchat-diag-head-pill { flex:none; display:inline-flex; align-items:center; gap:5px; margin-right:auto; padding:1px 8px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-secondary); font-size:11px; line-height:16px; font-weight:550; }
+.dsh-agchat-diag-head-pill::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--dsw-alias-label-tertiary); flex:none; }
+.dsh-agchat-diag-head-pill[data-state="ready"] { background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 13%, transparent); color:var(--dsw-alias-state-success-primary); }
+.dsh-agchat-diag-head-pill[data-state="ready"]::before { background:var(--dsw-alias-state-success-primary); }
+.dsh-agchat-diag-head-pill[data-state="working"], .dsh-agchat-diag-head-pill[data-state="connecting"] { background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 13%, transparent); color:var(--dsw-alias-state-business-primary); }
+.dsh-agchat-diag-head-pill[data-state="working"]::before, .dsh-agchat-diag-head-pill[data-state="connecting"]::before { background:var(--dsw-alias-state-business-primary); }
+.dsh-agchat-diag-head-pill[data-state="suspended"] { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, transparent); color:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-diag-head-pill[data-state="suspended"]::before { background:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-diag-head-pill[data-state="error"] { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 13%, transparent); color:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-diag-head-pill[data-state="error"]::before { background:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-diag-body { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:12px 14px 14px; display:flex; flex-direction:column; gap:14px; }
 .dsh-agchat-diag-body:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:-2px; }
 .dsh-agchat-diag-section { flex:none; display:flex; flex-direction:column; gap:8px; min-width:0; }
-.dsh-agchat-diag-section-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 10px; min-width:0; }
-.dsh-agchat-diag-section-title { margin:0; font-size:12px; line-height:17px; font-weight:650; color:var(--dsw-alias-label-primary); }
-.dsh-agchat-diag-card { min-width:0; padding:9px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 8px); background:var(--dsw-alias-card-fill); }
+.dsh-agchat-diag-section-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 10px; min-width:0; padding:0 1px; }
+.dsh-agchat-diag-section-title { margin:0; font-size:11.5px; line-height:16px; font-weight:600; letter-spacing:0.015em; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-diag-card { min-width:0; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill); }
 .dsh-agchat-diag-note { margin:8px 0 0; padding-top:7px; border-top:1px solid var(--dsw-alias-border-l1); font-size:11px; line-height:15px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
-.dsh-agchat-diag-card-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; margin:0 0 8px; font-size:12px; font-weight:600; line-height:17px; color:var(--dsw-alias-label-primary); }
-.dsh-agchat-diag-badge { padding:1px 6px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-secondary); font-size:11px; line-height:16px; font-weight:500; }
-.dsh-agchat-diag-badge[data-alive='true'] { color:var(--dsw-alias-state-success-primary); }
+.dsh-agchat-diag-card-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; margin:0 0 9px; font-size:12px; font-weight:600; line-height:17px; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-diag-card-title { display:inline-flex; align-items:center; gap:6px; min-width:0; }
+.dsh-agchat-diag-card-title > svg { flex:none; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-diag-badge { display:inline-flex; align-items:center; gap:5px; padding:1px 7px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-secondary); font-size:10.5px; line-height:16px; font-weight:550; }
+.dsh-agchat-diag-badge::before { content:''; width:5px; height:5px; border-radius:50%; background:var(--dsw-alias-label-tertiary); flex:none; }
+.dsh-agchat-diag-badge[data-alive='true'] { background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 13%, transparent); color:var(--dsw-alias-state-success-primary); }
+.dsh-agchat-diag-badge[data-alive='true']::before { background:var(--dsw-alias-state-success-primary); }
+.dsh-agchat-diag-badge[data-tone='warn'] { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, transparent); color:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-diag-badge[data-tone='warn']::before { background:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-diag-badge[data-tone='available'] { background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 13%, transparent); color:var(--dsw-alias-state-business-primary); }
+.dsh-agchat-diag-badge[data-tone='available']::before { background:var(--dsw-alias-state-business-primary); }
 .dsh-agchat-diag-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 108px), 1fr)); gap:8px 12px; margin:0; }
-.dsh-agchat-diag-grid[data-columns='2'] { grid-template-columns:repeat(auto-fit, minmax(min(100%, 125px), 1fr)); }
+.dsh-agchat-diag-grid[data-columns='2'] { grid-template-columns:repeat(auto-fit, minmax(min(100%, 130px), 1fr)); }
+.dsh-agchat-diag-grid[data-columns='4'] { grid-template-columns:repeat(auto-fit, minmax(min(100%, 76px), 1fr)); gap:8px 10px; }
 .dsh-agchat-diag-row { display:flex; flex-direction:column; gap:2px; min-width:0; }
-.dsh-agchat-diag-row[data-wide='true'] { grid-column:1 / -1; }
-.dsh-agchat-diag-label { font-size:11px; line-height:15px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-diag-row[data-wide='true'] { grid-column:1 / -1; padding-bottom:8px; border-bottom:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-diag-label { font-size:10.5px; line-height:14px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 .dsh-agchat-diag-value { margin:0; font-size:12px; line-height:17px; font-weight:550; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
 .dsh-agchat-diag-link { color: var(--dsw-alias-state-business-primary); text-decoration:underline; text-underline-offset:2px; border-radius:3px; }
 .dsh-agchat-diag-link:hover { opacity:.85; }
 .dsh-agchat-diag-link:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
-.dsh-agchat-diag-status { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px; font-size:12px; line-height:1.5; color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-diag-status { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 10px; border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-card-fill); font-size:12px; line-height:1.5; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-diag-error { color: var(--dsw-alias-state-error-primary); }
-.dsh-agchat-cli-update { display:flex; flex-direction:column; gap:6px; margin-top:8px; padding-top:8px; border-top:1px solid var(--dsw-alias-border-l2); }
+.dsh-agchat-cli-update { display:flex; flex-direction:column; gap:8px; margin-top:9px; padding-top:9px; border-top:1px solid var(--dsw-alias-border-l2); }
 .dsh-agchat-cli-update-bar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; min-width:0; }
-.dsh-agchat-cli-update-text { flex:1 1 140px; min-width:0; font-size:11px; line-height:15px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
-.dsh-agchat-cli-update-text[data-tone="available"] { color:var(--dsw-alias-state-business-primary); font-weight:550; }
-.dsh-agchat-cli-update-text[data-tone="updated"] { color:var(--dsw-alias-state-success-primary); font-weight:550; }
+.dsh-agchat-cli-update-text { flex:1 1 140px; min-width:0; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-cli-update-text[data-tone="available"] { color:var(--dsw-alias-state-business-primary); font-weight:600; }
+.dsh-agchat-cli-update-text[data-tone="updated"] { color:var(--dsw-alias-state-success-primary); font-weight:600; }
 .dsh-agchat-cli-update-text[data-tone="error"] { color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-cli-update-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; flex:none; }
-.dsh-agchat-cli-update-btn { flex:none; display:inline-flex; align-items:center; gap:5px; min-height:26px; padding:2px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 6px); background:var(--dsw-alias-card-fill); color:var(--dsw-alias-label-primary); font:inherit; font-size:11px; line-height:16px; cursor:pointer; }
+.dsh-agchat-cli-update-btn { flex:none; display:inline-flex; align-items:center; gap:5px; min-height:26px; padding:2px 9px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 6px); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:11px; line-height:16px; font-weight:500; cursor:pointer; }
 .dsh-agchat-cli-update-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-cli-update-btn:disabled { opacity:.5; cursor:default; }
 .dsh-agchat-cli-update-btn:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
-.dsh-agchat-cli-update-btn[data-variant="primary"] { border-color:transparent; background:var(--dsw-alias-button-primary-fill); color:var(--dsw-alias-label-primary-foreground); }
+.dsh-agchat-cli-update-btn[data-variant="primary"] { border-color:transparent; background:var(--dsw-alias-button-primary-fill); color:var(--dsw-alias-label-primary-foreground); font-weight:550; }
 .dsh-agchat-cli-update-btn[data-variant="primary"]:hover:not(:disabled) { opacity:.9; }
+.dsh-agchat-cli-update-callout { display:flex; align-items:flex-start; gap:7px; padding:7px 9px; border:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 34%, transparent); border-radius:var(--dsw-radius-sm, 7px); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 9%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); font-size:11px; line-height:15.5px; overflow-wrap:anywhere; }
+.dsh-agchat-cli-update-callout > svg { flex:none; margin-top:1px; color:var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-cli-update-note { font-size:11px; line-height:15px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 .dsh-agchat-cli-update-details { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .dsh-agchat-cli-update-progress { display:flex; flex-direction:column; gap:4px; min-width:0; }
@@ -7468,10 +7493,10 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-cli-update-log-row[data-level="error"] { color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-cli-update-log-time { flex:none; color:var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
 .dsh-agchat-cli-update-log-msg { min-width:0; overflow-wrap:anywhere; }
-.dsh-agchat-subagents-count { font-size:11px; line-height:15px; color: var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
-.dsh-agchat-subagents-empty { font-size:11.5px; line-height:16px; color: var(--dsw-alias-label-tertiary); }
-.dsh-agchat-subagents-list { display:flex; flex-direction:column; gap:4px; min-width:0; }
-.dsh-agchat-subagent { display:flex; flex-direction:column; gap:2px; min-width:0; padding:5px 6px; border:1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-xs); }
+.dsh-agchat-subagents-count { font-size:11px; line-height:15px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
+.dsh-agchat-subagents-empty { padding:9px 11px; border:1px dashed var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill); font-size:11.5px; line-height:16px; color: var(--dsw-alias-label-tertiary); }
+.dsh-agchat-subagents-list { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.dsh-agchat-subagent { display:flex; flex-direction:column; gap:3px; min-width:0; padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm, 8px); background:var(--dsw-alias-card-fill); }
 .dsh-agchat-subagent[data-state="running"] { border-color: var(--dsw-alias-state-business-primary); }
 .dsh-agchat-subagent[data-state="stuck"] { border-color: var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-subagent[data-state="failed"] { border-color: var(--dsw-alias-state-error-primary); }
@@ -7506,8 +7531,8 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-usage-refresh:disabled { opacity:.5; cursor:default; }
 .dsh-agchat-usage-refresh:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-usage-refresh[data-busy="true"] > svg { animation: dsh-agchat-spin 1s linear infinite; }
-.dsh-agchat-usage-groups { display:flex; flex-direction:column; gap:10px; min-width:0; }
-.dsh-agchat-usage-group-card { display:flex; flex-direction:column; gap:8px; padding:10px 11px; border-radius:10px; background:var(--dsw-alias-bg-layer-2); border:1px solid var(--dsw-alias-border-l2); transition:border-color .15s ease; }
+.dsh-agchat-usage-groups { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.dsh-agchat-usage-group-card { display:flex; flex-direction:column; gap:8px; padding:10px 12px; border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-bg-layer-2); border:1px solid var(--dsw-alias-border-l2); transition:border-color .15s ease; }
 .dsh-agchat-usage-group-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
 .dsh-agchat-usage-group-title { display:flex; align-items:center; gap:6px; min-width:0; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-usage-group-title > svg { flex:none; }
@@ -7536,8 +7561,8 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-usage-meter-previous { font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .dsh-agchat-usage-meter[data-tone="warn"] .dsh-agchat-usage-meter-value { color: var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-usage-meter[data-tone="danger"] .dsh-agchat-usage-meter-value { color: var(--dsw-alias-state-error-primary); }
-.dsh-agchat-usage-state-card { display:flex; flex-direction:column; align-items:center; text-align:center; gap:8px; padding:14px 12px; border:1px dashed var(--dsw-alias-border-l2); border-radius:10px; background:var(--dsw-alias-bg-layer-1); }
-.dsh-agchat-usage-state-card > .dsh-agchat-ring { width:34px; height:34px; opacity:.75; }
+.dsh-agchat-usage-state-card { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px dashed var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill); }
+.dsh-agchat-usage-state-card > .dsh-agchat-ring { width:24px; height:24px; opacity:.75; }
 .dsh-agchat-usage-meta { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; padding:2px 2px 0; }
 .dsh-agchat-usage-meta-sync { display:inline-flex; align-items:center; gap:6px; min-width:0; }
 .dsh-agchat-usage-stale { font-size:11px; line-height:15px; color: var(--dsw-alias-label-tertiary); }
@@ -17633,14 +17658,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         if (view === null) {
           parts.push(h('div', { className: 'dsh-agchat-usage-state-card', role: 'status', 'aria-live': 'polite' },
             usageRing(usageBusy ? 65 : 0, 'normal'),
-            h('div', { className: 'dsh-agchat-usage-empty' }, usageBusy ? t('usage.loading') : t('usage.idle')),
-            usageBusy
-              ? null
-              : h('button', {
-                type: 'button',
-                className: 'dsh-agchat-usage-refresh',
-                onClick: refreshUsage,
-              }, h(RefreshIcon, { size: 12 }), t('usage.refresh'))))
+            h('div', { className: 'dsh-agchat-usage-empty' }, usageBusy ? t('usage.loading') : t('usage.idle'))))
         } else if (data !== null) {
           if (usageBusy) {
             parts.push(h('div', { className: 'dsh-agchat-diag-status', role: 'status' }, t('usage.loading')))
@@ -17889,11 +17907,15 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           const child = view.child
           const agy = view.agy
           const cli = view.cli
-          // The session's version is the one that matters after a self-update;
-          // it is only called out when it differs from the installed binary.
-          const cliVersionValue = cli.runningVersion !== null && cli.runningVersion !== cli.installedVersion
-            ? `${dashValue(cli.installedVersion)} · ${t('diag.cli.running', { version: cli.runningVersion })}`
-            : dashValue(cli.installedVersion)
+          // Prefer installed on-disk version; call out running session version when it differs,
+          // or show it cleanly when on-disk probing was skipped while agy is active.
+          const cliVersionValue = cli.installedVersion !== null && cli.runningVersion !== null && cli.runningVersion !== cli.installedVersion
+            ? `${cli.installedVersion} · ${t('diag.cli.running', { version: cli.runningVersion })}`
+            : cli.installedVersion !== null
+              ? cli.installedVersion
+              : cli.runningVersion !== null
+                ? t('diag.cli.running', { version: cli.runningVersion })
+                : '—'
           const cliVersionNode = cli.installedVersion !== null || cli.runningVersion !== null
             ? h('a', {
               className: 'dsh-agchat-diag-link',
@@ -17908,9 +17930,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           overview.push(
             diagRow(t('diag.turn'), turnValue),
             diagRow(t('diag.context'), formatContextUsage(contextUsage)))
-          const processCard = (title, metrics, badge, note = null) => h('div', { className: 'dsh-agchat-diag-card' },
-            h('h4', { className: 'dsh-agchat-diag-card-head' }, title, badge),
-            h('dl', { className: 'dsh-agchat-diag-grid', 'data-columns': metrics.length === 4 ? '2' : undefined }, ...metrics),
+          const processCard = (title, metrics, badge, note = null, columns = undefined) => h('div', { className: 'dsh-agchat-diag-card' },
+            h('h4', { className: 'dsh-agchat-diag-card-head' },
+              h('span', { className: 'dsh-agchat-diag-card-title' }, title),
+              badge),
+            h('dl', { className: 'dsh-agchat-diag-grid', 'data-columns': columns }, ...metrics),
             note === null ? null : h('p', { className: 'dsh-agchat-diag-note' }, note))
           const ownWorkers = hasSessionSlots && child.alive && agy.processCount !== null && agy.foreignCount !== null
             ? Math.max(0, agy.processCount - agy.foreignCount - 1)
@@ -17918,32 +17942,67 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           const agyProcessNote = !hasSessionSlots
             ? null
             : (ownWorkers !== null ? t('diag.agy.breakdown', { workers: ownWorkers }) : t('diag.agy.note'))
+          const cliUpdate = cliUpdateOverride ?? view.cliUpdate
+          const cliTerminalStage = cliUpdate.stage === 'done' || cliUpdate.stage === 'error'
+          const cliAction = cliUpdatePending
+            ?? (!cliTerminalStage && cliUpdate.installing ? 'install' : !cliTerminalStage && cliUpdate.checking ? 'check' : null)
+          const cliBusy = cliAction !== null
+          const cliActiveError = cliUpdateLocalError ?? (cliBusy ? null : cliUpdate.error)
+          const cliCheckedTime = formatSessionTime(cliUpdate.checkedAt)
+          const cliEffectiveVersion = cli.installedVersion ?? cli.runningVersion
+          const cliCanUpgrade = cliUpdate.supported
+            && cliUpdate.latestVersion !== null
+            && (
+              cliUpdate.updateAvailable === true
+              || (
+                cliUpdate.updateAvailable === null
+                && (cliEffectiveVersion === null || cliEffectiveVersion !== cliUpdate.latestVersion)
+                && cliUpdate.updatedToVersion !== cliUpdate.latestVersion
+              )
+            )
+          const cliHasActiveProcess = child.alive
+            || (agy.processCount ?? 0) > 0
+            || view.session.phase === 'working'
+            || view.session.phase === 'connecting'
+            || otherLiveSessions.length > 0
+            || (agy.foreignCount ?? 0) > 0
+          const cliHeadBadge = snapshot?.platform === 'win32'
+            ? null
+            : cliCanUpgrade
+              ? h('span', { className: 'dsh-agchat-diag-badge', 'data-tone': 'available' }, `v${cliUpdate.latestVersion}`)
+              : null
           processes = h('section', { className: 'dsh-agchat-diag-section' },
             h('h3', { className: 'dsh-agchat-diag-section-title' }, t('diag.processes')),
-             snapshot?.platform === 'win32' ? h('p', { className: 'dsh-agchat-settings-note' }, t('diag.processes.windows')) : processCard(t('diag.child'), [
-              diagRow(t('diag.pid'), dashValue(child.pid)),
-              diagRow(t('diag.rss'), formatMegabytes(child.rssBytes)),
-              diagRow(t('diag.uptime'), formatDurationMs(child.uptimeMs)),
-              diagRow(t('diag.cpu'), diagView.cpu),
-            ], h('span', { className: 'dsh-agchat-diag-badge', 'data-alive': child.alive ? 'true' : undefined },
-              child.alive ? t('diag.child.alive') : t('diag.child.dead'))),
-             snapshot?.platform === 'win32' ? null : processCard(t('diag.agy'), [
-              diagRow(t('diag.count'), dashValue(agy.processCount)),
-              diagRow(t('diag.totalRss'), formatMegabytes(agy.totalRssBytes)),
-              diagRow(t('diag.foreign'), dashValue(agy.foreignCount)),
-            ], null, agyProcessNote),
+            snapshot?.platform === 'win32'
+              ? h('p', { className: 'dsh-agchat-settings-note' }, t('diag.processes.windows'))
+              : processCard(t('diag.child'), [
+                diagRow(t('diag.pid'), dashValue(child.pid)),
+                diagRow(t('diag.rss'), formatMegabytes(child.rssBytes)),
+                diagRow(t('diag.uptime'), formatDurationMs(child.uptimeMs)),
+                diagRow(t('diag.cpu'), diagView.cpu),
+              ], h('span', { className: 'dsh-agchat-diag-badge', 'data-alive': child.alive ? 'true' : undefined },
+                child.alive ? t('diag.child.alive') : t('diag.child.dead')), null, '4'),
+            snapshot?.platform === 'win32'
+              ? null
+              : processCard(t('diag.agy'), [
+                diagRow(t('diag.count'), dashValue(agy.processCount)),
+                diagRow(t('diag.totalRss'), formatMegabytes(agy.totalRssBytes)),
+                diagRow(t('diag.foreign'), dashValue(agy.foreignCount)),
+              ], (agy.foreignCount ?? 0) > 0
+                ? h('span', { className: 'dsh-agchat-diag-badge', 'data-tone': 'warn' }, `${t('diag.foreign')} ${agy.foreignCount}`)
+                : null, agyProcessNote),
             h('div', { className: 'dsh-agchat-diag-card' },
+              h('h4', { className: 'dsh-agchat-diag-card-head' },
+                h('span', { className: 'dsh-agchat-diag-card-title' }, h(TerminalIcon, { size: 13 }), t('diag.cli.title')),
+                cliHeadBadge),
               h('dl', { className: 'dsh-agchat-diag-grid', 'data-columns': '2' },
                 diagRow(t('diag.cli'), cliVersionNode),
                 diagRow(t('diag.cli.installedAt'), installed === null ? '—' : installed.text, cli.path ?? undefined)),
-               snapshot?.platform === 'win32' ? null : (() => {
-                 const cliUpdate = cliUpdateOverride ?? view.cliUpdate
-                const terminalStage = cliUpdate.stage === 'done' || cliUpdate.stage === 'error'
-                const action = cliUpdatePending
-                  ?? (!terminalStage && cliUpdate.installing ? 'install' : !terminalStage && cliUpdate.checking ? 'check' : null)
-                const busy = action !== null
-                const activeError = cliUpdateLocalError ?? (busy ? null : cliUpdate.error)
-                const checkedTime = formatSessionTime(cliUpdate.checkedAt)
+              snapshot?.platform === 'win32' ? null : (() => {
+                const action = cliAction
+                const busy = cliBusy
+                const activeError = cliActiveError
+                const checkedTime = cliCheckedTime
                 let statusText = t('diag.cli.updateIdle')
                 let statusTone
                 if (action === 'install') {
@@ -17966,9 +18025,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                   statusText = t('diag.cli.upToDate', { version: cliUpdate.latestVersion })
                 } else if (cliUpdate.latestVersion !== null) {
                   statusText = t('diag.cli.latestKnown', { version: cliUpdate.latestVersion })
+                  statusTone = 'available'
                 }
-                const stopHint = cliUpdate.supported && !busy && cliUpdate.updateAvailable === true
-                  && (view.session.phase === 'working' || view.session.phase === 'connecting' || otherLiveSessions.length > 0 || (agy.foreignCount ?? 0) > 0)
+                const stopHint = cliCanUpgrade && !busy && cliHasActiveProcess
                 return h('div', { className: 'dsh-agchat-cli-update' },
                   h('div', { className: 'dsh-agchat-cli-update-bar' },
                     h('span', {
@@ -17986,7 +18045,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                         'aria-busy': action === 'check' ? 'true' : undefined,
                         onClick: () => { void runCliUpdateAction('check') },
                       }, h(RefreshIcon, { size: 12 }), t('diag.cli.checkUpdate')),
-                      cliUpdate.supported && cliUpdate.updateAvailable === true && cliUpdate.latestVersion !== null
+                      cliCanUpgrade
                         ? h('button', {
                           type: 'button',
                           className: 'dsh-agchat-cli-update-btn',
@@ -17998,10 +18057,15 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                         : null)),
                   h(CliUpdateDetails, { t, update: cliUpdate, busyAction: action }),
                   stopHint
-                    ? h('div', { className: 'dsh-agchat-cli-update-note' }, t('diag.cli.stopBeforeUpdate'))
-                    : checkedTime !== null && cliUpdate.supported && !busy && activeError === null
-                      ? h('div', { className: 'dsh-agchat-cli-update-note' }, t('diag.cli.checkedAt', { time: checkedTime.text }))
-                      : null)
+                    ? h('div', { className: 'dsh-agchat-cli-update-callout', role: 'note' },
+                      h(ShieldWarnIcon, { size: 13 }),
+                      h('span', null, t('diag.cli.waitNoProcess')))
+                    : cliCanUpgrade && !busy
+                      ? h('div', { className: 'dsh-agchat-cli-update-note' }, t('diag.cli.stopBeforeUpdate'))
+                      : null,
+                  checkedTime !== null && cliUpdate.supported && !busy && activeError === null
+                    ? h('div', { className: 'dsh-agchat-cli-update-note' }, t('diag.cli.checkedAt', { time: checkedTime.text }))
+                    : null)
               })()))
         }
 
@@ -18016,8 +18080,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           onKeyDown: onDiagnosticsKeyDown,
         },
         h('div', { className: 'dsh-agchat-diag-head' },
-          h(GaugeIcon, { size: 16 }),
+          h(GaugeIcon, { size: 15 }),
           h('h2', { id: DIAG_TITLE_ID, className: 'dsh-agchat-diag-title' }, t('diag.title')),
+          h('span', { className: 'dsh-agchat-diag-head-pill', 'data-state': statusState }, statusLabel),
           h('button', {
             type: 'button',
             className: 'dsh-agchat-menu-icon',
