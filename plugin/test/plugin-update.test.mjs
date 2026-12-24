@@ -91,3 +91,13 @@ test('manager result distinguishes restart, failed removal and successful rollba
     assert.equal((await updates.install(version)).value.status, expected)
   }
 })
+
+test('unloading during updateBundle reports stale instead of failed', async t => {
+  const { updates, manager } = fixture(t)
+  await updates.check()
+  manager.updateBundle = async () => {
+    updates.dispose()
+    throw new Error('reloading plugin')
+  }
+  assert.equal((await updates.install(version)).value.status, 'stale')
+})

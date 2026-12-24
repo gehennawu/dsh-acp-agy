@@ -78,18 +78,18 @@ export function createPluginUpdate(getManager, chat, readLatest = publicLatest) 
         if (target.status !== 'available') return save(target.status, target.version)
         if (target.version !== version || target.registry !== checkedRegistry) return save('stale', target.version)
         const change = await manager.updateBundle(NAME, version, { registry: target.registry })
-        if (change.step === 'install' && change.to === version) {
-          if (change.result.application === 'applied') {
+        if (change?.step === 'install' && change?.to === version) {
+          if (change.result?.application === 'applied') {
             state = { ...state, currentVersion: version }
             return save('applied', version)
           }
-          if (change.result.application === 'restart-required') return save('restart-required', version)
+          if (change.result?.application === 'restart-required') return save('restart-required', version)
         }
-        return save(change.restore?.application === 'applied' ? 'restored' : 'failed', version)
+        return save(change?.restore?.application === 'applied' ? 'restored' : 'failed', version)
       })
       return outcome.ok ? outcome : reply('busy')
     } catch {
-      return save('failed', version)
+      return lifetime.signal.aborted ? reply('stale') : save('failed', version)
     } finally {
       installing = false
     }
