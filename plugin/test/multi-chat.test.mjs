@@ -205,6 +205,30 @@ test('offline multi-chat shares one stand-in process across two sessions with is
   assert.equal(startedPids(trace).length, 1)
 })
 
+test('a child request withdrawal only advances its own virtual session queue', async t => {
+  const { chat, workspace, trace } = makeMultiChat(t)
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotA = chat.getSnapshot().activeSlot
+  assert.equal(chat.send({ text: '/fixture-child-permission-fifo' }).ok, true)
+  await waitFor(() => chat.getSnapshot().permission?.queuedCount === 1)
+  const first = chat.getSnapshot().permission
+  assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)
+  const slotB = chat.getSnapshot().activeSlot
+  const sessionB = chat.getSnapshot().sessionId
+  assert.equal(chat.send({ text: '/fixture-child-withdraw' }).ok, true)
+  await waitFor(() => chat.getSnapshot().permission?.sourceSessionId === `${sessionB}:child-withdraw-b`)
+  const sibling = chat.getSnapshot().permission
+  assert.equal(chat.choosePermission('allow-once', first.id).error.code, 'permission-stale')
+  assert.equal(chat.choosePermission('allow-once', sibling.id).ok, true)
+  await waitFor(() => chat.getSnapshot().phase === 'ready')
+  assert.equal(view(chat, slotA).permission.id, first.id)
+  assert.equal(chat.choosePermission('reject-once', first.id).ok, true)
+  assert.equal(chat.choosePermission('allow-once', chat.getSnapshot().permission.id).ok, true)
+  await waitFor(() => chat.getSnapshot().phase === 'ready')
+  assert.equal(view(chat, slotB).permission, null)
+  assert.equal(startedPids(trace).length, 1)
+})
+
 test('cancelling one streaming session leaves another session and its pending permission intact', async t => {
   const { chat, workspace, trace } = makeMultiChat(t)
   assert.equal((await chat.connect(workspace, { newSession: true })).ok, true)

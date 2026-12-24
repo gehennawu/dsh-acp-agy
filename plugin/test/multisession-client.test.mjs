@@ -259,7 +259,10 @@ test('UI snapshots bind draft reads and mutations, and postAction binds the rend
   assert.match(SOURCE, /sessionActionBody\(path, body, snapshot\)/)
   assert.match(SOURCE, /postActionRoot\(path, body, snapshot\)/)
   assert.match(SOURCE, /current\.slot !== identity\.slot/)
-  assert.match(SOURCE, /choose: optionId => void run\(\(\) => postAction\('\/permission', \{ optionId, requestId: permission\.id \}\)\)/)
+  assert.match(SOURCE, /if \(!isCurrentCardRequest\(currentPermissionCardRef\.current, permission\)\) return/)
+  assert.match(SOURCE, /postAction\('\/permission', \{ optionId, requestId: permission\.id \}\)/)
+  assert.match(SOURCE, /if \(!isCurrentCardRequest\(currentElicitationCardRef\.current, elicitation\)\) return/)
+  assert.match(SOURCE, /postAction\('\/elicitation', \{ \.\.\.payload, requestId: elicitation\.id \}\)/)
   const paths = ['/connect', '/disconnect', '/resume', '/permission', '/elicitation', '/config-option', '/cancel', '/history', '/history/delete']
   for (const path of paths) assert.match(SOURCE, new RegExp(`postAction\\('${path.replaceAll('/', '\\/')}'`))
 })

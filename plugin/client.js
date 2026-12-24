@@ -1734,6 +1734,9 @@ window.__ModuleLoader__.load({
       'queue.reason.generic': 'it was not sent automatically',
       'queue.undoOverflow': 'Restored more than {max} attachments. Remove some before sending.',
       'drop.hint': 'Drop files to attach',
+      'waiting.source': 'Subagent: {title}',
+      'waiting.sourceUnknown': 'Unnamed subagent',
+      'waiting.more': '{count} more requests of this type will appear in order after you reply',
       'permission.title': 'Permission requested',
       'permission.body': 'The agent asks before running: {title}',
       'permission.kind': 'Operation: {kind}',
@@ -1745,12 +1748,14 @@ window.__ModuleLoader__.load({
       'permission.receipt': 'Permission · {choice} · {title}',
       'permission.receipt.cancelled': 'Request cancelled',
       'permission.receipt.user-declined': 'Declined and cancelled turn',
+      'permission.receipt.user-declinedRequest': 'Declined this request',
       'permission.receipt.turn-ended': 'Turn ended without an answer',
       'permission.receipt.turn-failed': 'Turn failed before an answer',
       'permission.receipt.agent-exited': 'Agent exited before an answer',
       'permission.receipt.disconnected': 'Disconnected before an answer',
-      'permission.receipt.superseded': 'Replaced by another request',
+      'permission.receipt.superseded': 'Request withdrawn',
       'permission.cancel': 'Decline and cancel turn',
+      'permission.cancelRequest': 'Decline this request',
       'permission.mode': 'Permissions',
       'permission.mode.title': 'Permission mode',
       'permission.mode.aria': 'Permissions: {mode}. Change permission mode',
@@ -1774,6 +1779,7 @@ window.__ModuleLoader__.load({
       'elicitation.accept': 'Confirm',
       'elicitation.decline': 'Skip',
       'elicitation.cancel': 'Cancel',
+      'elicitation.cancelRequest': 'Cancel this question',
       'elicitation.yes': 'Yes',
       'elicitation.no': 'No',
       'elicitation.otherPlaceholder': 'Type your answer…',
@@ -1787,7 +1793,7 @@ window.__ModuleLoader__.load({
       'elicitation.receipt.turn-failed': 'Turn failed before an answer',
       'elicitation.receipt.agent-exited': 'Agent exited before an answer',
       'elicitation.receipt.disconnected': 'Disconnected before an answer',
-      'elicitation.receipt.superseded': 'Replaced by another question',
+      'elicitation.receipt.superseded': 'Request withdrawn',
       'elicitation.url.title': 'Open a link',
       'elicitation.url.host': 'Website',
       'elicitation.url.address': 'Full address',
@@ -2322,7 +2328,7 @@ window.__ModuleLoader__.load({
       'error.resume-failed': 'That saved session could not be continued.',
       'error.resume-unsupported': 'The agent does not support continuing a saved session.',
       'error.session-unknown': 'The agent no longer knows that session.',
-      'error.session-not-found': 'The agent no longer knows that session.',
+      'error.session-not-found': 'This session is not listed for the current project. If it is a headless run, resume it in an interactive CLI and send a turn first.',
       'error.session-unavailable': 'This session is no longer available. Please reconnect.',
       'error.session-invalid': 'The agent returned no usable session view.',
       'error.session-mismatch': 'The agent continued a different session than the one chosen.',
@@ -2582,6 +2588,9 @@ window.__ModuleLoader__.load({
       'queue.reason.generic': '未自动发送',
       'queue.undoOverflow': '恢复后附件超过 {max} 个，请移除一些再发送。',
       'drop.hint': '松开以添加附件',
+      'waiting.source': '子代理：{title}',
+      'waiting.sourceUnknown': '未命名子代理',
+      'waiting.more': '另有 {count} 项同类请求，答复后依次显示',
       'permission.title': '请求权限',
       'permission.body': 'agent 在执行前询问：{title}',
       'permission.kind': '操作类型：{kind}',
@@ -2593,12 +2602,14 @@ window.__ModuleLoader__.load({
       'permission.receipt': '权限 · {choice} · {title}',
       'permission.receipt.cancelled': '请求已取消',
       'permission.receipt.user-declined': '已拒绝并取消本轮',
+      'permission.receipt.user-declinedRequest': '已拒绝此请求',
       'permission.receipt.turn-ended': '本轮结束，未答复',
       'permission.receipt.turn-failed': '本轮失败，未答复',
       'permission.receipt.agent-exited': 'agent 已退出，未答复',
       'permission.receipt.disconnected': '连接已断开，未答复',
-      'permission.receipt.superseded': '已被另一项请求替代',
+      'permission.receipt.superseded': '请求已撤回',
       'permission.cancel': '拒绝并取消本轮',
+      'permission.cancelRequest': '拒绝此请求',
       'permission.mode': '权限',
       'permission.mode.title': '权限模式',
       'permission.mode.aria': '权限：{mode}。更改权限模式',
@@ -2622,6 +2633,7 @@ window.__ModuleLoader__.load({
       'elicitation.accept': '确认',
       'elicitation.decline': '跳过',
       'elicitation.cancel': '取消',
+      'elicitation.cancelRequest': '取消此提问',
       'elicitation.yes': '是',
       'elicitation.no': '否',
       'elicitation.otherPlaceholder': '输入你的回答…',
@@ -2635,7 +2647,7 @@ window.__ModuleLoader__.load({
       'elicitation.receipt.turn-failed': '本轮失败，未答复',
       'elicitation.receipt.agent-exited': 'agent 已退出，未答复',
       'elicitation.receipt.disconnected': '连接已断开，未答复',
-      'elicitation.receipt.superseded': '已被另一个提问替代',
+      'elicitation.receipt.superseded': '请求已撤回',
       'elicitation.url.title': '打开链接',
       'elicitation.url.host': '网站',
       'elicitation.url.address': '完整地址',
@@ -3170,7 +3182,7 @@ window.__ModuleLoader__.load({
       'error.resume-failed': '无法继续该已保存的会话。',
       'error.resume-unsupported': '该 agent 不支持继续已保存的会话。',
       'error.session-unknown': 'agent 已不再认识该会话。',
-      'error.session-not-found': 'agent 已不再认识该会话。',
+      'error.session-not-found': '当前项目的原生列表未列出此会话。若为无头任务，请先在交互式 CLI 中续接并发送一轮消息。',
       'error.session-unavailable': '该会话已不可用，请重新连接',
       'error.session-invalid': 'agent 没有返回可用的会话状态。',
       'error.session-mismatch': 'agent 继续了另一个会话，而不是所选会话。',
@@ -4260,21 +4272,30 @@ window.__ModuleLoader__.load({
         : null
       let finishedEntryId = prev.finishedEntryId
       let event = null
-      if (permissionKey !== null && permissionKey !== prev.permissionKey) {
+      const permissionQueue = next.permission?.queuedCount ?? 0
+      const questionQueue = next.elicitation?.queuedCount ?? 0
+      const describeRequest = (card, text) => [
+        card.sourceSessionId ? t('waiting.source', { title: card.sourceTitle || t('waiting.sourceUnknown') }) : '',
+        text,
+        card.queuedCount > 0 ? t('waiting.more', { count: card.queuedCount }) : '',
+      ].filter(Boolean).join(' · ')
+      // Reuse the browser tag for queue growth. Polls and withdrawals must
+      // not re-alert the user about an unchanged head.
+      if (permissionKey !== null && (permissionKey !== prev.permissionKey || permissionQueue > (prev.permissionQueue ?? 0))) {
         event = {
           tag: permissionKey,
           title: t('notify.permissionTitle'),
-          body: (typeof next.permission.toolCall?.title === 'string' && next.permission.toolCall.title.trim() !== '')
+          body: describeRequest(next.permission, (typeof next.permission.toolCall?.title === 'string' && next.permission.toolCall.title.trim() !== '')
             ? next.permission.toolCall.title.trim()
-            : t('notify.permissionBody'),
+            : t('notify.permissionBody')),
         }
-      } else if (elicitationKey !== null && elicitationKey !== prev.elicitationKey) {
+      } else if (elicitationKey !== null && (elicitationKey !== prev.elicitationKey || questionQueue > (prev.questionQueue ?? 0))) {
         event = {
           tag: elicitationKey,
           title: t('notify.questionTitle'),
-          body: (typeof next.elicitation.message === 'string' && next.elicitation.message.trim() !== '')
+          body: describeRequest(next.elicitation, (typeof next.elicitation.message === 'string' && next.elicitation.message.trim() !== '')
             ? next.elicitation.message.trim()
-            : t('notify.questionBody'),
+            : t('notify.questionBody')),
         }
       } else if (prev.working === true
         && next.working !== true
@@ -4332,6 +4353,8 @@ window.__ModuleLoader__.load({
           working: next.working === true,
           permissionKey,
           elicitationKey,
+          permissionQueue,
+          questionQueue,
           finishedEntryId,
           ...(bgSlots !== undefined ? { bgSlots } : {}),
         },
@@ -7097,6 +7120,9 @@ body[data-ds-dark-theme] .dsh-agchat-live-switcher-menu { --dsw-elevation-stroke
 .dsh-agchat-banner-text { flex:1 1 auto; min-width:0; }
 .dsh-agchat-resume-options button { margin-top:6px; max-width:100%; text-align:start; white-space:normal; }
 .dsh-agchat-error-detail { display:block; margin-top:4px; font-family: var(--ds-font-family-code, monospace); font-size: var(--dsh-code-font-size, 11px); line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+.dsh-agchat-waiting-meta { display:flex; align-items:center; gap:5px; flex-wrap:wrap; min-width:0; font-size:11px; line-height:1.4; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-waiting-source { min-width:0; overflow-wrap:anywhere; color:var(--dsw-alias-label-secondary); font-weight:500; }
+.dsh-agchat-waiting-count { min-width:0; color:var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .dsh-agchat-permission { max-height:min(36vh, 16rem); overflow:auto; overscroll-behavior:contain; border:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 42%, var(--dsw-alias-border-l2)); border-radius:12px; background: var(--dsw-specific-input-major); padding:12px 14px; display:flex; flex-direction:column; gap:10px; box-shadow: var(--dsw-shadow-lv2); }
 .dsh-agchat-permission-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; min-width:0; }
 .dsh-agchat-permission-heading { display:inline-flex; align-items:center; gap:7px; min-width:0; }
@@ -7214,6 +7240,8 @@ body[data-ds-dark-theme] .dsh-agchat-live-switcher-menu { --dsw-elevation-stroke
 .dsh-agchat-activity-time { margin-inline-start:8px; color:var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
 .dsh-agchat-activity-thought { padding:6px 0; font-size: var(--dsh-content-font-size-secondary, 13px); line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-draft-waiting, .dsh-agchat-receipt { color:var(--dsw-alias-label-secondary); font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
+.dsh-agchat-receipt { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 6px; }
+.dsh-agchat-receipt-source { color:var(--dsw-alias-label-tertiary); font-size:11px; }
 .dsh-agchat-receipts { display:flex; flex-direction:column; gap:4px; }
 .dsh-agchat-tools-group[open] > .dsh-agchat-receipts { margin-top:6px; }
 .dsh-agchat-history-groups { display:flex; flex-direction:column; gap:12px; min-width:0; }
@@ -9776,6 +9804,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             kindLabel !== ''
               ? h('span', { className: 'dsh-agchat-permission-kind', title: t('permission.kind', { kind: kindLabel }) }, kindLabel)
               : null),
+          h(WaitingCardMeta, { card: permission, t }),
           renderAutoReview(tool.autoReview, t),
           h('div', { className: 'dsh-agchat-permission-body' },
             t('permission.body', { title: tool.title || tool.toolCallId }),
@@ -9811,7 +9840,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           h('button', {
             type: 'button', className: 'dsh-agchat-button', disabled,
             onClick: () => choose(null),
-          }, t('permission.cancel'))))
+          }, t(isChildCardRequest(permission) ? 'permission.cancelRequest' : 'permission.cancel'))))
     }
 
     /**
@@ -9832,6 +9861,94 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         }
       }
       return initial
+    }
+
+    /**
+     * Whether one waiting card came from an announced child session.
+     * Main-session cards and older Hosts omit `sourceSessionId`.
+     * @param {unknown} card - approval or question snapshot.
+     * @returns {boolean} true for an announced child request.
+     */
+    function isChildCardRequest(card) {
+      return card !== null && typeof card === 'object'
+        && typeof card.sourceSessionId === 'string' && card.sourceSessionId.trim() !== ''
+    }
+
+    /**
+     * Normalize optional origin and same-kind queue metadata for one card.
+     * `queuedCount` counts requests waiting behind the displayed card, so
+     * zero and malformed values stay hidden.
+     * @param {object | null} card - approval or question snapshot.
+     * @param {(key: string, params?: object) => string} t - translator.
+     * @returns {{source: {sessionId: string, title: string} | null, queued: number | null}} metadata.
+     */
+    function waitingCardMeta(card, t) {
+      const source = isChildCardRequest(card)
+        ? {
+          sessionId: card.sourceSessionId,
+          title: typeof card.sourceTitle === 'string' && card.sourceTitle.trim() !== ''
+            ? card.sourceTitle.trim()
+            : t('waiting.sourceUnknown'),
+        }
+        : null
+      const count = card !== null && typeof card === 'object' ? card.queuedCount : null
+      return { source, queued: Number.isInteger(count) && count > 0 ? count : null }
+    }
+
+    /**
+     * Shared source and additional-waiting row for approval and question cards.
+     * @param {{card: object, t: (key: string, params?: object) => string}} props - card facts.
+     * @returns {object | null} React element, or null for legacy main-session cards.
+     */
+    function WaitingCardMeta({ card, t }) {
+      const { source, queued } = waitingCardMeta(card, t)
+      if (source === null && queued === null) return null
+      return h('div', {
+        className: 'dsh-agchat-waiting-meta',
+        'data-source': source === null ? undefined : 'subagent',
+        'data-queued': queued === null ? undefined : String(queued),
+      },
+        source === null ? null : h('span', {
+          className: 'dsh-agchat-waiting-source',
+          title: source.sessionId,
+        }, t('waiting.source', { title: source.title })),
+        queued === null ? null : h('span', {
+          className: 'dsh-agchat-waiting-count',
+          role: 'status',
+        }, t('waiting.more', { count: queued })))
+    }
+
+    /**
+     * One settled approval/question receipt with its optional child origin.
+     * @param {{receipt: object, text: string, t: (key: string, params?: object) => string}} props - receipt facts.
+     * @returns {object} React element.
+     */
+    function ReceiptLine({ receipt, text, t }) {
+      const { source } = waitingCardMeta(receipt, t)
+      return h('div', { className: 'dsh-agchat-receipt' },
+        h('span', { className: 'dsh-agchat-receipt-text' }, text),
+        source === null ? null : h('span', {
+          className: 'dsh-agchat-receipt-source',
+          title: source.sessionId,
+        }, t('waiting.source', { title: source.title })))
+    }
+
+    /**
+     * Check that a handler still belongs to the currently displayed request.
+     * Request IDs are authoritative when present; object identity keeps older
+     * Host snapshots without IDs working.
+     * @param {object | null} current - currently displayed card.
+     * @param {object | null} expected - card captured by the handler.
+     * @returns {boolean} true only for the active request.
+     */
+    function isCurrentCardRequest(current, expected) {
+      if (current === null || current === undefined || expected === null || expected === undefined) return false
+      const currentId = typeof current.id === 'string' && current.id !== '' ? current.id : null
+      const expectedId = typeof expected.id === 'string' && expected.id !== '' ? expected.id : null
+      if (currentId !== null || expectedId !== null) {
+        return currentId !== null && expectedId !== null && currentId === expectedId
+      }
+      return current === expected
     }
 
     /**
@@ -9999,6 +10116,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       )
       const titleText = elicitation.title || t('elicitation.title')
       const showMessage = typeof elicitation.message === 'string' && elicitation.message !== '' && elicitation.message !== titleText
+      const cancelLabel = t(isChildCardRequest(elicitation) ? 'elicitation.cancelRequest' : 'elicitation.cancel')
       const safeIndex = pages.length > 0 ? Math.min(activeIndex, pages.length - 1) : 0
 
       const pageAnswered = (page, currentValues = values) => isElicitationFieldAnswered(page.field, currentValues[page.field.name])
@@ -10025,6 +10143,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             typeof elicitation.message === 'string' && elicitation.message !== ''
               ? h('div', { className: 'dsh-agchat-qcard-subtitle' }, elicitation.message)
               : null,
+            h(WaitingCardMeta, { card: elicitation, t }),
             h('div', { className: 'dsh-agchat-elicitation-host-row' },
               h('span', { className: 'dsh-agchat-elicitation-host-label' }, t('elicitation.url.host')),
               h('span', {
@@ -10063,7 +10182,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             className: 'dsh-agchat-button',
             disabled,
             onClick: () => respond({ action: 'cancel' }),
-          }, t('elicitation.cancel'))))
+          }, cancelLabel)))
       }
 
       const markPageUnskipped = (pageId) => {
@@ -10427,7 +10546,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             showMessage && countMessage && pages.length > 1
               ? h('span', { className: 'dsh-agchat-qcard-subtitle' }, t('elicitation.count', { count: pages.length })) : null),
           showMessage && !countMessage ? h('div', { className: 'dsh-agchat-qcard-subtitle' }, elicitation.message) : null,
-          elicitation.description ? h('div', { className: 'dsh-agchat-qcard-subtitle' }, elicitation.description) : null)),
+          elicitation.description ? h('div', { className: 'dsh-agchat-qcard-subtitle' }, elicitation.description) : null,
+          h(WaitingCardMeta, { card: elicitation, t }))),
       pages.length > 1
         ? h('div', { className: 'dsh-agchat-qcard-tabs', role: 'tablist', 'aria-label': titleText },
           pages.map((page, index) => h('button', {
@@ -10484,7 +10604,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           className: 'dsh-agchat-button',
           disabled,
           onClick: () => respond({ action: 'cancel' }),
-        }, t('elicitation.cancel')),
+        }, cancelLabel),
         !isSingleQuickCard
           ? h('button', {
             type: 'button',
@@ -12326,13 +12446,21 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const approvals = Array.isArray(entry.approvals) ? entry.approvals : []
       const resources = Array.isArray(entry.resources) ? entry.resources : []
       const images = Array.isArray(entry.images) ? entry.images : []
-      const approvalReceipts = approvals.length === 0 ? null : entry.approvals.map(receipt => h('div', {
-        key: receipt.id, className: 'dsh-agchat-receipt',
-      }, t('permission.receipt', {
-        title: receipt.toolCall.title || receipt.toolCall.toolCallId,
-        choice: receipt.option?.name ?? t(['user-declined', 'turn-ended', 'turn-failed', 'agent-exited', 'disconnected', 'superseded'].includes(receipt.reason)
-          ? `permission.receipt.${receipt.reason}` : 'permission.receipt.cancelled'),
-      })))
+      const approvalReceipts = approvals.length === 0 ? null : entry.approvals.map(receipt => {
+        const reasonKey = receipt.reason === 'user-declined' && isChildCardRequest(receipt)
+          ? 'permission.receipt.user-declinedRequest'
+          : ['user-declined', 'turn-ended', 'turn-failed', 'agent-exited', 'disconnected', 'superseded'].includes(receipt.reason)
+            ? `permission.receipt.${receipt.reason}` : 'permission.receipt.cancelled'
+        return h(ReceiptLine, {
+          key: receipt.id,
+          receipt,
+          t,
+          text: t('permission.receipt', {
+            title: receipt.toolCall.title || receipt.toolCall.toolCallId,
+            choice: receipt.option?.name ?? t(reasonKey),
+          }),
+        })
+      })
       const hasActivity = entry.streaming === true || tools.length > 0 || plans.length > 0
         || approvals.length > 0 || Boolean(entry.thought) || Number.isFinite(entry.durationMs)
       const status = entry.streaming === true ? runningStatus(entry, tools, waiting, approvalTool, t) : ''
@@ -12395,13 +12523,22 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             const choice = receipt.completed === true
               ? t('elicitation.url.completed')
               : receipt.action === 'accept' ? t('elicitation.url.opened') : reasonKey
-            return h('div', { key: receipt.id, className: 'dsh-agchat-receipt' },
-              t('elicitation.url.receipt', { host: receipt.host ?? '', choice }))
+            return h(ReceiptLine, {
+              key: receipt.id,
+              receipt,
+              t,
+              text: t('elicitation.url.receipt', { host: receipt.host ?? '', choice }),
+            })
           }
-          return h('div', { key: receipt.id, className: 'dsh-agchat-receipt' }, t('elicitation.receipt', {
-            title: receipt.message || t('elicitation.title'),
-            choice: receipt.summary ?? reasonKey,
-          }))
+          return h(ReceiptLine, {
+            key: receipt.id,
+            receipt,
+            t,
+            text: t('elicitation.receipt', {
+              title: receipt.message || t('elicitation.title'),
+              choice: receipt.summary ?? reasonKey,
+            }),
+          })
         }) : null,
         usageReply !== null
           ? h(UsageReplyCard, { parsed: usageReply, rawText: entry.text, t })
@@ -13018,6 +13155,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const repinFrameRef = useRef(0)
       const lastRegionHeightRef = useRef(-1)
       const phaseRef = useRef('idle')
+      const currentPermissionCardRef = useRef(null)
+      const currentElicitationCardRef = useRef(null)
 
       /**
        * Pin the transcript to its live edge once, after layout, and only when
@@ -13812,6 +13951,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         }
         : null
       const viewing = viewingHistory !== null
+      // Only the active card can submit, and a card hidden by history view is
+      // not active. This blocks handlers retained from an earlier card even
+      // before a pending response refreshes the snapshot.
+      currentPermissionCardRef.current = !viewing && permissionWaiting ? permission : null
+      currentElicitationCardRef.current = !viewing && elicitationWaiting ? elicitation : null
 
       /**
        * Recompute the preview's search-hit ranges and repaint the highlight.
@@ -20510,16 +20654,24 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                  'aria-describedby': `${viewId}-resume-options`,
                  onClick: () => void send(resumeOptionsWarning.id) }, t('resumeOptions.send')) : null)),
           !permissionWaiting || viewing ? null : h(PermissionCard, {
+            key: permission.id,
             permission,
             t,
             disabled: pending || stale,
-            choose: optionId => void run(() => postAction('/permission', { optionId, requestId: permission.id })),
+            choose: optionId => {
+              if (!isCurrentCardRequest(currentPermissionCardRef.current, permission)) return
+              void run(() => postAction('/permission', { optionId, requestId: permission.id }))
+            },
           }),
           !elicitationWaiting || viewing ? null : h(ElicitationCard, {
+            key: elicitation.id,
             elicitation,
             t,
             disabled: pending || stale,
-            respond: payload => void run(() => postAction('/elicitation', { ...payload, requestId: elicitation.id })),
+            respond: payload => {
+              if (!isCurrentCardRequest(currentElicitationCardRef.current, elicitation)) return
+              void run(() => postAction('/elicitation', { ...payload, requestId: elicitation.id }))
+            },
           }),
           readingFiles > 0
             ? h('div', {

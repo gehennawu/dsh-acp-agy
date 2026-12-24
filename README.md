@@ -83,6 +83,13 @@ dsh plugin --profile web add "link:$plugin_dir"
 - **Windows（DSH Desktop）**：`0.2.0` 起已内置原生 Windows `agy.exe` 支持（请填写本机 Windows 路径，不要填 WSL 路径）。Windows 下暂不提供插件内 CLI 自动更新、「在终端继续」与详细进程指标。
 - **macOS**：支持 CLI 路径检测，但暂不支持真实会话启动。
 
+### 新版 CLI 注意事项
+
+- **无头会话列表**：Antigravity CLI 1.6.4 起，新建且尚未交互续接的 `-p` / `--input-format stream-json` 会话即使开启 `Show Headless Sessions`，也不会出现在 ACP `session/list` 中；此前创建的会话不受影响。请在本地交互式 `agy` 中用 `/resume <id>` 恢复并发送一轮消息（或在 `agy acp` 会话中续接后发送一轮消息），再重新打开插件历史列表。
+- **本地历史与原生续聊**：DSH 保存的副本仍可离线查看和删除，但原生会话重新可见前，插件的「继续聊天」无法验证并恢复它。删除本地记录不会删除 Antigravity 原生会话。
+- **子会话交互**：子会话中的审批和提问与主会话的同类请求一起排队；未知会话的请求会被拒绝，不会显示为可批准的卡片。
+- **积分与嵌套深度**：CLI 1.6.2 起 ACP 会遵循 `settings.json` 的 `useG1Credits`，启用时请留意 AI 积分消耗；CLI 1.6.4 起本地子代理默认最多嵌套 5 层（此前为 10 层），`--remote-agent` 保持原有上限。
+
 ## 🔒 安全与使用边界
 
 - 插件面向单用户，宿主路由仅限所有者。提示只包含用户输入和主动附加的内容，不注入系统提示，也不重放本地历史。

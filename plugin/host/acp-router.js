@@ -764,6 +764,13 @@ export class AcpRouter {
 
   #onNotification(info, method, params) {
     if (info !== this.#real || info.handled) return
+    if (method === '$/cancel_request') {
+      const pending = this.#agentRequests.get(params?.requestId)
+      if (pending?.info === info && !pending.virtual._isClosed()) {
+        pending.virtual._options().onNotification?.(method, params)
+      }
+      return
+    }
     if (method === 'elicitation/complete') {
       const id = typeof params === 'object' && params !== null ? params.elicitationId : null
       const owner = typeof id === 'string' ? this.#elicitationOwners.get(id) : undefined

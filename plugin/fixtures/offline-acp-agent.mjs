@@ -411,7 +411,7 @@ function announceCommands(sessionId, availableCommands) {
  */
 function requestPermission(params, method = 'session/request_permission') {
   const id = nextRequestId++
-  return new Promise(resolve => {
+  const pending = new Promise(resolve => {
     const timer = setTimeout(() => {
       waitingForClient.delete(id)
       resolve({ error: { code: -32000, message: 'client did not answer the permission request' } })
@@ -424,6 +424,8 @@ function requestPermission(params, method = 'session/request_permission') {
     })
     send({ jsonrpc: '2.0', id, method, params })
   })
+  pending.requestId = id
+  return pending
 }
 
 /**
@@ -432,20 +434,114 @@ function requestPermission(params, method = 'session/request_permission') {
  * @returns {Promise<any>} the client's response message.
  */
 function requestElicitation(params) {
-  const id = nextRequestId++
-  return new Promise(resolve => {
-    const timer = setTimeout(() => {
-      waitingForClient.delete(id)
-      resolve({ error: { code: -32000, message: 'client did not answer the elicitation request' } })
-    }, PERMISSION_TIMEOUT_MS)
-    timer.unref?.()
-    waitingForClient.set(id, message => {
-      clearTimeout(timer)
-      waitingForClient.delete(id)
-      resolve(message)
-    })
-    send({ jsonrpc: '2.0', id, method: 'elicitation/create', params })
+  return requestPermission(params, 'elicitation/create')
+}
+
+/**
+ * Summarize one permission response for scripted transcript assertions.
+ * @param {any} answer - response to `session/request_permission`.
+ * @returns {string} stable selected/cancelled/error description.
+ */
+function permissionOutcome(answer) {
+  const outcome = answer?.result?.outcome
+  if (outcome?.outcome === 'selected') return `selected:${String(outcome.optionId)}`
+  if (typeof outcome?.outcome === 'string') return outcome.outcome
+  return `error:${String(answer?.error?.code ?? 'none')}`
+}
+
+/**
+ * Summarize one elicitation response for scripted transcript assertions.
+ * @param {any} answer - response to `elicitation/create`.
+ * @returns {string} stable accepted/cancelled/error description.
+ */
+function elicitationOutcome(answer) {
+  const result = answer?.result
+  if (result?.action === 'accept') return `accept:${JSON.stringify(result.content ?? null)}`
+  if (typeof result?.action === 'string') return result.action
+  return `error:${String(answer?.error?.code ?? 'none')}`
+}
+
+/**
+ * Announce one live child session for scripted interaction tests.
+ * @param {string} parentId - immediate parent session id.
+ * @param {string} childId - child session id.
+ * @param {string} title - child title used by cards and the runtime panel.
+ * @returns {boolean} whether the client advertised ACP v1 subagents.
+ */
+function announceChild(parentId, childId, title) {
+  return sendSubagentUpdate(parentId, {
+    sessionId: childId,
+    title,
+    description: `Scripted child ${title}.`,
+    capabilities: { cancel: {} },
+    state: { state: 'running' },
   })
+}
+
+/**
+ * Ask one declared child for permission to run a scripted tool.
+ * @param {string} childId - child session id.
+ * @param {string} title - tool title shown on the card.
+ * @returns {Promise<any>} permission response with its JSON-RPC request id.
+ */
+function childPermission(childId, title) {
+  return requestPermission({
+    sessionId: childId,
+    toolCall: { toolCallId: `offline-child-tool-${nextRequestId}`, title, kind: 'other', status: 'pending' },
+    options: [
+      { optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' },
+      { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' },
+    ],
+  })
+}
+
+/**
+ * Ask one declared child a simple required-text form question.
+ * @param {string} childId - child session id.
+ * @param {string} message - question text shown on the card.
+ * @returns {Promise<any>} elicitation response with its JSON-RPC request id.
+ */
+function childQuestion(childId, message) {
+  return requestElicitation({
+    sessionId: childId,
+    mode: 'form',
+    message,
+    requestedSchema: {
+      type: 'object',
+      title: 'Child answer',
+      required: ['answer'],
+      properties: { answer: { type: 'string', title: 'Answer' } },
+    },
+  })
+}
+
+/**
+ * Finish one scripted prompt, optionally streaming a final assistant summary.
+ * @param {string} sessionId - target session id.
+ * @param {number | string} id - prompt request id.
+ * @param {{cancelled: () => boolean}} work - cancellation probe.
+ * @param {string[]} [lines] - optional final text chunks.
+ * @returns {Promise<void>} resolution after the prompt response.
+ */
+async function finishScriptedTurn(sessionId, id, work, lines = []) {
+  if (lines.length > 0) await streamText(sessionId, lines, work)
+  const session = runtimeSessions.get(sessionId)
+  if (session !== undefined) session.id = null
+  respond(id, { stopReason: work.cancelled() ? 'cancelled' : 'end_turn' })
+}
+
+/**
+ * End a prompt that cannot run because the client omitted child capabilities.
+ * @param {string} sessionId - target session id.
+ * @param {number | string} id - prompt request id.
+ * @param {{cancelled: () => boolean}} work - cancellation probe.
+ * @param {boolean} needsElicitation - whether form questions were also required.
+ * @returns {Promise<void>} resolution after the prompt response.
+ */
+async function skipUnsupportedChildTurn(sessionId, id, work, needsElicitation = false) {
+  await finishScriptedTurn(sessionId, id, work, [
+    needsElicitation ? 'Client did not advertise subagent elicitation.' : 'Client did not advertise subagent sessions.',
+  ])
 }
 
 /**
@@ -590,8 +686,8 @@ async function handlePrompt(id, params) {
     return
   }
   if (promptText === '/fixture-concurrent') {
-    // Two permission requests reach the client before either is answered, so
-    // the second can only be shown by superseding the first.
+    // Two permission requests reach the client before either is answered.
+    // They stay queued and are presented FIFO without cancelling the first.
     const firstId = `offline-tool-${nextRequestId}`
     sessionUpdate(sessionId, {
       sessionUpdate: 'tool_call',
@@ -870,6 +966,172 @@ async function handlePrompt(id, params) {
     }
     session.id = null
     respond(id, { stopReason: 'end_turn' })
+    return
+  }
+  if (promptText === '/fixture-child-outlives-turn') {
+    const childId = `${sessionId}:background`
+    announceChild(sessionId, childId, 'Background child')
+    const approval = childPermission(childId, 'Background approval')
+    const question = childQuestion(childId, 'Background question')
+    await finishScriptedTurn(sessionId, id, work)
+    await approval
+    sendSubagentUpdate(sessionId, { sessionId: childId, state: { state: 'idle', stopReason: 'cancelled' } })
+    await question
+    return
+  }
+  if (promptText === '/fixture-child-permission-question') {
+    // A declared child asks for approval, then a form question once answered.
+    if (!clientSubagentCapability || !clientElicitationCapability) {
+      await skipUnsupportedChildTurn(sessionId, id, work, true)
+      return
+    }
+    const childId = `${sessionId}:child-permission-question`
+    announceChild(sessionId, childId, 'Approval then question')
+    const permissionAnswer = await childPermission(childId, 'Child approval before question')
+    if (work.cancelled()) { await finishScriptedTurn(sessionId, id, work); return }
+    const questionAnswer = await childQuestion(childId, 'Which follow-up should the child take?')
+    await finishScriptedTurn(sessionId, id, work, [
+      `Child permission-question: permission=${permissionOutcome(permissionAnswer)}; question=${elicitationOutcome(questionAnswer)}`,
+    ])
+    return
+  }
+  if (promptText === '/fixture-child-permission-fifo') {
+    // Two permissions from different announced children arrive before either is answered.
+    if (!clientSubagentCapability) { await skipUnsupportedChildTurn(sessionId, id, work); return }
+    const firstId = `${sessionId}:child-fifo-a`
+    const secondId = `${sessionId}:child-fifo-b`
+    announceChild(sessionId, firstId, 'FIFO child one')
+    announceChild(sessionId, secondId, 'FIFO child two')
+    const first = childPermission(firstId, 'First child approval')
+    const second = childPermission(secondId, 'Second child approval')
+    const [firstAnswer, secondAnswer] = await Promise.all([first, second])
+    await finishScriptedTurn(sessionId, id, work, [
+      `Child permission FIFO: first=${permissionOutcome(firstAnswer)}; second=${permissionOutcome(secondAnswer)}`,
+    ])
+    return
+  }
+  if (promptText === '/fixture-child-question-fifo') {
+    // The same FIFO contract for two child questions.
+    if (!clientSubagentCapability || !clientElicitationCapability) {
+      await skipUnsupportedChildTurn(sessionId, id, work, true)
+      return
+    }
+    const firstId = `${sessionId}:child-question-fifo-a`
+    const secondId = `${sessionId}:child-question-fifo-b`
+    announceChild(sessionId, firstId, 'Question child one')
+    announceChild(sessionId, secondId, 'Question child two')
+    const first = childQuestion(firstId, 'First child question')
+    const second = childQuestion(secondId, 'Second child question')
+    const [firstAnswer, secondAnswer] = await Promise.all([first, second])
+    await finishScriptedTurn(sessionId, id, work, [
+      `Child question FIFO: first=${elicitationOutcome(firstAnswer)}; second=${elicitationOutcome(secondAnswer)}`,
+    ])
+    return
+  }
+  if (promptText === '/fixture-child-withdraw') {
+    // Withdraw the first child request by JSON-RPC id; its queued sibling stays.
+    if (!clientSubagentCapability) { await skipUnsupportedChildTurn(sessionId, id, work); return }
+    const withdrawnId = `${sessionId}:child-withdraw-a`
+    const siblingId = `${sessionId}:child-withdraw-b`
+    announceChild(sessionId, withdrawnId, 'Withdrawn child')
+    announceChild(sessionId, siblingId, 'Sibling child')
+    const withdrawn = childPermission(withdrawnId, 'Withdraw child approval')
+    const sibling = childPermission(siblingId, 'Sibling child approval')
+    send({ jsonrpc: '2.0', method: '$/cancel_request', params: { requestId: withdrawn.requestId } })
+    const withdrawnAnswer = await withdrawn
+    const siblingAnswer = await sibling
+    await finishScriptedTurn(sessionId, id, work, [
+      `Child withdraw: withdrawn=${permissionOutcome(withdrawnAnswer)}; sibling=${permissionOutcome(siblingAnswer)}`,
+    ])
+    return
+  }
+  if (promptText === '/fixture-child-stranger') {
+    // An unannounced session id is refused without a card; its declared sibling still asks.
+    if (!clientSubagentCapability || !clientElicitationCapability) {
+      await skipUnsupportedChildTurn(sessionId, id, work, true)
+      return
+    }
+    const knownId = `${sessionId}:child-known`
+    const strangerId = `${sessionId}:child-stranger`
+    announceChild(sessionId, knownId, 'Known child')
+    const [strangerPermission, strangerQuestion] = await Promise.all([
+      childPermission(strangerId, 'Stranger approval'),
+      childQuestion(strangerId, 'Stranger question'),
+    ])
+    const knownPermission = await childPermission(knownId, 'Known child approval')
+    await finishScriptedTurn(sessionId, id, work, [
+      `Child stranger: permission=${permissionOutcome(strangerPermission)}; question=${elicitationOutcome(strangerQuestion)}; known=${permissionOutcome(knownPermission)}`,
+    ])
+    return
+  }
+  if (promptText === '/fixture-child-cancel-queue') {
+    // Cancelling one child clears only its queued cards; the sibling stays answerable.
+    if (!clientSubagentCapability || !clientElicitationCapability) {
+      await skipUnsupportedChildTurn(sessionId, id, work, true)
+      return
+    }
+    const cancelledId = `${sessionId}:child-cancel-a`
+    const keptId = `${sessionId}:child-cancel-b`
+    announceChild(sessionId, cancelledId, 'Canceled child')
+    announceChild(sessionId, keptId, 'Kept child')
+    const [cancelledPermission, keptPermission, cancelledQuestion, keptQuestion] = await Promise.all([
+      childPermission(cancelledId, 'Canceled child approval'),
+      childPermission(keptId, 'Kept child approval'),
+      childQuestion(cancelledId, 'Canceled child question'),
+      childQuestion(keptId, 'Kept child question'),
+    ])
+    await finishScriptedTurn(sessionId, id, work, [
+      `Child cancel queue: cancelledPermission=${permissionOutcome(cancelledPermission)}; keptPermission=${permissionOutcome(keptPermission)}; cancelledQuestion=${elicitationOutcome(cancelledQuestion)}; keptQuestion=${elicitationOutcome(keptQuestion)}`,
+    ])
+    return
+  }
+  if (promptText === '/fixture-child-permission-decline') {
+    // Declining a child's permission with a null option cancels only that request.
+    if (!clientSubagentCapability) { await skipUnsupportedChildTurn(sessionId, id, work); return }
+    const childId = `${sessionId}:child-decline`
+    announceChild(sessionId, childId, 'Declining child')
+    const first = await childPermission(childId, 'Decline child approval')
+    if (work.cancelled()) { await finishScriptedTurn(sessionId, id, work); return }
+    const second = await childPermission(childId, 'Child approval after decline')
+    await finishScriptedTurn(sessionId, id, work, [
+      `Child permission decline: first=${permissionOutcome(first)}; second=${permissionOutcome(second)}; rootCancelled=${work.cancelled()}`,
+    ])
+    return
+  }
+  if (promptText === '/fixture-parallel-tools') {
+    // Sixteen parallel-safe tool calls with interleaved updates in non-arrival order.
+    const toolIds = Array.from({ length: 16 }, (_, index) => `offline-parallel-tool-${index}`)
+    for (let index = 0; index < toolIds.length; index += 1) {
+      sessionUpdate(sessionId, {
+        sessionUpdate: 'tool_call',
+        toolCallId: toolIds[index],
+        title: `Parallel task ${index}`,
+        kind: index % 2 === 0 ? 'read' : 'other',
+        status: 'pending',
+        content: [{ type: 'content', content: { type: 'text', text: `Queued task ${index}.` } }],
+      })
+    }
+    const startedOrder = [7, 0, 15, 8, 3, 12, 5, 10, 1, 14, 6, 9, 2, 13, 4, 11]
+    for (const index of startedOrder) {
+      sessionUpdate(sessionId, {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: toolIds[index],
+        title: `Working task ${index}`,
+        status: 'in_progress',
+        content: [{ type: 'content', content: { type: 'text', text: `Progress task ${index}.` } }],
+      })
+    }
+    const completedOrder = [3, 15, 7, 11, 0, 8, 12, 4, 1, 9, 13, 5, 2, 10, 14, 6]
+    for (const index of completedOrder) {
+      sessionUpdate(sessionId, {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: toolIds[index],
+        title: `Finished task ${index}`,
+        status: 'completed',
+        content: [{ type: 'content', content: { type: 'text', text: `Finished task ${index}.` } }],
+      })
+    }
+    await finishScriptedTurn(sessionId, id, work)
     return
   }
   if (promptText === '/fixture-subagent-flood') {

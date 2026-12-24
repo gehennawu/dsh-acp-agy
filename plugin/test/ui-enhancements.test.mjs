@@ -187,6 +187,23 @@ test('isQuotaReachedEntry identifies quota exhaustion without false positives on
   assert.equal(linksHelpers.isQuotaReachedEntry({ kind: 'user', text: 'quota reached' }), false)
 })
 
+test('child notifications identify the source and update once on queue growth', () => {
+  const t = (key, values) => values?.title ?? values?.count ?? key
+  for (const kind of ['permission', 'elicitation']) {
+    const step = (prev, queuedCount) => notifyHelpers.nextNotificationEvent(prev, {
+      connected: true, working: true, hidden: true, permission: null, elicitation: null,
+      [kind]: { id: 'opaque', sourceSessionId: 'child', sourceTitle: 'Research', queuedCount },
+    }, t)
+    const first = step({}, 0)
+    assert.match(first.event.body, /^Research · /)
+    const more = step(first.state, 2)
+    assert.equal(more.event.tag, first.event.tag)
+    assert.match(more.event.body, / · 2$/)
+    assert.equal(step(more.state, 2).event, null)
+    assert.equal(step(more.state, 1).event, null)
+  }
+})
+
 test('nextNotificationEvent deduplicates permissions, questions, and background completions cleanly', () => {
   const t = key => key
   const initial = { working: false, permissionKey: null, elicitationKey: null, finishedEntryId: null }

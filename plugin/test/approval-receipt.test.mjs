@@ -187,24 +187,29 @@ test('disconnecting while a card waits settles the turn without a user choice', 
   assert.equal(Number.isInteger(turn.durationMs), true)
 })
 
-test('a superseding request cancels the first without faking a user choice', async t => {
+test('concurrent approvals keep FIFO order and stale clicks cannot answer the next card', async t => {
   const chat = new AntigravityChat(normalizeConfig({ mode: 'offline' }))
   t.after(() => { chat.dispose() })
   assert.equal((await chat.connect()).ok, true)
   assert.equal(chat.send({ text: '/fixture-concurrent' }).ok, true)
   await waitFor(() => {
     const pending = chat.getSnapshot().permission
-    return pending !== null && pending.toolCall.title === 'Concurrent check two'
+    return pending !== null && (pending.queuedCount === 1 || pending.toolCall.title === 'Concurrent check two')
   }, 10000, () => JSON.stringify(chat.getSnapshot().permission))
+  const first = chat.getSnapshot().permission
+  assert.equal(first.toolCall.title, 'Concurrent check one')
+  assert.equal(first.queuedCount, 1)
+  assert.equal(chat.choosePermission('reject-once', first.id).ok, true)
   const pending = chat.getSnapshot().permission
+  assert.equal(pending.queuedCount, 0)
+  assert.equal(chat.choosePermission('allow-once', first.id).error.code, 'permission-stale')
   assert.equal(chat.choosePermission('allow-once', pending.id).ok, true)
   await waitFor(() => chat.getSnapshot().phase === 'ready')
 
   const turn = chat.getSnapshot().transcript.find(entry => entry.kind === 'agent')
   assert.equal(turn.approvals.length, 2)
-  assert.equal(turn.approvals[0].outcome, 'cancelled')
-  assert.equal(turn.approvals[0].reason, 'superseded')
-  assert.equal(turn.approvals[0].option, null)
+  assert.equal(turn.approvals[0].outcome, 'selected')
+  assert.equal(turn.approvals[0].option.optionId, 'reject-once')
   assert.equal(turn.approvals[0].toolCall.title, 'Concurrent check one')
   assert.equal(turn.approvals[1].outcome, 'selected')
   assert.equal(turn.approvals[1].toolCall.title, 'Concurrent check two')

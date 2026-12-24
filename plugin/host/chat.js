@@ -136,6 +136,8 @@ const MAX_AUTO_REVIEW_TRIGGER_DETAIL = 200
 
 /** Most permission receipts one turn keeps; older ones fall off with the live view. */
 const MAX_TURN_APPROVALS = 32
+// Bound retained previews and form schemas, including the visible card.
+const MAX_PENDING_PER_KIND = 32
 
 /** Bounds for one ACP `elicitation/create` form card. */
 const MAX_ELICITATION_TITLE = 200
@@ -1941,10 +1943,8 @@ export class AntigravityChat {
   #state
   #agentTurn = null
   #protocolPlanTurn = null
-  #permissionRpcId = null
-  #permissionTurn = null
-  #elicitationRpcId = null
-  #elicitationTurn = null
+  // Only the heads are published. RPC ids and originating turns stay private.
+  #pendingCards = { permission: [], elicitation: [] }
   #disposed = false
   #entrySeed = 0
   #listWorkspaces
@@ -2299,9 +2299,7 @@ export class AntigravityChat {
       || this.#agentTurn !== null
       || this.#optionRequest !== null
       || this.#state.permission !== null
-      || this.#permissionRpcId !== null
       || this.#state.elicitation !== null
-      || this.#elicitationRpcId !== null
       || this.#historyViewActive()
     ) {
       throw new AcpError('busy', busyMessage)
@@ -2874,10 +2872,6 @@ export class AntigravityChat {
     this.#connection = connection
     this.#optionRequest = null
     this.#forkRequest = null
-    this.#permissionRpcId = null
-    this.#permissionTurn = null
-    this.#elicitationRpcId = null
-    this.#elicitationTurn = null
     this.#pendingCommands = null
     this.#pendingSessionTitle = null
     this.#agentTurn = null
@@ -3038,11 +3032,6 @@ export class AntigravityChat {
       this.#pendingCommands = null
       this.#pendingSessionTitle = null
       this.#state.error = null
-      this.#state.permission = null
-      this.#permissionTurn = null
-      this.#state.elicitation = null
-      this.#elicitationRpcId = null
-      this.#elicitationTurn = null
       this.#state.sessionId = null
       this.#state.sessionTitle = null
       this.#state.capabilities = null
@@ -3108,6 +3097,7 @@ export class AntigravityChat {
         const auth = this.#authFailure(error, connection)
         const detail = error instanceof AcpError ? error.message : String(error)
         const stderr = connection.stderrTail.trim()
+        this.#cancelCards('session-reset')
         this.#connection = null
         this.#state.directory = null
         this.#state.additionalDirectories = []
@@ -3458,7 +3448,7 @@ export class AntigravityChat {
     if (this.#historyViewActive()) return failure('busy', 'close the history view before changing a session option')
     const connection = this.#connection
     const sessionId = this.#state.sessionId
-    if (this.#state.phase === 'working' || this.#optionRequest !== null || this.#forkRequest !== null || this.#state.elicitation !== null) return failure('busy', 'The session is busy.')
+    if (this.#state.phase === 'working' || this.#optionRequest !== null || this.#forkRequest !== null || this.#state.permission !== null || this.#state.elicitation !== null) return failure('busy', 'The session is busy.')
     if (this.#state.phase !== 'ready' || !connection || !sessionId) return failure('not-connected', 'Start a conversation first.')
     const option = this.#state.options.find(option => option.id === configId)
     if (!option?.choices.some(choice => choice.value === value)) return failure('option-invalid', 'The agent did not offer that option.')
@@ -3535,6 +3525,7 @@ export class AntigravityChat {
     const previousSession = this.#state.idleSession ?? this.#state.lastSession
     this.#state.directory = null
     this.#state.additionalDirectories = []
+    this.#cancelCards('disconnected')
     this.#connection = null
     this.#retireGracefully(closing, closingSession, closingTurn)
     if (this.#agentTurn !== null) {
@@ -3543,8 +3534,6 @@ export class AntigravityChat {
       this.#agentTurn.durationMs = Math.max(0, Date.now() - this.#agentTurn.at)
       this.#agentTurn = null
     }
-    this.#clearPermission('disconnected')
-    this.#clearElicitation('disconnected')
     this.#state.sessionId = null
     this.#state.sessionTitle = null
     this.#state.idleSession = null
@@ -3581,10 +3570,10 @@ export class AntigravityChat {
    */
   async handoff() {
     if (this.#disposed) return failure('disposed', 'this plugin instance has been disposed')
-    if (this.#state.permission !== null || this.#permissionRpcId !== null) {
+    if (this.#state.permission !== null) {
       return failure('busy', 'a permission request is still waiting')
     }
-    if (this.#state.elicitation !== null || this.#elicitationRpcId !== null) {
+    if (this.#state.elicitation !== null) {
       return failure('busy', 'a question prompt is still waiting')
     }
     if (this.#state.phase === 'working') return failure('busy', 'the agent is still answering')
@@ -3659,10 +3648,10 @@ export class AntigravityChat {
     if (this.#forkRequest !== null) return failure('busy', 'a session fork is already running')
     if (this.#optionRequest !== null) return failure('busy', 'a session option change is still running')
     if (this.#historyViewActive()) return failure('busy', 'close the history view before forking a session')
-    if (this.#state.permission !== null || this.#permissionRpcId !== null) {
+    if (this.#state.permission !== null) {
       return failure('busy', 'a permission request is still waiting')
     }
-    if (this.#state.elicitation !== null || this.#elicitationRpcId !== null) {
+    if (this.#state.elicitation !== null) {
       return failure('busy', 'a question prompt is still waiting')
     }
     if (this.#state.phase === 'working' || this.#agentTurn !== null) {
@@ -3776,10 +3765,7 @@ export class AntigravityChat {
    */
   #adoptForkedSession(connection, directory, sessionId, options, pendingCommands, pendingTitle) {
     this.#optionRequest = null
-    this.#permissionRpcId = null
-    this.#permissionTurn = null
-    this.#elicitationRpcId = null
-    this.#elicitationTurn = null
+    this.#cancelCards('session-reset')
     this.#pendingCommands = null
     this.#pendingSessionTitle = null
     this.#agentTurn = null
@@ -3927,6 +3913,7 @@ export class AntigravityChat {
       }
     }
     if (this.#historyViewActive()) return failure('busy', 'close the history view before sending a message')
+    if (this.#state.permission || this.#state.elicitation) return failure('busy', 'Answer the pending request before sending a message.')
     if (this.#optionRequest !== null) return failure('busy', 'Wait for the session option to finish changing.')
     if (this.#forkRequest !== null) return failure('busy', 'Wait for the session fork to finish.')
     if (this.#state.phase === 'working') return failure('busy', 'the agent is still answering')
@@ -4006,8 +3993,7 @@ export class AntigravityChat {
     if (this.#state.sessionId === null || this.#connection === null) return failure('not-connected', 'there is no running conversation')
     if (this.#state.phase !== 'working') return failure('idle', 'the agent is not answering')
     this.#connection.notify('session/cancel', { sessionId: this.#state.sessionId })
-    this.#answerPermission(null, 'turn-cancelled')
-    this.#answerElicitation('cancel', null, 'turn-cancelled')
+    this.#cancelSessionCards(this.#state.sessionId, 'turn-cancelled')
     this.#state.cancelRequested = true
     // A cancel is a notification, not an acknowledged RPC. Only retire the
     // original logical connection if its exact turn never completes.
@@ -4059,6 +4045,7 @@ export class AntigravityChat {
     }
     if (entry.cancelRequested === true) return { ok: true }
     connection.notify('session/cancel', { sessionId: id })
+    this.#cancelSessionCards(id, 'turn-cancelled')
     entry.cancelRequested = true
     entry.updatedAt = Date.now()
     this.#bump()
@@ -4085,7 +4072,7 @@ export class AntigravityChat {
   answerElicitation(input) {
     if (this.#historyViewActive()) return failure('busy', 'close the history view before answering a question')
     const elicitation = this.#state.elicitation
-    if (elicitation === null || this.#elicitationRpcId === null) {
+    if (elicitation === null) {
       return failure('elicitation-missing', 'no question is waiting')
     }
     const requestKey = input?.requestId === null || input?.requestId === undefined ? null : input.requestId
@@ -4118,7 +4105,8 @@ export class AntigravityChat {
   /**
    * Answer the pending permission request.
    *
-   * `null` declines and abandons the turn: the request is answered with the
+   * For a child, `null` only declines this request. For the root it also
+   * abandons the turn: the request is answered with the
    * protocol's `cancelled` outcome and `session/cancel` is sent, which is what
    * the page's "Decline and cancel turn" action promises. When `requestId` is
    * given it must name the request currently waiting, so a click from a stale
@@ -4133,7 +4121,7 @@ export class AntigravityChat {
   choosePermission(optionId, requestId = null) {
     if (this.#historyViewActive()) return failure('busy', 'close the history view before answering a permission request')
     const permission = this.#state.permission
-    if (permission === null || this.#permissionRpcId === null) return failure('permission-missing', 'no permission request is waiting')
+    if (permission === null) return failure('permission-missing', 'no permission request is waiting')
     const requestKey = requestId === null || requestId === undefined ? null : requestId
     if (requestKey !== null && requestKey !== permission.id) {
       return failure('permission-stale', 'that permission request is no longer waiting')
@@ -4141,11 +4129,13 @@ export class AntigravityChat {
     if (optionId !== null && !permission.options.some(option => option.optionId === optionId)) {
       return failure('permission-unknown', 'that option was not offered by the agent')
     }
-    if (optionId === null && this.#state.sessionId !== null && this.#connection !== null) {
+    const stopRoot = optionId === null && !permission.sourceSessionId && this.#state.sessionId !== null && this.#connection !== null
+    if (stopRoot) {
       this.#connection.notify('session/cancel', { sessionId: this.#state.sessionId })
       this.#state.cancelRequested = true
     }
     this.#answerPermission(optionId, optionId === null ? 'user-declined' : 'user-selected')
+    if (stopRoot) this.#cancelSessionCards(this.#state.sessionId, 'turn-cancelled')
     return { ok: true }
   }
 
@@ -4167,6 +4157,7 @@ export class AntigravityChat {
     this.#cancelSessionOperation()
     const closing = this.#connection
     const closingTurn = this.#agentTurn !== null
+    this.#cancelCards('disposed')
     this.#connection = null
     if (closing !== null) {
       this.#retireGracefully(closing, this.#state.sessionId, closingTurn)
@@ -4174,10 +4165,6 @@ export class AntigravityChat {
     this.#sessionOperation = null
     this.#optionRequest = null
     this.#forkRequest = null
-    this.#permissionRpcId = null
-    this.#permissionTurn = null
-    this.#elicitationRpcId = null
-    this.#elicitationTurn = null
     this.#pendingCommands = null
     this.#pendingSessionTitle = null
     this.#historyTarget = null
@@ -4598,32 +4585,51 @@ export class AntigravityChat {
     }
   }
 
-  /**
-   * Answer one permission request exactly once and record its receipt.
-   * @param {string | null} optionId - chosen option, or null for cancelled.
-   * @param {'user-selected' | 'user-declined' | 'turn-cancelled' | 'turn-ended' | 'turn-failed' | 'agent-exited' | 'disconnected' | 'superseded' | 'session-reset' | 'disposed'} reason - why the request is being answered.
-   * @returns {void}
-   */
-  #answerPermission(optionId, reason) {
-    const permission = this.#state.permission
-    const connection = this.#connection
-    const rpcId = this.#permissionRpcId
-    this.#permissionRpcId = null
-    this.#state.permission = null
-    if (connection !== null && rpcId !== null) {
-      connection.respond(rpcId, optionId === null
-        ? { outcome: { outcome: 'cancelled' } }
-        : { outcome: { outcome: 'selected', optionId } })
-    }
-    this.#recordApproval(permission, optionId, reason)
+  #publishCard(kind) {
+    const queue = this.#pendingCards[kind]
+    this.#state[kind] = queue.length ? { ...queue[0].card, queuedCount: queue.length - 1 } : null
     this.#bump()
   }
 
-  /** Forget any pending permission request without answering a missing connection. */
-  #clearPermission(reason) {
-    this.#recordApproval(this.#state.permission, null, reason)
-    this.#permissionRpcId = null
-    this.#state.permission = null
+  #enqueueCard(kind, rpcId, child, card) {
+    if (child) {
+      card.sourceSessionId = child.sessionId
+      card.sourceTitle = child.title
+    }
+    this.#pendingCards[kind].push({ rpcId, turn: this.#agentTurn, card })
+    this.#publishCard(kind)
+  }
+
+  // ACP v1 cancellation targets exactly one session. Descendants can still
+  // be working after the parent finishes; only connection teardown drains all.
+  #cancelSessionCards(sessionId, reason) {
+    this.#cancelCards(reason, ({ card }) => (card.sourceSessionId ?? this.#state.sessionId) === sessionId)
+  }
+
+  #cancelCards(reason, matches = () => true) {
+    for (const kind of ['permission', 'elicitation']) {
+      const queue = this.#pendingCards[kind]
+      const removed = queue.filter(matches)
+      if (!removed.length) continue
+      this.#pendingCards[kind] = queue.filter(item => !matches(item))
+      for (const item of removed) {
+        if (kind === 'permission') this.#resolvePermission(item, null, reason)
+        else this.#resolveElicitation(item, 'cancel', null, reason)
+      }
+      this.#publishCard(kind)
+    }
+  }
+
+  #answerPermission(optionId, reason) {
+    this.#resolvePermission(this.#pendingCards.permission.shift(), optionId, reason)
+    this.#publishCard('permission')
+  }
+
+  #resolvePermission({ rpcId, turn, card }, optionId, reason) {
+    this.#connection?.respond(rpcId, optionId === null
+      ? { outcome: { outcome: 'cancelled' } }
+      : { outcome: { outcome: 'selected', optionId } })
+    this.#recordApproval(turn, card, optionId, reason)
   }
 
   /**
@@ -4632,19 +4638,18 @@ export class AntigravityChat {
    * The receipt is frozen from the card the user actually saw: only a real
    * selected option yields `selected` with its original name/kind, while a
    * decline, a stop, a finished/failed turn, an agent exit, a disconnect or a
-   * superseding request is recorded as `cancelled` with its own reason so it is
+   * withdrawn request is recorded as `cancelled` with its own reason so it is
    * never presented as a user choice. Nothing here is persisted.
    *
    * The receipt never carries the structured diff list: no receipt UI renders
    * it, and every later snapshot would otherwise re-send the whole preview.
-   * @param {{id: string, toolCall: object, options: Array<{optionId: string, name: string, kind: string | null}>} | null} permission - the answered card.
+   * @param {object | null} turn - original turn, if still available.
+   * @param {object} permission - the answered card.
    * @param {string | null} optionId - chosen option id, or null.
    * @param {string} reason - why the request resolved.
    * @returns {void}
    */
-  #recordApproval(permission, optionId, reason) {
-    const turn = this.#permissionTurn
-    this.#permissionTurn = null
+  #recordApproval(turn, permission, optionId, reason) {
     if (permission === null || turn === null || !Array.isArray(turn.approvals)) return
     const selected = optionId === null
       ? null
@@ -4654,6 +4659,7 @@ export class AntigravityChat {
     delete toolCall.diffsTruncated
     turn.approvals.push({
       id: permission.id,
+      ...(permission.sourceSessionId ? { sourceSessionId: permission.sourceSessionId, sourceTitle: permission.sourceTitle } : {}),
       turnId: turn.id,
       at: Date.now(),
       toolCall,
@@ -4674,40 +4680,27 @@ export class AntigravityChat {
    * @returns {void}
    */
   #answerElicitation(action, content, reason) {
-    const elicitation = this.#state.elicitation
-    const connection = this.#connection
-    const rpcId = this.#elicitationRpcId
-    this.#elicitationRpcId = null
-    this.#state.elicitation = null
-    if (connection !== null && rpcId !== null) {
-      // URL mode never carries `content`: acceptance is only consent to open.
-      const accepted = elicitation !== null && elicitation.mode === 'url'
-        ? { action: 'accept' }
-        : { action: 'accept', content: content ?? {} }
-      connection.respond(rpcId, action === 'accept' ? accepted : { action })
-    }
-    this.#recordElicitation(elicitation, action, content, reason)
-    this.#bump()
+    this.#resolveElicitation(this.#pendingCards.elicitation.shift(), action, content, reason)
+    this.#publishCard('elicitation')
   }
 
-  /** Forget any pending elicitation prompt without writing to a closed connection. */
-  #clearElicitation(reason) {
-    this.#recordElicitation(this.#state.elicitation, 'cancel', null, reason)
-    this.#elicitationRpcId = null
-    this.#state.elicitation = null
+  #resolveElicitation({ rpcId, turn, card }, action, content, reason) {
+    // URL mode never carries content: acceptance is only consent to open.
+    this.#connection?.respond(rpcId, action === 'accept' && card.mode !== 'url'
+      ? { action, content: content ?? {} } : { action })
+    this.#recordElicitation(turn, card, action, content, reason)
   }
 
   /**
    * Append one bounded live-only receipt for a settled elicitation card.
+   * @param {object | null} turn - originating turn.
    * @param {object | null} elicitation - the card shown to the user.
    * @param {'accept' | 'decline' | 'cancel'} action - settled action.
    * @param {Record<string, unknown> | null} content - submitted answers.
    * @param {string} reason - resolution reason.
    * @returns {void}
    */
-  #recordElicitation(elicitation, action, content, reason) {
-    const turn = this.#elicitationTurn
-    this.#elicitationTurn = null
+  #recordElicitation(turn, elicitation, action, content, reason) {
     if (elicitation === null || turn === null || !Array.isArray(turn.elicitations)) return
     let summary = null
     if (action === 'accept' && content !== null && typeof content === 'object' && Array.isArray(elicitation.fields)) {
@@ -4729,6 +4722,7 @@ export class AntigravityChat {
     }
     const receipt = {
       id: elicitation.id,
+      ...(elicitation.sourceSessionId ? { sourceSessionId: elicitation.sourceSessionId, sourceTitle: elicitation.sourceTitle } : {}),
       turnId: turn.id,
       at: Date.now(),
       message: elicitation.message,
@@ -4767,11 +4761,11 @@ export class AntigravityChat {
    * @returns {void}
    */
   #completeElicitation(elicitationId) {
-    const pending = this.#state.elicitation
-    if (pending !== null && pending.mode === 'url' && pending.elicitationId === elicitationId) {
+    const pending = this.#pendingCards.elicitation.find(({ card }) => card.mode === 'url' && card.elicitationId === elicitationId)?.card
+    if (pending) {
       if (pending.completed === true) return
       pending.completed = true
-      this.#bump()
+      this.#publishCard('elicitation')
       return
     }
     const transcript = this.#state.transcript
@@ -4996,6 +4990,10 @@ export class AntigravityChat {
    * @returns {void}
    */
   #onNotification(method, params, override) {
+    if (method === '$/cancel_request') {
+      this.#cancelCards('superseded', item => item.rpcId === params?.requestId)
+      return
+    }
     // ACP URL completion is its own agent notification, not a session update.
     // It only marks a URL this connection already showed as completed; an
     // unknown or already-completed `elicitationId` is ignored, per the protocol.
@@ -5343,6 +5341,9 @@ export class AntigravityChat {
         entry.state = state.state
         entry.stopReason = state.stopReason
         entry.error = state.error
+        if (state.state === 'idle' && state.stopReason === 'cancelled') {
+          this.#cancelSessionCards(childId, 'turn-cancelled')
+        }
         // A concrete state is a new snapshot; a previous cancel request no
         // longer describes it.
         entry.cancelRequested = false
@@ -5553,9 +5554,16 @@ export class AntigravityChat {
    * @returns {unknown} a result for the agent, or DEFERRED when answered later.
    */
   #onAgentRequest(id, method, params) {
+    const request = typeof params === 'object' && params !== null ? params : {}
+    // Only session-less elicitation on a dedicated connection is implicit.
+    // Never infer ownership from a tool id, title, or displayed launch ledger.
+    const sessionId = method === 'elicitation/create' && request.sessionId === undefined
+      ? this.#state.sessionId : request.sessionId
+    const child = this.#subagents.get(sessionId)
+    const allowed = child ? !child.cancelRequested
+      : sessionId != null && sessionId === this.#state.sessionId && !this.#state.cancelRequested
     if (method === 'elicitation/create') {
-      const request = typeof params === 'object' && params !== null ? params : {}
-      if (request.sessionId !== undefined && request.sessionId !== this.#state.sessionId) {
+      if (!allowed || this.#pendingCards.elicitation.length >= MAX_PENDING_PER_KIND) {
         this.#connection?.respond(id, { action: 'cancel' })
         return DEFERRED
       }
@@ -5564,24 +5572,18 @@ export class AntigravityChat {
         this.#connection?.respondError(id, -32602, 'unsupported or invalid elicitation request')
         return DEFERRED
       }
-      if (this.#elicitationRpcId !== null) this.#answerElicitation('cancel', null, 'superseded')
-      const turn = this.#agentTurn
-      this.#elicitationRpcId = id
-      this.#elicitationTurn = turn
-      this.#state.elicitation = {
+      this.#enqueueCard('elicitation', id, child, {
         id: `elicitation-${randomUUID()}`,
-        turnId: turn === null ? null : turn.id,
+        turnId: this.#agentTurn?.id ?? null,
         ...normalized,
-      }
-      this.#bump()
+      })
       return DEFERRED
     }
     if (method !== 'session/request_permission') {
       this.#connection?.respondError(id, -32601, 'method not supported by this client')
       return DEFERRED
     }
-    const request = typeof params === 'object' && params !== null ? params : {}
-    if (request.sessionId !== this.#state.sessionId) {
+    if (!allowed || this.#pendingCards.permission.length >= MAX_PENDING_PER_KIND) {
       this.#connection?.respond(id, { outcome: { outcome: 'cancelled' } })
       return DEFERRED
     }
@@ -5599,18 +5601,13 @@ export class AntigravityChat {
       this.#appendNotice('error', 'permission-options-missing')
       return DEFERRED
     }
-    // The page can only show one card. A second request supersedes the first:
-    // answer that one as cancelled so the agent is not left waiting, and keep
-    // its receipt so the withdrawn card is not mistaken for a user choice.
-    if (this.#permissionRpcId !== null) this.#answerPermission(null, 'superseded')
     const turn = this.#agentTurn
     const requestedId = typeof request.toolCall?.toolCallId === 'string' ? request.toolCall.toolCallId : ''
-    const known = turn !== null && requestedId !== ''
+    // Child and parent tool-call ids may collide. Never borrow a parent diff.
+    const known = !child && turn !== null && requestedId !== ''
       ? turn.tools.find(tool => tool.toolCallId === requestedId) ?? null
       : null
-    this.#permissionRpcId = id
-    this.#permissionTurn = turn
-    this.#state.permission = {
+    this.#enqueueCard('permission', id, child, {
       // Opaque per request, not a local counter: when the plugin instance is
       // replaced its counter restarts, and an old page's card can still be
       // waiting, so a counter would hand the new card the id the old one holds.
@@ -5618,8 +5615,7 @@ export class AntigravityChat {
       turnId: turn === null ? null : turn.id,
       toolCall: normalizePermissionToolCall(request.toolCall, known, request._meta),
       options,
-    }
-    this.#bump()
+    })
     return DEFERRED
   }
 
@@ -5639,9 +5635,8 @@ export class AntigravityChat {
       turn.durationMs = Math.max(0, Date.now() - turn.at)
     }
     this.#persistAssistantTurn(turn)
-    this.#clearPermission('agent-exited')
-    this.#clearElicitation('agent-exited')
     this.#connection = null
+    this.#cancelCards('agent-exited')
     this.#optionRequest = null
     this.#forkRequest = null
     this.#pendingCommands = null
@@ -5690,8 +5685,7 @@ export class AntigravityChat {
       this.#conversationStats = { tokenUsage: this.#state.tokenUsage, sessionStats: this.#state.sessionStats }
     }
     this.#persistAssistantTurn(turn)
-    this.#answerPermission(null, 'turn-ended')
-    this.#answerElicitation('cancel', null, 'turn-ended')
+    this.#cancelSessionCards(this.#state.sessionId, 'turn-ended')
     this.#state.cancelRequested = false
     this.#setPhase('ready')
   }
@@ -5722,8 +5716,7 @@ export class AntigravityChat {
       turn.durationMs = Math.max(0, Date.now() - turn.at)
     }
     this.#persistAssistantTurn(turn)
-    this.#answerPermission(null, 'turn-failed')
-    this.#answerElicitation('cancel', null, 'turn-failed')
+    this.#cancelSessionCards(this.#state.sessionId, 'turn-failed')
     this.#state.cancelRequested = false
     if (this.#connection === null || !this.#connection.live) {
       this.#pendingCommands = null
@@ -5797,8 +5790,7 @@ export class AntigravityChat {
     if (this.#disposed || this.#state.phase !== 'ready') return false
     if (this.#connection === null || this.#state.sessionId === null || this.#state.directory === null) return false
     if (this.#agentTurn !== null || this.#optionRequest !== null || this.#forkRequest !== null || this.#sessionOperation !== null) return false
-    if (this.#state.permission !== null || this.#permissionRpcId !== null) return false
-    if (this.#state.elicitation !== null || this.#elicitationRpcId !== null) return false
+    if (this.#state.permission !== null || this.#state.elicitation !== null) return false
     if ([...this.#subagents.values()].some(child => child.state && child.state !== 'idle')) return false
     if (this.#historyViewActive()) return false
     return true
