@@ -141,10 +141,16 @@ test('both dictionaries carry every settings key and the range copy', () => {
     'settings.noChanges', 'settings.saveAndEnable', 'settings.reloadConfirm',
     'settings.reloadDiscard', 'settings.keepEditing',
     'settings.docsLink',
+    'settings.customApi.title', 'settings.customApi.enable', 'settings.customApi.add',
+    'settings.customApi.edit', 'settings.customApi.delete', 'settings.customApi.use',
+    'settings.customApi.active', 'settings.customApi.name', 'settings.customApi.baseUrl',
+    'settings.customApi.apiKey', 'settings.customApi.apply', 'settings.customApi.cancel',
     'settings.error.busy', 'settings.error.session-active', 'settings.error.not-writable',
     'settings.error.platform-unsupported', 'settings.error.save-failed',
     'settings.error.cli-not-found-blank', 'settings.error.cli-not-found-at',
     'settings.error.idle-timeout-out-of-range', 'settings.error.attachment-size-out-of-range',
+    'settings.error.custom-api-profile-required', 'settings.error.custom-api-url-invalid',
+    'settings.error.custom-api-url-insecure', 'settings.error.custom-api-key-missing',
   ]) {
     assert.ok(key in en, `EN is missing ${key}`)
     assert.ok(key in zh, `ZH is missing ${key}`)
@@ -170,7 +176,7 @@ test('the page uses the three Host settings routes and sends string commands', (
   assert.doesNotMatch(page, /discover-empty|discoverEmpty/, 'empty discovery is a PATH search, not an error')
   assert.match(page, /const command = draft\.command\.trim\(\)/)
   assert.match(page, /discoverSettingsCommand\(command\)/)
-  assert.match(page, /const sent = \{\s*mode,\s*command,\s*anyRouter: draft\.anyRouter,\s*idleTimeoutMs,\s*maxAttachmentBytes,\s*\}/)
+  assert.match(page, /const sent = \{\s*mode,\s*command,\s*customApi,\s*idleTimeoutMs,\s*maxAttachmentBytes,\s*\}/)
   assert.doesNotMatch(page, /command: command === '' \? null/, 'the Host requires a string command')
 })
 
@@ -292,6 +298,8 @@ test('settings surfaces use theme tokens and never hardcoded colors', () => {
     '.dsh-agchat-settings-button',
     '.dsh-agchat-settings-error',
     '.dsh-agchat-settings-note',
+    '.dsh-agchat-settings-api-item',
+    '.dsh-agchat-settings-api-editor',
   ]) {
     const rule = cssRule(selector)
     assert.match(rule, /var\(--dsw-alias-|var\(--ds-font-family-code/, `${selector} must use theme tokens`)

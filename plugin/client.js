@@ -1735,12 +1735,16 @@ window.__ModuleLoader__.load({
       'setup.help': 'Select “Use this path” for the detected agy, or enter its absolute path on the DSH host. If agy is not installed, follow the official guide to install it and sign in, then check again. Saving does not start a session.',
       'setup.search': 'Detect CLI',
       'mode.real': 'Real connection',
-      'diag.relay': 'AnyRouter',
+      'diag.relay': 'Third-party API',
       'diag.relay.configured': 'Configured · Not authenticated',
       'diag.relay.accepted': 'ACP accepted API key mode · Route unverified',
       'diag.relay.failed': 'API key authentication failed',
-      'error.relay-auth-failed': 'Gemini API key authentication failed. Check the relay key and retry.',
+      'error.relay-auth-failed': 'Gemini API key authentication failed. Check the third-party API key in plugin settings and retry.',
       'error.relay-auth-unsupported': 'This CLI does not offer Gemini API key authentication over ACP.',
+      'error.custom-api-profile-missing': 'No third-party API profile is selected. Open plugin settings to choose one.',
+      'error.custom-api-key-missing': 'The active third-party API profile is missing an API key. Open plugin settings to configure it.',
+      'error.custom-api-url-invalid': 'The third-party API base URL is invalid. Check plugin settings.',
+      'error.custom-api-url-insecure': 'Public third-party API endpoints must use https://. Check plugin settings.',
       'meta.protocol': 'ACP v{version}',
       'action.connect': 'New chat',
       'action.continue': 'Continue session',
@@ -2541,8 +2545,34 @@ window.__ModuleLoader__.load({
       'settings.realUnavailable': 'CLI sessions require a Linux or Windows DSH host.',
       'settings.windowsPathHint': 'Enter the native agy.exe path on the DSH host. Detection checks %LOCALAPPDATA%\\agy\\bin and PATH; WSL paths and .cmd or .bat wrappers are not accepted.',
       'settings.command': 'Antigravity CLI path',
-      'settings.relay': 'Use custom Gemini API (AnyRouter) instead of CLI default sign-in',
-      'settings.relayHint': 'Prompts, files and resumed context may go to https://anyrouter.top. Start a new chat and choose gemini-4-neon if offered. Quota shows your Google plan, not relay credit.',
+      'settings.customApi.title': 'Third-party Gemini API',
+      'settings.customApi.enable': 'Use third-party Gemini API instead of CLI default sign-in',
+      'settings.customApi.hint': 'Uses Gemini API key mode (single-session ACP). Supports https:// endpoints and http:// on localhost or private networks. API keys are saved in this DSH profile.',
+      'settings.customApi.activeWarning': 'Prompts, files and resumed context may go to {url}. Quota still shows your Google plan, not third-party credit.',
+      'settings.customApi.selectPrompt': 'Add and select an API profile below before saving.',
+      'settings.customApi.legacyNotice': 'Legacy AnyRouter file mode (~/.config/dsh-acp-agy/anyrouter.key) is active. Add a profile below and save to switch, or disable and save to turn it off.',
+      'settings.customApi.empty': 'No third-party API profiles configured yet.',
+      'settings.customApi.add': 'Add API profile',
+      'settings.customApi.edit': 'Edit',
+      'settings.customApi.delete': 'Delete',
+      'settings.customApi.use': 'Use',
+      'settings.customApi.active': 'Active',
+      'settings.customApi.keySaved': 'Key: {preview}',
+      'settings.customApi.keyPending': 'New key pending save',
+      'settings.customApi.editorAddTitle': 'New third-party API profile',
+      'settings.customApi.editorEditTitle': 'Edit third-party API profile',
+      'settings.customApi.name': 'Name',
+      'settings.customApi.namePlaceholder': 'e.g. AnyRouter or Local Relay',
+      'settings.customApi.baseUrl': 'Base URL',
+      'settings.customApi.baseUrlPlaceholder': 'https://api.example.com or http://127.0.0.1:8080',
+      'settings.customApi.apiKey': 'API Key',
+      'settings.customApi.apiKeyPlaceholderNew': 'Enter GEMINI_API_KEY',
+      'settings.customApi.apiKeyPlaceholderKeep': 'Leave blank to keep saved key ({preview})',
+      'settings.customApi.showKey': 'Show',
+      'settings.customApi.hideKey': 'Hide',
+      'settings.customApi.apply': 'Done',
+      'settings.customApi.cancel': 'Cancel',
+      'settings.customApi.unsavedHint': 'Profile edits are staged. Click Save settings below to apply them.',
       'settings.relayKey': 'Check ~/.config/dsh-acp-agy/anyrouter.key on the Host (owner only, mode 600, GEMINI_API_KEY=…).',
       'settings.commandPlaceholder': 'Absolute path, or leave blank to auto-detect',
       'settings.limits': 'Session limits',
@@ -2626,6 +2656,15 @@ window.__ModuleLoader__.load({
       'settings.error.attachment-size-out-of-range': 'Enter 0.000001 to 4.194304 MB.',
       'settings.error.invalid-value': 'One of the values is not valid for this setting.',
       'settings.error.save-failed': 'The settings could not be saved.',
+      'settings.error.custom-api-profile-required': 'Add and select a third-party API profile before enabling custom API mode.',
+      'settings.error.custom-api-profile-missing': 'The selected third-party API profile could not be found.',
+      'settings.error.custom-api-profile-invalid': 'One of the third-party API profiles is invalid or has a duplicate ID.',
+      'settings.error.custom-api-name-invalid': 'Enter a profile name (1 to 80 characters).',
+      'settings.error.custom-api-url-invalid': 'Enter a valid Base URL (https://, or http:// for localhost or private networks; no credentials, query, or fragment).',
+      'settings.error.custom-api-url-insecure': 'Public endpoints must use https://. Plain http:// is only allowed for localhost or private network addresses.',
+      'settings.error.custom-api-key-missing': 'Enter an API key for this third-party API profile.',
+      'settings.error.custom-api-key-invalid': 'API key must use printable ASCII characters without spaces.',
+      'settings.error.custom-api-too-many': 'At most 20 third-party API profiles can be saved.',
     }
     const ZH = {
       panel: 'Antigravity',
@@ -2646,12 +2685,16 @@ window.__ModuleLoader__.load({
       'setup.help': '检测到 agy 后点「使用此路径」，也可以填写它在 DSH 宿主上的绝对路径。还没安装？请按官方指南在 DSH 宿主安装并登录，然后重新检测。保存不会启动会话。',
       'setup.search': '自动检测 CLI',
       'mode.real': '真实连接',
-      'diag.relay': 'AnyRouter',
+      'diag.relay': '第三方 API',
       'diag.relay.configured': '已配置 · 未认证',
       'diag.relay.accepted': 'ACP 已接受 API Key 模式 · 请求去向未验证',
       'diag.relay.failed': 'API Key 认证失败',
-      'error.relay-auth-failed': 'Gemini API Key 认证失败，请检查中转密钥后重试。',
+      'error.relay-auth-failed': 'Gemini API Key 认证失败，请在插件设置中检查第三方 API 密钥后重试。',
       'error.relay-auth-unsupported': '当前 CLI 未提供 ACP Gemini API Key 认证，已停止连接。',
+      'error.custom-api-profile-missing': '尚未选择有效的第三方 API 配置，请前往插件设置中选择。',
+      'error.custom-api-key-missing': '当前第三方 API 配置缺少 API Key，请前往插件设置补充。',
+      'error.custom-api-url-invalid': '第三方 API Base URL 无效，请检查插件设置。',
+      'error.custom-api-url-insecure': '公网第三方 API 端点必须使用 https://，请检查插件设置。',
       'meta.protocol': 'ACP v{version}',
       'action.connect': '新对话',
       'action.continue': '继续会话',
@@ -3452,8 +3495,34 @@ window.__ModuleLoader__.load({
       'settings.realUnavailable': 'CLI 会话需要 Linux 或 Windows DSH 宿主。',
       'settings.windowsPathHint': '请填写 DSH 宿主上的原生 agy.exe 路径。检测会查找 %LOCALAPPDATA%\\agy\\bin 和 PATH；不接受 WSL 路径或 .cmd、.bat 包装脚本。',
       'settings.command': 'Antigravity CLI 路径',
-      'settings.relay': '使用自定义 Gemini API（AnyRouter）替代 CLI 默认登录',
-      'settings.relayHint': '消息、文件和续接的历史上下文可能发送到 https://anyrouter.top。建议新建会话，若列表提供则选择 gemini-4-neon。套餐额度仍指 Google 账号，不是中转余额。',
+      'settings.customApi.title': '第三方 Gemini API',
+      'settings.customApi.enable': '使用第三方 Gemini API 替代 CLI 默认登录',
+      'settings.customApi.hint': '使用 Gemini API Key 模式（单会话 ACP）。支持 https:// 以及本机或内网 http:// 端点。API Key 将随当前 DSH profile 配置保存。',
+      'settings.customApi.activeWarning': '消息、文件和续接的历史上下文可能发送到 {url}。套餐额度仍指 Google 账号，不是第三方余额。',
+      'settings.customApi.selectPrompt': '请先在下方添加并选择一组 API 配置后再保存。',
+      'settings.customApi.legacyNotice': '当前处于旧版 AnyRouter 密钥文件模式（~/.config/dsh-acp-agy/anyrouter.key）。在下方添加配置并保存即可切换为多配置管理，或关闭开关后保存以停用。',
+      'settings.customApi.empty': '尚未添加第三方 API 配置。',
+      'settings.customApi.add': '添加 API 配置',
+      'settings.customApi.edit': '编辑',
+      'settings.customApi.delete': '删除',
+      'settings.customApi.use': '切换使用',
+      'settings.customApi.active': '当前选中',
+      'settings.customApi.keySaved': '密钥：{preview}',
+      'settings.customApi.keyPending': '新密钥待保存',
+      'settings.customApi.editorAddTitle': '新增第三方 API 配置',
+      'settings.customApi.editorEditTitle': '编辑第三方 API 配置',
+      'settings.customApi.name': '名称',
+      'settings.customApi.namePlaceholder': '例如：AnyRouter 或内网中转',
+      'settings.customApi.baseUrl': 'Base URL',
+      'settings.customApi.baseUrlPlaceholder': 'https://api.example.com 或 http://127.0.0.1:8080',
+      'settings.customApi.apiKey': 'API Key',
+      'settings.customApi.apiKeyPlaceholderNew': '请输入 GEMINI_API_KEY',
+      'settings.customApi.apiKeyPlaceholderKeep': '留空则保留当前已保存密钥（{preview}）',
+      'settings.customApi.showKey': '显示',
+      'settings.customApi.hideKey': '隐藏',
+      'settings.customApi.apply': '确认',
+      'settings.customApi.cancel': '取消',
+      'settings.customApi.unsavedHint': '配置改动已暂存，请点击下方“保存设置”使其生效。',
       'settings.relayKey': '请检查宿主机 ~/.config/dsh-acp-agy/anyrouter.key（仅本人可读写，权限 600，内容为 GEMINI_API_KEY=…）。',
       'settings.commandPlaceholder': '绝对路径，留空则自动查找',
       'settings.limits': '会话限制',
@@ -3537,6 +3606,15 @@ window.__ModuleLoader__.load({
       'settings.error.attachment-size-out-of-range': '请输入 0.000001 到 4.194304 MB。',
       'settings.error.invalid-value': '其中一项设置的值无效。',
       'settings.error.save-failed': '设置保存失败。',
+      'settings.error.custom-api-profile-required': '启用第三方 API 前，请先添加并选择一组配置。',
+      'settings.error.custom-api-profile-missing': '所选的第三方 API 配置不存在。',
+      'settings.error.custom-api-profile-invalid': '第三方 API 配置格式无效或存在重复 ID。',
+      'settings.error.custom-api-name-invalid': '请填写 1 到 80 个字符的配置名称。',
+      'settings.error.custom-api-url-invalid': '请填写有效的 Base URL（支持 https:// 及本机/内网 http://，不能包含凭据、查询参数或锚点）。',
+      'settings.error.custom-api-url-insecure': '公网端点必须使用 https://，仅本机或内网地址允许使用 http://。',
+      'settings.error.custom-api-key-missing': '请为该第三方 API 配置填写 API Key。',
+      'settings.error.custom-api-key-invalid': 'API Key 仅支持不含空格的可打印 ASCII 字符。',
+      'settings.error.custom-api-too-many': '最多支持保存 20 组第三方 API 配置。',
     }
 
     /**
@@ -8927,6 +9005,22 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 .dsh-agchat-settings-status { font-size:12px; line-height:18px; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-settings-status[data-tone='saved'] { color:var(--dsw-alias-label-primary); }
 .dsh-agchat-settings-status[data-tone='busy'] { color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-settings-toggle { display:flex; align-items:flex-start; gap:8px; font-size:12.5px; line-height:18px; font-weight:550; color:var(--dsw-alias-label-primary); cursor:pointer; }
+.dsh-agchat-settings-toggle input { margin:2px 0 0; flex:none; }
+.dsh-agchat-settings-api-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+.dsh-agchat-settings-api-item { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:8px 12px; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-bg-layer-1); min-width:0; }
+.dsh-agchat-settings-api-item[data-active='true'] { border-color:var(--dsw-alias-brand-primary); }
+.dsh-agchat-settings-api-meta { flex:1 1 200px; display:flex; flex-direction:column; gap:3px; min-width:0; }
+.dsh-agchat-settings-api-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+.dsh-agchat-settings-api-name { font-size:13px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
+.dsh-agchat-settings-api-badge { display:inline-flex; align-items:center; padding:1px 6px; border-radius:999px; background:var(--dsw-alias-bg-layer-3); border:1px solid var(--dsw-alias-border-l2); font-size:11px; line-height:16px; font-weight:600; color:var(--dsw-alias-brand-text); }
+.dsh-agchat-settings-api-url { font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:var(--dsh-code-font-size, 11.5px); line-height:16px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-settings-api-key { font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
+.dsh-agchat-settings-api-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; flex:none; }
+.dsh-agchat-settings-button[data-size='sm'] { min-height:28px; padding:4px 9px; font-size:12px; }
+.dsh-agchat-settings-button[data-tone='danger'] { color:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-settings-api-editor { display:flex; flex-direction:column; gap:10px; padding:12px; border:1px solid var(--dsw-alias-border-l3); border-radius:8px; background:var(--dsw-alias-bg-layer-1); min-width:0; }
+.dsh-agchat-settings-api-editor-title { margin:0; font-size:12.5px; line-height:18px; font-weight:650; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-cli-update-details { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .dsh-agchat-cli-update-progress { display:flex; flex-direction:column; gap:4px; min-width:0; }
 .dsh-agchat-cli-update-progress-meta { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
@@ -8943,6 +9037,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 ${PLUGIN_UPDATE_STYLE}
 @media (pointer: coarse) {
   .dsh-agchat-settings-input, .dsh-agchat-settings-button { min-height:44px; }
+  .dsh-agchat-settings-button[data-size='sm'] { min-height:36px; }
   .dsh-agchat-settings-input { font-size:16px; }
 }
 `
@@ -18673,9 +18768,15 @@ ${PLUGIN_UPDATE_STYLE}
           view = diagView.data
         }
         const overview = [diagRow(t('diag.connection'), connectionValue)]
-        if (snapshot?.anyRouter) {
+        if (snapshot?.customApi || snapshot?.anyRouter) {
           const auth = ['accepted', 'failed'].includes(snapshot.relayAuth) ? snapshot.relayAuth : 'configured'
-          overview.push(diagRow(t('diag.relay'), t(`diag.relay.${auth}`)))
+          const meta = snapshot.customApi
+          const parts = []
+          if (meta?.name) parts.push(meta.name)
+          else if (snapshot.anyRouter) parts.push('AnyRouter')
+          if (meta?.host) parts.push(meta.host)
+          parts.push(t(`diag.relay.${auth}`))
+          overview.push(diagRow(t('diag.relay'), parts.join(' · ')))
         }
         let processes = null
         if (view !== null) {
@@ -22458,6 +22559,15 @@ ${PLUGIN_UPDATE_STYLE}
         'invalid-value': 'settings.error.invalid-value',
         'settings-save-failed': 'settings.error.save-failed',
         'relay-key-missing': 'settings.relayKey',
+        'custom-api-profile-required': 'settings.error.custom-api-profile-required',
+        'custom-api-profile-missing': 'settings.error.custom-api-profile-missing',
+        'custom-api-profile-invalid': 'settings.error.custom-api-profile-invalid',
+        'custom-api-name-invalid': 'settings.error.custom-api-name-invalid',
+        'custom-api-url-invalid': 'settings.error.custom-api-url-invalid',
+        'custom-api-url-insecure': 'settings.error.custom-api-url-insecure',
+        'custom-api-key-missing': 'settings.error.custom-api-key-missing',
+        'custom-api-key-invalid': 'settings.error.custom-api-key-invalid',
+        'custom-api-too-many': 'settings.error.custom-api-too-many',
       }
       const key = known[error.code]
       if (key !== undefined) return t(key)
@@ -22508,11 +22618,167 @@ ${PLUGIN_UPDATE_STYLE}
         : { code: 'cli-not-found-at', message: '', path: command }
     }
 
+    const MAX_CUSTOM_API_PROFILES = 20
+
+    function isLocalOrPrivateApiHost(rawHostname) {
+      if (typeof rawHostname !== 'string') return false
+      let host = rawHostname.trim().toLowerCase()
+      if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1)
+      if (host.endsWith('.')) host = host.slice(0, -1)
+      if (host === '') return false
+      if (host === 'localhost') return true
+      const isPrivateV4 = addr => {
+        const parts = addr.split('.')
+        if (parts.length !== 4) return false
+        const octets = parts.map(part => (/^\d{1,3}$/.test(part) ? Number(part) : -1))
+        if (octets.some(n => n < 0 || n > 255)) return false
+        const [a, b] = octets
+        return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31)
+          || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)
+      }
+      if (host.includes(':')) {
+        if (host === '::1') return true
+        const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host)
+        if (mappedHex !== null) {
+          const hi = parseInt(mappedHex[1], 16)
+          const lo = parseInt(mappedHex[2], 16)
+          return isPrivateV4(`${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`)
+        }
+        const mappedDot = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(host)
+        if (mappedDot !== null) return isPrivateV4(mappedDot[1])
+        const first = host.split(':')[0]
+        if (/^[0-9a-f]{1,4}$/.test(first)) {
+          const head = parseInt(first, 16)
+          if (head >= 0xfc00 && head <= 0xfdff) return true
+        }
+        return false
+      }
+      if (/^\d+(?:\.\d+){3}$/.test(host)) return isPrivateV4(host)
+      if (!host.includes('.')) return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(host) && !/^\d+$/.test(host)
+      return ['.localhost', '.local', '.lan', '.internal', '.localdomain', '.home.arpa']
+        .some(suffix => host.endsWith(suffix) && host.length > suffix.length)
+    }
+
+    function validateCustomApiUrlClient(raw) {
+      if (typeof raw !== 'string' || /[\u0000-\u001f\u007f]/.test(raw)) return { ok: false, code: 'custom-api-url-invalid' }
+      const trimmed = raw.trim()
+      if (trimmed === '' || trimmed.length > 2048) {
+        return { ok: false, code: 'custom-api-url-invalid' }
+      }
+      let parsed
+      try {
+        parsed = new URL(trimmed)
+      } catch {
+        return { ok: false, code: 'custom-api-url-invalid' }
+      }
+      if (parsed.username !== '' || parsed.password !== '' || parsed.search !== '' || parsed.hash !== '' || !parsed.hostname) {
+        return { ok: false, code: 'custom-api-url-invalid' }
+      }
+      if (parsed.protocol === 'http:') {
+        if (!isLocalOrPrivateApiHost(parsed.hostname)) return { ok: false, code: 'custom-api-url-insecure' }
+      } else if (parsed.protocol !== 'https:') {
+        return { ok: false, code: 'custom-api-url-invalid' }
+      }
+      const pathname = parsed.pathname.replace(/\/+$/, '')
+      return { ok: true, value: `${parsed.origin}${pathname}` }
+    }
+
+    function maskCustomApiKeyClient(raw) {
+      if (typeof raw !== 'string') return null
+      const key = raw.trim()
+      if (key === '') return null
+      if (key.length <= 8) return '••••'
+      if (key.length <= 12) return `${key.slice(0, 2)}…${key.slice(-2)}`
+      return `${key.slice(0, 4)}…${key.slice(-4)}`
+    }
+
+    function normalizeCustomApiView(raw) {
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+        return { enabled: false, activeId: null, profiles: [] }
+      }
+      const profiles = []
+      const seen = new Set()
+      if (Array.isArray(raw.profiles)) {
+        for (const item of raw.profiles) {
+          if (profiles.length >= MAX_CUSTOM_API_PROFILES) break
+          if (item === null || typeof item !== 'object' || Array.isArray(item)) continue
+          const id = typeof item.id === 'string' && item.id.trim() !== '' ? item.id.trim() : null
+          const name = typeof item.name === 'string' && item.name.trim() !== '' ? item.name.trim() : null
+          const baseUrl = typeof item.baseUrl === 'string' ? item.baseUrl.trim() : ''
+          if (id === null || name === null || baseUrl === '' || seen.has(id)) continue
+          seen.add(id)
+          profiles.push({
+            id,
+            name,
+            baseUrl,
+            hasApiKey: item.hasApiKey === true,
+            apiKeyPreview: typeof item.apiKeyPreview === 'string' && item.apiKeyPreview !== '' ? item.apiKeyPreview : null,
+          })
+        }
+      }
+      const activeId = typeof raw.activeId === 'string' && raw.activeId.trim() !== '' ? raw.activeId.trim() : null
+      return {
+        enabled: raw.enabled === true,
+        activeId,
+        profiles,
+      }
+    }
+
+    function createCustomApiProfileId(existingProfiles) {
+      const used = new Set(existingProfiles.map(item => item.id))
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        const rand = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID().slice(0, 8)
+          : Math.random().toString(36).slice(2, 10)
+        const id = `api-${rand}`
+        if (!used.has(id)) return id
+      }
+      return `api-${Date.now()}`
+    }
+
+    function commitProfileEditorToCustomApi(customApi, editor) {
+      const name = typeof editor.name === 'string' ? editor.name.trim() : ''
+      if (name === '' || name.length > 80 || /[\u0000-\u001f\u007f]/.test(name)) {
+        return { ok: false, error: { code: 'custom-api-name-invalid', message: '' } }
+      }
+      const urlCheck = validateCustomApiUrlClient(editor.baseUrl)
+      if (!urlCheck.ok) {
+        return { ok: false, error: { code: urlCheck.code, message: '' } }
+      }
+      const rawKey = typeof editor.apiKey === 'string' ? editor.apiKey.trim() : ''
+      if (rawKey === '') {
+        if (!editor.hasApiKey) {
+          return { ok: false, error: { code: 'custom-api-key-missing', message: '' } }
+        }
+      } else if (rawKey.length > 4096 || !/^[!-~]+$/.test(rawKey)) {
+        return { ok: false, error: { code: 'custom-api-key-invalid', message: '' } }
+      }
+      const nextEntry = {
+        id: editor.id,
+        name,
+        baseUrl: urlCheck.value,
+        apiKey: rawKey,
+        hasApiKey: editor.hasApiKey === true,
+        apiKeyPreview: editor.apiKeyPreview ?? null,
+      }
+      const exists = customApi.profiles.some(item => item.id === editor.id)
+      if (!exists && customApi.profiles.length >= MAX_CUSTOM_API_PROFILES) {
+        return { ok: false, error: { code: 'custom-api-too-many', message: '' } }
+      }
+      const profiles = exists
+        ? customApi.profiles.map(item => (item.id === editor.id ? nextEntry : item))
+        : [...customApi.profiles, nextEntry]
+      const activeId = customApi.activeId !== null && profiles.some(item => item.id === customApi.activeId)
+        ? customApi.activeId
+        : nextEntry.id
+      return { ok: true, value: { ...customApi, activeId, profiles } }
+    }
+
     /**
      * Accept only the settings shape the page can render; reject anything else
      * instead of filling the inputs with unusable values.
      * @param {unknown} value - `/settings` value.
-     * @returns {{mode: 'setup' | 'offline' | 'real', command: string | null, idleTimeoutMs: number, maxAttachmentBytes: number, platform: string, writable: boolean} | null} normalized settings, or null.
+     * @returns {{mode: 'setup' | 'offline' | 'real', command: string | null, anyRouter: boolean, customApi: ReturnType<typeof normalizeCustomApiView>, idleTimeoutMs: number, maxAttachmentBytes: number, platform: string, writable: boolean} | null} normalized settings, or null.
      */
     function normalizeSettingsView(value) {
       if (value === null || typeof value !== 'object') return null
@@ -22527,6 +22793,7 @@ ${PLUGIN_UPDATE_STYLE}
         mode,
         command: typeof value.command === 'string' && value.command !== '' ? value.command : null,
         anyRouter: value.anyRouter === true,
+        customApi: normalizeCustomApiView(value.customApi),
         idleTimeoutMs: idle,
         maxAttachmentBytes: max,
         platform: typeof value.platform === 'string' && value.platform !== '' ? value.platform : 'unknown',
@@ -22537,12 +22804,25 @@ ${PLUGIN_UPDATE_STYLE}
     /**
      * Turn accepted settings into editable input values.
      * @param {ReturnType<typeof normalizeSettingsView>} value - accepted settings.
-     * @returns {{command: string, idleMinutes: string, attachmentMB: string}} form draft.
+     * @returns {{command: string, customApi: {enabled: boolean, activeId: string | null, profiles: Array<object>}, idleMinutes: string, attachmentMB: string}} form draft.
      */
     function settingsDraft(value) {
+      const custom = value?.customApi && typeof value.customApi === 'object' ? value.customApi : null
+      const profiles = Array.isArray(custom?.profiles) ? custom.profiles : []
       return {
         command: value.command ?? '',
-        anyRouter: value.anyRouter === true,
+        customApi: {
+          enabled: custom?.enabled === true || (value?.anyRouter === true && profiles.length === 0),
+          activeId: typeof custom?.activeId === 'string' && custom.activeId !== '' ? custom.activeId : null,
+          profiles: profiles.map(item => ({
+            id: item.id,
+            name: item.name,
+            baseUrl: item.baseUrl,
+            apiKey: '',
+            hasApiKey: item.hasApiKey === true,
+            apiKeyPreview: typeof item.apiKeyPreview === 'string' ? item.apiKeyPreview : null,
+          })),
+        },
         idleMinutes: String(value.idleTimeoutMs / 60_000),
         attachmentMB: String(value.maxAttachmentBytes / 1_000_000),
       }
@@ -22567,10 +22847,28 @@ ${PLUGIN_UPDATE_STYLE}
      * @returns {boolean} true when a save would write something.
      */
     function settingsDraftIsDirty(value, draft) {
-      return draft.command.trim() !== (value.command ?? '')
-        || draft.anyRouter !== (value.anyRouter === true)
+      if (draft.command.trim() !== (value.command ?? '')
         || parseSettingsUnit(draft.idleMinutes, 60_000) !== value.idleTimeoutMs
-        || parseSettingsUnit(draft.attachmentMB, 1_000_000) !== value.maxAttachmentBytes
+        || parseSettingsUnit(draft.attachmentMB, 1_000_000) !== value.maxAttachmentBytes) {
+        return true
+      }
+      const baseCustom = value?.customApi && typeof value.customApi === 'object' ? value.customApi : null
+      const baseProfiles = Array.isArray(baseCustom?.profiles) ? baseCustom.profiles : []
+      const baseEnabled = baseCustom?.enabled === true || (value?.anyRouter === true && baseProfiles.length === 0)
+      const baseActive = typeof baseCustom?.activeId === 'string' && baseCustom.activeId !== '' ? baseCustom.activeId : null
+      const nextCustom = draft?.customApi && typeof draft.customApi === 'object' ? draft.customApi : { enabled: false, activeId: null, profiles: [] }
+      const nextProfiles = Array.isArray(nextCustom.profiles) ? nextCustom.profiles : []
+      if ((nextCustom.enabled === true) !== baseEnabled) return true
+      if ((nextCustom.activeId ?? null) !== baseActive) return true
+      if (nextProfiles.length !== baseProfiles.length) return true
+      for (let i = 0; i < nextProfiles.length; i += 1) {
+        const left = nextProfiles[i]
+        const right = baseProfiles[i]
+        if (left.id !== right.id || left.name !== right.name || left.baseUrl !== right.baseUrl || (left.apiKey ?? '') !== '') {
+          return true
+        }
+      }
+      return false
     }
 
     /** Convert displayed units to the Host's integer units without drifting on reload. */
@@ -22587,16 +22885,38 @@ ${PLUGIN_UPDATE_STYLE}
      * response can follow a successful write, so this is the only way to
      * treat a failed POST as saved.
      * @param {ReturnType<typeof normalizeSettingsView> | null} value - re-read settings.
-     * @param {{mode: string, command: string, idleTimeoutMs: number, maxAttachmentBytes: number}} sent - attempted payload.
+     * @param {{mode: string, command: string, customApi?: object, idleTimeoutMs: number, maxAttachmentBytes: number}} sent - attempted payload.
      * @returns {boolean} true when the stored values match the attempt.
      */
     function settingsMatchAttempt(value, sent) {
-      return value !== null
-        && value.mode === sent.mode
-        && (value.anyRouter === true) === (sent.anyRouter === true)
-        && (value.command ?? '') === sent.command
-        && value.idleTimeoutMs === sent.idleTimeoutMs
-        && value.maxAttachmentBytes === sent.maxAttachmentBytes
+      if (value === null
+        || value.mode !== sent.mode
+        || (value.command ?? '') !== sent.command
+        || value.idleTimeoutMs !== sent.idleTimeoutMs
+        || value.maxAttachmentBytes !== sent.maxAttachmentBytes) {
+        return false
+      }
+      const target = sent.customApi && typeof sent.customApi === 'object'
+        ? sent.customApi
+        : { enabled: false, activeId: null, profiles: [] }
+      const actual = value.customApi ?? { enabled: false, activeId: null, profiles: [] }
+      if (sent.customApi !== undefined && value.anyRouter === true) return false
+      if ((actual.enabled === true) !== (target.enabled === true)) return false
+      if ((actual.activeId ?? null) !== (target.activeId ?? null)) return false
+      const targetProfiles = Array.isArray(target.profiles) ? target.profiles : []
+      if (actual.profiles.length !== targetProfiles.length) return false
+      for (let i = 0; i < targetProfiles.length; i += 1) {
+        const left = actual.profiles[i]
+        const right = targetProfiles[i]
+        if (left.id !== right.id || left.name !== right.name || left.baseUrl !== right.baseUrl || !left.hasApiKey) {
+          return false
+        }
+        if (typeof right.apiKey === 'string' && right.apiKey !== ''
+          && left.apiKeyPreview !== maskCustomApiKeyClient(right.apiKey)) {
+          return false
+        }
+      }
+      return true
     }
 
     /**
@@ -22986,6 +23306,7 @@ ${PLUGIN_UPDATE_STYLE}
     function SettingsPage({ t, onboarding = false, onSaved }) {
       const titleId = useId()
       const commandId = useId()
+      const customApiId = useId()
       const idleId = useId()
       const maxId = useId()
       const [status, setStatus] = useState('loading')
@@ -22998,6 +23319,9 @@ ${PLUGIN_UPDATE_STYLE}
       const [discoverError, setDiscoverError] = useState(null)
       const [reloadConfirm, setReloadConfirm] = useState(false)
       const [cliUpdateResult, setCliUpdateResult] = useState(null)
+      const [profileEditor, setProfileEditor] = useState(null)
+      const [profileEditorError, setProfileEditorError] = useState(null)
+      const [showEditorApiKey, setShowEditorApiKey] = useState(false)
       const mountedRef = useRef(true)
 
       useEffect(() => {
@@ -23048,6 +23372,9 @@ ${PLUGIN_UPDATE_STYLE}
         setDiscoverError(null)
         setReloadConfirm(false)
         setCliUpdateResult(null)
+        setProfileEditor(null)
+        setProfileEditorError(null)
+        setShowEditorApiKey(false)
         const result = await readSettings()
         if (!mountedRef.current) return
         if (!result.ok) {
@@ -23084,6 +23411,88 @@ ${PLUGIN_UPDATE_STYLE}
         }
       }
 
+      const updateCustomApi = updater => {
+        setDraft(current => (current === null ? current : { ...current, customApi: updater(current.customApi) }))
+        setNotice(null)
+        setError(null)
+        setReloadConfirm(false)
+      }
+
+      const openNewProfileEditor = (existingProfiles = draft?.customApi?.profiles ?? []) => {
+        if (existingProfiles.length >= MAX_CUSTOM_API_PROFILES) return
+        setProfileEditor({
+          isNew: true,
+          id: createCustomApiProfileId(existingProfiles),
+          name: '',
+          baseUrl: '',
+          apiKey: '',
+          hasApiKey: false,
+          apiKeyPreview: null,
+        })
+        setProfileEditorError(null)
+        setShowEditorApiKey(false)
+      }
+
+      const openEditProfileEditor = profile => {
+        setProfileEditor({
+          isNew: false,
+          id: profile.id,
+          name: profile.name,
+          baseUrl: profile.baseUrl,
+          apiKey: profile.apiKey ?? '',
+          hasApiKey: profile.hasApiKey === true,
+          apiKeyPreview: profile.apiKeyPreview ?? null,
+        })
+        setProfileEditorError(null)
+        setShowEditorApiKey(false)
+      }
+
+      const closeProfileEditor = () => {
+        setProfileEditor(null)
+        setProfileEditorError(null)
+        setShowEditorApiKey(false)
+      }
+
+      const applyProfileEditor = () => {
+        if (draft === null || profileEditor === null) return
+        const committed = commitProfileEditorToCustomApi(draft.customApi, profileEditor)
+        if (!committed.ok) {
+          setProfileEditorError(committed.error)
+          return
+        }
+        updateCustomApi(() => committed.value)
+        closeProfileEditor()
+      }
+
+      const toggleCustomApiEnabled = checked => {
+        if (draft === null) return
+        const profiles = draft.customApi.profiles
+        updateCustomApi(current => ({
+          ...current,
+          enabled: checked,
+          activeId: checked && current.activeId === null && current.profiles.length > 0
+            ? current.profiles[0].id
+            : current.activeId,
+        }))
+        if (checked && profiles.length === 0 && profileEditor === null) {
+          openNewProfileEditor(profiles)
+        } else if (!checked && profileEditor?.isNew === true
+          && profileEditor.name === '' && profileEditor.baseUrl === '' && profileEditor.apiKey === '') {
+          closeProfileEditor()
+        }
+      }
+
+      const deleteCustomApiProfile = id => {
+        if (draft === null) return
+        updateCustomApi(current => {
+          const profiles = current.profiles.filter(item => item.id !== id)
+          const activeId = current.activeId === id ? (profiles[0]?.id ?? null) : current.activeId
+          const enabled = profiles.length === 0 ? false : current.enabled
+          return { ...current, enabled, activeId, profiles }
+        })
+        if (profileEditor?.id === id) closeProfileEditor()
+      }
+
       /**
        * Validate the draft and store it through the explicit save route.
        * @returns {Promise<void>} resolves after the save and re-read settle.
@@ -23094,6 +23503,22 @@ ${PLUGIN_UPDATE_STYLE}
         const mode = supportsNativeCli(settings.platform) ? 'real' : settings.mode
         if (mode === settings.mode && !settingsDraftIsDirty(settings, draft)) {
           setNotice({ kind: 'no-changes' })
+          return
+        }
+        let effectiveCustomApi = draft.customApi
+        if (profileEditor !== null) {
+          const committed = commitProfileEditorToCustomApi(draft.customApi, profileEditor)
+          if (!committed.ok) {
+            setProfileEditorError(committed.error)
+            return
+          }
+          effectiveCustomApi = committed.value
+          setDraft(current => (current === null ? current : { ...current, customApi: effectiveCustomApi }))
+          closeProfileEditor()
+        }
+        if (effectiveCustomApi.enabled && (effectiveCustomApi.activeId === null
+          || !effectiveCustomApi.profiles.some(item => item.id === effectiveCustomApi.activeId))) {
+          setError({ code: 'custom-api-profile-required', message: '' })
           return
         }
         const command = draft.command.trim()
@@ -23118,10 +23543,20 @@ ${PLUGIN_UPDATE_STYLE}
         setDiscovered(null)
         setDiscoverError(null)
         setReloadConfirm(false)
+        const customApi = {
+          enabled: effectiveCustomApi.enabled === true,
+          activeId: effectiveCustomApi.activeId ?? null,
+          profiles: effectiveCustomApi.profiles.map(item => ({
+            id: item.id,
+            name: item.name,
+            baseUrl: item.baseUrl,
+            ...(item.apiKey !== '' ? { apiKey: item.apiKey } : {}),
+          })),
+        }
         const sent = {
           mode,
           command,
-          anyRouter: draft.anyRouter,
+          customApi,
           idleTimeoutMs,
           maxAttachmentBytes,
         }
@@ -23143,6 +23578,7 @@ ${PLUGIN_UPDATE_STYLE}
           if (settingsMatchAttempt(checked, sent) && !settingsMatchAttempt(before, sent)) {
             setSettings(checked)
             setDraft(settingsDraft(checked))
+            closeProfileEditor()
             setError(null)
             setNotice({ kind: 'saved' })
             if (checked.mode === 'real') onSaved?.()
@@ -23156,6 +23592,7 @@ ${PLUGIN_UPDATE_STYLE}
         if (saved !== null) {
           setSettings(saved)
           setDraft(settingsDraft(saved))
+          closeProfileEditor()
         }
         setNotice({ kind: 'saved' })
         // The Host reconciles configuration before answering, so an immediate
@@ -23169,6 +23606,7 @@ ${PLUGIN_UPDATE_STYLE}
         } else {
           setSettings(freshValue)
           setDraft(settingsDraft(freshValue))
+          closeProfileEditor()
           setNotice({ kind: 'saved' })
         }
         setBusy(null)
@@ -23281,6 +23719,13 @@ ${PLUGIN_UPDATE_STYLE}
       // the profile cannot save; only a running request stops it.
       const commandDisabled = busy !== null
       const dirty = settingsDraftIsDirty(settings, draft)
+      const customApiDraft = draft.customApi
+      const showCustomApiSection = supportsReal || customApiDraft.enabled || customApiDraft.profiles.length > 0 || settings.anyRouter
+      const activeCustomApiProfile = customApiDraft.profiles.find(item => item.id === customApiDraft.activeId) ?? null
+      const customApiDirty = settingsDraftIsDirty(
+        { ...settings, command: draft.command.trim(), idleTimeoutMs: parseSettingsUnit(draft.idleMinutes, 60_000) ?? settings.idleTimeoutMs, maxAttachmentBytes: parseSettingsUnit(draft.attachmentMB, 1_000_000) ?? settings.maxAttachmentBytes },
+        draft,
+      )
       const busyLabel = busy === 'save'
         ? t('settings.saving')
         : busy === 'discover'
@@ -23304,12 +23749,6 @@ ${PLUGIN_UPDATE_STYLE}
           : h('p', { className: 'dsh-agchat-settings-warning', role: 'status' }, t('settings.readOnly')),
         supportsReal ? null : h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.realUnavailable')),
         settings.mode === 'setup' ? h('p', { className: 'dsh-agchat-settings-note' }, t('setup.help')) : null,
-        settings.platform === 'linux' || draft.anyRouter ? h('div', { className: 'dsh-agchat-settings-field' },
-          h('label', { className: 'dsh-agchat-settings-label' },
-            h('input', { type: 'checkbox', checked: draft.anyRouter, disabled: fieldsDisabled,
-              onChange: event => updateDraft({ anyRouter: event.target.checked }) }), ' ', t('settings.relay')),
-          draft.anyRouter ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.relayHint')) : null,
-          draft.anyRouter ? h('p', { className: 'dsh-agchat-settings-note' }, t('settings.relayKey')) : null) : null,
         settings.platform === 'win32' ? h('p', { id: `${commandId}-windows-hint`, className: 'dsh-agchat-settings-note' }, t('settings.windowsPathHint')) : null,
         h('div', { className: 'dsh-agchat-settings-field' },
           h('label', { className: 'dsh-agchat-settings-label', htmlFor: commandId }, t('settings.command')),
@@ -23363,6 +23802,163 @@ ${PLUGIN_UPDATE_STYLE}
                 ? null
                 : h('span', { className: 'dsh-agchat-settings-hint' },
                   t('settings.candidateSource', { source: settingsSourceText(t, discovered.source) }))))),
+        showCustomApiSection ? h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${customApiId}-title` },
+          h('h4', { className: 'dsh-agchat-settings-group-title', id: `${customApiId}-title` }, t('settings.customApi.title')),
+          h('label', { className: 'dsh-agchat-settings-toggle' },
+            h('input', {
+              type: 'checkbox',
+              checked: customApiDraft.enabled,
+              disabled: fieldsDisabled,
+              onChange: event => toggleCustomApiEnabled(event.target.checked),
+            }),
+            h('span', null, t('settings.customApi.enable'))),
+          h('p', { className: 'dsh-agchat-settings-note' }, t('settings.customApi.hint')),
+          settings.anyRouter && customApiDraft.profiles.length === 0
+            ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.customApi.legacyNotice'))
+            : null,
+          customApiDraft.enabled && activeCustomApiProfile !== null
+            ? h('p', { className: 'dsh-agchat-settings-warning' },
+              t('settings.customApi.activeWarning', { url: activeCustomApiProfile.baseUrl }))
+            : null,
+          customApiDraft.enabled && activeCustomApiProfile === null && !(settings.anyRouter && customApiDraft.profiles.length === 0)
+            ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.customApi.selectPrompt'))
+            : null,
+          customApiDraft.profiles.length === 0
+            ? (customApiDraft.enabled ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.empty')) : null)
+            : h('ul', { className: 'dsh-agchat-settings-api-list' },
+                customApiDraft.profiles.map(profile => {
+                  const isActive = customApiDraft.activeId === profile.id
+                  const keyLabel = profile.apiKey !== ''
+                    ? t('settings.customApi.keyPending')
+                    : t('settings.customApi.keySaved', { preview: profile.apiKeyPreview ?? '••••' })
+                  return h('li', {
+                    key: profile.id,
+                    className: 'dsh-agchat-settings-api-item',
+                    'data-active': isActive ? 'true' : 'false',
+                  },
+                  h('div', { className: 'dsh-agchat-settings-api-meta' },
+                    h('div', { className: 'dsh-agchat-settings-api-head' },
+                      h('span', { className: 'dsh-agchat-settings-api-name' }, profile.name),
+                      isActive ? h('span', { className: 'dsh-agchat-settings-api-badge' }, t('settings.customApi.active')) : null),
+                    h('code', { className: 'dsh-agchat-settings-api-url' }, profile.baseUrl),
+                    h('span', { className: 'dsh-agchat-settings-api-key' }, keyLabel)),
+                  h('div', { className: 'dsh-agchat-settings-api-actions' },
+                    !isActive ? h('button', {
+                      type: 'button',
+                      className: 'dsh-agchat-settings-button',
+                      'data-size': 'sm',
+                      'aria-pressed': 'false',
+                      disabled: fieldsDisabled,
+                      onClick: () => updateCustomApi(current => ({ ...current, activeId: profile.id })),
+                    }, t('settings.customApi.use')) : null,
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-agchat-settings-button',
+                      'data-size': 'sm',
+                      disabled: fieldsDisabled,
+                      onClick: () => openEditProfileEditor(profile),
+                    }, t('settings.customApi.edit')),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-agchat-settings-button',
+                      'data-size': 'sm',
+                      'data-tone': 'danger',
+                      disabled: fieldsDisabled,
+                      onClick: () => deleteCustomApiProfile(profile.id),
+                    }, t('settings.customApi.delete'))))
+                })),
+            profileEditor === null ? null : h('div', { className: 'dsh-agchat-settings-api-editor' },
+              h('h5', { className: 'dsh-agchat-settings-api-editor-title' },
+                t(profileEditor.isNew ? 'settings.customApi.editorAddTitle' : 'settings.customApi.editorEditTitle')),
+              h('div', { className: 'dsh-agchat-settings-field' },
+                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-name` }, t('settings.customApi.name')),
+                h('input', {
+                  id: `${customApiId}-name`,
+                  className: 'dsh-agchat-settings-input',
+                  type: 'text',
+                  value: profileEditor.name,
+                  placeholder: t('settings.customApi.namePlaceholder'),
+                  autoComplete: 'off',
+                  disabled: fieldsDisabled,
+                  'aria-invalid': profileEditorError?.code === 'custom-api-name-invalid' || undefined,
+                  onChange: event => {
+                    setProfileEditor(current => (current === null ? current : { ...current, name: event.target.value }))
+                    setProfileEditorError(null)
+                  },
+                })),
+              h('div', { className: 'dsh-agchat-settings-field' },
+                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-url` }, t('settings.customApi.baseUrl')),
+                h('input', {
+                  id: `${customApiId}-url`,
+                  className: 'dsh-agchat-settings-input',
+                  type: 'url',
+                  value: profileEditor.baseUrl,
+                  placeholder: t('settings.customApi.baseUrlPlaceholder'),
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  dir: 'ltr',
+                  disabled: fieldsDisabled,
+                  'aria-invalid': profileEditorError?.code === 'custom-api-url-invalid'
+                    || profileEditorError?.code === 'custom-api-url-insecure' || undefined,
+                  onChange: event => {
+                    setProfileEditor(current => (current === null ? current : { ...current, baseUrl: event.target.value }))
+                    setProfileEditorError(null)
+                  },
+                })),
+              h('div', { className: 'dsh-agchat-settings-field' },
+                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-key` }, t('settings.customApi.apiKey')),
+                h('div', { className: 'dsh-agchat-settings-row' },
+                  h('input', {
+                    id: `${customApiId}-key`,
+                    className: 'dsh-agchat-settings-input',
+                    type: showEditorApiKey ? 'text' : 'password',
+                    value: profileEditor.apiKey,
+                    placeholder: profileEditor.hasApiKey
+                      ? t('settings.customApi.apiKeyPlaceholderKeep', { preview: profileEditor.apiKeyPreview ?? '••••' })
+                      : t('settings.customApi.apiKeyPlaceholderNew'),
+                    spellCheck: false,
+                    autoComplete: 'off',
+                    dir: 'ltr',
+                    disabled: fieldsDisabled,
+                    'aria-invalid': profileEditorError?.code === 'custom-api-key-missing'
+                      || profileEditorError?.code === 'custom-api-key-invalid' || undefined,
+                    onChange: event => {
+                      setProfileEditor(current => (current === null ? current : { ...current, apiKey: event.target.value }))
+                      setProfileEditorError(null)
+                    },
+                  }),
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-settings-button',
+                    disabled: fieldsDisabled,
+                    onClick: () => setShowEditorApiKey(current => !current),
+                  }, t(showEditorApiKey ? 'settings.customApi.hideKey' : 'settings.customApi.showKey')))),
+              profileEditorError === null ? null : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' },
+                settingsErrorText(t, profileEditorError)),
+              h('div', { className: 'dsh-agchat-settings-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-settings-button',
+                  'data-variant': 'primary',
+                  'data-size': 'sm',
+                  disabled: fieldsDisabled,
+                  onClick: applyProfileEditor,
+                }, t('settings.customApi.apply')),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-settings-button',
+                  'data-size': 'sm',
+                  disabled: busy !== null,
+                  onClick: closeProfileEditor,
+                }, t('settings.customApi.cancel')))),
+            h('div', { className: 'dsh-agchat-settings-actions' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-settings-button',
+                disabled: fieldsDisabled || profileEditor !== null || customApiDraft.profiles.length >= MAX_CUSTOM_API_PROFILES,
+                onClick: () => openNewProfileEditor(),
+              }, t('settings.customApi.add'))),
+            customApiDirty ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.unsavedHint')) : null) : null,
         (settings.platform === 'linux' || settings.platform === 'darwin') && !onboarding ? h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${commandId}-updates` },
           h('h4', { className: 'dsh-agchat-settings-group-title', id: `${commandId}-updates` }, t('settings.updates')),
           h('div', { className: 'dsh-agchat-settings-actions' },

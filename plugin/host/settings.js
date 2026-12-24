@@ -1,5 +1,6 @@
 import { discoverAgy } from './cli-discovery.js'
 import { displayMode, MAX_ATTACHMENT_BYTES_CEILING, MIN_IDLE_TIMEOUT_MS, MAX_IDLE_TIMEOUT_MS, normalizeConfig } from './config.js'
+import { equalCustomApi, summarizeCustomApiForSettings, validateCustomApiInput } from './custom-api.js'
 import { redact } from './redact.js'
 import { anyRouterKey } from './anyrouter.js'
 
@@ -12,15 +13,19 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
   let effective = config
   const editor = () => entry == null ? undefined : getEditor?.()
   const locate = command => discover({ command, platform, requireNativeName: true })
-  const read = () => ok({
-    mode: displayMode(effective),
-    command: effective.real.command,
-    ...(effective.real.anyRouter ? { anyRouter: true } : {}),
-    idleTimeoutMs: effective.idleTimeoutMs,
-    maxAttachmentBytes: effective.maxAttachmentBytes,
-    platform,
-    writable: typeof editor()?.edit === 'function',
-  })
+  const read = () => {
+    const hasCustomApi = effective.real.customApi.enabled || effective.real.customApi.profiles.length > 0
+    return ok({
+      mode: displayMode(effective),
+      command: effective.real.command,
+      ...(effective.real.anyRouter && !hasCustomApi ? { anyRouter: true } : {}),
+      ...(hasCustomApi ? { customApi: summarizeCustomApiForSettings(effective.real.customApi) } : {}),
+      idleTimeoutMs: effective.idleTimeoutMs,
+      maxAttachmentBytes: effective.maxAttachmentBytes,
+      platform,
+      writable: typeof editor()?.edit === 'function',
+    })
+  }
 
   return {
     read,
@@ -28,10 +33,15 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
       if (!validCommand(command)) return fail('invalid-request', 'Enter a valid CLI path or leave it blank to search.')
       return ok(locate(command.trim()))
     },
-    async save({ mode, command, idleTimeoutMs, maxAttachmentBytes, anyRouter = effective.real.anyRouter }) {
+    async save({ mode, command, idleTimeoutMs, maxAttachmentBytes, anyRouter, customApi }) {
       const target = editor()
       if (typeof target?.edit !== 'function') return fail('settings-read-only', 'This DSH profile does not allow saving plugin settings.')
-      if (typeof anyRouter !== 'boolean' || (anyRouter && platform !== 'linux')
+      const hasCustomApiInput = customApi !== undefined
+      const nextAnyRouter = hasCustomApiInput
+        ? false
+        : (anyRouter === undefined ? effective.real.anyRouter : anyRouter)
+      if ((anyRouter !== undefined && typeof anyRouter !== 'boolean')
+        || (!hasCustomApiInput && nextAnyRouter && platform !== 'linux')
         || (mode !== 'real' && mode !== 'offline') || !validCommand(command)
         || !Number.isSafeInteger(idleTimeoutMs) || (idleTimeoutMs !== 0 && (idleTimeoutMs < MIN_IDLE_TIMEOUT_MS || idleTimeoutMs > MAX_IDLE_TIMEOUT_MS))
         || !Number.isSafeInteger(maxAttachmentBytes) || maxAttachmentBytes < 1 || maxAttachmentBytes > MAX_ATTACHMENT_BYTES_CEILING) {
@@ -60,26 +70,57 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
           selected = locate(typed).path
           if (selected === null) return fail('cli-not-found', 'No usable Antigravity CLI was found. Check the path or install the official CLI first.')
         }
+        let nextCustomApi = effective.real.customApi
+        if (hasCustomApiInput) {
+          const validated = validateCustomApiInput(customApi, effective.real.customApi.profiles)
+          if (!validated.ok) return validated
+          nextCustomApi = validated.value
+        }
         const before = read().value
-        if (mode === 'real' && anyRouter && !readRelayKey()) return fail('relay-key-missing', 'Check the AnyRouter key file.')
+        if (mode === 'real' && nextAnyRouter && !nextCustomApi.enabled && !readRelayKey()) {
+          return fail('relay-key-missing', 'Check the AnyRouter key file.')
+        }
         if (mode === effective.mode && effective.real.enabled === (mode === 'real') && selected === before.command
-          && anyRouter === effective.real.anyRouter
+          && nextAnyRouter === effective.real.anyRouter
+          && equalCustomApi(nextCustomApi, effective.real.customApi)
           && idleTimeoutMs === before.idleTimeoutMs && maxAttachmentBytes === before.maxAttachmentBytes) return read()
 
         let next
         try {
           await target.edit(entry, current => {
             const real = current.real && typeof current.real === 'object' && !Array.isArray(current.real) ? current.real : {}
+            const nextReal = {
+              ...real,
+              enabled: mode === 'real',
+              command: selected ?? '',
+            }
+            if (hasCustomApiInput) {
+              delete nextReal.anyRouter
+              if (nextCustomApi.enabled || nextCustomApi.profiles.length > 0) {
+                nextReal.customApi = {
+                  enabled: nextCustomApi.enabled,
+                  activeId: nextCustomApi.activeId,
+                  profiles: nextCustomApi.profiles.map(item => ({
+                    id: item.id,
+                    name: item.name,
+                    baseUrl: item.baseUrl,
+                    apiKey: item.apiKey,
+                  })),
+                }
+              } else {
+                delete nextReal.customApi
+              }
+            } else if (nextAnyRouter || real.anyRouter) {
+              nextReal.anyRouter = nextAnyRouter
+            }
+            // The offline bundle starts with an empty args list; fill it
+            // only when enabling real mode, unless it was set up already.
+            if (mode === 'real' && !(Array.isArray(real.args) && (real.args.length > 0 || (current.mode === 'real' && real.enabled === true)))) {
+              nextReal.args = ['acp']
+            }
             next = {
               ...current, mode, idleTimeoutMs, maxAttachmentBytes,
-              real: {
-                ...real, enabled: mode === 'real', command: selected ?? '',
-                ...(anyRouter || real.anyRouter ? { anyRouter } : {}),
-                // The offline bundle starts with an empty args list; fill it
-                // only when enabling real mode, unless it was set up already.
-                ...(mode === 'real' && !(Array.isArray(real.args) && (real.args.length > 0 || (current.mode === 'real' && real.enabled === true)))
-                  ? { args: ['acp'] } : {}),
-              },
+              real: nextReal,
             }
             return next
           })

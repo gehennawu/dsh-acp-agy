@@ -19,7 +19,7 @@
 export const REDACT_MAX_CHARS = 400
 
 /** Keys whose values must never survive. */
-const SECRET_KEY = /((?:gemini_api_key|x-goog-api-key|access_token|refresh_token|id_token|cookie|authorization)\s*["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi
+const SECRET_KEY = /((?:gemini_api_key|x-goog-api-key|api_key|apikey|access_token|refresh_token|id_token|cookie|authorization)\s*["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi
 
 /** Header-style authorization/cookie values run to the end of the line. */
 const SECRET_HEADER = /(\b(?:authorization|cookie)\s*["']?\s*:\s*)[^\r\n]+/gi

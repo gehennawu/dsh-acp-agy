@@ -5,6 +5,7 @@ import { AcpRouter } from './acp-router.js'
 import { CliInfoService } from './cli-info.js'
 import { CliUpdateService } from './cli-update.js'
 import { multiSessionMinVersion, supportsMultiSession } from './config.js'
+import { hasCustomApiEnabled } from './custom-api.js'
 import { AgentProcessGate, hostAgentProcessGate } from './process-gate.js'
 import { QuotaService } from './quota.js'
 
@@ -114,7 +115,7 @@ export class MultiChat {
   }
 
   #singleSessionBusy() {
-    if (this.#config.real.anyRouter) return busy('AnyRouter uses one authenticated process. End the active conversation first.')
+    if (hasCustomApiEnabled(this.#config)) return busy('Custom API mode uses one authenticated process. End the active conversation first.')
     return busy(`Multi-session chat requires Antigravity CLI ${multiSessionMinVersion(this.#pid)} or newer. End the active conversation first.`)
   }
 

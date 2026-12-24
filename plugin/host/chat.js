@@ -18,6 +18,7 @@ import { CliInfoService } from './cli-info.js'
 import { CliUpdateService, compareSemver } from './cli-update.js'
 import { normalizeCommands } from './commands.js'
 import { describeLaunch, displayMode, PLUGIN_VERSION } from './config.js'
+import { getCustomApiSnapshotMeta } from './custom-api.js'
 import { RuntimeDiagnostics } from './diagnostics.js'
 import { buildHandoffCommand, isHandoffSessionId } from './handoff.js'
 import { AgentProcessGate, hostAgentProcessGate } from './process-gate.js'
@@ -2041,13 +2042,23 @@ export class AntigravityChat {
       getRunningVersion: () => this.#state.agent?.version ?? null,
       runExclusive: task => this.#runUpdateExclusive(task),
     })
+    const customApiMeta = getCustomApiSnapshotMeta(config)
     this.#state = {
       rev: 0,
       // Presentation only: a `real` row that cannot launch is shown as
       // `setup` so the sidebar offers recovery, while the launch guard and
       // its error codes keep reading the internal `real` mode.
       mode: displayMode(config),
-      ...(config.mode === 'real' && config.real.anyRouter ? { anyRouter: true } : {}),
+      ...(customApiMeta !== null ? {
+        customApi: {
+          id: customApiMeta.id,
+          name: customApiMeta.name,
+          baseUrl: customApiMeta.baseUrl,
+          host: customApiMeta.host,
+          legacy: customApiMeta.legacy,
+        },
+        ...(customApiMeta.legacy ? { anyRouter: true } : {}),
+      } : {}),
       phase: 'idle',
       error: null,
       agent: null,
@@ -2094,9 +2105,21 @@ export class AntigravityChat {
       : [...additionalWorkspaceOptions, { path: defaultDirectory, name: basename(defaultDirectory) || defaultDirectory }]
     return {
       ...this.#state,
-      ...(this.#state.anyRouter ? { relayAuth: this.#keyAuthenticated.has(this.#connection) && this.#connection.live
-        ? 'accepted' : ['relay-auth-failed', 'relay-auth-unsupported', 'relay-key-missing'].includes(this.#state.error?.code)
-          ? 'failed' : 'configured' } : {}),
+      ...(this.#state.customApi !== undefined ? {
+        relayAuth: this.#keyAuthenticated.has(this.#connection) && this.#connection.live
+          ? 'accepted'
+          : [
+            'relay-auth-failed',
+            'relay-auth-unsupported',
+            'relay-key-missing',
+            'custom-api-profile-missing',
+            'custom-api-key-missing',
+            'custom-api-url-invalid',
+            'custom-api-url-insecure',
+          ].includes(this.#state.error?.code)
+            ? 'failed'
+            : 'configured',
+      } : {}),
       // The Host platform the page is currently talking to. The browser hides
       // platform-specific affordances (the POSIX-only native handoff) from it;
       // it is never used as a launch decision by this process.
@@ -2706,7 +2729,7 @@ export class AntigravityChat {
     const antigravityMeta = initialized.agentCapabilities?._meta?.antigravity
     const advertised = value => typeof value === 'object' ? value !== null : value === true
     this.#authNames.set(connection, authMethodNames(initialized.authMethods))
-    if (this.#state.anyRouter) {
+    if (this.#state.customApi !== undefined) {
       // Do not let a cached Google sign-in satisfy session setup. Only the
       // method ID crosses ACP; the CLI reads the key from its environment.
       const methodId = 'gemini-api-key'
@@ -2771,7 +2794,7 @@ export class AntigravityChat {
   }
 
   #authFailure(error, connection) {
-    if (this.#state.anyRouter && error instanceof AcpError) {
+    if (this.#state.customApi !== undefined && error instanceof AcpError) {
       if (error.code === 'relay-auth-unsupported' || error.code === 'relay-auth-failed') return failure(error.code, error.message)
       if (error.code === 'agent-error' && error.cause?.code === -32000) {
         this.#keyAuthenticated.delete(connection)

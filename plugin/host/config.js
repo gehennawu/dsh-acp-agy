@@ -14,9 +14,11 @@
  *   unrecognized `mode`, so a fresh install never falls back to the stand-in
  *   or an unconfigured real command.
  *
- * Only the opt-in relay launch reads its dedicated key, never Google login state.
+ * Only the opt-in third-party API launch injects its configured Gemini API key
+ * and base URL into the real ACP child, never Google login state.
  */
 import { anyRouterKey } from './anyrouter.js'
+import { hasCustomApiEnabled, normalizeCustomApiConfig, validateCustomApiBaseUrl } from './custom-api.js'
 import { isAbsolute, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compareSemver } from './cli-update.js'
@@ -54,7 +56,7 @@ export function supportsMultiSession(config, version, pid = process.pid) {
   if (config?.mode === 'offline') return true
   if (config?.mode !== 'real') return false
   // A separate worker may reuse cached OAuth rather than the front's key auth.
-  if (config.real?.anyRouter) return false
+  if (hasCustomApiEnabled(config)) return false
   if (typeof version !== 'string' || version.trim() === '') return false
   const cmp = compareSemver(version.trim(), multiSessionMinVersion(pid))
   return cmp !== null && cmp >= 0
@@ -170,6 +172,7 @@ export function normalizeConfig(raw) {
     real: {
       enabled: realInput.enabled === true,
       anyRouter: realInput.anyRouter === true,
+      customApi: normalizeCustomApiConfig(realInput.customApi),
       command: stringOrNull(realInput.command),
       args: stringList(realInput.args),
       env: environment(realInput.env),
@@ -239,7 +242,10 @@ export function describeLaunch(config, options = {}) {
     if (config.real.command === null) {
       throw new ConfigError('real-command-missing', 'real mode needs real.command')
     }
-    const multiSession = !config.real.anyRouter && options?.multiSession !== false
+    const useCustomApi = config.real.customApi?.enabled === true
+    const useLegacyAnyRouter = !useCustomApi && config.real.anyRouter === true
+    const customApiActive = useCustomApi || useLegacyAnyRouter
+    const multiSession = !customApiActive && options?.multiSession !== false
     const args = config.real.args.length ? [...config.real.args] : ['acp']
     const acp = args.indexOf('acp')
     if (acp !== -1) {
@@ -259,15 +265,34 @@ export function describeLaunch(config, options = {}) {
       }
     }
     const env = { ...process.env, ...config.real.env }
-    if (config.real.anyRouter) {
+    if (customApiActive) {
       if (acp !== 0 || args.slice(1).some(arg => !/^--process-per-session(?:=true)?$/.test(arg))) {
-        throw new ConfigError('config-invalid', 'AnyRouter requires standard agy acp arguments.')
+        throw new ConfigError('config-invalid', 'Custom API mode requires standard agy acp arguments.')
       }
-      const key = (options.readRelayKey ?? anyRouterKey)()
-      if (!key) throw new ConfigError('relay-key-missing', 'Check ~/.config/dsh-acp-agy/anyrouter.key (mode 600).')
+      let apiKey
+      let baseUrl
+      if (useCustomApi) {
+        const profile = config.real.customApi.profiles.find(item => item.id === config.real.customApi.activeId) ?? null
+        if (profile === null) {
+          throw new ConfigError('custom-api-profile-missing', 'Select a third-party API profile in plugin settings.')
+        }
+        const urlCheck = validateCustomApiBaseUrl(profile.baseUrl)
+        if (!urlCheck.ok) {
+          throw new ConfigError(urlCheck.code, urlCheck.message)
+        }
+        if (!profile.apiKey) {
+          throw new ConfigError('custom-api-key-missing', `Configure an API key for "${profile.name}" in plugin settings.`)
+        }
+        apiKey = profile.apiKey
+        baseUrl = urlCheck.value
+      } else {
+        apiKey = (options.readRelayKey ?? anyRouterKey)()
+        if (!apiKey) throw new ConfigError('relay-key-missing', 'Check ~/.config/dsh-acp-agy/anyrouter.key (mode 600).')
+        baseUrl = 'https://anyrouter.top'
+      }
       args.unshift('--settings', JSON.stringify({ modelProvider: 'gemini' }))
-      env.GEMINI_API_KEY = key
-      env.GOOGLE_GEMINI_BASE_URL = 'https://anyrouter.top'
+      env.GEMINI_API_KEY = apiKey
+      env.GOOGLE_GEMINI_BASE_URL = baseUrl
     }
     return {
       kind: 'real',
