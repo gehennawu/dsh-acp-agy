@@ -6530,10 +6530,11 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-live-session-name[data-unread="true"] { font-weight:650; color:var(--dsw-alias-state-business-primary); }
 .dsh-agchat-live-tab:is(:hover,:focus-within) .dsh-agchat-live-tab-close { opacity:1; }
 @media (hover:none) { .dsh-agchat-live-tab-close { opacity:1; } }
-.dsh-agchat-live-bar-project { display:inline-flex; align-items:center; gap:4px; flex:0 1 auto; min-width:0; max-width:min(220px, 38%); height:22px; padding:0 8px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-tertiary); color:var(--dsw-alias-state-business-primary); font-size:11.5px; font-weight:500; line-height:1; white-space:nowrap; }
-.dsh-agchat-live-bar-project svg { flex:none; color:currentColor; opacity:.85; }
-.dsh-agchat-live-bar-project bdi { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dsh-agchat-live-bar-project-extra { flex:none; }
+.dsh-agchat-live-bar-project { position:relative; display:inline-flex; align-items:center; gap:5px; flex:0 1 auto; min-width:0; max-width:min(220px, 38%); height:32px; padding:0 8px 0 6px; color:var(--dsw-alias-label-secondary); font-size:12px; font-weight:500; line-height:1.4; white-space:nowrap; }
+.dsh-agchat-live-bar-project::after { content:''; position:absolute; right:0; top:9px; bottom:9px; width:1px; background:var(--dsw-alias-border-l2); }
+.dsh-agchat-live-bar-project svg { flex:none; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-live-bar-project bdi { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.4; }
+.dsh-agchat-live-bar-project-extra { flex:none; font-size:11px; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-live-session-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-live-session-phase { display:inline-flex; align-items:center; gap:6px; flex:none; margin-inline-start:auto; white-space:nowrap; font-size:12px; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-live-session-dot { flex:none; width:6px; height:6px; border-radius:50%; corner-shape:round; background:var(--dsw-alias-label-tertiary); }
@@ -20263,7 +20264,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
            h('div', { className: 'dsh-agchat-live-switcher-wrap', ref: slotSwitcherRef },
              barFolder !== ''
                ? h('span', { className: 'dsh-agchat-live-bar-project', title: barDirectory },
-                 h(FolderIcon, { size: 12 }),
+                 h(FolderIcon, { size: 13 }),
                  h('bdi', null, barFolder),
                  liveAdditionalCount > 0
                    ? h('span', { className: 'dsh-agchat-live-bar-project-extra' }, `+${liveAdditionalCount}`)
