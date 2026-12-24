@@ -6403,7 +6403,8 @@ button.dsh-agchat-live-switcher-trigger:disabled { opacity:.5; cursor:default; }
 .dsh-agchat-live-bar-project { display:inline-flex; align-items:center; gap:4px; flex:none; white-space:nowrap; height:20px; padding:0 7px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-tertiary); color:var(--dsw-alias-state-business-primary); font-size:11.5px; font-weight:500; line-height:1; }
 .dsh-agchat-live-bar-project svg { flex:none; color:currentColor; opacity:.85; }
 .dsh-agchat-live-bar-project bdi { white-space:nowrap; }
-.dsh-agchat-live-session-name { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-live-session-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-live-switcher-trigger > .dsh-agchat-live-session-name { flex:1 1 0; }
 .dsh-agchat-live-session-phase { flex:none; font-size:11px; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-live-session-badge { flex:none; padding:1px 6px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-warn-tertiary, var(--dsw-alias-interactive-bg-hover)); color:var(--dsw-alias-state-warn-primary); font-size:11px; font-weight:500; }
 .dsh-agchat-live-session-dot { flex:none; width:7px; height:7px; border-radius:50%; corner-shape:round; background:var(--dsw-alias-label-tertiary); }
