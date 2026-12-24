@@ -298,12 +298,12 @@ test('the Host drawer strip becomes page surface instead of a banner', () => {
 
 test('the right-side tab responds to pane dimensions and keeps short-pane overlays inside', () => {
   const pane = ".dsh-agchat[data-surface='right']"
-  assert.match(rule(CSS, pane), /container:dsh-agchat-pane \/ size; height:100%/)
+  assert.match(rule(CSS, pane), /container:dsh-agchat-pane \/ size; height:100%; --dsh-agchat-pad-inline:24px/)
   const condensed = mediaBlock('@container dsh-agchat-pane (max-width: 560px)', '@container dsh-agchat-pane (max-width: 300px)')
-  assert.match(rule(condensed, `${pane} > :is(.dsh-agchat-header, .dsh-agchat-reading-pane, .dsh-agchat-composer)`), /--dsh-agchat-pad-inline:16px/)
+  assert.match(rule(condensed, `${pane} > :is(.dsh-agchat-header, .dsh-agchat-reading-pane, .dsh-agchat-composer)`), /--dsh-agchat-pad-inline:24px/)
   assert.match(rule(condensed, `${pane} .dsh-agchat-model`), /36cqw/)
   const veryNarrow = mediaBlock('@container dsh-agchat-pane (max-width: 300px)', '@container dsh-agchat-pane (max-height: 460px)')
-  assert.match(rule(veryNarrow, `${pane} > :is(.dsh-agchat-header, .dsh-agchat-reading-pane, .dsh-agchat-composer)`), /--dsh-agchat-pad-inline:12px/)
+  assert.match(rule(veryNarrow, `${pane} > :is(.dsh-agchat-header, .dsh-agchat-reading-pane, .dsh-agchat-composer)`), /--dsh-agchat-pad-inline:16px/)
   assert.match(rule(veryNarrow, `${pane} .dsh-agchat-toolbar`), /flex-wrap:wrap/)
   const low = mediaBlock('@container dsh-agchat-pane (max-height: 460px)', null)
   assert.match(low, /max-height:24cqh; overflow:auto/)
