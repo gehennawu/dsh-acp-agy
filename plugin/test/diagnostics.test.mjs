@@ -291,8 +291,9 @@ test('the panel polls only while it is open and owns one interval', () => {
 
 test('the runtime panel exposes the required states and read-only affordance', () => {
   assert.match(SOURCE, /className: 'dsh-agchat-status dsh-agchat-diag-trigger',\s*'data-state': statusState/, 'the diagnostic button keeps the connection state colors')
-  assert.match(SOURCE, /'aria-label': `\$\{statusLabel\} · \$\{t\('diag\.open'\)\}`/)
-  assert.match(SOURCE, /onClick: toggleDiagnostics,\s*\},\s*h\(PanelIcon, \{ size: 15 \}\),\s*statusTextVisible \?/)
+  assert.match(SOURCE, /'aria-label': diagTriggerTitle/)
+  assert.match(SOURCE, /`\$\{statusLabel\} · \$\{t\('diag\.open'\)\} · \$\{t\('plugin\.update\.badge'\)\}`/)
+  assert.match(SOURCE, /onClick: toggleDiagnostics,\s*\},\s*h\(PanelIcon, \{ size: 15 \}\),\s*pluginUpdateAvailable \? [^\n]+ : null,\s*statusTextVisible \?/)
   assert.match(SOURCE, /className: 'dsh-agchat-title', title: agentTitle \}, t\('panel'\)\)/, 'the title does not repeat the icon')
   assert.match(SOURCE, /\.dsh-agchat-status\[data-state="ready"\] > svg \{ color: var\(--dsw-alias-state-success-primary\)/)
   assert.doesNotMatch(SOURCE, /diag\.trigger|dsh-agchat-diag-(dot|anchor)/, 'the standalone agy chip is gone')

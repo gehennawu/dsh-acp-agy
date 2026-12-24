@@ -245,7 +245,7 @@ test('both dictionaries stay complete, including the command menu and session hi
 
 test('the client uses only the routes the Host mounts', () => {
   const used = new Set([
-    ...[...SOURCE.matchAll(/postAction(?:Root)?\('([^']+)'/g)].map(match => match[1]),
+    ...[...SOURCE.matchAll(/\bpost(?:Action(?:Root)?)?\('([^']+)'/g)].map(match => match[1]),
     ...[...SOURCE.matchAll(/\$\{API\}(\/[a-z/-]+)/g)].map(match => match[1]),
   ])
   assert.deepEqual([...used].sort(), [
@@ -264,6 +264,9 @@ test('the client uses only the routes the Host mounts', () => {
     '/history/delete',
     '/history/open',
     '/permission',
+    '/plugin-update',
+    '/plugin-update/check',
+    '/plugin-update/install',
     '/resume',
     '/select-slot',
     '/select-workspace',

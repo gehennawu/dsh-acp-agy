@@ -4,7 +4,7 @@ import test from 'node:test'
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { AntigravityChat } from '../host/chat.js'
-import { describeLaunch, multiSessionMinVersion, normalizeConfig, supportsMultiSession } from '../host/config.js'
+import { describeLaunch, multiSessionMinVersion, normalizeConfig, PLUGIN_VERSION, supportsMultiSession } from '../host/config.js'
 import { MultiChat } from '../host/multi-chat.js'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -35,6 +35,40 @@ async function serveRoutes(routes) {
     close: () => new Promise(resolve => server.close(() => resolve())),
   }
 }
+
+test('plugin upgrade rejects a live router and can answer after its own routes unload', async t => {
+  const config = normalizeConfig({ mode: 'offline' })
+  const directory = realpathSync(fileURLToPath(new URL('../fixtures/', import.meta.url)))
+  const chat = new MultiChat(config, () => [{ path: directory }])
+  const routes = new Map()
+  const version = '99.0.0'
+  const manager = {
+    listBundles: async () => [{ name: 'dsh-acp-agy', version: PLUGIN_VERSION, update: 'registry', installed: true, enabled: true }],
+    listVersions: async () => ({ status: 'listed', installed: PLUGIN_VERSION, registry: null,
+      versions: [{ version, tags: ['latest'], bundle: true, prerelease: false }] }),
+    async updateBundle(name, to) {
+      assert.equal(name, 'dsh-acp-agy')
+      dispose()
+      await chat.dispose()
+      return { to, step: 'install', result: { application: 'applied' } }
+    },
+  }
+  const dispose = registerChatRoutes({
+    get: key => key === 'pluginManager' ? manager : undefined,
+    webServer: { register({ path, handler }) { routes.set(path, handler); return () => routes.delete(path) } },
+  }, chat, config)
+  const server = await serveRoutes(routes)
+  t.after(async () => { dispose(); await chat.dispose(); await server.close() })
+  const post = async action => (await (await fetch(`${server.base}/plugin-update/${action}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version }),
+  })).json()).value.status
+  assert.equal((await chat.connect(directory)).ok, true)
+  assert.equal(await post('check'), 'available')
+  assert.equal(await post('install'), 'busy')
+  await chat.disconnect()
+  assert.equal(await post('install'), 'applied')
+  assert.equal(routes.size, 0)
+})
 
 test('official ACP arguments opt in once without mutating the saved profile and enforce version floors', () => {
   const realConfig = args => normalizeConfig({ mode: 'real', real: { enabled: true, command: '/test/agy', args } })
@@ -284,7 +318,7 @@ test('the sidebar routes expose one ACP conversation over HTTP', async t => {
     },
   }
   const disposeRoutes = registerChatRoutes(ctx, chat, config)
-  assert.equal(routes.size, 24)
+  assert.equal(routes.size, 27)
   const server = await serveRoutes(routes)
   t.after(async () => {
     disposeRoutes()
@@ -444,6 +478,9 @@ test('the sidebar routes expose one ACP conversation over HTTP', async t => {
   assert.equal(wrongMethod.status, 405)
   assert.equal(wrongMethod.headers.get('allow'), 'GET, HEAD')
 
+  assert.equal((await (await fetch(`${server.base}/plugin-update`)).json()).value.status, 'idle')
+  assert.equal((await fetch(`${server.base}/plugin-update/check`)).status, 405)
+  assert.equal((await fetch(`${server.base}/plugin-update/install`, { method: 'POST', body: '{}' })).status, 415)
   const wrongCliMethod = await fetch(`${server.base}/cli-update/check`, { method: 'GET' })
   assert.equal(wrongCliMethod.status, 405)
   assert.equal(wrongCliMethod.headers.get('allow'), 'POST')

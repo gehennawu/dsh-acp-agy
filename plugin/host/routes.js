@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto'
 import { SESSION_CHANGED_ERROR } from './multi-chat.js'
 import { redact } from './redact.js'
 import { createSettings } from './settings.js'
+import { createPluginUpdate } from './plugin-update.js'
 
 /** Base path shared with the browser half. */
 export const ROUTE_BASE = '/dsh-antigravity-chat'
@@ -203,6 +204,12 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
   readRoute('/diagnostics', (req, res) => {
     respondJson(res, 200, { ok: true, value: chat.getDiagnostics() })
   })
+
+  const updates = createPluginUpdate(() => ctx.get?.('pluginManager'), chat)
+  const updateGuard = { bodyLimit: 1024, requireJson: true, sessionAction: false }
+  readRoute('/plugin-update', (req, res) => respondJson(res, 200, updates.read()))
+  route('/plugin-update/check', post(() => updates.check(), updateGuard))
+  route('/plugin-update/install', post(body => updates.install(body.version), updateGuard))
 
   route('/cli-update/check', post(async () => chat.checkCliUpdate(), { sessionAction: false }))
 
@@ -402,6 +409,7 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
   }))
 
   return () => {
+    updates.dispose()
     for (const unload of stateWaiters) unload()
     for (const dispose of disposers) {
       try {

@@ -108,6 +108,12 @@ On Antigravity CLI 1.5.31 or later, the agent may also advertise `/usage` in the
 
 If the agent reports native child sessions, the panel shows their activity and any cancellation control advertised by the parent. The plugin does not create child sessions or send them prompts. Without native child-session updates, the panel may show launch records from tool calls; a completed launch does not mean the child finished. On Antigravity CLI 1.6.4 and later, local subagent nesting is limited to 5 levels by default (down from 10), so deeper launches can fail; `--remote-agent` sessions keep their previous limits.
 
+## Plugin updates
+
+Check the ACP plugin separately from the Antigravity CLI in plugin settings or the connection-status panel. Automatic checks are optional and never install anything. For registry installs, DSH checks its configured registry and offers the compatible, non-deprecated `latest` release. End active sessions before confirming an upgrade. The plugin manager may reload the profile; refresh the page afterwards or restart DSH if requested. If the page disconnects during the upgrade, verify the installed version in DSH's plugin manager before retrying.
+
+Local links, Git copies and other non-registry installs compare against the public npm `latest` version for `dsh-acp-agy` but are never replaced. Update those copies through their original installation method. [Release notes](https://github.com/gehennawu/dsh-acp-agy/releases).
+
 ## Scope and terms
 
 The prompt contains your typed text and the attachments you chose. Nonblank text keeps its original whitespace and Unicode characters. The plugin does not inject a system prompt, replay chat history, register a DSH model provider, or expose DSH files, terminals, or tools to Antigravity. It uses its own ACP client identity and does not read login tokens, keyrings, or private quota APIs. The Host routes are owner-only.

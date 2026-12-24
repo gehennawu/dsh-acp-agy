@@ -2538,6 +2538,44 @@ window.__ModuleLoader__.load({
       'settings.commandPlaceholder': 'Absolute path, or leave blank to auto-detect',
       'settings.limits': 'Session limits',
       'settings.updates': 'CLI updates',
+      'plugin.update.title': 'ACP plugin updates',
+      'plugin.update.currentVersion': 'Current version',
+      'plugin.update.latestVersion': 'Latest version',
+      'plugin.update.check': 'Check updates',
+      'plugin.update.checking': 'Checking for plugin updates…',
+      'plugin.update.install': 'Update to {version}',
+      'plugin.update.installing': 'Downloading and updating the plugin…',
+      'plugin.update.idle': 'Not checked yet',
+      'plugin.update.current': 'No updates available',
+      'plugin.update.available': 'Update available: {version}',
+      'plugin.update.manual': 'New version {version}: this installation cannot be updated automatically by DSH',
+      'plugin.update.manualHint': 'Update it from its source or package manager, then reload this page.',
+      'plugin.update.incompatible': 'Version {version} is not compatible with this DSH host',
+      'plugin.update.incompatibleHint': 'Check the compatibility requirements before upgrading DSH or the plugin.',
+      'plugin.update.applied': 'Plugin updated to {version}',
+      'plugin.update.restartRequired': 'Restart or refresh DSH to finish updating the plugin',
+      'plugin.update.failed': 'Plugin update failed.',
+      'plugin.update.failedHint': 'Check for updates again first to confirm the current and latest versions before retrying the upgrade.',
+      'plugin.update.restored': 'The previous plugin version was restored',
+      'plugin.update.restoredHint': 'The previous version was restored after a failed update. Check for updates again first, then decide whether to retry.',
+      'plugin.update.busy': 'Finish all ACP sessions and wait for other operations to complete, then check for updates again',
+      'plugin.update.unavailable': 'Plugin updates are unavailable in this environment',
+      'plugin.update.checkingFailed': 'Could not check for plugin updates',
+      'plugin.update.stale': 'Could not confirm the plugin version; refresh or check DSH plugin management',
+      'plugin.update.checkedAt': 'Checked {time}',
+      'plugin.update.changelog': 'Release notes',
+      'plugin.update.confirm': 'Update the ACP plugin to {version}? DSH may reload the entire profile during the update, which can interrupt active sessions. Refresh this page when it finishes.',
+      'plugin.update.confirmInstall': 'Confirm update',
+      'plugin.update.cancel': 'Cancel',
+      'plugin.update.autoCheck': 'Automatically check for ACP plugin updates',
+      'plugin.update.autoCheckHint': 'Off by default. When enabled, this browser checks for plugin updates when the page opens.',
+      'plugin.update.badge': 'Update available',
+      'plugin.update.manualBadge': 'Manual update',
+      'plugin.update.incompatibleBadge': 'Incompatible update',
+      'plugin.update.restoredBadge': 'Restored',
+      'plugin.update.updatedBadge': 'Updated',
+      'plugin.update.progress': 'Updating ACP plugin',
+      'plugin.update.reloadHint': 'Refresh this page, or check the installed version in DSH plugin management. Do not retry the update immediately.',
       'settings.updateSavePath': 'Enable the CLI and save its absolute path first.',
       'settings.updateUnsavedPath': 'Save the new CLI path first.',
       'settings.discover': 'Check path',
@@ -3402,6 +3440,44 @@ window.__ModuleLoader__.load({
       'settings.commandPlaceholder': '绝对路径，留空则自动查找',
       'settings.limits': '会话限制',
       'settings.updates': 'CLI 更新',
+      'plugin.update.title': 'ACP 插件更新',
+      'plugin.update.currentVersion': '当前版本',
+      'plugin.update.latestVersion': '最新版本',
+      'plugin.update.check': '检查更新',
+      'plugin.update.checking': '正在检查插件更新…',
+      'plugin.update.install': '升级到 {version}',
+      'plugin.update.installing': '正在下载并升级插件…',
+      'plugin.update.idle': '尚未检查更新',
+      'plugin.update.current': '没有可用更新',
+      'plugin.update.available': '发现新版本：{version}',
+      'plugin.update.manual': '发现新版本 {version}：当前安装方式无法由 DSH 自动升级',
+      'plugin.update.manualHint': '请通过源码或包管理器更新，然后刷新本页面。',
+      'plugin.update.incompatible': '新版本 {version} 与当前 DSH 宿主不兼容',
+      'plugin.update.incompatibleHint': '升级 DSH 或插件前，请先确认兼容要求。',
+      'plugin.update.applied': '插件已更新至 {version}',
+      'plugin.update.restartRequired': '请重启或刷新 DSH，以完成插件更新',
+      'plugin.update.failed': '插件更新失败。',
+      'plugin.update.failedHint': '请先重新检查更新，确认当前与最新版本后再重试升级。',
+      'plugin.update.restored': '已恢复原来的插件版本',
+      'plugin.update.restoredHint': '更新失败后已恢复原版本；请先重新检查更新，再决定是否重试。',
+      'plugin.update.busy': '请结束所有 ACP 会话，等待其他操作完成后重新检查更新',
+      'plugin.update.unavailable': '当前环境不支持插件更新',
+      'plugin.update.checkingFailed': '检查插件更新失败',
+      'plugin.update.stale': '无法确认插件版本，请刷新页面或到 DSH 插件管理核对',
+      'plugin.update.checkedAt': '上次检查：{time}',
+      'plugin.update.changelog': '更新日志',
+      'plugin.update.confirm': '确认将 ACP 插件升级到 {version}？升级过程中 DSH 可能重载整个 profile，并中断活跃会话。完成后请刷新页面。',
+      'plugin.update.confirmInstall': '确认升级',
+      'plugin.update.cancel': '取消',
+      'plugin.update.autoCheck': '自动检查 ACP 插件更新',
+      'plugin.update.autoCheckHint': '默认关闭。开启后，每次打开页面时由当前浏览器检查插件更新。',
+      'plugin.update.badge': '发现新版本',
+      'plugin.update.manualBadge': '需手动更新',
+      'plugin.update.incompatibleBadge': '不兼容新版本',
+      'plugin.update.restoredBadge': '已恢复',
+      'plugin.update.updatedBadge': '已更新',
+      'plugin.update.progress': '正在更新 ACP 插件',
+      'plugin.update.reloadHint': '请刷新本页面，或到 DSH 插件管理核对已安装版本，不要立即重试。',
       'settings.updateSavePath': '请先启用 CLI 并保存绝对路径。',
       'settings.updateUnsavedPath': '请先保存新的 CLI 路径。',
       'settings.discover': '检查路径',
@@ -3910,6 +3986,379 @@ window.__ModuleLoader__.load({
         await waitForRoute(400)
       }
       return result
+    }
+
+    // #region plugin-update
+    /** Public release notes for the ACP plugin itself. */
+    const PLUGIN_UPDATE_RELEASES_URL = 'https://github.com/gehennawu/dsh-acp-agy/releases'
+    /** Opt-in browser preference; automatic checks stay off until explicitly enabled. */
+    const PLUGIN_UPDATE_AUTO_CHECK_KEY = 'dsh-acp-agy:plugin-auto-check:v1'
+    /** Avoid repeated automatic checks in one long-lived page. */
+    const PLUGIN_UPDATE_AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
+    /** Statuses accepted from the Host's plugin update routes plus the initial idle view. */
+    const PLUGIN_UPDATE_STATUSES = new Set([
+      'idle', 'current', 'available', 'manual', 'incompatible', 'applied',
+      'restart-required', 'failed', 'restored', 'busy', 'unavailable',
+      'checking-failed', 'stale',
+    ])
+    /** Statuses that mean a newer plugin version exists (even when it needs manual action). */
+    const PLUGIN_UPDATE_AVAILABLE_STATUSES = new Set(['available', 'manual', 'incompatible'])
+
+    /**
+     * @returns {{currentVersion: null, latestVersion: null, status: 'idle', checkedAt: null}} initial view.
+     */
+    function initialPluginUpdateView() {
+      return { currentVersion: null, latestVersion: null, status: 'idle', checkedAt: null }
+    }
+
+    /**
+     * Normalize one plugin update value returned by the Host.
+     * @param {unknown} value - raw Host value.
+     * @returns {{currentVersion: string | null, latestVersion: string | null, status: string, checkedAt: number | null} | null} clean view or null.
+     */
+    function normalizePluginUpdate(value) {
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) return null
+      if (typeof value.status !== 'string' || !PLUGIN_UPDATE_STATUSES.has(value.status)) return null
+      const version = item => typeof item === 'string' && item.trim() !== '' ? item.trim() : null
+      return {
+        currentVersion: version(value.currentVersion),
+        latestVersion: version(value.latestVersion),
+        status: value.status,
+        checkedAt: typeof value.checkedAt === 'number' && Number.isFinite(value.checkedAt) && value.checkedAt > 0
+          ? value.checkedAt
+          : null,
+      }
+    }
+
+    /** @param {object} view - normalized shared view. @returns {boolean} whether a newer plugin version exists. */
+    function pluginUpdateHasAvailable(view) {
+      return view !== null && typeof view === 'object' && PLUGIN_UPDATE_AVAILABLE_STATUSES.has(view.status)
+    }
+
+    /** @param {object} view - normalized shared view. @returns {boolean} whether one-click install is currently allowed. */
+    function pluginUpdateCanInstall(view) {
+      return view !== null && typeof view === 'object'
+        && view.status === 'available' && view.pending === null
+        && typeof view.latestVersion === 'string' && view.latestVersion !== ''
+    }
+
+    /** @param {object} view - normalized shared view. @returns {string} dictionary key for the status line. */
+    function pluginUpdateStatusKey(view) {
+      if (view?.pending === 'check') return 'plugin.update.checking'
+      if (view?.pending === 'install') return 'plugin.update.installing'
+      switch (view?.status) {
+        case 'current': return 'plugin.update.current'
+        case 'available': return 'plugin.update.available'
+        case 'manual': return 'plugin.update.manual'
+        case 'incompatible': return 'plugin.update.incompatible'
+        case 'applied': return 'plugin.update.applied'
+        case 'restart-required': return 'plugin.update.restartRequired'
+        case 'failed': return 'plugin.update.failed'
+        case 'restored': return 'plugin.update.restored'
+        case 'busy': return 'plugin.update.busy'
+        case 'unavailable': return 'plugin.update.unavailable'
+        case 'checking-failed': return 'plugin.update.checkingFailed'
+        case 'stale': return 'plugin.update.stale'
+        default: return 'plugin.update.idle'
+      }
+    }
+
+    /** @param {object} view - normalized shared view. @returns {string | undefined} visual tone token. */
+    function pluginUpdateStatusTone(view) {
+      if (view?.pending !== null && view?.pending !== undefined) return 'pending'
+      if (view?.status === 'current' || view?.status === 'applied') return 'updated'
+      if (view?.status === 'incompatible' || view?.status === 'restored') return 'warn'
+      if (PLUGIN_UPDATE_AVAILABLE_STATUSES.has(view?.status)) return 'available'
+      if (view?.status === 'failed' || view?.status === 'checking-failed') return 'error'
+      return undefined
+    }
+
+    /** @param {object} view - normalized shared view. @returns {string | null} optional contextual hint key. */
+    function pluginUpdateHintKey(view) {
+      if (view?.pending !== null && view?.pending !== undefined) return null
+      if (view?.status === 'manual') return 'plugin.update.manualHint'
+      if (view?.status === 'incompatible') return 'plugin.update.incompatibleHint'
+      if (view?.status === 'failed') return 'plugin.update.failedHint'
+      if (view?.status === 'restored') return 'plugin.update.restoredHint'
+      if (view?.status === 'applied' || view?.status === 'restart-required' || view?.status === 'stale') {
+        return 'plugin.update.reloadHint'
+      }
+      return null
+    }
+
+    /**
+     * Read `window.localStorage` safely for the opt-in update preference.
+     * @returns {Storage | null} usable local storage, or null.
+     */
+    function resolvePluginUpdateStorage() {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage !== undefined && window.localStorage !== null) {
+          return window.localStorage
+        }
+      } catch {
+        // Restricted storage keeps the preference in memory for this page.
+      }
+      return null
+    }
+
+    /** @param {Storage | null} storage - browser storage. @returns {boolean} opt-in preference, default off. */
+    function readPluginUpdateAutoCheck(storage) {
+      if (storage === null) return false
+      try {
+        return storage.getItem(PLUGIN_UPDATE_AUTO_CHECK_KEY) === '1'
+      } catch {
+        return false
+      }
+    }
+
+    /**
+     * @param {Storage | null} storage - browser storage.
+     * @param {boolean} enabled - new preference.
+     * @returns {void}
+     */
+    function writePluginUpdateAutoCheck(storage, enabled) {
+      if (storage === null) return
+      try {
+        storage.setItem(PLUGIN_UPDATE_AUTO_CHECK_KEY, enabled ? '1' : '0')
+      } catch {
+        // A quota/security failure keeps the in-memory preference only.
+      }
+    }
+
+    /**
+     * Read the initial plugin update value without changing the profile.
+     * @returns {Promise<{ok: boolean, value?: object, error?: {code: string, message: string}}>} outcome.
+     */
+    async function readPluginUpdateView() {
+      try {
+        const response = await fetch(`${API}/plugin-update`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          credentials: 'same-origin',
+        })
+        let body = null
+        try {
+          body = await response.json()
+        } catch {
+          // A non-JSON answer is reported through the status below.
+        }
+        if (body !== null && typeof body === 'object' && body.ok === true) {
+          const value = normalizePluginUpdate(body.value)
+          if (value !== null) return { ok: true, value }
+          return { ok: false, error: { code: 'plugin-update-invalid', message: 'the plugin update view was not usable' } }
+        }
+        const error = body !== null && typeof body === 'object' && body.error !== null && typeof body.error === 'object'
+          ? body.error
+          : null
+        return {
+          ok: false,
+          error: {
+            code: typeof error?.code === 'string' ? error.code : 'plugin-update-unavailable',
+            message: typeof error?.message === 'string' && error.message !== ''
+              ? error.message
+              : `HTTP ${response.status}`,
+          },
+        }
+      } catch (error) {
+        return {
+          ok: false,
+          error: {
+            code: 'plugin-update-unavailable',
+            message: String(error && error.message ? error.message : error),
+          },
+        }
+      }
+    }
+
+    /**
+     * Shared plugin update state for both the settings page and the runtime popup.
+     * @param {object} [options] - injectable transport/storage hooks used by tests.
+     * @returns {object} external store used through React.useSyncExternalStore.
+     */
+    function createPluginUpdateStore(options = {}) {
+      const storage = options.storage === undefined ? resolvePluginUpdateStorage() : options.storage
+      const read = typeof options.read === 'function' ? options.read : readPluginUpdateView
+      const defaultPost = typeof options.postAction === 'function'
+        ? options.postAction
+        : (path, body) => postActionRoot(path, body)
+      let snapshot = {
+        ...initialPluginUpdateView(),
+        pending: null,
+        autoCheck: readPluginUpdateAutoCheck(storage),
+      }
+      const listeners = new Set()
+      let loaded = false
+      let loadPromise = null
+      let requestEpoch = 0
+      let autoCheckInFlight = false
+      let lastAutoCheckAt = 0
+
+      const emit = () => {
+        for (const listener of [...listeners]) listener()
+      }
+      const update = patch => {
+        snapshot = { ...snapshot, ...patch }
+        emit()
+      }
+      const applyValue = value => {
+        update({
+          currentVersion: value.currentVersion,
+          latestVersion: value.latestVersion,
+          status: value.status,
+          checkedAt: value.checkedAt,
+          pending: null,
+        })
+      }
+
+      async function ensureLoaded() {
+        if (loaded) return snapshot
+        if (loadPromise !== null) return loadPromise
+        const epoch = requestEpoch
+        loadPromise = (async () => {
+          const result = await read()
+          loaded = true
+          if (epoch !== requestEpoch) return snapshot
+          const value = result?.ok === true ? normalizePluginUpdate(result.value) : null
+          if (value !== null) {
+            applyValue(value)
+          } else if (snapshot.status === 'idle' && snapshot.pending === null) {
+            update({ status: 'unavailable' })
+          }
+          return snapshot
+        })().finally(() => { loadPromise = null })
+        return loadPromise
+      }
+
+      /**
+       * Run one check or install request through the caller's postAction.
+       * @param {'check' | 'install'} kind - operation.
+       * @param {(path: string, body: object) => Promise<object>} [postAction] - request function.
+       * @param {string} [version] - target version for install.
+       * @returns {Promise<object>} settled shared snapshot.
+       */
+      async function run(kind, postAction, version) {
+        if (kind !== 'check' && kind !== 'install') {
+          return { ...snapshot, result: { ok: false, error: { code: 'invalid-operation', message: '' } } }
+        }
+        if (snapshot.pending !== null) {
+          return { ...snapshot, result: { ok: false, error: { code: 'busy', message: '' } } }
+        }
+        const targetVersion = typeof version === 'string' ? version.trim() : ''
+        if (kind === 'install' && targetVersion === '') {
+          return { ...snapshot, result: { ok: false, error: { code: 'invalid-version', message: '' } } }
+        }
+        requestEpoch += 1
+        update({ pending: kind })
+        if (typeof postAction !== 'function') postAction = defaultPost
+        let result
+        try {
+          result = kind === 'install'
+            ? await postAction('/plugin-update/install', { version: targetVersion })
+            : await postAction('/plugin-update/check', {})
+        } catch (error) {
+          result = { ok: false, error: { code: 'request-interrupted', message: String(error && error.message ? error.message : error) } }
+        }
+        const normalized = normalizePluginUpdate(result?.value)
+        if (result?.ok === true && normalized !== null) {
+          applyValue(normalized)
+        } else if (normalized !== null && result?.ok !== true) {
+          applyValue(normalized)
+        } else {
+          const code = typeof result?.error?.code === 'string' ? result.error.code : ''
+          const status = code === 'busy'
+            ? 'busy'
+            : code === 'unavailable' || code === 'plugin-update-unavailable'
+              ? 'unavailable'
+              : kind === 'check'
+                ? 'checking-failed'
+                // An install response can be lost while HMR reloads the plugin.
+                // Never claim the install failed or invite an immediate retry:
+                // the next step is verifying the installed version after refresh.
+                : 'stale'
+          update({ status, pending: null })
+        }
+        return snapshot
+      }
+
+      /**
+       * Opt-in automatic check: once the initial value is read, check at most once per interval per page.
+       * @param {(path: string, body: object) => Promise<object>} [postAction] - request function.
+       * @returns {Promise<boolean>} whether an automatic check ran.
+       */
+      async function maybeAutoCheck(postAction) {
+        if (!snapshot.autoCheck || snapshot.pending !== null || autoCheckInFlight) return false
+        const now = Date.now()
+        if (lastAutoCheckAt !== 0 && now - lastAutoCheckAt < PLUGIN_UPDATE_AUTO_CHECK_INTERVAL_MS) return false
+        autoCheckInFlight = true
+        lastAutoCheckAt = now
+        try {
+          await ensureLoaded()
+          if (!snapshot.autoCheck || snapshot.pending !== null) return false
+          if (PLUGIN_UPDATE_AVAILABLE_STATUSES.has(snapshot.status)
+            || snapshot.status === 'applied' || snapshot.status === 'restart-required') return false
+          await run('check', postAction)
+          return true
+        } finally {
+          autoCheckInFlight = false
+        }
+      }
+
+      /** @param {boolean} enabled - persist and broadcast the opt-in preference. @returns {void} */
+      function setAutoCheck(enabled) {
+        const next = enabled === true
+        if (snapshot.autoCheck === next) return
+        writePluginUpdateAutoCheck(storage, next)
+        update({ autoCheck: next })
+      }
+
+      return {
+        getSnapshot: () => snapshot,
+        subscribe(listener) {
+          if (typeof listener !== 'function') return () => {}
+          listeners.add(listener)
+          return () => { listeners.delete(listener) }
+        },
+        ensureLoaded,
+        run,
+        maybeAutoCheck,
+        setAutoCheck,
+      }
+    }
+
+    /** Module-level store shared by every chat pane and the settings page in this browser. */
+    const pluginUpdateStore = createPluginUpdateStore()
+    // #endregion plugin-update
+
+    /**
+     * Subscribe to shared plugin update state and perform the initial read (plus opt-in auto check).
+     * @param {(path: string, body: object) => Promise<object>} [postAction] - local CAS request helper.
+     * @returns {object} current shared snapshot.
+     */
+    function usePluginUpdate(postAction) {
+      const postRef = useRef(postAction)
+      postRef.current = postAction
+      const view = React.useSyncExternalStore(
+        pluginUpdateStore.subscribe,
+        pluginUpdateStore.getSnapshot,
+        pluginUpdateStore.getSnapshot,
+      )
+      useEffect(() => {
+        void pluginUpdateStore.ensureLoaded()
+      }, [])
+      useEffect(() => {
+        if (!view.autoCheck) return undefined
+        let active = true
+        void pluginUpdateStore.ensureLoaded().then(() => {
+          if (!active) return
+          void pluginUpdateStore.maybeAutoCheck((path, body) => {
+            const post = postRef.current
+            return typeof post === 'function' ? post(path, body) : postActionRoot(path, body)
+          })
+        })
+        return () => { active = false }
+      }, [view.autoCheck])
+      return view
     }
 
     /**
@@ -6716,6 +7165,54 @@ window.__ModuleLoader__.load({
 
     // #endregion question-options
 
+    /** Shared CSS for the plugin update controls on both the chat popup and settings surfaces. */
+    const PLUGIN_UPDATE_STYLE = `
+.dsh-agchat-plugin-update { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.dsh-agchat-plugin-update[data-variant="popup"] { padding:10px 11px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill); }
+.dsh-agchat-plugin-update-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; min-width:0; }
+.dsh-agchat-plugin-update-title { margin:0; font-size:12px; line-height:17px; font-weight:600; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-plugin-update-badge { display:inline-flex; align-items:center; gap:5px; padding:1px 7px; border-radius:999px; background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); color:var(--dsw-alias-state-business-primary); font-size:10.5px; line-height:16px; font-weight:600; }
+.dsh-agchat-plugin-update-badge[data-tone="updated"] { background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); color:var(--dsw-alias-state-success-primary); }
+.dsh-agchat-plugin-update-badge[data-tone="warn"] { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 13%, transparent); color:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-plugin-update-dot { flex:none; width:6px; height:6px; border-radius:999px; background:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-plugin-update-dot[data-tone="warn"] { background:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-plugin-update-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 12px; margin:0; }
+.dsh-agchat-plugin-update-field { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.dsh-agchat-plugin-update-field dt { margin:0; font-size:10.5px; line-height:15px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-plugin-update-field dd { margin:0; font-size:12px; line-height:17px; font-weight:600; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
+.dsh-agchat-plugin-update-bar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; min-width:0; }
+.dsh-agchat-plugin-update-text { flex:1 1 150px; min-width:0; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-plugin-update-text[data-tone="available"] { color:var(--dsw-alias-state-business-primary); font-weight:600; }
+.dsh-agchat-plugin-update-text[data-tone="updated"] { color:var(--dsw-alias-state-success-primary); font-weight:600; }
+.dsh-agchat-plugin-update-text[data-tone="warn"] { color:var(--dsw-alias-state-warn-primary); font-weight:600; }
+.dsh-agchat-plugin-update-text[data-tone="error"] { color:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-plugin-update-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; flex:none; }
+.dsh-agchat-plugin-update-btn { flex:none; display:inline-flex; align-items:center; gap:5px; min-height:26px; padding:2px 9px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 6px); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:11px; line-height:16px; font-weight:500; cursor:pointer; }
+.dsh-agchat-plugin-update-btn:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-plugin-update-btn:disabled { opacity:.5; cursor:default; }
+.dsh-agchat-plugin-update-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
+.dsh-agchat-plugin-update-btn[data-variant="primary"] { border-color:transparent; background:var(--dsw-alias-button-primary-fill); color:var(--dsw-alias-label-primary-foreground); font-weight:550; }
+.dsh-agchat-plugin-update-btn[data-variant="primary"]:hover:not(:disabled) { opacity:.9; }
+.dsh-agchat-plugin-update[data-variant="settings"] .dsh-agchat-plugin-update-btn { min-height:36px; padding:6px 12px; border-radius:8px; font-size:13px; line-height:18px; font-weight:600; }
+.dsh-agchat-plugin-update-progress { position:relative; height:4px; border-radius:999px; background:var(--dsw-alias-border-l2); overflow:hidden; }
+.dsh-agchat-plugin-update-progress > span { display:block; width:38%; height:100%; border-radius:999px; background:var(--dsw-alias-state-business-primary); animation:dsh-agchat-plugin-progress 1.2s ease-in-out infinite; }
+@keyframes dsh-agchat-plugin-progress { 0% { transform:translateX(-110%); } 100% { transform:translateX(270%); } }
+.dsh-agchat-plugin-update-confirm { display:flex; flex-direction:column; gap:7px; padding:8px 9px; border:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 34%, transparent); border-radius:var(--dsw-radius-sm, 7px); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 8%, var(--dsw-alias-bg-layer-1)); }
+.dsh-agchat-plugin-update-confirm p { margin:0; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
+.dsh-agchat-plugin-update-links { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; font-size:11px; line-height:15px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-plugin-update-links a { color:var(--dsw-alias-brand-text); text-decoration:underline; text-underline-offset:2px; }
+.dsh-agchat-plugin-update-links a:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); border-radius:2px; }
+.dsh-agchat-plugin-update-note { margin:0; font-size:11px; line-height:15px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
+.dsh-agchat-plugin-update-toggle { display:flex; align-items:center; gap:6px; min-width:0; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); cursor:pointer; }
+.dsh-agchat-plugin-update-toggle input { flex:none; accent-color:var(--dsw-alias-state-business-primary); }
+@media (pointer: coarse) {
+  .dsh-agchat-plugin-update-btn, .dsh-agchat-plugin-update[data-variant="settings"] .dsh-agchat-plugin-update-btn { min-height:44px; padding:10px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsh-agchat-plugin-update-progress > span { animation:none; width:100%; opacity:.55; transform:none; }
+}
+`
+
     const STYLE = `
 .dsh-agchat { --dsh-agchat-pad-inline:16px; --dsh-agchat-pad-block:16px; --dsh-agchat-drawer-gutter:0px; --dsh-agchat-top-chrome: max(env(titlebar-area-y, 0px) + env(titlebar-area-height, 0px), env(safe-area-inset-top, 0px)); --dsh-agchat-safe-left: max(var(--dsh-agchat-pad-inline), env(safe-area-inset-left, 0px)); --dsh-agchat-safe-right: max(var(--dsh-agchat-pad-inline), env(safe-area-inset-right, 0px)); position:relative; display:flex; flex-direction:column; flex:1 1 auto; min-width:0; min-height:0; width:100%; max-width:100%; overflow-x:clip; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-family: var(--dsw-font-family, var(--dsh-font-family-text, inherit)); }
 .dsh-agchat, .dsh-agchat *, .dsh-agchat *::before, .dsh-agchat *::after { box-sizing:border-box; }
@@ -6833,6 +7330,7 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-status:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-status-label { white-space:nowrap; }
 .dsh-agchat-status > svg { flex:none; }
+.dsh-agchat-status-dot { flex:none; width:6px; height:6px; border-radius:999px; background:var(--dsw-alias-state-error-primary); box-shadow:0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-error-primary) 18%, transparent); }
 .dsh-agchat-status[data-state="working"] { color: var(--dsw-alias-label-primary); }
 .dsh-agchat-status[data-state="working"] > svg { color: var(--dsw-alias-state-business-primary); animation: dsh-agchat-pulse 1.4s ease-in-out infinite; }
 .dsh-agchat-status[data-state="error"] { color: var(--dsw-alias-state-error-primary); }
@@ -7712,6 +8210,7 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-cli-update-log-row[data-level="error"] { color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-cli-update-log-time { flex:none; color:var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
 .dsh-agchat-cli-update-log-msg { min-width:0; overflow-wrap:anywhere; }
+${PLUGIN_UPDATE_STYLE}
 .dsh-agchat-subagents-count { font-size:11px; line-height:15px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
 .dsh-agchat-subagents-empty { padding:9px 11px; border:1px dashed var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill); font-size:11.5px; line-height:16px; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-subagents-list { display:flex; flex-direction:column; gap:6px; min-width:0; }
@@ -8423,6 +8922,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 .dsh-agchat-cli-update-log-row[data-level="error"] { color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-cli-update-log-time { flex:none; color:var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
 .dsh-agchat-cli-update-log-msg { min-width:0; overflow-wrap:anywhere; }
+${PLUGIN_UPDATE_STYLE}
 @media (pointer: coarse) {
   .dsh-agchat-settings-input, .dsh-agchat-settings-button { min-height:44px; }
   .dsh-agchat-settings-input { font-size:16px; }
@@ -13329,6 +13829,10 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       const [cliUpdateOverride, setCliUpdateOverride] = useState(null)
       const [cliUpdatePending, setCliUpdatePending] = useState(null)
       const [cliUpdateLocalError, setCliUpdateLocalError] = useState(null)
+      // Shared with settings; this subscription also drives the closed-popup
+      // red dot and allows the opt-in check without opening the popup.
+      const pluginUpdateView = usePluginUpdate((path, body) => postAction(path, body))
+      const pluginUpdateAvailable = pluginUpdateHasAvailable(pluginUpdateView)
       const [handoffConfirm, setHandoffConfirm] = useState(false)
       const [handoffInfo, setHandoffInfo] = useState(null)
       const [forkConfirm, setForkConfirm] = useState(false)
@@ -18110,6 +18614,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
       }
 
       /**
+       * Render the shared ACP plugin update controls inside the runtime popup.
+       * @returns {object} plugin update section.
+       */
+      const renderPluginUpdate = () => h('section', { className: 'dsh-agchat-diag-section' },
+        h(PluginUpdateSection, { t, variant: 'popup', postAction }))
+
+      /**
        * Render the runtime diagnostics panel, or null while it is closed.
        *
        * Every number comes from `/diagnostics` or a formatter fed by it; the
@@ -18364,7 +18875,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             h('h3', { className: 'dsh-agchat-diag-section-title' }, t('diag.overview')),
             h('dl', { className: 'dsh-agchat-diag-card dsh-agchat-diag-grid' }, ...overview),
             details),
-          renderUsage(), processes, renderSubagents()))
+          renderUsage(), processes, renderSubagents(), renderPluginUpdate()))
       }
 
       /**
@@ -20436,6 +20947,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           renderHistoryActions()))
 
       const statusTextVisible = initialLoading || connecting || statusState === 'error' || statusState === 'stale' || statusState === 'suspended'
+      const diagTriggerTitle = pluginUpdateAvailable
+        ? `${statusLabel} · ${t('diag.open')} · ${t('plugin.update.badge')}`
+        : `${statusLabel} · ${t('diag.open')}`
       const agentTitle = snapshot !== null && snapshot.agent !== null && snapshot.agent !== undefined
         ? `${snapshot.agent.title === null || snapshot.agent.title === undefined ? snapshot.agent.name : snapshot.agent.title}${snapshot.agent.version === null || snapshot.agent.version === undefined ? '' : ` · ${snapshot.agent.version}`}`
         : t('panel')
@@ -21301,12 +21815,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
             'aria-haspopup': 'dialog',
             'aria-expanded': diagOpen,
             'aria-controls': diagOpen ? DIAG_ID : undefined,
-             title: `${statusLabel} · ${t('diag.open')}`,
-             'aria-label': `${statusLabel} · ${t('diag.open')}`,
+             title: diagTriggerTitle,
+             'aria-label': diagTriggerTitle,
              disabled: viewing || historyViewBusy,
             onClick: toggleDiagnostics,
           },
           h(PanelIcon, { size: 15 }),
+          pluginUpdateAvailable ? h('span', { className: 'dsh-agchat-status-dot', 'aria-hidden': 'true' }) : null,
           statusTextVisible ? h('span', { className: 'dsh-agchat-status-label' }, statusLabel) : null),
           h('div', { className: 'dsh-agchat-heading' },
             h('div', { className: 'dsh-agchat-title', title: agentTitle }, t('panel'))),
@@ -22058,6 +22573,181 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
     }
 
     /**
+     * Shared ACP plugin update controls used inside both the settings page and
+     * the runtime popover. The confirmed install is the only call that sends a
+     * target version, and it stays disabled while another request is pending.
+     * @param {{t: Function, postAction?: Function, variant?: 'settings' | 'popup'}} props - translator, request helper and surface.
+     * @returns {object} inline update section.
+     */
+    function PluginUpdateSection({ t, postAction, variant = 'popup' }) {
+      const view = usePluginUpdate(postAction)
+      const headingId = useId()
+      const confirmId = useId()
+      const cancelRef = useRef(null)
+      const installTriggerRef = useRef(null)
+      const [confirmVersion, setConfirmVersion] = useState(null)
+      const canInstall = pluginUpdateCanInstall(view)
+      const confirmVisible = canInstall && confirmVersion !== null && confirmVersion === view.latestVersion
+      useEffect(() => {
+        if (confirmVersion !== null && (!canInstall || confirmVersion !== view.latestVersion)) {
+          setConfirmVersion(null)
+        }
+      }, [canInstall, confirmVersion, view.latestVersion])
+      useEffect(() => {
+        if (!confirmVisible) return
+        const cancel = cancelRef.current
+        if (cancel !== null && typeof cancel.focus === 'function') cancel.focus()
+      }, [confirmVisible])
+      const statusText = t(pluginUpdateStatusKey(view), {
+        version: view.latestVersion ?? view.currentVersion ?? '—',
+      })
+      const statusTone = pluginUpdateStatusTone(view)
+      const hintKey = pluginUpdateHintKey(view)
+      const checked = formatSessionTime(view.checkedAt)
+      const dotVisible = pluginUpdateHasAvailable(view)
+      const badge = dotVisible
+        ? view.status === 'incompatible'
+          ? { tone: 'warn', text: t('plugin.update.incompatibleBadge'), dotTone: 'warn' }
+          : view.status === 'manual'
+            ? { tone: 'available', text: t('plugin.update.manualBadge') }
+            : { tone: 'available', text: t('plugin.update.badge') }
+        : view.status === 'restored'
+          ? { tone: 'warn', text: t('plugin.update.restoredBadge') }
+          : view.status === 'applied'
+            ? { tone: 'updated', text: t('plugin.update.updatedBadge') }
+            : null
+      const pendingLabel = view.pending === 'install' ? t('plugin.update.installing') : t('plugin.update.checking')
+      const requestCheck = () => { void pluginUpdateStore.run('check', postAction) }
+      const requestInstall = () => {
+        if (!canInstall || view.latestVersion === null) return
+        const version = view.latestVersion
+        setConfirmVersion(null)
+        void pluginUpdateStore.run('install', postAction, version)
+      }
+      const cancelConfirm = () => {
+        setConfirmVersion(null)
+        const trigger = installTriggerRef.current
+        if (trigger !== null && typeof trigger.focus === 'function') trigger.focus()
+      }
+      return h('section', {
+        className: 'dsh-agchat-plugin-update',
+        'data-variant': variant,
+        'data-pending': view.pending ?? undefined,
+        'aria-labelledby': headingId,
+      },
+      h('div', { className: 'dsh-agchat-plugin-update-head' },
+        h('h4', { id: headingId, className: 'dsh-agchat-plugin-update-title' }, t('plugin.update.title')),
+        badge !== null
+          ? h('span', {
+            className: 'dsh-agchat-plugin-update-badge',
+            'data-tone': badge.tone,
+          },
+          dotVisible
+            ? h('span', {
+              className: 'dsh-agchat-plugin-update-dot',
+              'data-tone': badge.dotTone ?? undefined,
+              'aria-hidden': 'true',
+            })
+            : null,
+          badge.text)
+          : null),
+      h('dl', { className: 'dsh-agchat-plugin-update-grid' },
+        h('div', { className: 'dsh-agchat-plugin-update-field' },
+          h('dt', null, t('plugin.update.currentVersion')),
+          h('dd', null, view.currentVersion ?? '—')),
+        h('div', { className: 'dsh-agchat-plugin-update-field' },
+          h('dt', null, t('plugin.update.latestVersion')),
+          h('dd', null, view.latestVersion ?? '—'))),
+      h('div', { className: 'dsh-agchat-plugin-update-bar' },
+        h('span', {
+          className: 'dsh-agchat-plugin-update-text',
+          role: 'status',
+          'aria-live': 'polite',
+          'data-tone': statusTone,
+        }, statusText),
+        h('div', { className: 'dsh-agchat-plugin-update-actions' },
+          h('button', {
+            type: 'button',
+            className: 'dsh-agchat-plugin-update-btn',
+            disabled: view.pending !== null,
+            'aria-busy': view.pending === 'check' ? 'true' : undefined,
+            onClick: requestCheck,
+          }, h(RefreshIcon, { size: 12 }), t('plugin.update.check')),
+          canInstall
+            ? h('button', {
+              ref: installTriggerRef,
+              type: 'button',
+              className: 'dsh-agchat-plugin-update-btn',
+              'data-variant': 'primary',
+              disabled: view.pending !== null,
+              'aria-busy': view.pending === 'install' ? 'true' : undefined,
+              'aria-expanded': confirmVisible,
+              'aria-controls': confirmId,
+              onClick: () => {
+                setConfirmVersion(confirmVisible ? null : view.latestVersion)
+              },
+            }, t('plugin.update.install', { version: view.latestVersion }))
+            : null)),
+      view.pending !== null
+        ? h('div', {
+          className: 'dsh-agchat-plugin-update-progress',
+          role: 'progressbar',
+          'aria-label': pendingLabel,
+          'aria-busy': 'true',
+        }, h('span', { 'aria-hidden': 'true' }))
+        : null,
+      hintKey === null
+        ? null
+        : h('p', { className: 'dsh-agchat-plugin-update-note' }, t(hintKey)),
+      confirmVisible
+        ? h('div', {
+          id: confirmId,
+          className: 'dsh-agchat-plugin-update-confirm',
+          role: 'group',
+          'aria-label': t('plugin.update.confirmInstall'),
+          onKeyDown: (event) => {
+            if (event.key !== 'Escape' || isComposingKey(event)) return
+            event.preventDefault()
+            event.stopPropagation()
+            cancelConfirm()
+          },
+        },
+          h('p', { role: 'status' }, t('plugin.update.confirm', { version: view.latestVersion })),
+          h('div', { className: 'dsh-agchat-plugin-update-actions' },
+            h('button', {
+              ref: cancelRef,
+              type: 'button',
+              className: 'dsh-agchat-plugin-update-btn',
+              onClick: cancelConfirm,
+            }, t('plugin.update.cancel')),
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-plugin-update-btn',
+              'data-variant': 'primary',
+              onClick: requestInstall,
+            }, t('plugin.update.confirmInstall'))))
+        : null,
+      h('div', { className: 'dsh-agchat-plugin-update-links' },
+        h('a', {
+          href: PLUGIN_UPDATE_RELEASES_URL,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          title: PLUGIN_UPDATE_RELEASES_URL,
+        }, t('plugin.update.changelog')),
+        checked === null
+          ? null
+          : h('span', null, t('plugin.update.checkedAt', { time: checked.text }))),
+      h('label', { className: 'dsh-agchat-plugin-update-toggle' },
+        h('input', {
+          type: 'checkbox',
+          checked: view.autoCheck,
+          onChange: event => { pluginUpdateStore.setAutoCheck(event.target.checked) },
+        }),
+        h('span', null, t('plugin.update.autoCheck'))),
+      h('p', { className: 'dsh-agchat-plugin-update-note' }, t('plugin.update.autoCheckHint')))
+    }
+
+    /**
      * Bundle configuration rendered on the Plugins page. The slot contract
      * calls this entry for both views, while a bundle's configuration only
      * renders the page form.
@@ -22662,6 +23352,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
           }) : null,
           canInstall && busy === null && cliUpdateError === null
             ? h('p', { className: 'dsh-agchat-settings-hint' }, t('diag.cli.stopBeforeUpdate')) : null) : null,
+        h('section', { className: 'dsh-agchat-settings-block', 'aria-label': t('plugin.update.title') },
+          h(PluginUpdateSection, {
+            t,
+            variant: 'settings',
+            postAction: (path, body) => postActionRoot(path, body),
+          })),
         onboarding ? null : h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${idleId}-group` },
         h('h4', { className: 'dsh-agchat-settings-group-title', id: `${idleId}-group` }, t('settings.limits')),
         h('div', { className: 'dsh-agchat-settings-grid' },

@@ -20,7 +20,9 @@ const styleMarker = 'const STYLE = `'
 const styleStart = SOURCE.indexOf(styleMarker)
 const styleEnd = SOURCE.indexOf('\n`', styleStart)
 assert.ok(styleStart >= 0 && styleEnd > styleStart, 'client.js must carry one scoped STYLE block')
-const CSS = SOURCE.slice(styleStart + styleMarker.length, styleEnd)
+const sharedUpdateCss = SOURCE.match(/const PLUGIN_UPDATE_STYLE = `([\s\S]*?)\n`/)
+assert.ok(sharedUpdateCss, 'the two update surfaces share one stylesheet')
+const CSS = SOURCE.slice(styleStart + styleMarker.length, styleEnd).replace('${PLUGIN_UPDATE_STYLE}', sharedUpdateCss[1])
 
 // The layout math is pure and self-contained, delimited so behavior can be
 // exercised directly without a browser or a DOM.

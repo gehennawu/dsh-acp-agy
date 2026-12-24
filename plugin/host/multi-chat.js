@@ -250,6 +250,13 @@ export class MultiChat {
     return [...this.#slots.values()].every(chat => chat === this.#current || !chat.getProcessActive())
   }
 
+  withPluginUpdate(update) {
+    return this.#exclusive(async () => {
+      if (!(await this.#awaitRouterStopping()) || this.#disposed || this.#hasLiveSession()) return busy()
+      return this.#current.withSettingsEdit(update)
+    })
+  }
+
   installCliUpdate() {
     return this.#exclusive(async () => {
       if (!this.#onlyForeground()) return busy('End other sessions before updating.')
