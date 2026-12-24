@@ -83,7 +83,7 @@ test('unified composer session bar shows status, project and title above input c
 
   assert.match(SOURCE, /renderLiveSessionBar\(\),\s*resumeTarget !== null \? renderResumeRow\(\) : null,\s*!connected \? null : h\('div', \{\s*className: 'dsh-agchat-card'/)
   assert.match(SOURCE, /if \(variant === 'secondary' && hasSessionSlots\) return null/)
-  assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-wrap', ref: slotSwitcherRef \},\s*barFolder !== ''\s*\? h\('span', \{ className: 'dsh-agchat-live-bar-project', title: barDirectory \}[\s\S]*?h\('div', \{ className: 'dsh-agchat-live-tabs' \}, tabs\.map\(renderTab\)\)/)
+  assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-wrap', ref: slotSwitcherRef \},\s*!collapsed && barFolder !== ''\s*\? h\('span', \{ className: 'dsh-agchat-live-bar-project', title: barDirectory \}[\s\S]*?tabs\.length > 0 \? h\('div', \{ className: 'dsh-agchat-live-tabs' \}, tabs\.map\(renderTab\)\) : null/)
   assert.match(SOURCE, /!inRightSidebar \? renderQuickNew\(\) : null/)
   assert.match(SOURCE, /\.dsh-agchat-live-bar-project \{[^}]*max-width:min\(220px, 38%\);[^}]*height:32px;[^}]*line-height:1\.4;/)
   assert.match(SOURCE, /\.dsh-agchat-live-bar-project::after \{[^}]*width:1px;/)
@@ -91,7 +91,8 @@ test('unified composer session bar shows status, project and title above input c
   assert.match(SOURCE, /\.dsh-agchat-live-session-name \{[^}]*min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;/)
   assert.match(SOURCE, /className: 'dsh-agchat-resume-actions'/)
   assert.match(SOURCE, /hideSuspendedNotice: hasSessionSlots && idleResumable && entryIndex === lastEntryIndex/)
-  assert.match(SOURCE, /const canExpandSessionBar = hasSessionSlots && orderedSessions\.some\(row => row\.slot !== activeSlot\)/)
+  assert.match(SOURCE, /const canExpandSessionBar = hasSessionSlots && \(orderedSessions\.some\(row => row\.slot !== activeSlot\)\s*\|\| \(preferredSlotDirectory !== '' && orderedSessions\.some\(row => row\.directory !== preferredSlotDirectory\)\)\)/)
+  assert.match(SOURCE, /t\('slots\.otherSessions', \{ count: hidden \}\)/)
   assert.match(SOURCE, /`\+\$\{hidden\}`/)
   assert.match(SOURCE, /className: 'dsh-agchat-live-bar-project'/)
   assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-trigger'/)
@@ -266,7 +267,7 @@ test('UI snapshots bind draft reads and mutations, and postAction binds the rend
 
 test('compact tabs pin the selected slot and count only hidden conversations; groups include every project', () => {
   const rows = ['a','b','c','d'].map((slot, i) => ({ slot, directory: i % 2 ? '/b' : '/a' }))
-  const layout = (width, sidebar = true, slot = 'd') => slotApi.liveTabLayout(rows, slot, sidebar, width)
+  const layout = (width, sidebar = true, slot = 'd', workspaceDirectory = '') => slotApi.liveTabLayout(rows, slot, sidebar, width, workspaceDirectory)
   assert.deepEqual(layout(250).tabs, [rows[3]])
   assert.equal(layout(250).hidden, 3)
   assert.deepEqual(layout(340).tabs, [rows[3], rows[0]])
@@ -274,6 +275,15 @@ test('compact tabs pin the selected slot and count only hidden conversations; gr
   assert.deepEqual(layout(300, false).tabs, rows)
   assert.equal(layout(800).hidden, 0)
   assert.deepEqual([...layout(250).groups], [['/a', [rows[0], rows[2]]], ['/b', [rows[1], rows[3]]]])
+  // In the right sidebar, sessions outside the active workspace collapse out of the tab strip.
+  const otherWorkspace = layout(800, true, '', '/c')
+  assert.deepEqual(otherWorkspace.tabs, [])
+  assert.equal(otherWorkspace.hidden, 4)
+  assert.deepEqual([...otherWorkspace.groups], [['/a', [rows[0], rows[2]]], ['/b', [rows[1], rows[3]]]])
+  const sameWorkspace = layout(800, true, 'c', '/a')
+  assert.deepEqual(sameWorkspace.tabs, [rows[2], rows[0]])
+  assert.equal(sameWorkspace.hidden, 2)
+  assert.deepEqual(layout(300, false, 'd', '/a').tabs, rows)
 })
 
 test('waiting overrides running only for the affected slot; idle is paused rather than ready', () => {

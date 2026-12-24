@@ -125,17 +125,20 @@ window.__ModuleLoader__.load({
       return ['ready', 'working', 'idle', 'connecting', 'error'].includes(row.phase) ? row.phase : 'error'
     }
 
-    function liveTabLayout(rows, activeSlot, sidebar, width) {
+    function liveTabLayout(rows, activeSlot, sidebar, width, workspaceDirectory = '') {
       const groups = new Map()
       for (const row of rows) {
         if (!groups.has(row.directory)) groups.set(row.directory, [])
         groups.get(row.directory).push(row)
       }
-      const active = rows.find(row => row.slot === activeSlot)
+      const visibleRows = sidebar && workspaceDirectory !== ''
+        ? rows.filter(row => row.directory === workspaceDirectory)
+        : rows
+      const active = visibleRows.find(row => row.slot === activeSlot)
       const capacity = Math.max(1, Math.floor((width - 64) / 120))
-      const tabs = !sidebar ? rows : active
-        ? [active, ...rows.filter(row => row !== active)].slice(0, capacity)
-        : rows.slice(0, capacity)
+      const tabs = !sidebar ? visibleRows : active
+        ? [active, ...visibleRows.filter(row => row !== active)].slice(0, capacity)
+        : visibleRows.slice(0, capacity)
       return { groups, tabs, hidden: rows.length - tabs.length }
     }
     // #endregion session-slots
@@ -6524,6 +6527,7 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-live-switcher-trigger, .dsh-agchat-live-tab-select { display:inline-flex; align-items:center; gap:6px; min-width:0; height:32px; padding:0 8px; border:0; background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:12.5px; text-align:start; cursor:pointer; }
 .dsh-agchat-live-tab-select { flex:1; }
 .dsh-agchat-live-switcher-trigger { flex:none; border-radius:var(--dsw-radius-sm); }
+.dsh-agchat-live-switcher-trigger[data-collapsed="true"] { height:28px; color:var(--dsw-alias-label-secondary); font-size:12px; }
 .dsh-agchat-live-tab:hover, .dsh-agchat-live-switcher-trigger:is(:hover,[aria-expanded="true"]) { background:var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-live-sessions button:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:-2px; }
 .dsh-agchat-live-tab-close { opacity:0; }
@@ -15100,7 +15104,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
         if (left < 0) list.scrollLeft += left
         else if (left + tab.offsetWidth > list.clientWidth) list.scrollLeft += left + tab.offsetWidth - list.clientWidth
       }, [activeSlot, stripMounted, visible, inRightSidebar, mainWidth, chatWidth, orderedSessions.length])
-      const canExpandSessionBar = hasSessionSlots && orderedSessions.some(row => row.slot !== activeSlot)
+      const canExpandSessionBar = hasSessionSlots && (orderedSessions.some(row => row.slot !== activeSlot)
+        || (preferredSlotDirectory !== '' && orderedSessions.some(row => row.directory !== preferredSlotDirectory)))
       useEffect(() => {
         if (!canExpandSessionBar || viewing || !visible) setSlotSwitcherOpen(false)
       }, [canExpandSessionBar, viewing, visible])
@@ -20195,12 +20200,21 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
            rows.unshift({ slot: activeSlot, phase, title: sessionTitle || t('session.connecting'),
              directory: connectedDirectory || lockedPath || '', pendingPermission: permissionWaiting, pendingElicitation: elicitationWaiting })
          }
-         const activeRow = rows.find(row => row.slot === activeSlot) ?? null
-         const barDirectory = activeRow?.directory || connectedDirectory || ((connected || connecting) ? lockedPath : '') || ''
-         const { groups, tabs, hidden } = liveTabLayout(rows, activeSlot, inRightSidebar, stripWidth)
+         const { groups, tabs, hidden } = liveTabLayout(rows, activeSlot, inRightSidebar, stripWidth, preferredSlotDirectory)
+         const collapsed = tabs.length === 0 && hidden > 0
+         const activeTab = tabs.find(row => row.slot === activeSlot) ?? null
+         const barDirectory = tabs.length === 0
+           ? ''
+           : (activeTab?.directory || (inRightSidebar && preferredSlotDirectory !== '' ? preferredSlotDirectory : (connectedDirectory || ((connected || connecting) ? lockedPath : '') || '')))
          const waiting = backgroundWaitingSessions(snapshot)
          const folders = sessionFolderLabels([...rows.map(row => row.directory), barDirectory].filter(Boolean))
          const barFolder = barDirectory !== '' ? (folders.get(barDirectory) || baseName(barDirectory) || projectLabel(barDirectory)) : ''
+         const collapsedPhase = collapsed
+           ? (rows.some(row => livePhase(row) === 'waiting') ? 'waiting'
+             : rows.some(row => ['working', 'connecting'].includes(livePhase(row))) ? 'working'
+               : rows.some(row => livePhase(row) === 'ready') ? 'ready'
+                 : rows.some(row => livePhase(row) === 'error') ? 'error' : 'idle')
+           : null
          const names = sessionRowLabels(rows, () => t('history.untitled'))
          const namesBySlot = new Map(rows.map((row, index) => [row.slot, names[index]]))
          const rowName = row => namesBySlot.get(row.slot)
@@ -20262,20 +20276,24 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                }, t('slots.openWaiting', { title: rowName(row) }))))
              : null,
            h('div', { className: 'dsh-agchat-live-switcher-wrap', ref: slotSwitcherRef },
-             barFolder !== ''
+             !collapsed && barFolder !== ''
                ? h('span', { className: 'dsh-agchat-live-bar-project', title: barDirectory },
                  h(FolderIcon, { size: 13 }),
                  h('bdi', null, barFolder),
-                 liveAdditionalCount > 0
+                 activeTab !== null && liveAdditionalCount > 0
                    ? h('span', { className: 'dsh-agchat-live-bar-project-extra' }, `+${liveAdditionalCount}`)
                    : null)
                : null,
-             h('div', { className: 'dsh-agchat-live-tabs' }, tabs.map(renderTab)),
+             tabs.length > 0 ? h('div', { className: 'dsh-agchat-live-tabs' }, tabs.map(renderTab)) : null,
              !inRightSidebar ? renderQuickNew() : null,
              canExpandSessionBar ? h('button', {
                ref: slotSwitcherTriggerRef,
-               type: 'button', className: 'dsh-agchat-live-switcher-trigger', disabled,
-               'aria-expanded': slotSwitcherOpen, 'aria-label': t('slots.switch'), title: t('slots.switch'),
+               type: 'button', className: 'dsh-agchat-live-switcher-trigger',
+               'data-collapsed': collapsed ? 'true' : undefined,
+               disabled,
+               'aria-expanded': slotSwitcherOpen,
+               'aria-label': collapsed ? t('slots.otherSessions', { count: hidden }) : t('slots.switch'),
+               title: collapsed ? t('slots.otherSessions', { count: hidden }) : t('slots.switch'),
                onClick: () => {
                  closeNewChatMenu(false)
                  closeSessionMenu(false)
@@ -20284,7 +20302,11 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
                  setMenu(null)
                  setSlotSwitcherOpen(open => !open)
                },
-             }, hidden > 0 ? h('span', { className: 'dsh-agchat-live-switcher-count', 'data-attention': waiting.length > 0 }, `+${hidden}`) : null,
+             }, collapsed
+               ? h(React.Fragment, null,
+                 h('span', { className: 'dsh-agchat-live-session-dot', 'data-phase': collapsedPhase, 'aria-hidden': 'true' }),
+                 h('span', { className: 'dsh-agchat-live-switcher-collapsed-label' }, t('slots.otherSessions', { count: hidden })))
+               : hidden > 0 ? h('span', { className: 'dsh-agchat-live-switcher-count', 'data-attention': waiting.length > 0 }, `+${hidden}`) : null,
              h('span', { className: 'dsh-agchat-live-switcher-chevron', 'aria-hidden': 'true' }, h(ChevronDownIcon, { size: 14 }))) : null,
              canExpandSessionBar && slotSwitcherOpen
                ? h('div', { className: 'dsh-agchat-live-switcher-menu', role: 'group', onKeyDown: onSessionListKeyDown, 'aria-label': t('slots.label') },
