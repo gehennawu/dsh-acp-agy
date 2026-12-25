@@ -313,7 +313,10 @@ test('TimelinePane renders both Plan and Activity tabs, multi-plan pager, and ov
   assert.equal(steps.length, 2)
   assert.equal(byClass(steps[0], 'dsh-agchat-timeline-step-mark').children[0].props['data-mark'], 'done')
   assert.equal(byClass(steps[0], 'dsh-agchat-timeline-step-pct').children[0], '100%')
-  assert.equal(byClass(steps[1], 'dsh-agchat-timeline-step-mark').children[0].props['data-mark'], 'running')
+  const runningSvg = byClass(steps[1], 'dsh-agchat-timeline-step-mark').children[0]
+  assert.equal(runningSvg.props['data-mark'], 'running')
+  assert.equal(runningSvg.children.length, 8, 'running mark renders the 8-tick activity spinner')
+  assert.ok(runningSvg.children.every(tick => tick.type === 'line' && tick.props.className === 'dsh-agchat-spinner-tick'))
   assert.equal(byClass(steps[1], 'dsh-agchat-timeline-step-pct').children[0], '…')
   const prevBtn = allByClass(planView, 'dsh-agchat-timeline-pager-btn')[0]
   prevBtn.props.onClick()
