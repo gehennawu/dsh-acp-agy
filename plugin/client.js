@@ -137,13 +137,22 @@ window.__ModuleLoader__.load({
     }
 
     function liveTabLayout(rows, activeSlot, sidebar, width, workspaceDirectory = '') {
+      const normalize = (value) => {
+        if (typeof value !== 'string') return ''
+        const raw = value.trim()
+        if (raw === '') return ''
+        const unified = /^[A-Za-z]:[\\/]/.test(raw) || raw.includes('\\') ? raw.replace(/\\+/g, '/') : raw
+        if (unified === '/' || /^[A-Za-z]:\/$/.test(unified)) return unified
+        return unified.replace(/\/+$/u, '')
+      }
       const groups = new Map()
       for (const row of rows) {
         if (!groups.has(row.directory)) groups.set(row.directory, [])
         groups.get(row.directory).push(row)
       }
-      const visibleRows = sidebar && workspaceDirectory !== ''
-        ? rows.filter(row => row.directory === workspaceDirectory)
+      const targetDirectory = normalize(workspaceDirectory)
+      const visibleRows = targetDirectory !== ''
+        ? rows.filter(row => normalize(row.directory) === targetDirectory)
         : rows
       const active = visibleRows.find(row => row.slot === activeSlot)
       const capacity = Math.max(1, Math.floor((width - 64) / 120))
@@ -3730,12 +3739,29 @@ window.__ModuleLoader__.load({
 
     // #region new-workspace
     const LAST_PROJECT_KEY = 'dsh-acp-agy:last-workspace:v1'
+    const WORKSPACE_FOCUS_TTL_MS = 5000
+
+    /**
+     * Normalize a workspace path for comparison without altering POSIX roots or
+     * Windows drive roots.
+     * @param {unknown} value - candidate path string.
+     * @returns {string} normalized path, or empty string when invalid.
+     */
+    function normalizeWorkspacePath(value) {
+      if (typeof value !== 'string') return ''
+      const raw = value.trim()
+      if (raw === '') return ''
+      const unified = /^[A-Za-z]:[\\/]/.test(raw) || raw.includes('\\') ? raw.replace(/\\+/g, '/') : raw
+      if (unified === '/' || /^[A-Za-z]:\/$/.test(unified)) return unified
+      return unified.replace(/\/+$/u, '')
+    }
 
     // Shared by the main panel and right tabs. Observe metadata only; never
     // retain a session or open its history to determine the launch directory.
     function createWorkspaceSource(storage) {
       const listeners = new Set()
       let remembered = null
+      let pendingFocus = null
       try { remembered = storage?.getItem(LAST_PROJECT_KEY) ?? null } catch { /* optional */ }
       let snapshot = { active: null, remembered, explicit: null }
       function publish(active, remembered, explicit = snapshot.explicit) {
@@ -3757,6 +3783,27 @@ window.__ModuleLoader__.load({
           publish(snapshot.active, path, clearChoice ? null : snapshot.explicit)
         },
         clearChoice() { publish(snapshot.active, snapshot.remembered, null) },
+        requestFocus(slot, directory) {
+          pendingFocus = {
+            slot: typeof slot === 'string' ? slot : '',
+            directory: normalizeWorkspacePath(directory),
+            expiresAt: Date.now() + WORKSPACE_FOCUS_TTL_MS,
+          }
+        },
+        consumeFocus(slot, directory) {
+          if (pendingFocus === null) return false
+          const req = pendingFocus
+          if (Date.now() > req.expiresAt) {
+            pendingFocus = null
+            return false
+          }
+          if (req.slot !== '' && typeof slot === 'string' && slot !== '' && req.slot !== slot) return false
+          const wanted = normalizeWorkspacePath(directory)
+          if (req.directory !== '' && wanted !== '' && req.directory !== wanted) return false
+          pendingFocus = null
+          return true
+        },
+        clearFocus() { pendingFocus = null },
         observe(sessions, workspaces, panelInfo) {
           let mainId = null
           const refresh = () => {
@@ -3802,9 +3849,11 @@ window.__ModuleLoader__.load({
      * @returns {{kind: 'session', sessionId: string, workspaceId: string} | {kind: 'workspace', workspaceId: string} | null} target.
      */
     function resolveWorkspaceNavigationTarget(directory, workspacesSnapshot, sessionsSnapshot) {
-      if (typeof directory !== 'string' || directory === '') return null
+      const wanted = normalizeWorkspacePath(directory)
+      if (wanted === '') return null
       const items = Array.isArray(workspacesSnapshot?.items) ? workspacesSnapshot.items : []
       const target = items.find(item => item && item.path === directory)
+        ?? items.find(item => item && normalizeWorkspacePath(item.path) === wanted)
       if (!target || typeof target.id !== 'string' || target.id === '') return null
       const archived = new Set(Array.isArray(workspacesSnapshot?.archivedSessionIds) ? workspacesSnapshot.archivedSessionIds : [])
       const byId = sessionsSnapshot && typeof sessionsSnapshot.byId === 'object' && sessionsSnapshot.byId !== null
@@ -15708,13 +15757,18 @@ ${PLUGIN_UPDATE_STYLE}
         if (historyPreviewStickRef.current) preview.scrollTop = preview.scrollHeight
       }, [markdown])
 
-      // A successful resume batches the ready snapshot and the panel close;
-      // move focus into the composer in that commit so typing can continue.
+      // Move focus into the composer after a resume, slot switch, or
+      // right-sidebar workspace jump (which remounts ChatPage).
       useLayoutEffect(() => {
+        if (!focusComposerRef.current && inRightSidebar && activeSlot !== ''
+          && props.workspaceSource?.consumeFocus?.(activeSlot, snapshot?.directory ?? '')) {
+          focusComposerRef.current = true
+        }
         if (!focusComposerRef.current) return
         const area = textareaRef.current
         if (area === null || area.disabled) return
         focusComposerRef.current = false
+        if (inRightSidebar) props.workspaceSource?.clearFocus?.()
         scrollToBottom()
         area.focus({ preventScroll: true })
         try {
@@ -15723,7 +15777,7 @@ ${PLUGIN_UPDATE_STYLE}
         } catch {
           // Focus is the useful part; a caret is advisory.
         }
-      }, [connected, resumed])
+      }, [connected, resumed, activeSlot, pending, resumeBusy, viewing, snapshot !== null, inRightSidebar])
 
       // The command menu is one list of the agent's announced commands plus
       // its native model and thinking-level options. Every row comes from the
@@ -17879,11 +17933,28 @@ ${PLUGIN_UPDATE_STYLE}
         const targetRow = liveSessions.find(row => row.slot === slot)
         if (!targetRow) return
         const shouldNavigate = navigateWorkspace && inRightSidebar
-          && typeof targetRow.directory === 'string' && targetRow.directory !== ''
-          && targetRow.directory !== workspace.active
+          && normalizeWorkspacePath(targetRow.directory) !== ''
+          && normalizeWorkspacePath(targetRow.directory) !== normalizeWorkspacePath(workspace.active)
         setSlotSwitcherOpen(false)
+        const navigateTarget = () => {
+          if (!shouldNavigate) return false
+          props.workspaceSource?.requestFocus?.(slot, targetRow.directory)
+          const navigated = props.navigateToWorkspace?.(targetRow.directory)
+          if (navigated === false) props.workspaceSource?.clearFocus?.()
+          return navigated !== false
+        }
         if (slot === activeSlot) {
-          if (shouldNavigate) props.navigateToWorkspace?.(targetRow.directory)
+          if (shouldNavigate) {
+            focusComposerRef.current = true
+            if (!navigateTarget()) {
+              const area = textareaRef.current
+              if (area !== null && !area.disabled) {
+                focusComposerRef.current = false
+                scrollToBottom()
+                area.focus({ preventScroll: true })
+              }
+            }
+          }
           return
         }
         await run(() => postAction('/select-slot', { slot }), () => {
@@ -17892,7 +17963,7 @@ ${PLUGIN_UPDATE_STYLE}
           closeDiagnostics(false)
           stickRef.current = true
           focusComposerRef.current = true
-          if (shouldNavigate) props.navigateToWorkspace?.(targetRow.directory)
+          navigateTarget()
         })
       }
 
@@ -21321,7 +21392,11 @@ ${PLUGIN_UPDATE_STYLE}
            rows.unshift({ slot: activeSlot, phase, title: sessionTitle || t('session.connecting'),
              directory: connectedDirectory || lockedPath || '', pendingPermission: permissionWaiting, pendingElicitation: elicitationWaiting })
          }
-         const { groups, tabs, hidden } = liveTabLayout(rows, activeSlot, inRightSidebar, stripWidth, preferredSlotDirectory)
+         const activeRow = rows.find(row => row.slot === activeSlot) ?? null
+        const tabWorkspaceDirectory = inRightSidebar
+          ? preferredSlotDirectory
+          : (activeRow?.directory || connectedDirectory || ((connected || connecting) ? lockedPath : '') || '')
+        const { groups, tabs, hidden } = liveTabLayout(rows, activeSlot, inRightSidebar, stripWidth, tabWorkspaceDirectory)
          const collapsed = tabs.length === 0 && hidden > 0
          const activeTab = tabs.find(row => row.slot === activeSlot) ?? null
          const barDirectory = tabs.length === 0
@@ -21384,7 +21459,8 @@ ${PLUGIN_UPDATE_STYLE}
             }, h(CloseIcon, { size: 13 })) : null)
          }
          const renderGroup = ([directory, sessions]) => {
-           const isCurrentWorkspace = directory && directory === (preferredSlotDirectory || workspace.active)
+           const isCurrentWorkspace = directory
+             && normalizeWorkspacePath(directory) === normalizeWorkspacePath(preferredSlotDirectory || workspace.active)
            return h('div', { key: directory, role: 'group', 'aria-label': directory || t('slots.label') },
              directory ? h('div', { className: 'dsh-agchat-live-switcher-group', title: directory },
                h(FolderIcon, { size: 12 }), h('bdi', null, folders.get(directory)),
@@ -24422,24 +24498,54 @@ ${PLUGIN_UPDATE_STYLE}
           try {
             const uiWorkspace = ctx.get('uiWorkspace')
             const workspaces = ctx.get('workspaces')
-            if (!uiWorkspace || !workspaces?.list) return false
+            if (!uiWorkspace || !workspaces?.list) {
+              console.warn('[dsh-acp-agy] workspace navigation skipped: uiWorkspace or workspaces.list unavailable', {
+                hasUiWorkspace: Boolean(uiWorkspace),
+                hasWorkspacesList: Boolean(workspaces?.list),
+              })
+              return false
+            }
             const sessions = ctx.get('sessions')
             const target = resolveWorkspaceNavigationTarget(
               directory,
               workspaces.list.getSnapshot?.(),
               sessions?.list?.getSnapshot?.(),
             )
-            if (target === null) return false
+            if (target === null) {
+              console.warn('[dsh-acp-agy] workspace navigation skipped: target workspace not found', { directory })
+              return false
+            }
+            const openFallbackWorkspace = () => {
+              if (typeof uiWorkspace.openWorkspace !== 'function') return false
+              void Promise.resolve(uiWorkspace.openWorkspace(target.workspaceId)).catch((err) => {
+                console.warn('[dsh-acp-agy] openWorkspace failed', { directory, workspaceId: target.workspaceId, error: err })
+              })
+              return true
+            }
             if (target.kind === 'session' && typeof uiWorkspace.openSession === 'function') {
-              uiWorkspace.openSession(target.sessionId)
-              return true
+              try {
+                const outcome = uiWorkspace.openSession(target.sessionId)
+                if (outcome && typeof outcome.then === 'function') {
+                  void outcome.catch((err) => {
+                    console.warn('[dsh-acp-agy] openSession rejected, falling back to openWorkspace', {
+                      directory, sessionId: target.sessionId, error: err,
+                    })
+                    openFallbackWorkspace()
+                  })
+                }
+                return true
+              } catch (err) {
+                console.warn('[dsh-acp-agy] openSession threw, falling back to openWorkspace', {
+                  directory, sessionId: target.sessionId, error: err,
+                })
+                return openFallbackWorkspace()
+              }
             }
-            if (typeof uiWorkspace.openWorkspace === 'function') {
-              void Promise.resolve(uiWorkspace.openWorkspace(target.workspaceId)).catch(() => {})
-              return true
-            }
+            if (openFallbackWorkspace()) return true
+            console.warn('[dsh-acp-agy] workspace navigation skipped: no openSession/openWorkspace method', { directory })
             return false
-          } catch {
+          } catch (err) {
+            console.warn('[dsh-acp-agy] workspace navigation failed', { directory, error: err })
             return false
           }
         }

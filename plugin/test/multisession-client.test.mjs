@@ -290,7 +290,12 @@ test('compact tabs pin the selected slot and count only hidden conversations; gr
   const sameWorkspace = layout(800, true, 'c', '/a')
   assert.deepEqual(sameWorkspace.tabs, [rows[2], rows[0]])
   assert.equal(sameWorkspace.hidden, 2)
-  assert.deepEqual(layout(300, false, 'd', '/a').tabs, rows)
+  // Main panel also collapses sessions outside the active workspace, while keeping same-workspace tabs unbadged.
+  const mainSameWorkspace = layout(300, false, 'd', '/a/')
+  assert.deepEqual(mainSameWorkspace.tabs, [rows[0], rows[2]])
+  assert.equal(mainSameWorkspace.hidden, 2)
+  assert.deepEqual([...mainSameWorkspace.groups], [['/a', [rows[0], rows[2]]], ['/b', [rows[1], rows[3]]]])
+  assert.deepEqual(layout(300, false, 'd', '').tabs, rows)
 })
 
 test('waiting overrides running only for the affected slot; idle is paused rather than ready', () => {
@@ -318,14 +323,15 @@ test('the session strip switches without replacing, marks current row and expose
   assert.match(SOURCE, /'slots\.backgroundWaiting': '后台有 \{count\} 个对话需要你处理：\{titles\}'/)
 })
 
-test('right-sidebar switcher jumps to target workspace and marks current workspace rows', () => {
-  const workspaceApi = new Function('PANEL_ID', `${region('new-workspace', 'new-workspace')}; return { resolveWorkspaceNavigationTarget }`)('antigravity-chat')
+test('right-sidebar switcher jumps to target workspace, hands off composer focus and marks current workspace rows', () => {
+  const workspaceApi = new Function('PANEL_ID', `${region('new-workspace', 'new-workspace')}; return { normalizeWorkspacePath, resolveWorkspaceNavigationTarget, createWorkspaceSource }`)('antigravity-chat')
   const workspacesSnapshot = {
     archivedSessionIds: ['sess-archived'],
     items: [
       { id: 'ws-a', path: '/work/a', sessionIds: ['sess-a1'] },
       { id: 'ws-b', path: '/work/b', sessionIds: ['sess-archived', 'sess-sub', 'sess-b1', 'sess-b2'] },
       { id: 'ws-empty', path: '/work/empty', sessionIds: [] },
+      { id: 'ws-win', path: 'C:\\work\\win\\', sessionIds: [] },
     ],
   }
   const sessionsSnapshot = {
@@ -342,17 +348,42 @@ test('right-sidebar switcher jumps to target workspace and marks current workspa
     { kind: 'session', sessionId: 'sess-b2', workspaceId: 'ws-b' },
   )
   assert.deepEqual(
+    workspaceApi.resolveWorkspaceNavigationTarget('/work/b/', workspacesSnapshot, sessionsSnapshot),
+    { kind: 'session', sessionId: 'sess-b2', workspaceId: 'ws-b' },
+  )
+  assert.deepEqual(
+    workspaceApi.resolveWorkspaceNavigationTarget('C:/work/win', workspacesSnapshot, sessionsSnapshot),
+    { kind: 'workspace', workspaceId: 'ws-win' },
+  )
+  assert.deepEqual(
     workspaceApi.resolveWorkspaceNavigationTarget('/work/empty', workspacesSnapshot, sessionsSnapshot),
     { kind: 'workspace', workspaceId: 'ws-empty' },
   )
   assert.equal(workspaceApi.resolveWorkspaceNavigationTarget('/work/missing', workspacesSnapshot, sessionsSnapshot), null)
   assert.equal(workspaceApi.resolveWorkspaceNavigationTarget('', workspacesSnapshot, sessionsSnapshot), null)
 
+  // Focus handoff survives right-sidebar remount and matches slot + normalized directory.
+  const source = workspaceApi.createWorkspaceSource(null)
+  source.requestFocus('slot-b', '/work/b/')
+  assert.equal(source.consumeFocus('slot-a', '/work/a'), false)
+  assert.equal(source.consumeFocus('slot-b', '/work/b'), true)
+  assert.equal(source.consumeFocus('slot-b', '/work/b'), false)
+  source.requestFocus('slot-b', '/work/b')
+  source.clearFocus()
+  assert.equal(source.consumeFocus('slot-b', '/work/b'), false)
+
   assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-item-current' \}, t\('slots\.currentWorkspace'\)/)
   assert.match(SOURCE, /\.dsh-agchat-live-switcher-item-current \{[^}]*border-radius:999px; corner-shape:round;/)
+  assert.doesNotMatch(SOURCE, /dsh-agchat-live-tab-project/)
+  assert.doesNotMatch(SOURCE, /data-other-workspace/)
+  assert.match(SOURCE, /const tabWorkspaceDirectory = inRightSidebar\s*\?\s*preferredSlotDirectory\s*:\s*\(activeRow\?\.directory \|\| connectedDirectory \|\| \(\(connected \|\| connecting\) \? lockedPath : ''\) \|\| ''\)/)
   assert.match(SOURCE, /const uiWorkspace = ctx\.get\('uiWorkspace'\)/)
   assert.doesNotMatch(SOURCE, /ctx\.uiWorkspace\b/, 'must access optional uiWorkspace through ctx.get')
-  assert.match(SOURCE, /if \(shouldNavigate\) props\.navigateToWorkspace\?\.\(targetRow\.directory\)/)
+  assert.match(SOURCE, /props\.workspaceSource\?\.requestFocus\?\.\(slot, targetRow\.directory\)/)
+  assert.match(SOURCE, /props\.workspaceSource\?\.consumeFocus\?\.\(activeSlot, snapshot\?\.directory \?\? ''\)/)
+  assert.match(SOURCE, /openSession rejected, falling back to openWorkspace/)
+  assert.match(SOURCE, /openSession threw, falling back to openWorkspace/)
+  assert.match(SOURCE, /\[connected, resumed, activeSlot, pending, resumeBusy, viewing, snapshot !== null, inRightSidebar\]/)
   assert.match(SOURCE, /void selectLiveSession\(row\.slot, true\)/)
 })
 
