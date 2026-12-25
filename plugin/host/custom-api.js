@@ -526,6 +526,17 @@ export function hasCustomApiEnabled(config) {
 }
 
 /**
+ * Whether real mode is configured to use a valid gateway custom API profile.
+ * @param {object} config - normalized plugin config.
+ * @returns {boolean} true when an active valid gateway profile is enabled.
+ */
+export function hasGatewayCustomApiEnabled(config) {
+  if (config?.mode !== 'real' || config.real?.customApi?.enabled !== true) return false
+  const profile = config.real.customApi.profiles.find(item => item.id === config.real.customApi.activeId) ?? null
+  return isValidGatewayProfile(profile)
+}
+
+/**
  * Extract safe host text from a base URL for diagnostics display.
  * @param {unknown} rawUrl - base URL string.
  * @returns {string | null} host or null.

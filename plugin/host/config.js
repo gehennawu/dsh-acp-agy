@@ -18,7 +18,7 @@
  * and base URL into the real ACP child, never Google login state.
  */
 import { anyRouterKey } from './anyrouter.js'
-import { hasCustomApiEnabled, isValidGatewayProfile, normalizeCustomApiConfig, validateCustomApiBaseUrl } from './custom-api.js'
+import { hasCustomApiEnabled, hasGatewayCustomApiEnabled, isValidGatewayProfile, normalizeCustomApiConfig, validateCustomApiBaseUrl } from './custom-api.js'
 import { isAbsolute, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compareSemver } from './cli-update.js'
@@ -55,8 +55,11 @@ export function multiSessionMinVersion(pid = process.pid) {
 export function supportsMultiSession(config, version, pid = process.pid) {
   if (config?.mode === 'offline') return true
   if (config?.mode !== 'real') return false
-  // A separate worker may reuse cached OAuth rather than the front's key auth.
-  if (hasCustomApiEnabled(config)) return false
+  // Direct API key mode stays single-session: a separate worker may reuse
+  // cached OAuth rather than the front's key auth. Gateway mode uses the
+  // gateway process env and supports `--process-per-session` once the CLI
+  // meets the version floor.
+  if (hasCustomApiEnabled(config) && !hasGatewayCustomApiEnabled(config)) return false
   if (typeof version !== 'string' || version.trim() === '') return false
   const cmp = compareSemver(version.trim(), multiSessionMinVersion(pid))
   return cmp !== null && cmp >= 0
@@ -217,7 +220,7 @@ export function displayMode(config) {
  * never substitutes a real program on its own. Only the real ACP child in
  * AnyRouter mode gets the relay key and endpoint, never the usage probe.
  * @param {ReturnType<typeof normalizeConfig>} config - normalized config.
- * @param {{multiSession?: boolean}} [options] - launch options; defaults to multi-session unless `false`.
+ * @param {{multiSession?: boolean}} [options] - launch options; defaults to multi-session unless `false` (gateway requires explicit `true`).
  * @returns {{kind: 'offline' | 'real', command: string, args: string[], cwd: string, env: Record<string, string>}} launch description.
  * @throws {ConfigError} when the requested mode cannot be launched safely.
  */
@@ -245,7 +248,10 @@ export function describeLaunch(config, options = {}) {
     const useCustomApi = config.real.customApi?.enabled === true
     const useLegacyAnyRouter = !useCustomApi && config.real.anyRouter === true
     const customApiActive = useCustomApi || useLegacyAnyRouter
-    const multiSession = !customApiActive && options?.multiSession !== false
+    const gatewayMulti = hasGatewayCustomApiEnabled(config)
+    const multiSession = gatewayMulti
+      ? options?.multiSession === true
+      : (!customApiActive && options?.multiSession !== false)
     const args = config.real.args.length ? [...config.real.args] : ['acp']
     const acp = args.indexOf('acp')
     if (acp !== -1) {

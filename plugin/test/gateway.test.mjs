@@ -16,9 +16,14 @@ const config = overrides => normalizeConfig({ mode: 'real', real: {
 
 test('gateway launch isolates endpoint, key and utility tier without touching direct API launch', () => {
   const cfg = config()
-  assert.equal(supportsMultiSession(cfg, '1.6.4'), false)
+  assert.equal(supportsMultiSession(cfg, '1.6.4', 42), true)
+  assert.equal(supportsMultiSession(cfg, '1.6.1', 1), true)
+  assert.equal(supportsMultiSession(cfg, '1.5.27', 42), false)
+  assert.equal(supportsMultiSession(cfg, '1.6.0', 1), false)
+  assert.equal(supportsMultiSession(config({ model: '' }), '1.6.4', 42), false)
   const { args, env } = describeLaunch(cfg)
   assert.deepEqual(args, ['acp'])
+  assert.deepEqual(describeLaunch(cfg, { multiSession: true }).args, ['acp', '--process-per-session'])
   assert.equal(env.AGY_LLM_GATEWAY_URL, profile.baseUrl)
   assert.equal(env.AGY_LLM_GATEWAY_API_KEY, profile.apiKey)
   assert.equal(env.AGY_LLM_GATEWAY_WIRE_PROTOCOL, 'genai')
