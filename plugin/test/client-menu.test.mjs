@@ -455,7 +455,7 @@ test('long errors wrap and the resumed title, phase media order and focus are vi
   assert.match(SOURCE, /\.dsh-agchat-session-delete-text \{[^}]*overflow-wrap:anywhere/)
   assert.match(SOURCE, /t\('resumed\.title'/, 'the chosen title is in the page header')
   assert.match(SOURCE, /className: 'dsh-agchat-chip dsh-agchat-chip-title'/)
-  assert.match(SOURCE, /\[connected, resumed\]/, 'focus runs after an adopted resume')
+  assert.match(SOURCE, /\[connected, resumed[^\]]*\]/, 'focus runs after an adopted resume')
   const composerAt = SOURCE.indexOf('.dsh-agchat-composer {')
   assert.ok(
     composerAt >= 0 && composerAt < SOURCE.indexOf('@media (max-width: 600px)', composerAt),

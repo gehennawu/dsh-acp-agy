@@ -3739,7 +3739,6 @@ window.__ModuleLoader__.load({
 
     // #region new-workspace
     const LAST_PROJECT_KEY = 'dsh-acp-agy:last-workspace:v1'
-    const WORKSPACE_FOCUS_TTL_MS = 5000
 
     /**
      * Normalize a workspace path for comparison without altering POSIX roots or
@@ -3761,7 +3760,6 @@ window.__ModuleLoader__.load({
     function createWorkspaceSource(storage) {
       const listeners = new Set()
       let remembered = null
-      let pendingFocus = null
       try { remembered = storage?.getItem(LAST_PROJECT_KEY) ?? null } catch { /* optional */ }
       let snapshot = { active: null, remembered, explicit: null }
       function publish(active, remembered, explicit = snapshot.explicit) {
@@ -3783,27 +3781,6 @@ window.__ModuleLoader__.load({
           publish(snapshot.active, path, clearChoice ? null : snapshot.explicit)
         },
         clearChoice() { publish(snapshot.active, snapshot.remembered, null) },
-        requestFocus(slot, directory) {
-          pendingFocus = {
-            slot: typeof slot === 'string' ? slot : '',
-            directory: normalizeWorkspacePath(directory),
-            expiresAt: Date.now() + WORKSPACE_FOCUS_TTL_MS,
-          }
-        },
-        consumeFocus(slot, directory) {
-          if (pendingFocus === null) return false
-          const req = pendingFocus
-          if (Date.now() > req.expiresAt) {
-            pendingFocus = null
-            return false
-          }
-          if (req.slot !== '' && typeof slot === 'string' && slot !== '' && req.slot !== slot) return false
-          const wanted = normalizeWorkspacePath(directory)
-          if (req.directory !== '' && wanted !== '' && req.directory !== wanted) return false
-          pendingFocus = null
-          return true
-        },
-        clearFocus() { pendingFocus = null },
         observe(sessions, workspaces, panelInfo) {
           let mainId = null
           const refresh = () => {
@@ -3836,46 +3813,6 @@ window.__ModuleLoader__.load({
 
     function resolveNewSessionDirectory({ explicit, active, remembered }, fallback, paths) {
       return [explicit, active, remembered, fallback].find(path => paths.has(path)) ?? paths.values().next().value ?? ''
-    }
-
-    /**
-     * Pick the DSH navigation target for a workspace directory. Prefer an
-     * existing non-archived main session in that workspace so jumping there
-     * does not create an extra blank session; fall back to opening the
-     * workspace itself when it has no sessions yet.
-     * @param {string} directory - target workspace path.
-     * @param {object | null | undefined} workspacesSnapshot - DSH workspaces.list snapshot.
-     * @param {object | null | undefined} sessionsSnapshot - DSH sessions.list snapshot.
-     * @returns {{kind: 'session', sessionId: string, workspaceId: string} | {kind: 'workspace', workspaceId: string} | null} target.
-     */
-    function resolveWorkspaceNavigationTarget(directory, workspacesSnapshot, sessionsSnapshot) {
-      const wanted = normalizeWorkspacePath(directory)
-      if (wanted === '') return null
-      const items = Array.isArray(workspacesSnapshot?.items) ? workspacesSnapshot.items : []
-      const target = items.find(item => item && item.path === directory)
-        ?? items.find(item => item && normalizeWorkspacePath(item.path) === wanted)
-      if (!target || typeof target.id !== 'string' || target.id === '') return null
-      const archived = new Set(Array.isArray(workspacesSnapshot?.archivedSessionIds) ? workspacesSnapshot.archivedSessionIds : [])
-      const byId = sessionsSnapshot && typeof sessionsSnapshot.byId === 'object' && sessionsSnapshot.byId !== null
-        ? sessionsSnapshot.byId : {}
-      const ids = Array.isArray(target.sessionIds) ? target.sessionIds : []
-      let bestId = null
-      let bestTime = -1
-      for (const id of ids) {
-        if (typeof id !== 'string' || id === '' || archived.has(id)) continue
-        const row = byId[id]
-        if (row && (row.archived === true || row.origin === 'subagent' || row.origin === 'side')) continue
-        const rawTime = row?.updatedAt ?? row?.lastActivityAt ?? row?.createdAt
-        const time = typeof rawTime === 'number' && Number.isFinite(rawTime)
-          ? rawTime
-          : (typeof rawTime === 'string' && rawTime !== '' ? Date.parse(rawTime) : Number.NaN)
-        if (bestId === null || (Number.isFinite(time) && time > bestTime)) {
-          bestId = id
-          if (Number.isFinite(time)) bestTime = time
-        }
-      }
-      if (bestId !== null) return { kind: 'session', sessionId: bestId, workspaceId: target.id }
-      return { kind: 'workspace', workspaceId: target.id }
     }
     // #endregion new-workspace
 
@@ -15757,18 +15694,12 @@ ${PLUGIN_UPDATE_STYLE}
         if (historyPreviewStickRef.current) preview.scrollTop = preview.scrollHeight
       }, [markdown])
 
-      // Move focus into the composer after a resume, slot switch, or
-      // right-sidebar workspace jump (which remounts ChatPage).
+      // Move focus into the composer after a resume or slot switch.
       useLayoutEffect(() => {
-        if (!focusComposerRef.current && inRightSidebar && activeSlot !== ''
-          && props.workspaceSource?.consumeFocus?.(activeSlot, snapshot?.directory ?? '')) {
-          focusComposerRef.current = true
-        }
         if (!focusComposerRef.current) return
         const area = textareaRef.current
         if (area === null || area.disabled) return
         focusComposerRef.current = false
-        if (inRightSidebar) props.workspaceSource?.clearFocus?.()
         scrollToBottom()
         area.focus({ preventScroll: true })
         try {
@@ -17926,34 +17857,18 @@ ${PLUGIN_UPDATE_STYLE}
         )
       }
 
-      /** Switch the Host's selected slot. Background work continues untouched. */
-      const selectLiveSession = async (slot, navigateWorkspace = false) => {
+      /** Switch the Host's selected slot without changing DSH's main session. */
+      const selectLiveSession = async (slot) => {
         if (!hasSessionSlots || pending || resumeBusy || historyViewBusy || viewing) return
         if (localOpenInFlightRef.current) return
         const targetRow = liveSessions.find(row => row.slot === slot)
         if (!targetRow) return
-        const shouldNavigate = navigateWorkspace && inRightSidebar
-          && normalizeWorkspacePath(targetRow.directory) !== ''
-          && normalizeWorkspacePath(targetRow.directory) !== normalizeWorkspacePath(workspace.active)
         setSlotSwitcherOpen(false)
-        const navigateTarget = () => {
-          if (!shouldNavigate) return false
-          props.workspaceSource?.requestFocus?.(slot, targetRow.directory)
-          const navigated = props.navigateToWorkspace?.(targetRow.directory)
-          if (navigated === false) props.workspaceSource?.clearFocus?.()
-          return navigated !== false
-        }
         if (slot === activeSlot) {
-          if (shouldNavigate) {
-            focusComposerRef.current = true
-            if (!navigateTarget()) {
-              const area = textareaRef.current
-              if (area !== null && !area.disabled) {
-                focusComposerRef.current = false
-                scrollToBottom()
-                area.focus({ preventScroll: true })
-              }
-            }
+          const area = textareaRef.current
+          if (area !== null && !area.disabled) {
+            scrollToBottom()
+            area.focus({ preventScroll: true })
           }
           return
         }
@@ -17963,7 +17878,6 @@ ${PLUGIN_UPDATE_STYLE}
           closeDiagnostics(false)
           stickRef.current = true
           focusComposerRef.current = true
-          navigateTarget()
         })
       }
 
@@ -21428,7 +21342,7 @@ ${PLUGIN_UPDATE_STYLE}
              h('button', {
                type: 'button', className: 'dsh-agchat-live-tab-select', disabled,
                title: describe(row), 'aria-label': describe(row), 'aria-pressed': current,
-               onClick: () => { void selectLiveSession(row.slot, true) },
+               onClick: () => { void selectLiveSession(row.slot) },
              }, dot(row), titleNode(row)),
             showClose ? h('button', {
               type: 'button', className: 'dsh-agchat-iconbtn dsh-agchat-live-tab-close', disabled,
@@ -21472,7 +21386,7 @@ ${PLUGIN_UPDATE_STYLE}
                  h('button', {
                    type: 'button', className: 'dsh-agchat-live-switcher-item-btn', disabled,
                    title: description, 'aria-label': description, 'aria-pressed': current,
-                   onClick: () => { void selectLiveSession(row.slot, true) },
+                   onClick: () => { void selectLiveSession(row.slot) },
                  }, h('span', { className: 'dsh-agchat-live-check' }, current ? h(CheckIcon, { size: 13 }) : null),
                  titleNode(row),
                  h('span', { className: 'dsh-agchat-live-session-phase' }, dot(row), phaseLabel(row))))
@@ -21488,7 +21402,7 @@ ${PLUGIN_UPDATE_STYLE}
                  type: 'button',
                  className: 'dsh-agchat-live-session-open-waiting',
                  disabled: pending || resumeBusy || historyViewBusy || viewing,
-                 onClick: () => { void selectLiveSession(row.slot, true) },
+                 onClick: () => { void selectLiveSession(row.slot) },
                }, t('slots.openWaiting', { title: rowName(row) }))))
              : null,
            h('div', { className: 'dsh-agchat-live-switcher-wrap', ref: slotSwitcherRef },
@@ -24401,12 +24315,12 @@ ${PLUGIN_UPDATE_STYLE}
     // Resolve the right pane once per entry/workspace change, not on every
     // streamed update. Manual switches remain possible until the next entry.
     // Do not mount the composer with another project's draft while resolving.
-    function RightChatTab({ t, useTabInfo, workspaceSource, canCreateProject, createWorkspaceProject, navigateToWorkspace, renderFactorySlot }) {
+    function RightChatTab({ t, useTabInfo, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot }) {
       const { tab } = useTabInfo()
-      return h(WorkspaceEntry, { t, tab, workspaceSource, canCreateProject, createWorkspaceProject, navigateToWorkspace, renderFactorySlot })
+      return h(WorkspaceEntry, { t, tab, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot })
     }
 
-    function WorkspaceEntry({ t, tab, workspaceSource, canCreateProject, createWorkspaceProject, navigateToWorkspace, renderFactorySlot }) {
+    function WorkspaceEntry({ t, tab, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot }) {
       const { active } = React.useSyncExternalStore(workspaceSource.subscribe, workspaceSource.getSnapshot)
       const [entry, setEntry] = useState(null)
       const [retry, setRetry] = useState(0)
@@ -24447,7 +24361,7 @@ ${PLUGIN_UPDATE_STYLE}
               h('button', { type: 'button', className: 'dsh-agchat-button', onClick: () => setRetry(value => value + 1) }, t('history.retry')))
             : t('empty.loading')))
       }
-      return h(ChatPage, { t, inRightSidebar: true, visible: tab.visible, workspaceSource, canCreateProject, createWorkspaceProject, navigateToWorkspace, renderFactorySlot })
+      return h(ChatPage, { t, inRightSidebar: true, visible: tab.visible, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot })
     }
 
     return {
@@ -24494,61 +24408,6 @@ ${PLUGIN_UPDATE_STYLE}
           }
           return workspaces.create({ path })
         }
-        const navigateToWorkspace = (directory) => {
-          try {
-            const uiWorkspace = ctx.get('uiWorkspace')
-            const workspaces = ctx.get('workspaces')
-            if (!uiWorkspace || !workspaces?.list) {
-              console.warn('[dsh-acp-agy] workspace navigation skipped: uiWorkspace or workspaces.list unavailable', {
-                hasUiWorkspace: Boolean(uiWorkspace),
-                hasWorkspacesList: Boolean(workspaces?.list),
-              })
-              return false
-            }
-            const sessions = ctx.get('sessions')
-            const target = resolveWorkspaceNavigationTarget(
-              directory,
-              workspaces.list.getSnapshot?.(),
-              sessions?.list?.getSnapshot?.(),
-            )
-            if (target === null) {
-              console.warn('[dsh-acp-agy] workspace navigation skipped: target workspace not found', { directory })
-              return false
-            }
-            const openFallbackWorkspace = () => {
-              if (typeof uiWorkspace.openWorkspace !== 'function') return false
-              void Promise.resolve(uiWorkspace.openWorkspace(target.workspaceId)).catch((err) => {
-                console.warn('[dsh-acp-agy] openWorkspace failed', { directory, workspaceId: target.workspaceId, error: err })
-              })
-              return true
-            }
-            if (target.kind === 'session' && typeof uiWorkspace.openSession === 'function') {
-              try {
-                const outcome = uiWorkspace.openSession(target.sessionId)
-                if (outcome && typeof outcome.then === 'function') {
-                  void outcome.catch((err) => {
-                    console.warn('[dsh-acp-agy] openSession rejected, falling back to openWorkspace', {
-                      directory, sessionId: target.sessionId, error: err,
-                    })
-                    openFallbackWorkspace()
-                  })
-                }
-                return true
-              } catch (err) {
-                console.warn('[dsh-acp-agy] openSession threw, falling back to openWorkspace', {
-                  directory, sessionId: target.sessionId, error: err,
-                })
-                return openFallbackWorkspace()
-              }
-            }
-            if (openFallbackWorkspace()) return true
-            console.warn('[dsh-acp-agy] workspace navigation skipped: no openSession/openWorkspace method', { directory })
-            return false
-          } catch (err) {
-            console.warn('[dsh-acp-agy] workspace navigation failed', { directory, error: err })
-            return false
-          }
-        }
         ctx.effect(() => ctx.locale.register(NS, { en: EN, zh: ZH }), 'antigravity chat dictionaries')
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
@@ -24586,7 +24445,7 @@ ${PLUGIN_UPDATE_STYLE}
           rightCtx.slots.inject('sidebar.right.pane.tab', () => rightCtx.slots.register({
             name: 'sidebar.right.pane.tab',
             key: PANEL_ID,
-            inject: () => ({ workspaceSource, canCreateProject, createWorkspaceProject, navigateToWorkspace }),
+            inject: () => ({ workspaceSource, canCreateProject, createWorkspaceProject }),
             locale: NS,
           }, RightChatTab))
         })

@@ -323,68 +323,22 @@ test('the session strip switches without replacing, marks current row and expose
   assert.match(SOURCE, /'slots\.backgroundWaiting': '后台有 \{count\} 个对话需要你处理：\{titles\}'/)
 })
 
-test('right-sidebar switcher jumps to target workspace, hands off composer focus and marks current workspace rows', () => {
-  const workspaceApi = new Function('PANEL_ID', `${region('new-workspace', 'new-workspace')}; return { normalizeWorkspacePath, resolveWorkspaceNavigationTarget, createWorkspaceSource }`)('antigravity-chat')
-  const workspacesSnapshot = {
-    archivedSessionIds: ['sess-archived'],
-    items: [
-      { id: 'ws-a', path: '/work/a', sessionIds: ['sess-a1'] },
-      { id: 'ws-b', path: '/work/b', sessionIds: ['sess-archived', 'sess-sub', 'sess-b1', 'sess-b2'] },
-      { id: 'ws-empty', path: '/work/empty', sessionIds: [] },
-      { id: 'ws-win', path: 'C:\\work\\win\\', sessionIds: [] },
-    ],
-  }
-  const sessionsSnapshot = {
-    byId: {
-      'sess-a1': { id: 'sess-a1', updatedAt: 100 },
-      'sess-archived': { id: 'sess-archived', updatedAt: 999 },
-      'sess-sub': { id: 'sess-sub', origin: 'subagent', updatedAt: 888 },
-      'sess-b1': { id: 'sess-b1', updatedAt: 200 },
-      'sess-b2': { id: 'sess-b2', updatedAt: 500 },
-    },
-  }
-  assert.deepEqual(
-    workspaceApi.resolveWorkspaceNavigationTarget('/work/b', workspacesSnapshot, sessionsSnapshot),
-    { kind: 'session', sessionId: 'sess-b2', workspaceId: 'ws-b' },
-  )
-  assert.deepEqual(
-    workspaceApi.resolveWorkspaceNavigationTarget('/work/b/', workspacesSnapshot, sessionsSnapshot),
-    { kind: 'session', sessionId: 'sess-b2', workspaceId: 'ws-b' },
-  )
-  assert.deepEqual(
-    workspaceApi.resolveWorkspaceNavigationTarget('C:/work/win', workspacesSnapshot, sessionsSnapshot),
-    { kind: 'workspace', workspaceId: 'ws-win' },
-  )
-  assert.deepEqual(
-    workspaceApi.resolveWorkspaceNavigationTarget('/work/empty', workspacesSnapshot, sessionsSnapshot),
-    { kind: 'workspace', workspaceId: 'ws-empty' },
-  )
-  assert.equal(workspaceApi.resolveWorkspaceNavigationTarget('/work/missing', workspacesSnapshot, sessionsSnapshot), null)
-  assert.equal(workspaceApi.resolveWorkspaceNavigationTarget('', workspacesSnapshot, sessionsSnapshot), null)
-
-  // Focus handoff survives right-sidebar remount and matches slot + normalized directory.
-  const source = workspaceApi.createWorkspaceSource(null)
-  source.requestFocus('slot-b', '/work/b/')
-  assert.equal(source.consumeFocus('slot-a', '/work/a'), false)
-  assert.equal(source.consumeFocus('slot-b', '/work/b'), true)
-  assert.equal(source.consumeFocus('slot-b', '/work/b'), false)
-  source.requestFocus('slot-b', '/work/b')
-  source.clearFocus()
-  assert.equal(source.consumeFocus('slot-b', '/work/b'), false)
+test('right-sidebar switcher switches slot and composer focus without jumping DSH main session', () => {
+  const workspaceApi = new Function('PANEL_ID', `${region('new-workspace', 'new-workspace')}; return { normalizeWorkspacePath }`)('antigravity-chat')
+  assert.equal(workspaceApi.normalizeWorkspacePath('/work/b/'), '/work/b')
+  assert.equal(workspaceApi.normalizeWorkspacePath('C:\\work\\win\\'), 'C:/work/win')
+  assert.equal(workspaceApi.normalizeWorkspacePath('/'), '/')
+  assert.equal(workspaceApi.normalizeWorkspacePath(''), '')
 
   assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-item-current' \}, t\('slots\.currentWorkspace'\)/)
   assert.match(SOURCE, /\.dsh-agchat-live-switcher-item-current \{[^}]*border-radius:999px; corner-shape:round;/)
   assert.doesNotMatch(SOURCE, /dsh-agchat-live-tab-project/)
   assert.doesNotMatch(SOURCE, /data-other-workspace/)
   assert.match(SOURCE, /const tabWorkspaceDirectory = inRightSidebar\s*\?\s*preferredSlotDirectory\s*:\s*\(activeRow\?\.directory \|\| connectedDirectory \|\| \(\(connected \|\| connecting\) \? lockedPath : ''\) \|\| ''\)/)
-  assert.match(SOURCE, /const uiWorkspace = ctx\.get\('uiWorkspace'\)/)
-  assert.doesNotMatch(SOURCE, /ctx\.uiWorkspace\b/, 'must access optional uiWorkspace through ctx.get')
-  assert.match(SOURCE, /props\.workspaceSource\?\.requestFocus\?\.\(slot, targetRow\.directory\)/)
-  assert.match(SOURCE, /props\.workspaceSource\?\.consumeFocus\?\.\(activeSlot, snapshot\?\.directory \?\? ''\)/)
-  assert.match(SOURCE, /openSession rejected, falling back to openWorkspace/)
-  assert.match(SOURCE, /openSession threw, falling back to openWorkspace/)
+  assert.doesNotMatch(SOURCE, /\b(?:uiWorkspace|openSession|openWorkspace|navigateToWorkspace|resolveWorkspaceNavigationTarget)\b/)
+  assert.match(SOURCE, /const selectLiveSession = async \(slot\) =>/)
   assert.match(SOURCE, /\[connected, resumed, activeSlot, pending, resumeBusy, viewing, snapshot !== null, inRightSidebar\]/)
-  assert.match(SOURCE, /void selectLiveSession\(row\.slot, true\)/)
+  assert.match(SOURCE, /void selectLiveSession\(row\.slot\)/)
 })
 
 test('scoped draft store allocates unique queue ids across slots and resets queue UI state on slot switch', () => {
