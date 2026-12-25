@@ -215,7 +215,7 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
 
   route('/cli-update/install', post(async () => chat.installCliUpdate(), { sessionAction: false }))
 
-  const saveSettings = post(body => settings.save(body), { bodyLimit: 65536, requireJson: true, sessionAction: false })
+  const saveSettings = post(body => settings.save(body), { bodyLimit: 163840, requireJson: true, sessionAction: false })
   readRoute('/settings', (req, res) => respondJson(res, 200, settings.read()), saveSettings)
   route('/settings/discover', post(body => settings.discover(body), { bodyLimit: 32768, requireJson: true, sessionAction: false }))
 

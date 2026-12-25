@@ -165,6 +165,8 @@ export function normalizeConfig(raw) {
   const bytes = Number(input.maxAttachmentBytes)
   const teardown = Number(input.teardownTimeoutMs)
   const idle = input.idleTimeoutMs === undefined || input.idleTimeoutMs === null ? Number.NaN : Number(input.idleTimeoutMs)
+  const customApi = normalizeCustomApiConfig(realInput.customApi)
+  const hasCustomApiConfig = customApi.enabled || customApi.profiles.length > 0
   return {
     // Only an explicit `real` or `offline` selects a launch target. A missing
     // or unrecognized value is `setup`, which launches nothing and points the
@@ -174,8 +176,8 @@ export function normalizeConfig(raw) {
     offlineArgs: stringList(offlineInput.args),
     real: {
       enabled: realInput.enabled === true,
-      anyRouter: realInput.anyRouter === true,
-      customApi: normalizeCustomApiConfig(realInput.customApi),
+      anyRouter: realInput.anyRouter === true && !hasCustomApiConfig,
+      customApi,
       command: stringOrNull(realInput.command),
       args: stringList(realInput.args),
       env: environment(realInput.env),
@@ -301,11 +303,12 @@ export function describeLaunch(config, options = {}) {
         if (!apiKey) throw new ConfigError('relay-key-missing', 'Check ~/.config/dsh-acp-agy/anyrouter.key (mode 600).')
         baseUrl = 'https://anyrouter.top'
       }
+      // Never combine a custom API or gateway key with conflicting inherited
+      // endpoint, key, gateway, ADC or Vertex environment variables.
+      for (const name of Object.keys(env)) {
+        if (/^(?:AGY_LLM_GATEWAY_.*|AGY_ACP_ENABLE_GATEWAY_AUTH|AGY_ADC_AUTH|GOOGLE_API_KEY|GEMINI_API_KEY|GOOGLE_GEMINI_BASE_URL|GOOGLE_GENAI_USE_VERTEXAI)$/i.test(name)) delete env[name]
+      }
       if (gateway) {
-        // Never combine a gateway key with an inherited endpoint, header or tier.
-        for (const name of Object.keys(env)) {
-          if (/^(?:AGY_LLM_GATEWAY_.*|AGY_ACP_ENABLE_GATEWAY_AUTH|AGY_ADC_AUTH|GOOGLE_API_KEY|GEMINI_API_KEY|GOOGLE_GEMINI_BASE_URL|GOOGLE_GENAI_USE_VERTEXAI)$/i.test(name)) delete env[name]
-        }
         const lite = gateway.flashLite || gateway.model
         env.AGY_ACP_ENABLE_GATEWAY_AUTH = 'true'
         env.AGY_LLM_GATEWAY_URL = baseUrl

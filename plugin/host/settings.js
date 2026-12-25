@@ -136,8 +136,7 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
         const previous = effective.real
         const methodId = selectedKeyMethod(previous)
         effective = normalizeConfig(next)
-        if (before.mode === 'real' && mode === 'real' && previous.command === effective.real.command
-          && methodId !== null && methodId !== selectedKeyMethod(effective.real)) {
+        if (before.mode === 'real' && methodId !== null && methodId !== selectedKeyMethod(effective.real)) {
           retireKeyMethod?.(effective.real, { methodId })
         }
         return read()

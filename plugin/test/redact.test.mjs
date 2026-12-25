@@ -15,6 +15,11 @@ test('secret-key values and authorization/cookie headers are removed', () => {
   assert.equal(redact('cookie: session=abc; theme=dark'), 'cookie: <redacted>')
   assert.equal(redact('authorization: Bearer abc'), 'authorization: <redacted>')
   assert.equal(redact('Authorization: Basic dXNlcjpwYXNz'), 'Authorization: <redacted>')
+  assert.equal(redact('x-api-key: sk-short/key!@#'), 'x-api-key: <redacted>')
+  assert.equal(redact('api-key=sk-short/key!@#'), 'api-key=<redacted>')
+  assert.equal(redact('GOOGLE_API_KEY=sk-google-123'), 'GOOGLE_API_KEY=<redacted>')
+  assert.equal(redact('AGY_LLM_GATEWAY_API_KEY=gw-secret/123!').includes('gw-secret'), false)
+  assert.equal(redact('Bearer gw-key!@$:123/xyz failed'), 'Bearer <redacted> failed')
 })
 
 test('URL query strings carrying code or token are removed', () => {

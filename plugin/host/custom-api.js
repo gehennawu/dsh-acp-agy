@@ -364,21 +364,22 @@ export function validateCustomApiInput(raw, existingProfiles = []) {
     if (!urlCheck.ok) {
       return fail(urlCheck.code, urlCheck.message)
     }
-    // A stored key is only reused when the authentication path is unchanged.
-    // Switching between direct API and gateway, and changing a gateway address,
-    // both require the owner to enter the key again.
+    // A stored key is only reused when the authentication path and destination
+    // are unchanged. Switching between direct API and gateway, or changing the
+    // base URL, requires the owner to enter the key again.
     const existing = existingById.get(id)
     let requiresFreshKey = false
     if (existing !== undefined) {
       const existingGateway = existing.gateway === true
-      const existingBaseUrl = typeof existing.baseUrl === 'string' ? existing.baseUrl.trim() : ''
-      requiresFreshKey = existingGateway !== gateway
-        || (gateway && existingBaseUrl !== urlCheck.value)
+      const rawExistingUrl = typeof existing.baseUrl === 'string' ? existing.baseUrl.trim() : ''
+      const normalizedExisting = existingGateway ? validateGatewayBaseUrl(rawExistingUrl) : validateCustomApiBaseUrl(rawExistingUrl)
+      const existingBaseUrl = normalizedExisting.ok ? normalizedExisting.value : rawExistingUrl
+      requiresFreshKey = existingGateway !== gateway || existingBaseUrl !== urlCheck.value
     }
     let apiKey = null
     if (item.apiKey === undefined || item.apiKey === null || (typeof item.apiKey === 'string' && item.apiKey.trim() === '')) {
       if (requiresFreshKey) {
-        return fail('custom-api-key-missing', `Re-enter the API key for "${name}" after switching between direct API and gateway, or after changing the gateway address.`)
+        return fail('custom-api-key-missing', `Re-enter the API key for "${name}" after switching between direct API and gateway, or after changing the base URL.`)
       }
       const existingKey = normalizeApiKey(existingById.get(id)?.apiKey)
       if (existingKey === null) {

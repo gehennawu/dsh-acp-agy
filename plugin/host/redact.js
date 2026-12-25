@@ -19,7 +19,7 @@
 export const REDACT_MAX_CHARS = 400
 
 /** Keys whose values must never survive. */
-const SECRET_KEY = /((?:gemini_api_key|x-goog-api-key|api_key|apikey|access_token|refresh_token|id_token|cookie|authorization)\s*["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi
+const SECRET_KEY = /((?:agy_llm_gateway_api_key|gemini_api_key|google_api_key|x-goog-api-key|x-api-key|api[_-]key|apikey|access_token|refresh_token|id_token|cookie|authorization)\s*["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi
 
 /** Header-style authorization/cookie values run to the end of the line. */
 const SECRET_HEADER = /(\b(?:authorization|cookie)\s*["']?\s*:\s*)[^\r\n]+/gi
@@ -75,7 +75,7 @@ function redactTokenRun(run, offset, fullText) {
 export function redact(value, maxChars = REDACT_MAX_CHARS) {
   if (value === null || value === undefined) return ''
   let text = String(value)
-  text = text.replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer <redacted>')
+  text = text.replace(/\bBearer\s+[^\s,;"']+/gi, 'Bearer <redacted>')
   text = text.replace(SECRET_KEY, '$1<redacted>')
   text = text.replace(SECRET_HEADER, '$1<redacted>')
   text = text.replace(URL_WITH_QUERY, (match, base, query) => (

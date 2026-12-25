@@ -85,5 +85,54 @@ test('retire only a complete, regular, single-method marker under an idle proces
     symlinkSync(backup, path)
     run()
     assert.equal(readFileSync(path, 'utf8'), key)
+    rmSync(path)
+
+    // Ancestor symlink on HOME is allowed while symlinks inside .gemini remain rejected.
+    const aliasParent = realpathSync(mkdtempSync(join(tmpdir(), 'agy-home-alias-')))
+    t.after(() => rmSync(aliasParent, { recursive: true, force: true }))
+    const homeAlias = join(aliasParent, 'home-link')
+    symlinkSync(home, homeAlias)
+    writeFileSync(path, key)
+    const aliasBackup = retireKeyMethod({ env: {}, args: ['acp'] }, { home: homeAlias, env: {}, gate })
+    assert.equal(existsSync(path), false)
+    assert.equal(readFileSync(aliasBackup, 'utf8'), key)
   }
+
+  // Gateway env overrides also skip marker retirement.
+  writeFileSync(path, key)
+  run({ AGY_LLM_GATEWAY_API_KEY: 'fixture' })
+  run({ AGY_ACP_ENABLE_GATEWAY_AUTH: 'true' })
+  assert.equal(readFileSync(path, 'utf8'), key)
+})
+
+test('retires previous key marker when switching to offline or changing CLI path in the same save', async () => {
+  let row = { mode: 'real', real: { enabled: true, command: '/opt/agy', anyRouter: true } }
+  const calls = []
+  const settings = createSettings({
+    config: normalizeConfig(row),
+    entry: {},
+    platform: 'linux',
+    discover: ({ command }) => ({ path: command || '/opt/agy-next', source: 'manual' }),
+    chat: { withSettingsEdit: fn => fn() },
+    getEditor: () => ({ edit(_, change) { row = change(row) } }),
+    retireKeyMethod: (_, { methodId }) => calls.push(methodId),
+  })
+  const toOffline = await settings.save({ ...settings.read().value, mode: 'offline' })
+  assert.equal(toOffline.ok, true)
+  assert.deepEqual(calls, ['gemini-api-key'])
+
+  let row2 = { mode: 'real', real: { enabled: true, command: '/opt/agy', anyRouter: true } }
+  const calls2 = []
+  const settings2 = createSettings({
+    config: normalizeConfig(row2),
+    entry: {},
+    platform: 'linux',
+    discover: ({ command }) => ({ path: command || '/opt/agy-next', source: 'manual' }),
+    chat: { withSettingsEdit: fn => fn() },
+    getEditor: () => ({ edit(_, change) { row2 = change(row2) } }),
+    retireKeyMethod: (_, { methodId }) => calls2.push(methodId),
+  })
+  const disableAndMoveCli = await settings2.save({ ...settings2.read().value, command: '/opt/agy-next', anyRouter: false })
+  assert.equal(disableAndMoveCli.ok, true)
+  assert.deepEqual(calls2, ['gemini-api-key'])
 })
