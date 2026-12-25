@@ -243,7 +243,7 @@ test('PlanDock switches to a split-pane toggle button when onOpenTimeline is pas
     timelineSteps.map(step => byClass(step, 'dsh-agchat-timeline-step-pct').children[0]),
     ['100%', '…', '0%'],
   )
-  assert.equal(byClass(timelineSteps[2], 'dsh-agchat-timeline-step-mark').children[0], '○')
+  assert.equal(byClass(timelineSteps[2], 'dsh-agchat-timeline-step-mark').children[0].props['data-mark'], 'pending')
 })
 
 test('TimelinePane renders both Plan and Activity tabs, multi-plan pager, and overlay fallback', () => {
@@ -311,9 +311,9 @@ test('TimelinePane renders both Plan and Activity tabs, multi-plan pager, and ov
   assert.equal(byClass(planView, 'dsh-agchat-timeline-percent-unit').children[0], '%')
   const steps = allByClass(planView, 'dsh-agchat-timeline-step')
   assert.equal(steps.length, 2)
-  assert.equal(byClass(steps[0], 'dsh-agchat-timeline-step-mark').children[0], '✓')
+  assert.equal(byClass(steps[0], 'dsh-agchat-timeline-step-mark').children[0].props['data-mark'], 'done')
   assert.equal(byClass(steps[0], 'dsh-agchat-timeline-step-pct').children[0], '100%')
-  assert.equal(byClass(steps[1], 'dsh-agchat-timeline-step-mark').children[0], '●')
+  assert.equal(byClass(steps[1], 'dsh-agchat-timeline-step-mark').children[0].props['data-mark'], 'running')
   assert.equal(byClass(steps[1], 'dsh-agchat-timeline-step-pct').children[0], '…')
   const prevBtn = allByClass(planView, 'dsh-agchat-timeline-pager-btn')[0]
   prevBtn.props.onClick()

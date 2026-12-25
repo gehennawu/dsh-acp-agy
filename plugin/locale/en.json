@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Antigravity sessions",
-    "description": "Adds single-user Antigravity ACP chat to both sidebars. On first use, confirm the detected CLI path or enter it manually on the Linux or Windows DSH Host. If the CLI is missing, follow the official installation guide. No session starts until you explicitly start one; the plugin registers no model provider or delegation tool.",
+    "title": "Antigravity Chat",
+    "description": "Connects your local Antigravity CLI (ACP) to both DSH sidebars for multi-session chat, approvals, and saved history.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -280,8 +280,8 @@ test('confirmation is explicit, accessible, focus-safe, and shared CSS has no du
   assert.match(SOURCE, /\.dsh-agchat-plugin-update-text\[data-tone="warn"\]/)
   assert.match(SOURCE, /\.dsh-agchat-plugin-update-badge\[data-tone="warn"\]/)
 
-  assert.match(SOURCE, /'plugin\.update\.current': 'No updates available'/)
-  assert.match(SOURCE, /'plugin\.update\.current': '没有可用更新'/)
+  assert.match(SOURCE, /'plugin\.update\.current': 'Up to date'/)
+  assert.match(SOURCE, /'plugin\.update\.current': '已是最新版本'/)
   assert.match(SOURCE, /'plugin\.update\.manual': '发现新版本 \{version\}：当前安装方式无法由 DSH 自动升级'/)
   assert.match(SOURCE, /'plugin\.update\.busy': '请结束所有 ACP 会话，等待其他操作完成后重新检查更新'/)
   assert.match(SOURCE, /'plugin\.update\.confirm': '确认将 ACP 插件升级到 \{version\}？升级过程中 DSH 可能重载整个 profile/)

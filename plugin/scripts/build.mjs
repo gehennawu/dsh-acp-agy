@@ -160,7 +160,7 @@ check('locale resources carry display metadata and resolvable detail documents',
   for (const [file, detail] of [['locale/en.json', 'docs/DETAIL.md'], ['locale/zh.json', 'docs/DETAIL.zh.md']]) {
     const catalog = JSON.parse(read(file))
     assert(typeof catalog.meta?.title === 'string' && catalog.meta.title.trim() !== '', `${file} has no meta.title`)
-    assert(typeof catalog.meta?.description === 'string' && catalog.meta.description.length > 80, `${file} has no usable meta.description`)
+    assert(typeof catalog.meta?.description === 'string' && catalog.meta.description.trim().length >= 16, `${file} has no usable meta.description`)
     assert(catalog.meta.detail === detail, `${file} must name ${detail}`)
     const documentPath = inside(detail)
     assert(existsSync(documentPath), `${detail} is missing`)

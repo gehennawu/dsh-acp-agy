@@ -136,9 +136,10 @@ test('both dictionaries carry every settings key and the range copy', () => {
     'settings.realUnavailable', 'settings.command', 'settings.discover',
     'settings.candidateNoneSearch', 'settings.candidateNoneAt', 'settings.useCandidate',
     'settings.source.configured', 'settings.source.default', 'settings.source.path',
-    'settings.idleTimeout', 'settings.maxAttachment', 'settings.defaultMode',
-    'settings.defaultModePlaceholder', 'settings.defaultModeHint',
-    'settings.defaultModeRecent', 'settings.defaultModeClear',
+    'settings.idleTimeout', 'settings.idleTimeoutUnit', 'settings.maxAttachment', 'settings.maxAttachmentUnit', 'settings.maxAttachmentHint',
+    'settings.defaultMode', 'settings.defaultModePlaceholder', 'settings.defaultModeCustomPlaceholder',
+    'settings.defaultModeHint', 'settings.defaultModeRecent', 'settings.defaultModeClear', 'settings.defaultModeClearDesc',
+    'permission.mode.desc.default', 'permission.mode.desc.accept-edits', 'permission.mode.desc.auto', 'permission.mode.desc.plan',
     'settings.prefs.title', 'settings.prefs.note',
     'settings.prefs.sendKey', 'settings.prefs.sendKeyEnter', 'settings.prefs.sendKeyModEnter',
     'settings.prefs.sendKeyHintEnter', 'settings.prefs.sendKeyHintModEnter',
@@ -156,7 +157,7 @@ test('both dictionaries carry every settings key and the range copy', () => {
     'releaseNotes.loading', 'releaseNotes.empty', 'releaseNotes.error', 'releaseNotes.hostReload', 'releaseNotes.retry',
     'releaseNotes.refresh', 'releaseNotes.close', 'releaseNotes.stale', 'releaseNotes.prerelease',
     'releaseNotes.noBody', 'releaseNotes.publishedAt',
-    'settings.save',
+    'settings.save', 'settings.unsaved',
     'settings.saved', 'settings.savedRefetchFailed',
     'settings.noChanges', 'settings.saveAndEnable', 'settings.reloadConfirm',
     'settings.reloadDiscard', 'settings.keepEditing',
@@ -180,11 +181,13 @@ test('both dictionaries carry every settings key and the range copy', () => {
   }
   for (const catalog of [en, zh]) {
     assert.match(catalog['settings.idleTimeoutHint'], /0/)
-    assert.match(catalog['settings.maxAttachment'], /MB/)
+    assert.match(catalog['settings.maxAttachmentUnit'], /MB/)
     assert.doesNotMatch(catalog['settings.customApi.namePlaceholder'], /anyrouter/i)
   }
-  assert.match(en['settings.idleTimeout'], /stop.*agy CLI.*minutes/i)
-  assert.equal(zh['settings.idleTimeout'], '空闲超时自动停止agy cli进程 （分钟）')
+  assert.match(en['settings.idleTimeout'], /stop.*agy CLI/i)
+  assert.equal(en['settings.idleTimeoutUnit'], 'min')
+  assert.equal(zh['settings.idleTimeout'], '空闲后停止 agy 进程')
+  assert.equal(zh['settings.idleTimeoutUnit'], '分钟')
   assert.match(SOURCE, /'settings-session-active': 'settings\.error\.session-active'/)
 })
 
@@ -300,7 +303,8 @@ test('profile editor saves in one step and compares the validated profile before
   assert.match(save, /const preserveLegacyAnyRouter = settings\.anyRouter === true/)
   assert.match(save, /if \(!preserveLegacyAnyRouter && effectiveCustomApi\.enabled/)
   assert.match(save, /preserveLegacyAnyRouter \? \{ anyRouter: true \} : \{ customApi \}/)
-  assert.match(page, /'aria-pressed': editorGateway === gateway/)
+  assert.match(page, /h\(SettingsSegmented, \{\s*label: t\('settings\.customApi\.protocol'\),\s*value: editorGateway,/)
+  assert.match(SOURCE, /function SettingsSegmented\([\s\S]*?'aria-pressed': value === opt\.value \? 'true' : 'false'/)
   assert.match(page, /onClick: \(\) => void save\(\),\s*\}, t\('settings.customApi.apply'\)/)
   assert.match(page, /onClick: cancelProfileEditor,\s*\}, t\('settings.customApi.cancel'\)/)
   assert.match(page, /t\(editorGateway \? 'settings\.customApi\.gatewayStorageHint' : 'settings\.customApi\.hint'\)/)
@@ -335,21 +339,24 @@ test('settings surfaces use theme tokens and never hardcoded colors', () => {
   for (const selector of [
     '.dsh-agchat-settings',
     '.dsh-agchat-settings-input',
+    '.dsh-agchat-settings-unit-input',
     '.dsh-agchat-settings-button',
     '.dsh-agchat-settings-error',
     '.dsh-agchat-settings-note',
+    '.dsh-agchat-settings-inset',
     '.dsh-agchat-settings-api-item',
     '.dsh-agchat-settings-api-editor',
     '.dsh-agchat-settings-segmented',
     '.dsh-agchat-settings-segment',
     '.dsh-agchat-settings-chip',
-    '.dsh-agchat-settings-toggle',
-    '.dsh-agchat-settings-scope',
-    '.dsh-agchat-settings-subcard',
+    '.dsh-agchat-settings-sec-meta',
   ]) {
     const rule = cssRule(selector)
     assert.match(rule, /var\(--dsw-alias-|var\(--ds-font-family-code/, `${selector} must use theme tokens`)
   }
+  assert.match(cssRule('.dsh-agchat-settings-chip'), /corner-shape:round/)
+  assert.match(SOURCE, /\.dsh-agchat-switch \{[^}]*border-radius:999px; corner-shape:round;[^}]*var\(--dsw-alias-/)
+  assert.match(SOURCE, /\.dsh-agchat-switch-thumb \{[^}]*border-radius:50%; corner-shape:round;[^}]*var\(--dsw-alias-/)
   const settingsCss = CSS
   assert.doesNotMatch(settingsCss, /#[0-9a-fA-F]{3,8}\b/, 'no hardcoded hex colors')
   assert.doesNotMatch(settingsCss, /\brgba?\s*\(|\bhsla?\s*\(/, 'no hardcoded rgb/hsl colors')
@@ -359,16 +366,17 @@ test('the settings slot owns its stylesheet and groups controls without mounting
   const panel = region('function SettingsPanel(', 'function SettingsPage(')
   assert.match(panel, /h\('style', \{ 'data-dsh-plugin': 'antigravity-settings' \}, SETTINGS_STYLE\)/)
   assert.doesNotMatch(page, /className: 'dsh-agchat-button'/)
-  assert.match(cssRule('.dsh-agchat-settings-block.dsh-agchat-settings-head'), /gap:4px/)
-  assert.match(page, /h\('footer', \{ className: 'dsh-agchat-settings-block dsh-agchat-settings-footer'/)
-  assert.match(page, /t\('settings.limits'\)/)
-  assert.match(CSS, /minmax\(min\(100%, 180px\), 1fr\)/)
+  assert.match(page, /h\('footer', \{ className: 'dsh-agchat-settings-footer'/)
   assert.match(CSS, /\.dsh-agchat-settings-button:focus-visible/)
   assert.match(cssRule('.dsh-agchat-settings-input'), /flex:\s*none/)
   assert.match(cssRule('.dsh-agchat-settings-row > .dsh-agchat-settings-input'), /flex:\s*1 1 220px/)
   assert.match(page, /className: 'dsh-agchat-settings-stack'/)
-  assert.match(page, /className: 'dsh-agchat-settings-subgrid'/)
-  assert.match(page, /className: 'dsh-agchat-settings-subcard'/)
+  assert.match(page, /className: 'dsh-agchat-settings-section'/)
+  assert.match(page, /className: 'dsh-agchat-settings-line'/)
+  assert.match(page, /className: 'dsh-agchat-settings-unit-input'/)
+  assert.match(page, /h\(SettingsSwitch,/)
+  assert.match(page, /h\(SettingsSegmented,/)
+  assert.doesNotMatch(page, /dsh-agchat-settings-subgrid|dsh-agchat-settings-subcard/)
 })
 
 test('defaultMode draft tracking and match verification stay accurate without hardcoded choices', () => {

@@ -1743,8 +1743,8 @@ window.__ModuleLoader__.load({
       'sync.resume': 'Resume sync and refresh status',
       'mode.offline': 'Offline stand-in',
       'setup.title': 'Connect Antigravity CLI',
-      'setup.help': 'Select “Use this path” for the detected agy, or enter its absolute path on the DSH host. If agy is not installed, follow the official guide to install it and sign in, then check again. Saving does not start a session.',
-      'setup.search': 'Detect CLI',
+      'setup.help': 'Detect or enter the agy path on this host, then save. Saving does not start a session.',
+      'setup.search': 'Auto-detect',
       'mode.real': 'Real connection',
       'diag.relay': 'Third-party API',
       'diag.relay.configured': 'Configured · Not authenticated',
@@ -1867,6 +1867,10 @@ window.__ModuleLoader__.load({
       'permission.mode.accept-edits': 'Accept edits',
       'permission.mode.auto': 'Auto',
       'permission.mode.plan': 'Plan',
+      'permission.mode.desc.default': 'Ask for approval before editing files or running commands.',
+      'permission.mode.desc.accept-edits': 'Auto-approve file edits; still ask before running commands.',
+      'permission.mode.desc.auto': 'Automatically run edits and commands without step-by-step approval.',
+      'permission.mode.desc.plan': 'Read-only analysis and planning without modifying files.',
       'autoReview.approved': 'Auto-approved',
       'autoReview.approvedMode': 'Auto-approved ({mode})',
       'autoReview.escalated': 'Escalated for review',
@@ -1968,7 +1972,7 @@ window.__ModuleLoader__.load({
       'diag.cli.installUpdate': 'Update to {version}',
       'diag.cli.updating': 'Downloading and updating…',
       'diag.cli.updateIdle': 'Not checked yet',
-      'diag.cli.upToDate': 'Up to date ({version})',
+      'diag.cli.upToDate': 'Up to date',
       'diag.cli.updateAvailable': 'Update available: {version}',
       'diag.cli.latestKnown': 'Latest version: {version}',
       'diag.cli.updated': 'Updated to {version}',
@@ -2551,31 +2555,31 @@ window.__ModuleLoader__.load({
       'usage.reply.raw': 'Raw',
       'usage.reply.hideRaw': 'Hide raw',
       'usage.reply.breakdown': 'Token breakdown',
-      'settings.title': 'Antigravity connection',
+      'settings.title': 'Connection & session',
       'settings.openFromChat': 'Plugin settings',
       'settings.readOnly': 'This profile is read-only.',
-      'settings.loading': 'Loading current settings…',
+      'settings.loading': 'Loading settings…',
       'settings.loadError': 'Could not read the current settings.',
       'settings.retry': 'Try again',
-      'settings.reload': 'Reload',
+      'settings.reload': 'Reset',
       'settings.realUnavailable': 'CLI sessions require a Linux or Windows DSH host.',
-      'settings.windowsPathHint': 'Enter the native agy.exe path on the DSH host. Detection checks %LOCALAPPDATA%\\agy\\bin and PATH; WSL paths and .cmd or .bat wrappers are not accepted.',
+      'settings.windowsPathHint': 'Enter the native agy.exe path. WSL paths and .cmd/.bat wrappers are not supported.',
       'settings.command': 'Antigravity CLI path',
       'settings.customApi.title': 'Connection',
       'settings.customApi.enable': 'Connection source',
-      'settings.customApi.sourceCli': 'CLI default sign-in',
+      'settings.customApi.sourceCli': 'CLI sign-in',
       'settings.customApi.sourceCustom': 'Third-party API',
-      'settings.customApi.hint': 'Single session. Keys are saved in this DSH profile.',
-      'settings.customApi.gatewayStorageHint': 'Keys are saved in this DSH profile.',
-      'settings.customApi.protocolScope': 'Gemini native (GenAI) protocols only: Direct API uses a Gemini API key (HTTPS, or HTTP for localhost/private networks); Gateway uses the GenAI wire protocol with Bearer auth (HTTPS, or HTTP for loopback only). OpenAI/Anthropic-compatible endpoints are not supported.',
-      'settings.customApi.legacyNotice': 'Legacy AnyRouter file mode (~/.config/dsh-acp-agy/anyrouter.key) is active. Add a profile below and save to switch, or switch to CLI default sign-in and save to turn it off.',
-      'settings.customApi.empty': 'No third-party API profiles configured yet.',
-      'settings.customApi.add': '+ Add profile',
+      'settings.customApi.hint': 'Single session · Keys saved in this DSH profile',
+      'settings.customApi.gatewayStorageHint': 'Keys saved in this DSH profile',
+      'settings.customApi.protocolScope': 'Gemini native protocols only (Direct API / Gateway); OpenAI/Anthropic endpoints are unsupported.',
+      'settings.customApi.legacyNotice': 'Legacy anyrouter.key file is active. Add a profile and save to migrate, or switch to CLI sign-in to disable.',
+      'settings.customApi.empty': 'No profiles yet.',
+      'settings.customApi.add': 'Add profile',
       'settings.customApi.edit': 'Edit',
       'settings.customApi.delete': 'Delete',
-      'settings.customApi.use': 'Select',
-      'settings.customApi.active': 'Selected',
-      'settings.customApi.keySaved': 'Key: {preview}',
+      'settings.customApi.use': 'Use',
+      'settings.customApi.active': 'Active',
+      'settings.customApi.keySaved': 'Key {preview}',
       'settings.customApi.keyMissing': 'Key missing',
       'settings.customApi.editorAddTitle': 'New profile',
       'settings.customApi.editorEditTitle': 'Edit profile',
@@ -2587,51 +2591,51 @@ window.__ModuleLoader__.load({
       'settings.customApi.apiKeyPlaceholderNew': 'Enter API key',
       'settings.customApi.apiKeyPlaceholderKeep': 'Leave blank to keep saved key ({preview})',
       'settings.customApi.model': 'Default model (optional)',
-      'settings.customApi.modelPlaceholder': 'Leave blank for CLI default, or enter model ID / name',
-      'settings.customApi.modelHint': 'Selected if available in a new chat.',
-      'settings.customApi.modelSummary': 'Default model: {model}',
+      'settings.customApi.modelPlaceholder': 'CLI default, or model ID / name',
+      'settings.customApi.modelHint': 'Applied when offered in a new chat.',
+      'settings.customApi.modelSummary': 'Model: {model}',
       'settings.customApi.mainModelSummary': 'Main: {model}',
       'settings.customApi.flashLiteSummary': 'Utility: {model}',
       'settings.customApi.gateway': 'Gateway',
       'settings.customApi.gatewayBadge': 'Gateway',
-      'settings.customApi.gatewayHint': 'Experimental GenAI gateway. Use only if permitted. No fallback on failure.',
+      'settings.customApi.gatewayHint': 'Experimental GenAI gateway. No fallback on failure.',
       'settings.customApi.protocol': 'Protocol',
       'settings.customApi.direct': 'Direct API',
-      'settings.customApi.directHint': 'Use a Gemini API key.',
+      'settings.customApi.directHint': 'Uses a Gemini API key.',
       'config.gatewayEffortUnavailable': 'This Gateway session offers no separate thinking level. Check the model list for variants.',
       'settings.customApi.gatewayBaseUrlPlaceholder': 'https://gateway.example.com or http://127.0.0.1:8080',
       'settings.customApi.gatewayModel': 'Main model ID',
       'settings.customApi.gatewayModelPlaceholder': 'e.g. gemini-2.5-pro',
-      'settings.customApi.gatewayModelHint': 'Use the exact model ID offered by your gateway.',
+      'settings.customApi.gatewayModelHint': 'Exact model ID offered by your gateway.',
       'settings.customApi.flashLite': 'Utility model ID (optional)',
-      'settings.customApi.flashLitePlaceholder': 'Leave blank to follow the main model',
-      'settings.customApi.flashLiteHint': 'Flash Lite tier, not the thinking level.',
+      'settings.customApi.flashLitePlaceholder': 'Follow main model',
+      'settings.customApi.flashLiteHint': 'Flash Lite tier, not thinking level.',
       'settings.customApi.apiKeyPlaceholderRekey': 'Re-enter API key',
-      'settings.customApi.rekeyHint': 'Re-enter the key after changing protocol or base URL.',
+      'settings.customApi.rekeyHint': 'Re-enter the key after changing protocol or URL.',
       'settings.customApi.showKey': 'Show',
       'settings.customApi.hideKey': 'Hide',
       'settings.customApi.apply': 'Save settings',
       'settings.customApi.cancel': 'Cancel',
-      'settings.customApi.unsavedHint': 'Save settings to apply changes.',
+      'settings.customApi.unsavedHint': 'Save below to apply profile changes.',
       'settings.relayKey': 'Check ~/.config/dsh-acp-agy/anyrouter.key on the Host (owner only, mode 600, GEMINI_API_KEY=…).',
-      'settings.commandPlaceholder': 'Absolute path, or leave blank to auto-detect',
+      'settings.commandPlaceholder': 'Leave blank to auto-detect',
       'settings.limits': 'Session defaults & limits',
-      'settings.updates': 'CLI updates',
-      'plugin.update.title': 'ACP plugin updates',
+      'settings.updates': 'Antigravity CLI',
+      'plugin.update.title': 'ACP plugin',
       'plugin.update.currentVersion': 'Current version',
       'plugin.update.latestVersion': 'Latest version',
       'plugin.update.check': 'Check updates',
-      'plugin.update.checking': 'Checking for plugin updates…',
+      'plugin.update.checking': 'Checking for updates…',
       'plugin.update.install': 'Update to {version}',
-      'plugin.update.installing': 'Downloading and updating the plugin…',
+      'plugin.update.installing': 'Downloading and updating…',
       'plugin.update.idle': 'Not checked yet',
-      'plugin.update.current': 'No updates available',
+      'plugin.update.current': 'Up to date',
       'plugin.update.available': 'Update available: {version}',
       'plugin.update.manual': 'New version {version}: this installation cannot be updated automatically by DSH',
       'plugin.update.manualHint': 'Update it from its source or package manager, then reload this page.',
       'plugin.update.incompatible': 'Version {version} is not compatible with this DSH host',
       'plugin.update.incompatibleHint': 'Check the compatibility requirements before upgrading DSH or the plugin.',
-      'plugin.update.applied': 'Plugin updated to {version}',
+      'plugin.update.applied': 'Updated to {version}',
       'plugin.update.restartRequired': 'Restart or refresh DSH to finish updating the plugin',
       'plugin.update.failed': 'Plugin update failed.',
       'plugin.update.failedHint': 'Check for updates again first to confirm the current and latest versions before retrying the upgrade.',
@@ -2646,15 +2650,15 @@ window.__ModuleLoader__.load({
       'plugin.update.confirm': 'Update the ACP plugin to {version}? DSH may reload the entire profile during the update, which can interrupt active sessions. Refresh this page when it finishes.',
       'plugin.update.confirmInstall': 'Confirm update',
       'plugin.update.cancel': 'Cancel',
-      'plugin.update.autoCheck': 'Automatically check for ACP plugin updates',
-      'plugin.update.autoCheckHint': 'Off by default. When enabled, this browser checks for plugin updates when the page opens.',
+      'plugin.update.autoCheck': 'Auto-check',
+      'plugin.update.autoCheckHint': 'Checks on page open; never installs automatically.',
       'cli.update.idle': 'Not checked yet',
-      'cli.update.autoCheck': 'Automatically check for CLI updates',
-      'cli.update.autoCheckHint': 'Off by default. When enabled, this browser checks for CLI updates when the page opens (never installs automatically).',
+      'cli.update.autoCheck': 'Auto-check',
+      'cli.update.autoCheckHint': 'Checks on page open; never installs automatically.',
       'cli.update.confirm': 'Update Antigravity CLI to {version}? End any active Antigravity sessions before continuing.',
       'cli.update.confirmInstall': 'Confirm update',
       'releaseNotes.open': 'Release notes',
-      'releaseNotes.hide': 'Hide release notes',
+      'releaseNotes.hide': 'Hide notes',
       'releaseNotes.title.plugin': 'ACP plugin release notes',
       'releaseNotes.title.cli': 'Antigravity CLI release notes',
       'releaseNotes.loading': 'Loading release notes…',
@@ -2675,63 +2679,69 @@ window.__ModuleLoader__.load({
       'plugin.update.updatedBadge': 'Updated',
       'plugin.update.progress': 'Updating ACP plugin',
       'plugin.update.reloadHint': 'Refresh this page, or check the installed version in DSH plugin management. Do not retry the update immediately.',
-      'settings.updateSavePath': 'Enable the CLI and save its absolute path first.',
+      'settings.updateSavePath': 'Save the CLI path first to check updates.',
       'settings.updateUnsavedPath': 'Save the new CLI path first.',
-      'settings.discover': 'Check path',
-      'settings.discovering': 'Checking…',
-      'settings.candidateFound': 'File found at {path}',
-      'settings.candidateSource': 'Source: {source}',
-      'settings.candidateNoneSearch': 'agy not found. Install it on the DSH host, then check again.',
-      'settings.candidateNoneAt': 'No agy executable was found at {path}. The file must exist and be named agy (agy.exe on Windows).',
-      'settings.source.configured': 'the path you entered',
-      'settings.source.default': 'the usual install location',
+      'settings.discover': 'Detect',
+      'settings.discovering': 'Detecting…',
+      'settings.candidateFound': 'Found: {path}',
+      'settings.candidateSource': 'From {source}',
+      'settings.candidateNoneSearch': 'agy not found on this host. Install it first, then try again.',
+      'settings.candidateNoneAt': 'No agy executable found at {path}.',
+      'settings.source.configured': 'entered path',
+      'settings.source.default': 'default install location',
       'settings.source.path': 'PATH',
-      'settings.useCandidate': 'Use this path',
-      'settings.idleTimeout': 'Stop the agy CLI after idle time (minutes)',
-      'settings.idleTimeoutHint': '0 disables the timeout.',
-      'settings.maxAttachment': 'Max size per attachment (MB)',
-      'settings.defaultMode': 'Default permission mode (optional)',
-      'settings.defaultModePlaceholder': 'Leave blank to keep the agent default',
-      'settings.defaultModeHint': 'Applied when offered by the agent; otherwise keeps the agent default.',
+      'settings.useCandidate': 'Use path',
+      'settings.idleTimeout': 'Stop agy CLI when idle',
+      'settings.idleTimeoutUnit': 'min',
+      'settings.idleTimeoutHint': '0 disables',
+      'settings.maxAttachment': 'Max attachment size',
+      'settings.maxAttachmentUnit': 'MB',
+      'settings.maxAttachmentHint': 'Range: 0–4 MB',
+      'settings.defaultMode': 'Default permission mode',
+      'settings.defaultModePlaceholder': 'Agent default',
+      'settings.defaultModeCustomPlaceholder': 'Custom mode ID',
+      'settings.defaultModeHint': 'Quick picks appear after starting a chat',
       'settings.defaultModeRecent': 'Recently offered permission modes',
       'settings.defaultModeClear': 'Agent default',
+      'settings.defaultModeClearDesc': 'Uses the agent default permission mode.',
       'settings.prefs.title': 'Chat preferences',
-      'settings.prefs.note': 'Stored locally in this browser and applied immediately without saving the host configuration.',
-      'settings.section.hostScope': 'Host config · Save to apply',
-      'settings.section.browserScope': 'This browser · Instant',
-      'settings.section.updatesTitle': 'Updates & versions',
+      'settings.prefs.note': 'Saved in this browser',
+      'settings.section.hostScope': 'Save to apply',
+      'settings.section.browserScope': 'Instant',
+      'settings.section.updatesTitle': 'Updates',
       'settings.section.updatesScope': 'Independent',
-      'settings.section.updatesNote': 'Check or install CLI and plugin updates separately from the settings above.',
-      'settings.prefs.sendKey': 'Send message shortcut',
+      'settings.section.updatesNote': 'CLI and plugin updates are managed separately.',
+      'settings.prefs.sendKey': 'Send shortcut',
       'settings.prefs.sendKeyEnter': 'Enter',
       'settings.prefs.sendKeyModEnter': 'Ctrl/⌘+Enter',
-      'settings.prefs.sendKeyHintEnter': 'Press Enter to send or queue, and Shift+Enter for a new line.',
-      'settings.prefs.sendKeyHintModEnter': 'Press Ctrl/⌘+Enter to send or queue, and Enter for a new line.',
+      'settings.prefs.sendKeyHintEnter': 'Shift+Enter for new line',
+      'settings.prefs.sendKeyHintModEnter': 'Enter for new line',
       'settings.prefs.notifyTitle': 'Desktop notifications',
-      'settings.prefs.notifyEnable': 'Enable desktop notifications',
-      'settings.prefs.notifyWaiting': 'Notify on pending approvals and questions',
-      'settings.prefs.notifyDone': 'Notify when a reply finishes in the background',
-      'settings.prefs.notifyPermissionGranted': 'Browser permission: granted.',
-      'settings.prefs.notifyPermissionDefault': 'Browser permission: not requested yet.',
-      'settings.prefs.notifyPermissionDenied': 'Browser permission: blocked for this site.',
-      'settings.prefs.notifyPermissionUnsupported': 'This browser does not support desktop notifications.',
+      'settings.prefs.notifyEnable': 'Desktop notifications',
+      'settings.prefs.notifyWaiting': 'Approvals & questions',
+      'settings.prefs.notifyDone': 'Background reply done',
+      'settings.prefs.notifyPermissionGranted': 'Permission granted',
+      'settings.prefs.notifyPermissionDefault': 'Permission not requested',
+      'settings.prefs.notifyPermissionDenied': 'Blocked by browser',
+      'settings.prefs.notifyPermissionUnsupported': 'Not supported in this browser',
       'settings.prefs.attachmentsTitle': 'Image attachments',
-      'settings.prefs.autoCompressImage': 'Automatically compress oversized images as JPEG',
-      'settings.prefs.autoCompressImageHint': 'When off, images exceeding the attachment size limit are rejected without recompression.',
+      'settings.prefs.autoCompressImage': 'Auto-compress large images',
+      'settings.prefs.autoCompressImageHint': 'Convert oversized images to JPEG',
       'settings.prefs.activityTitle': 'Activity & reasoning',
       'settings.prefs.expandThought': 'Expand reasoning by default',
-      'settings.prefs.expandTools': 'Expand inline tool records by default',
-      'settings.prefs.activityHint': 'Applies to replies you have not toggled manually. Both stay collapsed by default.',
+      'settings.prefs.expandTools': 'Expand tool records by default',
+      'settings.prefs.activityHint': 'Collapsed by default.',
       'settings.save': 'Save settings',
-      'settings.saveAndEnable': 'Save and enable CLI',
+      'settings.saveAndEnable': 'Save & enable',
       'settings.saving': 'Saving…',
-      'settings.saved': 'Saved.',
-      'settings.savedRefetchFailed': 'Saved. Reload this page to confirm the new settings.',
-      'settings.noChanges': 'No changes to save.',
-      'settings.reloadConfirm': 'Unsaved changes will be lost. Reload anyway?',
-      'settings.reloadDiscard': 'Discard and reload',
+      'settings.saved': 'Saved',
+      'settings.unsaved': 'Unsaved changes',
+      'settings.savedRefetchFailed': 'Saved. Reload to confirm.',
+      'settings.noChanges': 'No changes to save',
+      'settings.reloadConfirm': 'Discard unsaved changes and reset?',
+      'settings.reloadDiscard': 'Discard',
       'settings.keepEditing': 'Keep editing',
-      'settings.docsLink': 'Official install guide',
+      'settings.docsLink': 'Install guide',
       'settings.error.generic': 'The settings request failed.',
       'settings.error.withMessage': 'The settings request failed: {message}',
       'settings.error.busy': 'The plugin is busy with another settings operation. Wait for it to finish, then save again.',
@@ -2777,8 +2787,8 @@ window.__ModuleLoader__.load({
       'sync.resume': '恢复同步并立即刷新状态',
       'mode.offline': '离线替身',
       'setup.title': '连接 Antigravity CLI',
-      'setup.help': '检测到 agy 后点「使用此路径」，也可以填写它在 DSH 宿主上的绝对路径。还没安装？请按官方指南在 DSH 宿主安装并登录，然后重新检测。保存不会启动会话。',
-      'setup.search': '自动检测 CLI',
+      'setup.help': '检测或填写本机 agy 路径后保存即可开始。保存不会自动启动会话。',
+      'setup.search': '自动检测',
       'mode.real': '真实连接',
       'diag.relay': '第三方 API',
       'diag.relay.configured': '已配置 · 未认证',
@@ -2901,6 +2911,10 @@ window.__ModuleLoader__.load({
       'permission.mode.accept-edits': '自动接受编辑',
       'permission.mode.auto': '自动',
       'permission.mode.plan': '计划',
+      'permission.mode.desc.default': '编辑文件和执行命令前均需手动审批。',
+      'permission.mode.desc.accept-edits': '自动允许文件编辑，执行命令前仍需审批。',
+      'permission.mode.desc.auto': '自动执行文件编辑与命令，无需逐项审批。',
+      'permission.mode.desc.plan': '只读分析并制定方案，不修改文件或执行写入。',
       'autoReview.approved': '已自动批准',
       'autoReview.approvedMode': '已自动批准（{mode}）',
       'autoReview.escalated': '已转为人工确认',
@@ -3002,7 +3016,7 @@ window.__ModuleLoader__.load({
       'diag.cli.installUpdate': '升级到 {version}',
       'diag.cli.updating': '正在下载并升级…',
       'diag.cli.updateIdle': '尚未检查更新',
-      'diag.cli.upToDate': '已是最新版本（{version}）',
+      'diag.cli.upToDate': '已是最新版本',
       'diag.cli.updateAvailable': '发现新版本 {version}',
       'diag.cli.latestKnown': '最新版本：{version}',
       'diag.cli.updated': '已升级至 {version}',
@@ -3585,31 +3599,31 @@ window.__ModuleLoader__.load({
       'usage.reply.raw': '原文',
       'usage.reply.hideRaw': '收起原文',
       'usage.reply.breakdown': 'Token 构成',
-      'settings.title': 'Antigravity 连接',
+      'settings.title': '连接与会话',
       'settings.openFromChat': '插件设置',
       'settings.readOnly': '当前配置为只读。',
-      'settings.loading': '正在读取当前设置…',
+      'settings.loading': '正在读取设置…',
       'settings.loadError': '无法读取当前设置。',
       'settings.retry': '重试',
-      'settings.reload': '重新读取',
+      'settings.reload': '重置',
       'settings.realUnavailable': 'CLI 会话需要 Linux 或 Windows DSH 宿主。',
-      'settings.windowsPathHint': '请填写 DSH 宿主上的原生 agy.exe 路径。检测会查找 %LOCALAPPDATA%\\agy\\bin 和 PATH；不接受 WSL 路径或 .cmd、.bat 包装脚本。',
+      'settings.windowsPathHint': '请填写原生 agy.exe 路径，不支持 WSL 或 .cmd/.bat。',
       'settings.command': 'Antigravity CLI 路径',
-      'settings.customApi.title': '接入方式',
-      'settings.customApi.enable': '接入来源',
+      'settings.customApi.title': '连接方式',
+      'settings.customApi.enable': '连接方式',
       'settings.customApi.sourceCli': 'CLI 默认登录',
       'settings.customApi.sourceCustom': '第三方 API',
-      'settings.customApi.hint': '仅支持单会话，密钥保存在当前 DSH 配置中。',
-      'settings.customApi.gatewayStorageHint': '密钥保存在当前 DSH 配置中。',
-      'settings.customApi.protocolScope': '仅支持 Gemini 原生（GenAI）协议：API 直连使用 Gemini API Key（公网仅 HTTPS，本机/内网允许 HTTP）；Gateway 使用 GenAI 协议与 Bearer 鉴权（公网仅 HTTPS，仅回环地址允许 HTTP）。不支持 OpenAI / Anthropic 兼容接口。',
-      'settings.customApi.legacyNotice': '当前处于旧版 AnyRouter 密钥文件模式（~/.config/dsh-acp-agy/anyrouter.key）。在下方添加配置并保存即可切换为多配置管理，或切回“CLI 默认登录”并保存以停用。',
-      'settings.customApi.empty': '尚未添加第三方 API 配置。',
-      'settings.customApi.add': '＋ 添加配置',
+      'settings.customApi.hint': '仅单会话 · 密钥保存在当前 DSH 配置中',
+      'settings.customApi.gatewayStorageHint': '密钥保存在当前 DSH 配置中',
+      'settings.customApi.protocolScope': '仅支持 Gemini 原生协议（直连 / Gateway），不支持 OpenAI 或 Anthropic 接口。',
+      'settings.customApi.legacyNotice': '当前使用旧版 anyrouter.key 文件。添加配置并保存可迁移，或切回「CLI 默认登录」保存以停用。',
+      'settings.customApi.empty': '暂无第三方 API 配置。',
+      'settings.customApi.add': '添加配置',
       'settings.customApi.edit': '编辑',
       'settings.customApi.delete': '删除',
       'settings.customApi.use': '选用',
-      'settings.customApi.active': '已选',
-      'settings.customApi.keySaved': '密钥：{preview}',
+      'settings.customApi.active': '当前',
+      'settings.customApi.keySaved': '密钥 {preview}',
       'settings.customApi.keyMissing': '缺少密钥',
       'settings.customApi.editorAddTitle': '新建配置',
       'settings.customApi.editorEditTitle': '编辑配置',
@@ -3619,53 +3633,53 @@ window.__ModuleLoader__.load({
       'settings.customApi.baseUrlPlaceholder': 'https://api.example.com 或 http://127.0.0.1:8080',
       'settings.customApi.apiKey': 'API Key',
       'settings.customApi.apiKeyPlaceholderNew': '输入 API Key',
-      'settings.customApi.apiKeyPlaceholderKeep': '留空则保留当前已保存密钥（{preview}）',
+      'settings.customApi.apiKeyPlaceholderKeep': '留空保留已保存密钥（{preview}）',
       'settings.customApi.model': '默认模型（可选）',
-      'settings.customApi.modelPlaceholder': '留空使用 CLI 默认，或填写模型 ID / 名称',
-      'settings.customApi.modelHint': '新对话提供此模型时自动选用。',
-      'settings.customApi.modelSummary': '默认模型：{model}',
+      'settings.customApi.modelPlaceholder': 'CLI 默认，或填写模型 ID / 名称',
+      'settings.customApi.modelHint': '新会话支持时自动选用。',
+      'settings.customApi.modelSummary': '模型：{model}',
       'settings.customApi.mainModelSummary': '主模型：{model}',
       'settings.customApi.flashLiteSummary': '辅助：{model}',
       'settings.customApi.gateway': 'Gateway',
       'settings.customApi.gatewayBadge': 'Gateway',
-      'settings.customApi.gatewayHint': 'GenAI 协议 · 实验性。仅在服务方允许时使用，失败不回退。',
+      'settings.customApi.gatewayHint': '实验性 GenAI 网关，失败不回退。',
       'settings.customApi.protocol': '接入协议',
       'settings.customApi.direct': 'API 直连',
-      'settings.customApi.directHint': '使用 Gemini 原生 API 密钥认证。',
+      'settings.customApi.directHint': '使用 Gemini API Key。',
       'config.gatewayEffortUnavailable': '当前 Gateway 会话未提供独立的推理等级选项。如有不同档位，请在模型列表中选择。',
       'settings.customApi.gatewayBaseUrlPlaceholder': 'https://gateway.example.com 或 http://127.0.0.1:8080',
       'settings.customApi.gatewayModel': '主模型 ID',
       'settings.customApi.gatewayModelPlaceholder': '例如 gemini-2.5-pro',
-      'settings.customApi.gatewayModelHint': '填写网关提供的完整模型 ID。',
+      'settings.customApi.gatewayModelHint': '填写网关支持的模型 ID。',
       'settings.customApi.flashLite': '辅助模型 ID（可选）',
-      'settings.customApi.flashLitePlaceholder': '留空则跟随主模型',
-      'settings.customApi.flashLiteHint': '用于 Flash Lite 轻量任务，不控制推理等级。',
+      'settings.customApi.flashLitePlaceholder': '留空跟随主模型',
+      'settings.customApi.flashLiteHint': '轻量任务模型，不影响推理等级。',
       'settings.customApi.apiKeyPlaceholderRekey': '重新输入密钥',
-      'settings.customApi.rekeyHint': '协议或接口地址已更改，请重新输入密钥。',
+      'settings.customApi.rekeyHint': '协议或地址已更改，请重新输入密钥。',
       'settings.customApi.showKey': '显示',
       'settings.customApi.hideKey': '隐藏',
       'settings.customApi.apply': '保存设置',
       'settings.customApi.cancel': '取消',
-      'settings.customApi.unsavedHint': '尚未生效，请保存设置。',
+      'settings.customApi.unsavedHint': '点击下方保存后生效。',
       'settings.relayKey': '请检查宿主机 ~/.config/dsh-acp-agy/anyrouter.key（仅本人可读写，权限 600，内容为 GEMINI_API_KEY=…）。',
-      'settings.commandPlaceholder': '绝对路径，留空则自动查找',
+      'settings.commandPlaceholder': '留空点击右侧自动检测',
       'settings.limits': '会话默认与限制',
-      'settings.updates': 'CLI 更新',
-      'plugin.update.title': 'ACP 插件更新',
+      'settings.updates': 'Antigravity CLI',
+      'plugin.update.title': 'ACP 插件',
       'plugin.update.currentVersion': '当前版本',
       'plugin.update.latestVersion': '最新版本',
       'plugin.update.check': '检查更新',
-      'plugin.update.checking': '正在检查插件更新…',
+      'plugin.update.checking': '正在检查更新…',
       'plugin.update.install': '升级到 {version}',
-      'plugin.update.installing': '正在下载并升级插件…',
+      'plugin.update.installing': '正在下载并升级…',
       'plugin.update.idle': '尚未检查更新',
-      'plugin.update.current': '没有可用更新',
-      'plugin.update.available': '发现新版本：{version}',
+      'plugin.update.current': '已是最新版本',
+      'plugin.update.available': '发现新版本 {version}',
       'plugin.update.manual': '发现新版本 {version}：当前安装方式无法由 DSH 自动升级',
       'plugin.update.manualHint': '请通过源码或包管理器更新，然后刷新本页面。',
       'plugin.update.incompatible': '新版本 {version} 与当前 DSH 宿主不兼容',
       'plugin.update.incompatibleHint': '升级 DSH 或插件前，请先确认兼容要求。',
-      'plugin.update.applied': '插件已更新至 {version}',
+      'plugin.update.applied': '已升级至 {version}',
       'plugin.update.restartRequired': '请重启或刷新 DSH，以完成插件更新',
       'plugin.update.failed': '插件更新失败。',
       'plugin.update.failedHint': '请先重新检查更新，确认当前与最新版本后再重试升级。',
@@ -3675,20 +3689,20 @@ window.__ModuleLoader__.load({
       'plugin.update.unavailable': '当前环境不支持插件更新',
       'plugin.update.checkingFailed': '检查插件更新失败',
       'plugin.update.stale': '无法确认插件版本，请刷新页面或到 DSH 插件管理核对',
-      'plugin.update.checkedAt': '上次检查：{time}',
+      'plugin.update.checkedAt': '上次检查 {time}',
       'plugin.update.changelog': '更新日志',
       'plugin.update.confirm': '确认将 ACP 插件升级到 {version}？升级过程中 DSH 可能重载整个 profile，并中断活跃会话。完成后请刷新页面。',
       'plugin.update.confirmInstall': '确认升级',
       'plugin.update.cancel': '取消',
-      'plugin.update.autoCheck': '自动检查 ACP 插件更新',
-      'plugin.update.autoCheckHint': '默认关闭。开启后，每次打开页面时由当前浏览器检查插件更新。',
+      'plugin.update.autoCheck': '自动检查',
+      'plugin.update.autoCheckHint': '打开页面时自动检查，不会自动安装。',
       'cli.update.idle': '尚未检查更新',
-      'cli.update.autoCheck': '自动检查 CLI 更新',
-      'cli.update.autoCheckHint': '默认关闭。开启后，每次打开页面时由当前浏览器检查 CLI 更新（不会自动安装）。',
-      'cli.update.confirm': '确认将 Antigravity CLI 更新到 {version}？继续前请先结束所有活动中的 Antigravity 会话。',
-      'cli.update.confirmInstall': '确认更新',
+      'cli.update.autoCheck': '自动检查',
+      'cli.update.autoCheckHint': '打开页面时自动检查，不会自动安装。',
+      'cli.update.confirm': '确认将 Antigravity CLI 升级到 {version}？继续前请先结束所有活动中的 Antigravity 会话。',
+      'cli.update.confirmInstall': '确认升级',
       'releaseNotes.open': '更新日志',
-      'releaseNotes.hide': '收起更新日志',
+      'releaseNotes.hide': '收起日志',
       'releaseNotes.title.plugin': 'ACP 插件更新日志',
       'releaseNotes.title.cli': 'Antigravity CLI 更新日志',
       'releaseNotes.loading': '正在读取更新日志…',
@@ -3709,63 +3723,69 @@ window.__ModuleLoader__.load({
       'plugin.update.updatedBadge': '已更新',
       'plugin.update.progress': '正在更新 ACP 插件',
       'plugin.update.reloadHint': '请刷新本页面，或到 DSH 插件管理核对已安装版本，不要立即重试。',
-      'settings.updateSavePath': '请先启用 CLI 并保存绝对路径。',
+      'settings.updateSavePath': '保存 CLI 路径后可检查更新。',
       'settings.updateUnsavedPath': '请先保存新的 CLI 路径。',
-      'settings.discover': '检查路径',
-      'settings.discovering': '检查中…',
-      'settings.candidateFound': '已找到文件：{path}',
-      'settings.candidateSource': '来源：{source}',
-      'settings.candidateNoneSearch': '未找到 agy。请在 DSH 宿主安装后重试。',
-      'settings.candidateNoneAt': '在 {path} 没有找到 agy 可执行文件。文件必须存在，且名为 agy（Windows 上为 agy.exe）。',
-      'settings.source.configured': '你输入的路径',
-      'settings.source.default': '默认安装位置',
+      'settings.discover': '检测',
+      'settings.discovering': '检测中…',
+      'settings.candidateFound': '已找到：{path}',
+      'settings.candidateSource': '来自 {source}',
+      'settings.candidateNoneSearch': '未在宿主机找到 agy，请先安装后重试。',
+      'settings.candidateNoneAt': '在 {path} 未找到 agy 可执行文件。',
+      'settings.source.configured': '输入路径',
+      'settings.source.default': '默认位置',
       'settings.source.path': 'PATH',
-      'settings.useCandidate': '使用该路径',
-      'settings.idleTimeout': '空闲超时自动停止agy cli进程 （分钟）',
-      'settings.idleTimeoutHint': '0 表示不超时。',
-      'settings.maxAttachment': '单个附件上限（MB）',
-      'settings.defaultMode': '默认权限模式（可选）',
-      'settings.defaultModePlaceholder': '留空保持 Agent 默认模式',
-      'settings.defaultModeHint': '新建或续接会话时优先应用；若 Agent 当次未声明则保留默认。',
+      'settings.useCandidate': '使用路径',
+      'settings.idleTimeout': '空闲后停止 agy 进程',
+      'settings.idleTimeoutUnit': '分钟',
+      'settings.idleTimeoutHint': '0 为不停止',
+      'settings.maxAttachment': '单附件大小上限',
+      'settings.maxAttachmentUnit': 'MB',
+      'settings.maxAttachmentHint': '范围：0–4 MB',
+      'settings.defaultMode': '默认权限模式',
+      'settings.defaultModePlaceholder': '留空跟随默认',
+      'settings.defaultModeCustomPlaceholder': '自定义模式 ID',
+      'settings.defaultModeHint': '启动一次会话后可在此直接点选',
       'settings.defaultModeRecent': '近期会话见过的权限模式',
       'settings.defaultModeClear': '跟随默认',
-      'settings.prefs.title': '聊天交互偏好',
-      'settings.prefs.note': '仅保存在当前浏览器本地，修改后立即生效，无需点击保存设置。',
-      'settings.section.hostScope': '宿主配置 · 需保存生效',
-      'settings.section.browserScope': '仅当前浏览器 · 即时生效',
+      'settings.defaultModeClearDesc': '不覆盖权限模式，沿用 Agent 默认设置。',
+      'settings.prefs.title': '聊天偏好',
+      'settings.prefs.note': '保存在当前浏览器',
+      'settings.section.hostScope': '需保存',
+      'settings.section.browserScope': '即时生效',
       'settings.section.updatesTitle': '版本与更新',
       'settings.section.updatesScope': '独立维护',
-      'settings.section.updatesNote': '独立检查或安装 CLI 与插件更新，不影响上方配置。',
-      'settings.prefs.sendKey': '消息发送快捷键',
-      'settings.prefs.sendKeyEnter': 'Enter 发送',
-      'settings.prefs.sendKeyModEnter': 'Ctrl/⌘+Enter 发送',
-      'settings.prefs.sendKeyHintEnter': '按 Enter 发送或排队，按 Shift+Enter 换行。',
-      'settings.prefs.sendKeyHintModEnter': '按 Ctrl/⌘+Enter 发送或排队，按 Enter 换行。',
-      'settings.prefs.notifyTitle': '桌面提醒',
-      'settings.prefs.notifyEnable': '开启桌面提醒',
-      'settings.prefs.notifyWaiting': '需要审批或提问时提醒',
-      'settings.prefs.notifyDone': '后台标签页或后台会话回复完成时提醒',
-      'settings.prefs.notifyPermissionGranted': '浏览器通知权限：已允许。',
-      'settings.prefs.notifyPermissionDefault': '浏览器通知权限：尚未授权。',
-      'settings.prefs.notifyPermissionDenied': '浏览器通知权限：已被此站点阻止。',
-      'settings.prefs.notifyPermissionUnsupported': '当前浏览器不支持桌面通知。',
+      'settings.section.updatesNote': '独立检查与安装更新。',
+      'settings.prefs.sendKey': '发送快捷键',
+      'settings.prefs.sendKeyEnter': 'Enter',
+      'settings.prefs.sendKeyModEnter': 'Ctrl/⌘+Enter',
+      'settings.prefs.sendKeyHintEnter': 'Shift+Enter 换行',
+      'settings.prefs.sendKeyHintModEnter': 'Enter 换行',
+      'settings.prefs.notifyTitle': '桌面通知',
+      'settings.prefs.notifyEnable': '桌面通知',
+      'settings.prefs.notifyWaiting': '审批与提问',
+      'settings.prefs.notifyDone': '后台回复完成',
+      'settings.prefs.notifyPermissionGranted': '已允许通知',
+      'settings.prefs.notifyPermissionDefault': '尚未授权',
+      'settings.prefs.notifyPermissionDenied': '浏览器已阻止此站点通知',
+      'settings.prefs.notifyPermissionUnsupported': '当前浏览器不支持桌面通知',
       'settings.prefs.attachmentsTitle': '图片附件',
-      'settings.prefs.autoCompressImage': '大图片超过上限时自动压缩为 JPEG',
-      'settings.prefs.autoCompressImageHint': '关闭后，超出单附件上限的图片将直接拒绝而不重新压缩。',
+      'settings.prefs.autoCompressImage': '大图片自动压缩',
+      'settings.prefs.autoCompressImageHint': '超出附件上限时转为 JPEG',
       'settings.prefs.activityTitle': '思考与工具过程',
       'settings.prefs.expandThought': '默认展开思考过程',
-      'settings.prefs.expandTools': '默认展开内联工具记录',
-      'settings.prefs.activityHint': '仅对尚未手动折叠/展开的回复生效；默认均为折叠。',
+      'settings.prefs.expandTools': '默认展开工具记录',
+      'settings.prefs.activityHint': '默认均为折叠。',
       'settings.save': '保存设置',
-      'settings.saveAndEnable': '保存并启用 CLI',
-      'settings.saving': '正在保存…',
-      'settings.saved': '已保存。',
-      'settings.savedRefetchFailed': '已保存。请刷新页面以确认新设置。',
-      'settings.noChanges': '没有需要保存的更改。',
-      'settings.reloadConfirm': '未保存的更改将丢失。仍要重新读取吗？',
-      'settings.reloadDiscard': '放弃并重新读取',
+      'settings.saveAndEnable': '保存并启用',
+      'settings.saving': '保存中…',
+      'settings.saved': '已保存',
+      'settings.unsaved': '有未保存更改',
+      'settings.savedRefetchFailed': '已保存，请刷新确认',
+      'settings.noChanges': '没有需要保存的更改',
+      'settings.reloadConfirm': '放弃未保存的更改并重置？',
+      'settings.reloadDiscard': '放弃更改',
       'settings.keepEditing': '继续编辑',
-      'settings.docsLink': '官方安装指南',
+      'settings.docsLink': '安装指南',
       'settings.error.generic': '设置请求失败。',
       'settings.error.withMessage': '设置请求失败：{message}',
       'settings.error.busy': '插件正在执行其他设置操作，请等待完成后再保存。',
@@ -5545,7 +5565,12 @@ window.__ModuleLoader__.load({
         if (rawValue === '' || rawValue.length > 128 || /[\u0000-\u001f\u007f]/.test(rawValue) || seen.has(rawValue)) continue
         seen.add(rawValue)
         const rawName = typeof item.name === 'string' && !/[\u0000-\u001f\u007f]/.test(item.name) ? item.name.trim().slice(0, 128) : ''
-        result.push({ value: rawValue, name: rawName || rawValue })
+        const rawDesc = typeof item.description === 'string' && !/[\u0000-\u001f\u007f]/.test(item.description) ? item.description.trim().slice(0, 200) : ''
+        result.push({
+          value: rawValue,
+          name: rawName || rawValue,
+          ...(rawDesc ? { description: rawDesc } : {}),
+        })
       }
       return result
     }
@@ -5568,7 +5593,9 @@ window.__ModuleLoader__.load({
       const existing = readRecentModes(storage)
       const merged = sanitizeRecentModes([...incoming, ...existing])
       const unchanged = merged.length === existing.length
-        && merged.every((item, index) => item.value === existing[index].value && item.name === existing[index].name)
+        && merged.every((item, index) => item.value === existing[index].value
+          && item.name === existing[index].name
+          && (item.description ?? '') === (existing[index].description ?? ''))
       if (!unchanged) {
         try {
           storage?.setItem?.(RECENT_MODES_STORAGE_KEY, JSON.stringify(merged))
@@ -7709,6 +7736,23 @@ window.__ModuleLoader__.load({
       return name !== '' ? name : id
     }
 
+    /**
+     * Short localized description of one native permission mode, falling back
+     * to any agent-advertised description for custom modes.
+     * @param {(key: string, params?: object) => string} t - translator.
+     * @param {string} id - mode id.
+     * @param {string} [agentDescription] - optional agent-supplied description.
+     * @returns {string | null} concise description, or null when unavailable.
+     */
+    function modeDescription(t, id, agentDescription) {
+      if (typeof id !== 'string' || id === '') return null
+      const key = `permission.mode.desc.${id}`
+      const localized = t(key)
+      if (localized !== key) return localized
+      const fallback = typeof agentDescription === 'string' ? agentDescription.trim() : ''
+      return fallback !== '' ? fallback : null
+    }
+
     // #region question-options
     /**
      * Strip simple Markdown emphasis/code wrappers from a single-line option.
@@ -7943,60 +7987,70 @@ window.__ModuleLoader__.load({
 
     /** Shared CSS for the plugin update controls on both the chat popup and settings surfaces. */
     const PLUGIN_UPDATE_STYLE = `
+.dsh-agchat-switch { box-sizing:border-box; position:relative; flex:none; display:inline-flex; align-items:center; width:36px; height:20px; padding:2px; border:0; border-radius:999px; corner-shape:round; background:var(--dsw-alias-border-l3); cursor:pointer; transition:background .14s ease; }
+.dsh-agchat-switch[aria-checked='true'] { background:var(--dsw-alias-brand-primary); }
+.dsh-agchat-switch:disabled { opacity:.45; cursor:not-allowed; }
+.dsh-agchat-switch:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
+.dsh-agchat-switch-thumb { display:block; width:16px; height:16px; border-radius:50%; corner-shape:round; background:var(--dsw-alias-label-primary-foreground); transition:transform .14s ease, background .14s ease; }
+.dsh-agchat-switch[aria-checked='false'] .dsh-agchat-switch-thumb { background:var(--dsw-alias-switch-thumb, var(--dsw-alias-bg-layer-1)); }
+.dsh-agchat-switch[aria-checked='true'] .dsh-agchat-switch-thumb { transform:translateX(16px); }
+.dsh-agchat-switch[data-compact='true'] { width:30px; height:17px; padding:2px; }
+.dsh-agchat-switch[data-compact='true'] .dsh-agchat-switch-thumb { width:13px; height:13px; }
+.dsh-agchat-switch[data-compact='true'][aria-checked='true'] .dsh-agchat-switch-thumb { transform:translateX(13px); }
 .dsh-agchat-plugin-update { display:flex; flex-direction:column; gap:8px; min-width:0; }
-.dsh-agchat-plugin-update[data-variant="popup"] { padding:10px 11px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill); }
-.dsh-agchat-plugin-update-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; min-width:0; }
-.dsh-agchat-plugin-update-title { margin:0; font-size:12px; line-height:17px; font-weight:600; color:var(--dsw-alias-label-primary); }
-.dsh-agchat-plugin-update-badge { display:inline-flex; align-items:center; gap:5px; padding:1px 7px; border-radius:999px; background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); color:var(--dsw-alias-state-business-primary); font-size:10.5px; line-height:16px; font-weight:600; }
+.dsh-agchat-plugin-update[data-variant="popup"] { padding:10px 12px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill); }
+.dsh-agchat-plugin-update-top { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; min-width:0; }
+.dsh-agchat-plugin-update-head { display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px; min-width:0; }
+.dsh-agchat-plugin-update-title { margin:0; font-size:12.5px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-plugin-update[data-variant="settings"] .dsh-agchat-plugin-update-title { font-size:14px; line-height:20px; font-weight:500; }
+.dsh-agchat-plugin-update-ver { display:inline-flex; align-items:center; gap:4px; padding:1px 7px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-secondary); font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:11px; line-height:16px; font-variant-numeric:tabular-nums; }
+.dsh-agchat-plugin-update-ver-next { color:var(--dsw-alias-state-business-primary); font-weight:600; }
+.dsh-agchat-plugin-update-badge { display:inline-flex; align-items:center; gap:5px; padding:1px 7px; border-radius:999px; corner-shape:round; background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); color:var(--dsw-alias-state-business-primary); font-size:10.5px; line-height:16px; font-weight:600; }
 .dsh-agchat-plugin-update-badge[data-tone="updated"] { background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); color:var(--dsw-alias-state-success-primary); }
 .dsh-agchat-plugin-update-badge[data-tone="warn"] { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 13%, transparent); color:var(--dsw-alias-state-warn-primary); }
-.dsh-agchat-plugin-update-dot { flex:none; width:6px; height:6px; border-radius:999px; background:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-plugin-update-dot { flex:none; width:6px; height:6px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-plugin-update-dot[data-tone="warn"] { background:var(--dsw-alias-state-warn-primary); }
-.dsh-agchat-plugin-update-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 12px; margin:0; }
-.dsh-agchat-plugin-update-field { display:flex; flex-direction:column; gap:2px; min-width:0; }
-.dsh-agchat-plugin-update-field dt { margin:0; font-size:10.5px; line-height:15px; color:var(--dsw-alias-label-tertiary); }
-.dsh-agchat-plugin-update-field dd { margin:0; font-size:12px; line-height:17px; font-weight:600; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
-.dsh-agchat-plugin-update-bar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; min-width:0; }
-.dsh-agchat-plugin-update-text { flex:1 1 150px; min-width:0; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
-.dsh-agchat-plugin-update-text[data-tone="available"] { color:var(--dsw-alias-state-business-primary); font-weight:600; }
-.dsh-agchat-plugin-update-text[data-tone="updated"] { color:var(--dsw-alias-state-success-primary); font-weight:600; }
-.dsh-agchat-plugin-update-text[data-tone="warn"] { color:var(--dsw-alias-state-warn-primary); font-weight:600; }
+.dsh-agchat-plugin-update-bar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; min-width:0; }
+.dsh-agchat-plugin-update-meta { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; min-width:0; flex:1 1 180px; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-plugin-update-sep { opacity:.5; user-select:none; }
+.dsh-agchat-plugin-update-text { min-width:0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
+.dsh-agchat-plugin-update-text[data-tone="available"] { color:var(--dsw-alias-state-business-primary); font-weight:550; }
+.dsh-agchat-plugin-update-text[data-tone="updated"] { color:var(--dsw-alias-state-success-primary); font-weight:550; }
+.dsh-agchat-plugin-update-text[data-tone="warn"] { color:var(--dsw-alias-state-warn-primary); font-weight:550; }
 .dsh-agchat-plugin-update-text[data-tone="error"] { color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-plugin-update-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; flex:none; }
-.dsh-agchat-plugin-update-btn { flex:none; display:inline-flex; align-items:center; gap:5px; min-height:26px; padding:2px 9px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 6px); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:11px; line-height:16px; font-weight:500; cursor:pointer; }
+.dsh-agchat-plugin-update-btn { flex:none; display:inline-flex; align-items:center; gap:5px; min-height:26px; padding:2px 9px; border:0.5px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:11.5px; line-height:16px; font-weight:500; cursor:pointer; }
 .dsh-agchat-plugin-update-btn:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); }
-.dsh-agchat-plugin-update-btn:disabled { opacity:.5; cursor:default; }
-.dsh-agchat-plugin-update-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
+.dsh-agchat-plugin-update-btn:disabled { opacity:.45; cursor:default; }
+.dsh-agchat-plugin-update-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
 .dsh-agchat-plugin-update-btn[data-variant="primary"] { border-color:transparent; background:var(--dsw-alias-button-primary-fill); color:var(--dsw-alias-label-primary-foreground); font-weight:550; }
 .dsh-agchat-plugin-update-btn[data-variant="primary"]:hover:not(:disabled) { opacity:.9; }
-.dsh-agchat-plugin-update[data-variant="settings"] .dsh-agchat-plugin-update-title { font-size:13.5px; line-height:19px; font-weight:600; }
-.dsh-agchat-plugin-update[data-variant="settings"] .dsh-agchat-plugin-update-btn { min-height:36px; padding:6px 12px; border-radius:8px; font-size:13px; line-height:18px; font-weight:600; }
-.dsh-agchat-plugin-update-progress { position:relative; height:4px; border-radius:999px; background:var(--dsw-alias-border-l2); overflow:hidden; }
-.dsh-agchat-plugin-update-progress > span { display:block; width:38%; height:100%; border-radius:999px; background:var(--dsw-alias-state-business-primary); animation:dsh-agchat-plugin-progress 1.2s ease-in-out infinite; }
+.dsh-agchat-plugin-update[data-variant="settings"] .dsh-agchat-plugin-update-btn { min-height:36px; padding:6px 12px; border-radius:var(--dsw-radius-sm, 8px); font-size:13px; line-height:18px; font-weight:500; }
+.dsh-agchat-plugin-update-progress { position:relative; height:3px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-border-l2); overflow:hidden; }
+.dsh-agchat-plugin-update-progress > span { display:block; width:38%; height:100%; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-primary); animation:dsh-agchat-plugin-progress 1.2s ease-in-out infinite; }
 @keyframes dsh-agchat-plugin-progress { 0% { transform:translateX(-110%); } 100% { transform:translateX(270%); } }
-.dsh-agchat-plugin-update-confirm { display:flex; flex-direction:column; gap:7px; padding:8px 9px; border:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 34%, transparent); border-radius:var(--dsw-radius-sm, 7px); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 8%, var(--dsw-alias-bg-layer-1)); }
-.dsh-agchat-plugin-update-confirm p { margin:0; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
-.dsh-agchat-plugin-update-links { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; font-size:11px; line-height:15px; color:var(--dsw-alias-label-tertiary); }
-.dsh-agchat-plugin-update-links a { color:var(--dsw-alias-brand-text); text-decoration:underline; text-underline-offset:2px; }
-.dsh-agchat-plugin-update-links a:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); border-radius:2px; }
-.dsh-agchat-plugin-update-link-btn { padding:0; border:none; background:transparent; color:var(--dsw-alias-brand-text); font:inherit; font-size:11.5px; line-height:16px; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
-.dsh-agchat-plugin-update-link-btn:hover { opacity:.85; }
-.dsh-agchat-plugin-update-link-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); border-radius:2px; }
-.dsh-agchat-release-notes { display:flex; flex-direction:column; gap:10px; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); min-width:0; }
+.dsh-agchat-plugin-update-confirm { display:flex; flex-direction:column; gap:8px; padding:10px 12px; border:0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 34%, transparent); border-radius:var(--dsw-radius-sm, 8px); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 8%, var(--dsw-alias-bg-layer-1)); }
+.dsh-agchat-plugin-update-confirm p { margin:0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
+.dsh-agchat-plugin-update-link-btn { padding:0; border:none; background:transparent; color:var(--dsw-alias-brand-text); font:inherit; font-size:12px; line-height:18px; cursor:pointer; }
+.dsh-agchat-plugin-update-link-btn:hover { text-decoration:underline; text-underline-offset:2px; }
+.dsh-agchat-plugin-update-link-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); border-radius:2px; }
+.dsh-agchat-plugin-update-auto { display:inline-flex; align-items:center; gap:7px; flex:none; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-plugin-update-auto label { cursor:pointer; user-select:none; }
+.dsh-agchat-release-notes { display:flex; flex-direction:column; gap:10px; padding:12px 14px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); min-width:0; }
 .dsh-agchat-release-notes-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; min-width:0; }
-.dsh-agchat-release-notes-title { margin:0; font-size:12px; line-height:17px; font-weight:600; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-release-notes-title { margin:0; font-size:12.5px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-release-notes-actions { display:flex; align-items:center; gap:6px; flex:none; }
 .dsh-agchat-release-notes-tabs { display:flex; flex-wrap:wrap; gap:5px; min-width:0; }
-.dsh-agchat-release-notes-tab { box-sizing:border-box; padding:2px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:999px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); font:inherit; font-size:11px; line-height:16px; cursor:pointer; }
-.dsh-agchat-release-notes-tab:hover:not([aria-pressed='true']) { border-color:var(--dsw-alias-label-dimmed); color:var(--dsw-alias-label-primary); }
-.dsh-agchat-release-notes-tab[aria-pressed='true'] { border-color:var(--dsw-alias-brand-primary); background:var(--dsw-alias-bg-layer-3); color:var(--dsw-alias-brand-text); font-weight:600; }
-.dsh-agchat-release-notes-tab:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
+.dsh-agchat-release-notes-tab { box-sizing:border-box; padding:2px 9px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:999px; corner-shape:round; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); font:inherit; font-size:11.5px; line-height:16px; cursor:pointer; }
+.dsh-agchat-release-notes-tab:hover:not([aria-pressed='true']) { border-color:var(--dsw-alias-border-l4); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-release-notes-tab[aria-pressed='true'] { border-color:var(--dsw-alias-brand-primary); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font-weight:600; }
+.dsh-agchat-release-notes-tab:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
 .dsh-agchat-release-notes-meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-release-notes-heading { margin:0; font-size:13px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
-.dsh-agchat-release-notes-body { max-height:300px; overflow-y:auto; padding:8px 10px; border:1px solid var(--dsw-alias-border-l1); border-radius:var(--dsw-radius-xs, 6px); background:var(--dsw-alias-bg-layer-2); font-size:12px; line-height:1.6; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-release-notes-body { max-height:280px; overflow-y:auto; padding:10px 12px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-bg-layer-2); font-size:12px; line-height:1.6; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .dsh-agchat-release-notes-body p { margin:0 0 8px; }
 .dsh-agchat-release-notes-body p:last-child { margin-bottom:0; }
-.dsh-agchat-release-notes-body :is(h1, h2, h3, h4) { margin:10px 0 6px; font-size:12.5px; line-height:1.45; font-weight:650; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-release-notes-body :is(h1, h2, h3, h4) { margin:10px 0 6px; font-size:12.5px; line-height:1.45; font-weight:600; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-release-notes-body :is(h1, h2, h3, h4):first-child { margin-top:0; }
 .dsh-agchat-release-notes-body :is(ul, ol) { margin:0 0 8px; padding-inline-start:18px; }
 .dsh-agchat-release-notes-body li { margin:2px 0; }
@@ -8005,13 +8059,13 @@ window.__ModuleLoader__.load({
 .dsh-agchat-release-notes-body pre code { padding:0; background:transparent; }
 .dsh-agchat-release-notes-body a { color:var(--dsw-alias-brand-text); text-decoration:underline; text-underline-offset:2px; }
 .dsh-agchat-release-notes-plain { margin:0; white-space:pre-wrap; font:inherit; }
-.dsh-agchat-plugin-update-note { margin:0; font-size:11px; line-height:15px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
-.dsh-agchat-plugin-update-toggle { display:flex; align-items:center; gap:6px; min-width:0; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); cursor:pointer; }
-.dsh-agchat-plugin-update-toggle input { flex:none; accent-color:var(--dsw-alias-state-business-primary); }
+.dsh-agchat-plugin-update-note { margin:0; font-size:12px; line-height:17px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 @media (pointer: coarse) {
+  .dsh-agchat-switch::after { content:''; position:absolute; inset:-10px -6px; }
   .dsh-agchat-plugin-update-btn, .dsh-agchat-plugin-update[data-variant="settings"] .dsh-agchat-plugin-update-btn { min-height:44px; padding:10px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .dsh-agchat-switch, .dsh-agchat-switch-thumb { transition:none; }
   .dsh-agchat-plugin-update-progress > span { animation:none; width:100%; opacity:.55; transform:none; }
 }
 `
@@ -8090,8 +8144,8 @@ body[data-ds-dark-theme] .dsh-agchat-live-close-confirm { --dsw-elevation-stroke
 .dsh-agchat-newchat-main { gap:5px; min-width:0; padding:0 9px; border-radius:var(--dsw-radius-sm, 7px); font-size:12px; font-weight:550; white-space:nowrap; }
 .dsh-agchat-newchat-main[data-split="true"] { border-top-right-radius:0; border-bottom-right-radius:0; }
 .dsh-agchat-newchat-main > svg, .dsh-agchat-newchat-toggle > svg { flex:none; }
-.dsh-agchat-newchat-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dsh-agchat-newchat-toggle { width:24px; padding:0; border-left:0; border-radius:0 var(--dsw-radius-sm, 7px) var(--dsw-radius-sm, 7px) 0; }
+.dsh-agchat-newchat-label, .dsh-agchat-newchat-project { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dsh-agchat-newchat-toggle { gap:4px; min-width:24px; max-width:140px; padding:0 7px 0 8px; border-left:0; border-radius:0 var(--dsw-radius-sm, 7px) var(--dsw-radius-sm, 7px) 0; font-size:12px; font-weight:500; }
 .dsh-agchat-newchat-main:hover:not(:disabled), .dsh-agchat-newchat-toggle:hover:not(:disabled), .dsh-agchat-newchat-toggle[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); border-color:var(--dsw-alias-border-l2); color:var(--dsw-alias-label-primary); }
 .dsh-agchat-newchat-main:disabled, .dsh-agchat-newchat-toggle:disabled { opacity:.45; cursor:default; }
 .dsh-agchat-newchat-main:focus-visible, .dsh-agchat-newchat-toggle:focus-visible { position:relative; z-index:1; outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
@@ -8563,40 +8617,54 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-timeline-pager-label { flex:1 1 auto; min-width:0; text-align:center; display:flex; flex-direction:column; gap:2px; }
 .dsh-agchat-timeline-pager-name { font-size:13.5px; font-weight:600; color: var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dsh-agchat-timeline-pager-pos { font-size:11.5px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
-.dsh-agchat-timeline-summary { display:flex; flex-direction:column; gap:10px; padding:12px 14px; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background: var(--dsw-alias-bg-layer-2); }
-.dsh-agchat-timeline-summary-top { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; font-weight:500; color: var(--dsw-alias-label-primary); }
-.dsh-agchat-timeline-status { display:inline-flex; align-items:center; padding:2px 10px; border-radius:999px; corner-shape:round; border:0; background: var(--dsw-alias-interactive-bg-hover); font-size:11.5px; font-weight:550; line-height:18px; color: var(--dsw-alias-label-secondary); }
-.dsh-agchat-timeline-status[data-state="active"] { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); }
-.dsh-agchat-timeline-status[data-state="complete"] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 16%, transparent); color: var(--dsw-alias-state-success-primary); }
+.dsh-agchat-timeline-summary { display:flex; flex-direction:column; gap:11px; padding:13px 15px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:14px; background: var(--dsw-alias-bg-layer-2); transition: background .2s ease, border-color .2s ease; }
+.dsh-agchat-timeline-summary[data-state="active"] { border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 26%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 4%, var(--dsw-alias-bg-layer-2)); }
+.dsh-agchat-timeline-summary-top { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; font-weight:550; color: var(--dsw-alias-label-primary); }
+.dsh-agchat-timeline-status { display:inline-flex; align-items:center; gap:5px; padding:2px 9px; border-radius:999px; corner-shape:round; border:0; background: var(--dsw-alias-interactive-bg-hover); font-size:11.5px; font-weight:550; line-height:18px; color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-timeline-status[data-state="active"] { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 13%, transparent); color: var(--dsw-alias-state-business-primary); }
+.dsh-agchat-timeline-status[data-state="active"]::before { content:''; width:6px; height:6px; border-radius:50%; corner-shape:round; background: currentColor; animation: dsh-agchat-pulse 1.5s ease-in-out infinite; }
+.dsh-agchat-timeline-status[data-state="complete"] { padding:2px 0; background: transparent; color: var(--dsw-alias-state-success-primary); }
 .dsh-agchat-timeline-meter { display:flex; align-items:center; gap:14px; }
-.dsh-agchat-timeline-bar { flex:1 1 auto; height:6px; border-radius:999px; corner-shape:round; background: var(--dsw-alias-border-l2); overflow:hidden; }
-.dsh-agchat-timeline-fill { display:block; height:100%; border-radius:999px; corner-shape:round; background: var(--dsw-alias-state-business-primary); transition: width .2s ease; }
+.dsh-agchat-timeline-bar { position:relative; flex:1 1 auto; height:7px; border-radius:999px; corner-shape:round; background: color-mix(in srgb, var(--dsw-alias-border-l2) 75%, transparent); overflow:hidden; }
+.dsh-agchat-timeline-fill { position:relative; display:block; height:100%; border-radius:999px; corner-shape:round; background: var(--dsw-alias-state-business-primary); overflow:hidden; transition: width .35s cubic-bezier(.2, .8, .2, 1), background-color .2s ease; }
+.dsh-agchat-timeline-summary[data-state="active"] .dsh-agchat-timeline-fill::after { content:''; position:absolute; inset:0; background: linear-gradient(100deg, transparent 15%, color-mix(in srgb, var(--dsw-alias-bg-base) 45%, transparent) 50%, transparent 85%); animation: dsh-agchat-timeline-flow 1.8s ease-in-out infinite; }
 .dsh-agchat-timeline-summary[data-complete="true"] .dsh-agchat-timeline-fill { background: var(--dsw-alias-state-success-primary); }
 .dsh-agchat-timeline-percent { flex:none; display:inline-flex; align-items:baseline; gap:1px; font-variant-numeric:tabular-nums; color: var(--dsw-alias-label-primary); line-height:1; }
-.dsh-agchat-timeline-percent-num { font-size:26px; font-weight:700; letter-spacing:-0.02em; }
-.dsh-agchat-timeline-percent-unit { font-size:14px; font-weight:600; color: var(--dsw-alias-label-secondary); }
-.dsh-agchat-timeline-summary-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; color: var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
-.dsh-agchat-timeline-steps { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; }
-.dsh-agchat-timeline-step { display:flex; align-items:center; gap:10px; padding:8px; margin-inline:-4px; border-radius:8px; min-width:0; transition: background .12s ease; }
-.dsh-agchat-timeline-step + .dsh-agchat-timeline-step { border-top:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-timeline-percent-num { font-size:24px; font-weight:600; letter-spacing:-0.025em; }
+.dsh-agchat-timeline-percent-unit { font-size:13px; font-weight:550; color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-timeline-summary-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
+.dsh-agchat-timeline-steps { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
+.dsh-agchat-timeline-step { position:relative; display:flex; align-items:flex-start; gap:11px; padding:9px 10px; border-radius:10px; min-width:0; transition: background .15s ease, box-shadow .15s ease; }
+.dsh-agchat-timeline-step:not(:last-child)::before { content:''; position:absolute; left:19.25px; top:32px; bottom:-6px; width:1.5px; border-radius:999px; corner-shape:round; background: var(--dsw-alias-border-l2); pointer-events:none; }
+.dsh-agchat-timeline-step[data-status="completed"]:not(:last-child)::before { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 34%, var(--dsw-alias-border-l2)); }
 .dsh-agchat-timeline-step:hover { background: var(--dsw-alias-interactive-bg-hover); }
-.dsh-agchat-timeline-step-mark { flex:none; width:16px; text-align:center; font-size:13px; line-height:1; color: var(--dsw-alias-label-tertiary); }
-.dsh-agchat-timeline-step[data-status="completed"] .dsh-agchat-timeline-step-mark { color: var(--dsw-alias-state-success-primary); font-weight:650; }
-.dsh-agchat-timeline-step[data-status="in_progress"] .dsh-agchat-timeline-step-mark { color: var(--dsw-alias-state-business-primary); font-size:10px; animation: dsh-agchat-pulse 1.5s ease-in-out infinite; }
-.dsh-agchat-timeline-step-main { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px; }
-.dsh-agchat-timeline-step-title { min-width:0; font-size:13px; font-weight:600; line-height:1.35; color: var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dsh-agchat-timeline-step[data-status="pending"] .dsh-agchat-timeline-step-title { font-weight:500; color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-timeline-step[data-status="in_progress"] { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 6%, var(--dsw-alias-bg-layer-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-business-primary) 22%, transparent); }
+.dsh-agchat-timeline-step-mark { position:relative; z-index:1; flex:none; display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; margin-top:1px; border-radius:50%; corner-shape:round; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-tertiary); }
+.dsh-agchat-timeline-step-mark svg { display:block; flex:none; }
+.dsh-agchat-timeline-step[data-status="completed"] .dsh-agchat-timeline-step-mark { background: var(--dsw-alias-bg-base); box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--dsw-alias-state-success-primary) 55%, transparent); color: var(--dsw-alias-state-success-primary); animation: dsh-agchat-timeline-pop .24s cubic-bezier(.2, .9, .3, 1.15); }
+.dsh-agchat-timeline-step[data-status="in_progress"] .dsh-agchat-timeline-step-mark { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, var(--dsw-alias-bg-base)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); color: var(--dsw-alias-state-business-primary); animation: dsh-agchat-timeline-halo 1.8s ease-in-out infinite; }
+.dsh-agchat-timeline-spin { transform-origin:8px 8px; animation: dsh-agchat-timeline-spin .95s linear infinite; }
+.dsh-agchat-timeline-core { transform-origin:8px 8px; animation: dsh-agchat-pulse 1.5s ease-in-out infinite; }
+@keyframes dsh-agchat-timeline-spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+@keyframes dsh-agchat-timeline-flow { 0% { transform:translateX(-100%); } 100% { transform:translateX(100%); } }
+@keyframes dsh-agchat-timeline-sweep { 0% { transform:translateX(-100%); } 100% { transform:translateX(210%); } }
+@keyframes dsh-agchat-timeline-pop { 0% { transform:scale(.76); opacity:.5; } 100% { transform:scale(1); opacity:1; } }
+@keyframes dsh-agchat-timeline-halo { 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); } 50% { box-shadow: 0 0 0 4.5px color-mix(in srgb, var(--dsw-alias-state-business-primary) 22%, transparent); } }
+.dsh-agchat-timeline-step-main { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:5px; }
+.dsh-agchat-timeline-step-title { min-width:0; font-size:13px; font-weight:550; line-height:1.4; color: var(--dsw-alias-label-primary); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
+.dsh-agchat-timeline-step[data-status="pending"] .dsh-agchat-timeline-step-title { font-weight:450; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-timeline-step-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:11px; line-height:1.35; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-timeline-step-pill { display:inline-flex; align-items:center; padding:1px 7px; border-radius:999px; corner-shape:round; background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-tertiary); font-size:10.5px; font-weight:500; line-height:16px; }
-.dsh-agchat-timeline-step[data-status="completed"] .dsh-agchat-timeline-step-pill { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 16%, transparent); color: var(--dsw-alias-state-success-primary); }
-.dsh-agchat-timeline-step[data-status="in_progress"] .dsh-agchat-timeline-step-pill { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); }
-.dsh-agchat-timeline-step-meter { flex:none; display:inline-flex; align-items:center; gap:8px; }
-.dsh-agchat-timeline-step-bar { display:block; width:44px; height:3px; border-radius:999px; corner-shape:round; background: var(--dsw-alias-border-l2); overflow:hidden; }
-.dsh-agchat-timeline-step-fill { display:block; height:100%; border-radius:999px; corner-shape:round; background: var(--dsw-alias-label-tertiary); transition: width .2s ease; }
+.dsh-agchat-timeline-step[data-status="completed"] .dsh-agchat-timeline-step-pill { padding:0; background: transparent; color: var(--dsw-alias-state-success-primary); }
+.dsh-agchat-timeline-step[data-status="in_progress"] .dsh-agchat-timeline-step-pill { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 13%, transparent); color: var(--dsw-alias-state-business-primary); font-weight:550; }
+.dsh-agchat-timeline-step-meter { flex:none; display:inline-flex; align-items:center; gap:7px; margin-top:4px; }
+.dsh-agchat-timeline-step-bar { position:relative; display:block; width:40px; height:4px; border-radius:999px; corner-shape:round; background: color-mix(in srgb, var(--dsw-alias-border-l2) 75%, transparent); overflow:hidden; }
+.dsh-agchat-timeline-step-fill { display:block; height:100%; border-radius:999px; corner-shape:round; background: var(--dsw-alias-label-tertiary); transition: width .3s cubic-bezier(.2, .8, .2, 1); }
 .dsh-agchat-timeline-step[data-status="completed"] .dsh-agchat-timeline-step-fill { background: var(--dsw-alias-state-success-primary); }
-.dsh-agchat-timeline-step[data-status="in_progress"] .dsh-agchat-timeline-step-fill { background: var(--dsw-alias-state-business-primary); animation: dsh-agchat-pulse 1.5s ease-in-out infinite; }
-.dsh-agchat-timeline-step-pct { min-width:34px; text-align:right; font-size:11.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
-.dsh-agchat-timeline-step[data-status="pending"] .dsh-agchat-timeline-step-pct { color: var(--dsw-alias-label-tertiary); }
+.dsh-agchat-timeline-step[data-status="in_progress"] .dsh-agchat-timeline-step-fill { width:48%; background: linear-gradient(90deg, color-mix(in srgb, var(--dsw-alias-state-business-primary) 40%, transparent), var(--dsw-alias-state-business-primary), color-mix(in srgb, var(--dsw-alias-state-business-primary) 40%, transparent)); animation: dsh-agchat-timeline-sweep 1.35s ease-in-out infinite; }
+.dsh-agchat-timeline-step-pct { min-width:30px; text-align:right; font-size:11px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
+.dsh-agchat-timeline-step[data-status="completed"] .dsh-agchat-timeline-step-pct { color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-timeline-step[data-status="in_progress"] .dsh-agchat-timeline-step-pct { color: var(--dsw-alias-state-business-primary); font-weight:550; }
 .dsh-agchat-timeline-empty { display:flex; flex-direction:column; align-items:center; gap:10px; padding:24px 12px; text-align:center; font-size:12.5px; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-timeline-section { display:flex; flex-direction:column; gap:8px; min-width:0; }
 .dsh-agchat-timeline-section-head { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11.5px; font-weight:600; color: var(--dsw-alias-label-secondary); }
@@ -8611,11 +8679,12 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-timeline-events { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:0; }
 .dsh-agchat-timeline-event { position:relative; display:flex; align-items:flex-start; gap:10px; padding:0 0 10px; min-width:0; }
 .dsh-agchat-timeline-event:last-child { padding-bottom:0; }
-.dsh-agchat-timeline-event:not(:last-child)::before { content:''; position:absolute; left:7.5px; top:18px; bottom:0; width:1.5px; background: var(--dsw-alias-border-l2); }
-.dsh-agchat-timeline-node { position:relative; z-index:1; flex:none; display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; margin-top:2px; border-radius:999px; corner-shape:round; border:1.5px solid var(--dsw-alias-border-l3); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-tertiary); font-size:9.5px; line-height:1; }
-.dsh-agchat-timeline-event[data-tone="running"] .dsh-agchat-timeline-node { border-color: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-state-business-primary); animation: dsh-agchat-pulse 1.6s ease-in-out infinite; }
-.dsh-agchat-timeline-event[data-tone="done"] .dsh-agchat-timeline-node { border-color: var(--dsw-alias-state-success-primary); color: var(--dsw-alias-state-success-primary); }
-.dsh-agchat-timeline-event[data-tone="error"] .dsh-agchat-timeline-node { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
+.dsh-agchat-timeline-event:not(:last-child)::before { content:''; position:absolute; left:9.25px; top:22px; bottom:0; width:1.5px; background: var(--dsw-alias-border-l2); }
+.dsh-agchat-timeline-node { position:relative; z-index:1; flex:none; display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; margin-top:2px; border-radius:50%; corner-shape:round; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-tertiary); }
+.dsh-agchat-timeline-node svg { display:block; flex:none; }
+.dsh-agchat-timeline-event[data-tone="running"] .dsh-agchat-timeline-node { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, var(--dsw-alias-bg-base)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); color: var(--dsw-alias-state-business-primary); animation: dsh-agchat-timeline-halo 1.8s ease-in-out infinite; }
+.dsh-agchat-timeline-event[data-tone="done"] .dsh-agchat-timeline-node { background: var(--dsw-alias-bg-base); box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--dsw-alias-state-success-primary) 55%, transparent); color: var(--dsw-alias-state-success-primary); }
+.dsh-agchat-timeline-event[data-tone="error"] .dsh-agchat-timeline-node { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 14%, var(--dsw-alias-bg-base)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-error-primary) 32%, transparent); color: var(--dsw-alias-state-error-primary); }
 .dsh-agchat-timeline-event-card { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px; padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background: var(--dsw-alias-bg-layer-2); }
 .dsh-agchat-timeline-event-head { display:flex; align-items:baseline; gap:6px; min-width:0; font-size:12px; line-height:1.4; }
 .dsh-agchat-timeline-event-kind { flex:none; padding:1px 5px; border-radius:4px; background: var(--dsw-alias-markdown-tag); color: var(--dsw-alias-label-secondary); font-size:10px; line-height:14px; }
@@ -8640,8 +8709,13 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-timeline-trigger[data-active="true"]::before { content:''; position:absolute; top:4px; right:4px; width:6px; height:6px; border-radius:999px; corner-shape:round; background: var(--dsw-alias-state-business-primary); }
 @media (prefers-reduced-motion: reduce) {
   .dsh-agchat-plan-list li[data-status="in_progress"] .dsh-agchat-plan-mark,
+  .dsh-agchat-timeline-status[data-state="active"]::before,
+  .dsh-agchat-timeline-summary[data-state="active"] .dsh-agchat-timeline-fill::after,
+  .dsh-agchat-timeline-step[data-status="completed"] .dsh-agchat-timeline-step-mark,
   .dsh-agchat-timeline-step[data-status="in_progress"] .dsh-agchat-timeline-step-mark,
   .dsh-agchat-timeline-step[data-status="in_progress"] .dsh-agchat-timeline-step-fill,
+  .dsh-agchat-timeline-spin,
+  .dsh-agchat-timeline-core,
   .dsh-agchat-timeline-event[data-tone="running"] .dsh-agchat-timeline-node { animation:none; }
   .dsh-agchat-plan-dock-part, .dsh-agchat-timeline-fill, .dsh-agchat-timeline-step-fill { transition:none; }
 }
@@ -9502,7 +9576,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-qcard-input { min-height:44px; font-size: max(16px, var(--dsh-content-font-size, 14px)); }
   .dsh-agchat-newchat-main, .dsh-agchat-newchat-toggle { height:32px; }
   .dsh-agchat-newchat-main { min-width:32px; }
-  .dsh-agchat-newchat-toggle { width:28px; }
+  .dsh-agchat-newchat-toggle { min-width:28px; }
 }
 @media (max-width: 600px) {
   .dsh-agchat-statusbar { padding-top:calc(8px + var(--dsh-agchat-top-chrome)); padding-bottom:6px; }
@@ -9563,11 +9637,12 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-live-switcher-menu { max-height:min(320px, 55dvh); }
   .dsh-agchat-history-row { flex-wrap:wrap; }
   .dsh-agchat-history-row-continue { margin-inline-start:auto; }
-  .dsh-agchat:not([data-surface='right']) .dsh-agchat-newchat-label { display:none; }
+  .dsh-agchat:not([data-surface='right']) .dsh-agchat-newchat-label,
+  .dsh-agchat:not([data-surface='right']) .dsh-agchat-newchat-project { display:none; }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-newchat-main,
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-newchat-toggle { height:32px; }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-newchat-main { width:32px; padding:0; }
-  .dsh-agchat:not([data-surface='right']) .dsh-agchat-newchat-toggle { width:28px; }
+  .dsh-agchat:not([data-surface='right']) .dsh-agchat-newchat-toggle { width:28px; padding:0; }
   .dsh-agchat { --dsh-agchat-pad-inline:20px; --dsh-agchat-pad-block:12px; }
   .dsh-agchat:not([data-surface='right']) .dsh-agchat-header { border-bottom-color: var(--dsw-alias-border-l2); }
 }
@@ -9678,104 +9753,134 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
     // The bundle detail page can mount without the chat and its stylesheet.
     const SETTINGS_STYLE = `
-.dsh-agchat-settings-stack { display:flex; flex-direction:column; gap:16px; min-width:0; }
-.dsh-agchat-settings { display:flex; flex-direction:column; min-width:0; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); font-family: var(--dsw-font-family, var(--dsh-font-family-text, inherit)); }
-.dsh-agchat-settings-block.dsh-agchat-settings-head { display:flex; flex-direction:column; gap:4px; min-width:0; }
-.dsh-agchat-settings-head-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 10px; min-width:0; }
-.dsh-agchat-settings-title { margin:0; font-size:15px; line-height:1.4; font-weight:600; }
-.dsh-agchat-settings-scope { display:inline-flex; align-items:center; padding:2px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:999px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-tertiary); font-size:11.5px; line-height:16px; font-weight:500; }
-.dsh-agchat-settings-block { display:grid; gap:14px; min-width:0; padding:16px 18px; }
-.dsh-agchat-settings-block + .dsh-agchat-settings-block { border-top:1px solid var(--dsw-alias-border-l2); }
-.dsh-agchat-settings-group-title { margin:0; font-size:11.5px; line-height:16px; font-weight:600; letter-spacing:.02em; color:var(--dsw-alias-label-tertiary); }
-.dsh-agchat-settings-subgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap:12px; min-width:0; }
-.dsh-agchat-settings-subcard { display:flex; flex-direction:column; gap:10px; min-width:0; padding:12px 14px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background:var(--dsw-alias-bg-layer-1); }
-.dsh-agchat-settings-subcard-title { margin:0; font-size:13px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); }
-.dsh-agchat-settings-footer { background:var(--dsw-alias-bg-layer-3); border-radius:0 0 11px 11px; }
-.dsh-agchat-settings-footer > .dsh-agchat-settings-actions { justify-content:flex-end; }
-.dsh-agchat-settings-footer > .dsh-agchat-settings-actions > [role='status'] { margin-inline-end:auto; }
-.dsh-agchat-settings-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.dsh-agchat-settings-stack { display:flex; flex-direction:column; gap:24px; min-width:0; font-family:var(--dsw-font-family, var(--dsh-font-family-text, inherit)); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-settings-section { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.dsh-agchat-settings-sec-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px 12px; padding:0 4px; min-width:0; }
+.dsh-agchat-settings-sec-title { margin:0; font-size:13px; line-height:20px; font-weight:550; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-settings-sec-meta { display:inline-flex; align-items:center; gap:6px; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-settings-sec-meta[data-dirty='true'] { color:var(--dsw-alias-state-warn-primary); font-weight:500; }
+.dsh-agchat-settings-dirty-dot { flex:none; width:6px; height:6px; border-radius:50%; corner-shape:round; background:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-settings { display:flex; flex-direction:column; min-width:0; border:0.5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l2)); border-radius:var(--dsw-radius-xl, 16px); background:var(--dsw-alias-settings-card-fill, var(--dsw-alias-bg-layer-2)); color:var(--dsw-alias-label-primary); overflow:hidden; }
+.dsh-agchat-settings-item { display:flex; flex-direction:column; gap:10px; min-width:0; padding:14px 18px; }
+.dsh-agchat-settings-item + .dsh-agchat-settings-item { border-top:0.5px solid var(--dsw-alias-border-l2); }
+.dsh-agchat-settings-line { display:flex; align-items:center; justify-content:space-between; gap:10px 20px; min-width:0; }
+.dsh-agchat-settings-line-text { display:flex; flex-direction:column; gap:2px; min-width:0; flex:1 1 180px; }
+.dsh-agchat-settings-control { flex:0 0 auto; display:flex; align-items:center; gap:8px; min-width:0; }
 .dsh-agchat-settings-label-row { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 10px; min-width:0; }
-.dsh-agchat-settings-label { font-size:13px; line-height:18px; font-weight:500; color:var(--dsw-alias-label-primary); }
-.dsh-agchat-settings-hint { margin:0; font-size:12px; line-height:17px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
+.dsh-agchat-settings-label { font-size:14px; line-height:20px; font-weight:450; color:var(--dsw-alias-label-primary); }
+label.dsh-agchat-settings-label { cursor:pointer; }
+.dsh-agchat-settings-sublabel { font-size:12.5px; line-height:18px; font-weight:500; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-settings-hint { margin:0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
+.dsh-agchat-settings-hint[data-tone='warn'] { color:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-settings-link { font-size:12px; line-height:18px; color:var(--dsw-alias-brand-text); text-decoration:none; }
+.dsh-agchat-settings-link:hover { text-decoration:underline; text-underline-offset:2px; }
+.dsh-agchat-settings-link:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); border-radius:2px; }
+.dsh-agchat-settings-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .dsh-agchat-settings-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
-.dsh-agchat-settings-input { flex:none; box-sizing:border-box; min-width:0; width:100%; min-height:36px; padding:0 10px; border:1px solid var(--dsw-alias-border-l3); border-radius:8px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; }
+.dsh-agchat-settings-input { flex:none; box-sizing:border-box; min-width:0; width:100%; min-height:36px; padding:0 11px; border:0.5px solid var(--dsw-alias-border-l4, var(--dsw-alias-border-l3)); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; line-height:18px; transition:border-color .14s ease; }
 .dsh-agchat-settings-row > .dsh-agchat-settings-input { flex:1 1 220px; }
-.dsh-agchat-settings-input:focus-visible, .dsh-agchat-settings-button:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
+.dsh-agchat-settings-input:focus-visible { outline:none; border-color:var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); box-shadow:0 0 0 2px var(--dsw-focus-ring-color, transparent); }
 .dsh-agchat-settings-input[aria-invalid='true'] { border-color:var(--dsw-alias-state-error-primary); }
-.dsh-agchat-settings-input:disabled { opacity:.55; cursor:not-allowed; }
-.dsh-agchat-settings-number { flex:none; }
-.dsh-agchat-settings-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap:8px 12px; }
-.dsh-agchat-settings-candidate { display:flex; flex-direction:column; gap:4px; min-width:0; padding:8px 10px; border:.5px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-bg-layer-1); font-size:12px; line-height:18px; }
-.dsh-agchat-settings-candidate code { font-family:var(--ds-font-family-code, ui-monospace, monospace); color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
-.dsh-agchat-settings-candidate-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+.dsh-agchat-settings-input:disabled { opacity:.5; cursor:not-allowed; }
+.dsh-agchat-settings-input[data-compact='true'] { min-height:32px; width:196px; max-width:100%; font-size:12.5px; padding:0 10px; }
+.dsh-agchat-settings-unit-input { display:inline-flex; align-items:center; min-height:34px; border:0.5px solid var(--dsw-alias-border-l4, var(--dsw-alias-border-l3)); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-1)); overflow:hidden; transition:border-color .14s ease; }
+.dsh-agchat-settings-unit-input:focus-within { border-color:var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); box-shadow:0 0 0 2px var(--dsw-focus-ring-color, transparent); }
+.dsh-agchat-settings-unit-input[data-invalid='true'] { border-color:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-settings-unit-input[data-disabled='true'] { opacity:.5; }
+.dsh-agchat-settings-unit-input .dsh-agchat-settings-number { flex:none; width:100px; min-height:32px; padding:0 6px 0 10px; border:0; border-radius:0; background:transparent; text-align:right; font-variant-numeric:tabular-nums; box-shadow:none; appearance:textfield; -moz-appearance:textfield; }
+.dsh-agchat-settings-unit-input .dsh-agchat-settings-number::-webkit-outer-spin-button, .dsh-agchat-settings-unit-input .dsh-agchat-settings-number::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+.dsh-agchat-settings-unit-input .dsh-agchat-settings-number:focus-visible { box-shadow:none; }
+.dsh-agchat-settings-unit { flex:none; padding:0 10px 0 4px; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); user-select:none; white-space:nowrap; }
+.dsh-agchat-settings-candidate { display:flex; flex-direction:column; gap:4px; min-width:0; padding:10px 12px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1)); font-size:12.5px; line-height:18px; }
+.dsh-agchat-settings-candidate code { font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:12px; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
+.dsh-agchat-settings-candidate-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; min-width:0; }
 .dsh-agchat-settings-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.dsh-agchat-settings-button { box-sizing:border-box; min-height:36px; max-width:100%; padding:6px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; font-weight:600; cursor:pointer; overflow-wrap:anywhere; }
-.dsh-agchat-settings-button:hover:not(:disabled) { border-color:var(--dsw-alias-label-dimmed); }
-.dsh-agchat-settings-button[data-variant='primary'] { border-color:transparent; background:var(--dsw-alias-button-primary-fill); color:var(--dsw-alias-label-primary-foreground); }
-.dsh-agchat-settings-button[data-variant='primary']:hover:not(:disabled) { border-color:transparent; background:var(--dsw-alias-button-primary-hover); }
-.dsh-agchat-settings-button:disabled { opacity:.55; cursor:not-allowed; }
-.dsh-agchat-settings-confirm { display:flex; flex-direction:column; gap:8px; min-width:0; }
-.dsh-agchat-settings-note { margin:0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); }
-.dsh-agchat-settings-note a { color:var(--dsw-alias-brand-text); text-decoration:underline; text-underline-offset:2px; }
-.dsh-agchat-settings-note a:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); border-radius:2px; }
-.dsh-agchat-settings-warning { margin:0; padding:6px 10px; border-inline-start:2px solid var(--dsw-alias-state-warn-primary); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
-.dsh-agchat-settings-error { margin:0; padding:6px 10px; border-inline-start:2px solid var(--dsw-alias-state-error-primary); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-state-error-primary); font-size:12px; line-height:18px; overflow-wrap:anywhere; }
-.dsh-agchat-settings-error code { color:var(--dsw-alias-label-tertiary); font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size: var(--dsh-code-font-size, 11px); }
-.dsh-agchat-settings-status { font-size:12px; line-height:18px; color:var(--dsw-alias-label-secondary); }
-.dsh-agchat-settings-status[data-tone='saved'] { color:var(--dsw-alias-label-primary); }
-.dsh-agchat-settings-status[data-tone='busy'] { color:var(--dsw-alias-label-tertiary); }
-.dsh-agchat-settings-segmented { display:inline-grid; grid-template-columns:repeat(2, minmax(0, 1fr)); align-items:stretch; gap:4px; width:fit-content; max-width:100%; padding:3px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background:var(--dsw-alias-bg-layer-1); box-sizing:border-box; }
-.dsh-agchat-settings-segment { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; padding:5px 14px; border:1px solid transparent; border-radius:7px; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12.5px; line-height:18px; font-weight:550; cursor:pointer; overflow-wrap:anywhere; transition:background .14s ease, color .14s ease, border-color .14s ease; }
-.dsh-agchat-settings-segment:hover:not(:disabled):not([aria-pressed='true']) { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
-.dsh-agchat-settings-segment[aria-pressed='true'] { background:var(--dsw-alias-button-primary-fill); color:var(--dsw-alias-label-primary-foreground); font-weight:600; }
-.dsh-agchat-settings-segment[aria-pressed='true']:hover:not(:disabled) { background:var(--dsw-alias-button-primary-hover); }
-.dsh-agchat-settings-segment:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
-.dsh-agchat-settings-segment:disabled { opacity:.55; cursor:not-allowed; }
-.dsh-agchat-settings-api-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
-.dsh-agchat-settings-api-item { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:8px 12px; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-bg-layer-1); min-width:0; }
-.dsh-agchat-settings-api-item[data-active='true'] { border-color:var(--dsw-alias-brand-primary); }
-.dsh-agchat-settings-api-meta { flex:1 1 200px; display:flex; flex-direction:column; gap:3px; min-width:0; }
-.dsh-agchat-settings-api-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
-.dsh-agchat-settings-api-name { font-size:13px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
-.dsh-agchat-settings-api-badge { display:inline-flex; align-items:center; padding:1px 6px; border-radius:999px; background:var(--dsw-alias-bg-layer-3); border:1px solid var(--dsw-alias-border-l2); font-size:11px; line-height:16px; font-weight:600; color:var(--dsw-alias-brand-text); }
-.dsh-agchat-settings-api-url { font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:var(--dsh-code-font-size, 11.5px); line-height:16px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
-.dsh-agchat-settings-api-key { font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
-.dsh-agchat-settings-api-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; flex:none; }
-.dsh-agchat-settings-button[data-size='sm'] { min-height:28px; padding:4px 9px; font-size:12px; }
+.dsh-agchat-settings-button { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; max-width:100%; padding:6px 13px; border:0.5px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; line-height:18px; font-weight:500; cursor:pointer; overflow-wrap:anywhere; transition:background .12s ease, border-color .12s ease; }
+.dsh-agchat-settings-button:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-settings-button:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
+.dsh-agchat-settings-button[data-variant='primary'] { border-color:transparent; background:var(--dsw-alias-button-primary-fill); color:var(--dsw-alias-label-primary-foreground); font-weight:550; }
+.dsh-agchat-settings-button[data-variant='primary']:hover:not(:disabled) { background:var(--dsw-alias-button-primary-hover); }
+.dsh-agchat-settings-button[data-variant='ghost'] { border-color:transparent; background:transparent; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-settings-button[data-variant='ghost']:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-settings-button[data-size='sm'] { min-height:28px; padding:4px 10px; font-size:12px; }
 .dsh-agchat-settings-button[data-tone='danger'] { color:var(--dsw-alias-state-error-primary); }
-.dsh-agchat-settings-api-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:10px 16px; min-width:0; }
-.dsh-agchat-settings-api-editor { display:flex; flex-direction:column; gap:10px; padding:12px; border:1px solid var(--dsw-alias-border-l3); border-radius:8px; background:var(--dsw-alias-bg-layer-1); min-width:0; }
-.dsh-agchat-settings-api-editor-title { margin:0; font-size:12.5px; line-height:18px; font-weight:650; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-settings-button:disabled { opacity:.45; cursor:not-allowed; }
+.dsh-agchat-settings-footer { display:flex; flex-direction:column; gap:10px; padding:12px 18px; border-top:0.5px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-3)); }
+.dsh-agchat-settings-footer-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; min-width:0; }
+.dsh-agchat-settings-confirm { display:flex; flex-direction:column; gap:8px; min-width:0; padding:10px 12px; border:0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 30%, transparent); border-radius:var(--dsw-radius-sm, 8px); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 7%, var(--dsw-alias-bg-layer-1)); }
+.dsh-agchat-settings-note { margin:0; font-size:12.5px; line-height:18px; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-settings-note a { color:var(--dsw-alias-brand-text); text-decoration:underline; text-underline-offset:2px; }
+.dsh-agchat-settings-warning { margin:0; padding:8px 12px; border-radius:var(--dsw-radius-sm, 8px); border:0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 30%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 7%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); font-size:12px; line-height:18px; }
+.dsh-agchat-settings-error { margin:0; padding:8px 12px; border-radius:var(--dsw-radius-sm, 8px); border:0.5px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 30%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 7%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-state-error-primary); font-size:12px; line-height:18px; overflow-wrap:anywhere; }
+.dsh-agchat-settings-error code { color:var(--dsw-alias-label-tertiary); font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:var(--dsh-code-font-size, 11px); }
+.dsh-agchat-settings-status { display:inline-flex; align-items:center; gap:6px; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-settings-status[data-tone='saved'] { color:var(--dsw-alias-state-success-primary); font-weight:500; }
+.dsh-agchat-settings-status[data-tone='dirty'] { color:var(--dsw-alias-state-warn-primary); font-weight:500; }
+.dsh-agchat-settings-status[data-tone='busy'] { color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-settings-segmented { display:inline-grid; grid-auto-flow:column; grid-auto-columns:1fr; align-items:stretch; gap:2px; width:fit-content; max-width:100%; padding:3px; border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-interactive-bg-hover); box-sizing:border-box; }
+.dsh-agchat-settings-segment { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:28px; padding:3px 13px; border:0; border-radius:var(--dsw-radius-sm, 7px); background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12.5px; line-height:18px; font-weight:450; white-space:nowrap; cursor:pointer; transition:background .14s ease, color .14s ease, box-shadow .14s ease; }
+.dsh-agchat-settings-segment:hover:not(:disabled):not([aria-pressed='true']) { color:var(--dsw-alias-label-primary); }
+.dsh-agchat-settings-segment[aria-pressed='true'] { background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); box-shadow:var(--dsw-elevation-soft); font-weight:550; }
+.dsh-agchat-settings-segment:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
+.dsh-agchat-settings-segment:disabled { opacity:.45; cursor:not-allowed; }
+.dsh-agchat-settings-inset { display:flex; flex-direction:column; gap:10px; min-width:0; padding:12px 14px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1)); }
+.dsh-agchat-settings-inset-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; min-width:0; }
+.dsh-agchat-settings-api-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.dsh-agchat-settings-api-item { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding:9px 12px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-bg-layer-2); min-width:0; }
+.dsh-agchat-settings-api-item[data-active='true'] { border-color:var(--dsw-alias-brand-primary); background:var(--dsw-alias-bg-layer-1); }
+.dsh-agchat-settings-api-main { flex:1 1 200px; display:flex; align-items:flex-start; gap:10px; min-width:0; }
+.dsh-agchat-settings-api-radio { flex:none; margin-top:4px; width:10px; height:10px; border-radius:50%; corner-shape:round; border:1.5px solid var(--dsw-alias-border-l4); box-sizing:border-box; }
+.dsh-agchat-settings-api-item[data-active='true'] .dsh-agchat-settings-api-radio { border-color:var(--dsw-alias-brand-primary); background:var(--dsw-alias-brand-primary); box-shadow:inset 0 0 0 2px var(--dsw-alias-bg-layer-1); }
+.dsh-agchat-settings-api-meta { flex:1 1 0; display:flex; flex-direction:column; gap:2px; min-width:0; }
+.dsh-agchat-settings-api-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+.dsh-agchat-settings-api-name { font-size:13px; line-height:18px; font-weight:550; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
+.dsh-agchat-settings-api-badge { display:inline-flex; align-items:center; padding:0 6px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-interactive-bg-hover); font-size:11px; line-height:17px; font-weight:500; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-settings-api-badge[data-tone='active'] { background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); color:var(--dsw-alias-state-business-primary); font-weight:600; }
+.dsh-agchat-settings-api-detail { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-tertiary); min-width:0; }
+.dsh-agchat-settings-api-url { font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:var(--dsh-code-font-size, 11.5px); color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-settings-api-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px; flex:none; }
+.dsh-agchat-settings-api-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:10px 14px; min-width:0; }
+.dsh-agchat-settings-api-editor { display:flex; flex-direction:column; gap:12px; padding:14px; border:0.5px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-bg-layer-2); min-width:0; }
+.dsh-agchat-settings-api-editor-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; min-width:0; }
+.dsh-agchat-settings-api-editor-title { margin:0; font-size:13px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-settings-chips { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
-.dsh-agchat-settings-chip { box-sizing:border-box; display:inline-flex; align-items:center; gap:4px; min-height:26px; max-width:100%; padding:2px 9px; border:1px solid var(--dsw-alias-border-l2); border-radius:999px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; line-height:16px; cursor:pointer; overflow-wrap:anywhere; }
-.dsh-agchat-settings-chip:hover:not(:disabled) { border-color:var(--dsw-alias-label-dimmed); color:var(--dsw-alias-label-primary); }
-.dsh-agchat-settings-chip[aria-pressed='true'] { border-color:var(--dsw-alias-brand-primary); background:var(--dsw-alias-bg-layer-3); color:var(--dsw-alias-brand-text); font-weight:600; }
-.dsh-agchat-settings-chip:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
-.dsh-agchat-settings-chip:disabled { opacity:.55; cursor:not-allowed; }
-.dsh-agchat-settings-toggle-group { display:flex; flex-direction:column; gap:8px; min-width:0; }
-.dsh-agchat-settings-toggle { display:inline-flex; align-items:center; gap:8px; width:fit-content; max-width:100%; font-size:13px; line-height:18px; color:var(--dsw-alias-label-primary); cursor:pointer; }
-.dsh-agchat-settings-toggle input { width:15px; height:15px; margin:0; accent-color:var(--dsw-alias-brand-primary); cursor:pointer; }
-.dsh-agchat-settings-toggle[data-disabled='true'] { opacity:.55; cursor:not-allowed; }
-.dsh-agchat-settings-toggle[data-disabled='true'] input { cursor:not-allowed; }
-.dsh-agchat-settings-toggle-sub { display:flex; flex-direction:column; gap:6px; padding-inline-start:22px; min-width:0; }
+.dsh-agchat-settings-chip { box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; min-height:28px; max-width:100%; padding:2px 11px; border:0.5px solid var(--dsw-alias-border-l3); border-radius:999px; corner-shape:round; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; line-height:16px; cursor:pointer; overflow-wrap:anywhere; transition:background .12s ease, border-color .12s ease, color .12s ease; }
+.dsh-agchat-settings-chip:hover:not(:disabled) { border-color:var(--dsw-alias-border-l4); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-settings-chip[aria-pressed='true'] { border-color:var(--dsw-alias-brand-primary); background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); font-weight:550; }
+.dsh-agchat-settings-chip:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
+.dsh-agchat-settings-chip:disabled { opacity:.45; cursor:not-allowed; }
+.dsh-agchat-settings-chip-dot { flex:none; width:6px; height:6px; border-radius:50%; corner-shape:round; background:var(--dsw-alias-border-l4); }
+.dsh-agchat-settings-chip[aria-pressed='true'] .dsh-agchat-settings-chip-dot { background:var(--dsw-alias-brand-primary); }
+.dsh-agchat-settings-chip-sub { font-size:11px; font-weight:400; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-settings-substrip { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
 .dsh-agchat-cli-update-details { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .dsh-agchat-cli-update-progress { display:flex; flex-direction:column; gap:4px; min-width:0; }
 .dsh-agchat-cli-update-progress-meta { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
-.dsh-agchat-cli-update-progress-track { position:relative; height:4px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-border-l2); overflow:hidden; }
+.dsh-agchat-cli-update-progress-track { position:relative; height:3px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-border-l2); overflow:hidden; }
 .dsh-agchat-cli-update-progress-fill { height:100%; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-primary); transition:width .18s ease; }
 .dsh-agchat-cli-update-progress-fill[data-indeterminate="true"] { width:38%; animation:dsh-agchat-cli-progress 1.2s ease-in-out infinite; }
 @keyframes dsh-agchat-cli-progress { 0% { transform:translateX(-110%); } 100% { transform:translateX(270%); } }
-.dsh-agchat-cli-update-logs { max-height:112px; overflow-y:auto; display:flex; flex-direction:column; gap:2px; padding:6px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-xs, 6px); background:var(--dsw-alias-bg-layer-1); font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size: var(--dsh-code-font-size, 11px); line-height:16px; }
+.dsh-agchat-cli-update-logs { max-height:112px; overflow-y:auto; display:flex; flex-direction:column; gap:2px; padding:6px 8px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 6px); background:var(--dsw-alias-bg-layer-1); font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:var(--dsh-code-font-size, 11px); line-height:16px; }
 .dsh-agchat-cli-update-log-row { display:flex; align-items:baseline; gap:6px; min-width:0; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-cli-update-log-row[data-level="success"] { color:var(--dsw-alias-state-success-primary); }
 .dsh-agchat-cli-update-log-row[data-level="error"] { color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-cli-update-log-time { flex:none; color:var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
 .dsh-agchat-cli-update-log-msg { min-width:0; overflow-wrap:anywhere; }
 ${PLUGIN_UPDATE_STYLE}
+@media (max-width: 560px) {
+  .dsh-agchat-settings-line { flex-wrap:wrap; }
+  .dsh-agchat-settings-control { max-width:100%; }
+  .dsh-agchat-settings-item { padding:14px 14px; }
+  .dsh-agchat-settings-footer { padding:12px 14px; }
+}
 @media (pointer: coarse) {
   .dsh-agchat-settings-input, .dsh-agchat-settings-button, .dsh-agchat-settings-segment { min-height:44px; }
   .dsh-agchat-settings-button[data-size='sm'], .dsh-agchat-settings-chip { min-height:36px; }
   .dsh-agchat-settings-input { font-size:16px; }
+  .dsh-agchat-settings-unit-input .dsh-agchat-settings-number { min-height:42px; font-size:16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsh-agchat-settings-input, .dsh-agchat-settings-button, .dsh-agchat-settings-segment, .dsh-agchat-settings-chip { transition:none; }
 }
 `
 
@@ -10328,11 +10433,11 @@ ${PLUGIN_UPDATE_STYLE}
         'aria-hidden': 'true',
         focusable: 'false',
       },
-      h('path', { d: 'M4 4.5V11.5', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }),
-      h('circle', { cx: 4, cy: 3.5, r: 1.5, fill: 'currentColor' }),
-      h('circle', { cx: 4, cy: 8, r: 1.5, stroke: 'currentColor', strokeWidth: 1.2, fill: 'var(--dsw-alias-bg-base)' }),
-      h('circle', { cx: 4, cy: 12.5, r: 1.5, stroke: 'currentColor', strokeWidth: 1.2, fill: 'var(--dsw-alias-bg-base)' }),
-      h('path', { d: 'M7.5 3.5H13M7.5 8H12M7.5 12.5H13', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }))
+      h('path', { d: 'M3.5 4.75v2M3.5 9.25v2' }),
+      h('circle', { cx: 3.5, cy: 3.5, r: 1.25 }),
+      h('circle', { cx: 3.5, cy: 8, r: 1.25 }),
+      h('circle', { cx: 3.5, cy: 12.5, r: 1.25 }),
+      h('path', { d: 'M7 3.5h6M7 8h4M7 12.5h6' }))
     }
 
     /**
@@ -10347,6 +10452,10 @@ ${PLUGIN_UPDATE_STYLE}
         height: size,
         viewBox: '0 0 16 16',
         fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
         'aria-hidden': 'true',
         focusable: 'false',
       },
@@ -10819,6 +10928,48 @@ ${PLUGIN_UPDATE_STYLE}
      * @param {{streaming?: boolean, now?: number, showMeta?: boolean}} [options] - live timing and metadata flags.
      * @returns {object} React element.
      */
+    /**
+     * Crisp vector status glyph for timeline plan steps and activity nodes.
+     * Lives inside `plan-dock` so both `planEntries` and `TimelinePane` share it
+     * without extra VM test globals.
+     * @param {'completed' | 'done' | 'in_progress' | 'running' | 'error' | 'pending' | 'neutral'} kind - status kind.
+     * @returns {object} React SVG element.
+     */
+    function renderTimelineStatusSvg(kind) {
+      if (kind === 'completed' || kind === 'done') {
+        return h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', focusable: 'false', 'data-mark': 'done' },
+          h('path', {
+            d: 'M3.4 8.5L6.5 11.6L12.6 4.7',
+            stroke: 'currentColor',
+            strokeWidth: 2.2,
+            strokeLinecap: 'round',
+            strokeLinejoin: 'round',
+          }))
+      }
+      if (kind === 'in_progress' || kind === 'running') {
+        return h('svg', { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', focusable: 'false', 'data-mark': 'running' },
+          h('circle', { cx: 8, cy: 8, r: 5.75, stroke: 'currentColor', strokeWidth: 1.8, opacity: 0.22 }),
+          h('circle', {
+            className: 'dsh-agchat-timeline-spin',
+            cx: 8,
+            cy: 8,
+            r: 5.75,
+            stroke: 'currentColor',
+            strokeWidth: 1.9,
+            strokeLinecap: 'round',
+            strokeDasharray: '13 24',
+          }),
+          h('circle', { className: 'dsh-agchat-timeline-core', cx: 8, cy: 8, r: 2, fill: 'currentColor' }))
+      }
+      if (kind === 'error') {
+        return h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', focusable: 'false', 'data-mark': 'error' },
+          h('path', { d: 'M8 4.4V8.8', stroke: 'currentColor', strokeWidth: 2.1, strokeLinecap: 'round' }),
+          h('circle', { cx: 8, cy: 11.7, r: 1.15, fill: 'currentColor' }))
+      }
+      return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', focusable: 'false', 'data-mark': 'pending' },
+        h('circle', { cx: 8, cy: 8, r: 5.25, stroke: 'currentColor', strokeWidth: 1.5, opacity: 0.6 }))
+    }
+
     function planEntries(plan, key, t, options = {}) {
       if (plan?.type === 'markdown') {
         return h('pre', scrollRegionAttributes('dsh-agchat-plan-document', t('plan.markdown'), plan.content), plan.content)
@@ -10836,7 +10987,11 @@ ${PLUGIN_UPDATE_STYLE}
             const statusLabel = t(`plan.status.${status}`)
             const duration = formatPlanDuration(stepElapsedMs(entry, streaming, now))
             const highPriority = entry.priority === 'high'
-            const fillWidth = status === 'completed' ? '100%' : status === 'in_progress' ? '45%' : '0%'
+            const fillStyle = status === 'completed'
+              ? { width: '100%' }
+              : status === 'in_progress'
+                ? undefined
+                : { width: '0%' }
             const pctText = status === 'completed' ? '100%' : status === 'in_progress' ? '…' : '0%'
             return h('li', {
               key: `${key}-${entryIndex}`,
@@ -10845,7 +11000,7 @@ ${PLUGIN_UPDATE_STYLE}
               'data-priority': entry.priority,
             },
             h('span', { className: 'dsh-agchat-timeline-step-mark', 'aria-hidden': 'true' },
-              status === 'completed' ? '✓' : status === 'in_progress' ? '●' : '○'),
+              renderTimelineStatusSvg(status)),
             h('div', { className: 'dsh-agchat-timeline-step-main' },
               h('span', { className: 'dsh-agchat-timeline-step-title', title: entry.content }, entry.content),
               showMeta
@@ -10856,7 +11011,7 @@ ${PLUGIN_UPDATE_STYLE}
                 : null),
             h('div', { className: 'dsh-agchat-timeline-step-meter', 'aria-hidden': 'true' },
               h('span', { className: 'dsh-agchat-timeline-step-bar' },
-                h('span', { className: 'dsh-agchat-timeline-step-fill', style: { width: fillWidth } })),
+                h('span', { className: 'dsh-agchat-timeline-step-fill', style: fillStyle })),
               h('span', { className: 'dsh-agchat-timeline-step-pct' }, pctText)),
             h('span', { className: 'dsh-agchat-sr' }, statusLabel))
           }))
@@ -12815,6 +12970,7 @@ ${PLUGIN_UPDATE_STYLE}
             : null,
           h('div', {
             className: 'dsh-agchat-timeline-summary',
+            'data-state': statusKey,
             'data-complete': progress.complete ? 'true' : undefined,
           },
           h('div', { className: 'dsh-agchat-timeline-summary-top' },
@@ -12851,7 +13007,7 @@ ${PLUGIN_UPDATE_STYLE}
           if (state === 'idle' || state === 'dispatched') return 'done'
           return 'neutral'
         }
-        const nodeGlyph = (tone) => (tone === 'done' ? '✓' : tone === 'running' ? '◐' : tone === 'error' ? '!' : '○')
+        const nodeGlyph = (tone) => renderTimelineStatusSvg(tone)
         const failedSubagents = subagents.filter(row => row.state === 'failed' || row.state === 'stuck')
         const failedTotal = activity.failedTools + failedSubagents.length
         const activeFilter = (activityFilter === 'failed' && failedTotal > 0)
@@ -21994,8 +22150,8 @@ ${PLUGIN_UPDATE_STYLE}
              ref: newChatToggleRef,
              type: 'button',
              className: 'dsh-agchat-newchat-toggle',
-             title: projectChoice,
-             'aria-label': projectChoice,
+             title: `${projectChoice}: ${targetLabel}`,
+             'aria-label': `${projectChoice}: ${targetLabel}`,
              'aria-haspopup': 'menu',
              'aria-expanded': newChatMenuOpen,
              'aria-controls': newChatMenuOpen ? NEW_CHAT_MENU_ID : undefined,
@@ -22009,7 +22165,9 @@ ${PLUGIN_UPDATE_STYLE}
                event.preventDefault()
                openMenu()
              },
-           }, h(ChevronDownIcon, { size: 12 })),
+           },
+           h('span', { className: 'dsh-agchat-newchat-project' }, targetLabel),
+           h(ChevronDownIcon, { size: 12 })),
            newChatMenuOpen ? h('div', {
              id: NEW_CHAT_MENU_ID,
              ref: newChatMenuRef,
@@ -23429,6 +23587,65 @@ ${PLUGIN_UPDATE_STYLE}
         : { code: 'cli-not-found-at', message: '', path: command }
     }
 
+    /**
+     * Accessible pill switch matching the Host's native Settings Switch.
+     * @param {{id?: string, checked: boolean, disabled?: boolean, label?: string, labelledBy?: string, compact?: boolean, title?: string, onChange: (next: boolean) => void}} props - switch props.
+     * @returns {object} React element.
+     */
+    function SettingsSwitch({ id, checked, disabled = false, label, labelledBy, compact = false, title, onChange }) {
+      return h('button', {
+        id,
+        type: 'button',
+        role: 'switch',
+        className: 'dsh-agchat-switch',
+        'data-compact': compact ? 'true' : undefined,
+        'aria-checked': checked ? 'true' : 'false',
+        'aria-label': label,
+        'aria-labelledby': labelledBy,
+        title,
+        disabled,
+        onClick: () => { if (!disabled) onChange(!checked) },
+      }, h('span', { className: 'dsh-agchat-switch-thumb', 'aria-hidden': 'true' }))
+    }
+
+    /**
+     * Segmented selector matching the Host's recessed track + elevated pill style.
+     * @param {{label?: string, labelledBy?: string, value: unknown, options: Array<{value: unknown, label: string, disabled?: boolean}>, disabled?: boolean, onChange: (next: unknown) => void}} props - selector props.
+     * @returns {object} React element.
+     */
+    function SettingsSegmented({ label, labelledBy, value, options, disabled = false, onChange }) {
+      return h('div', {
+        className: 'dsh-agchat-settings-segmented',
+        role: 'group',
+        'aria-label': label,
+        'aria-labelledby': labelledBy,
+      }, options.map(opt => h('button', {
+        key: String(opt.value),
+        type: 'button',
+        className: 'dsh-agchat-settings-segment',
+        'aria-pressed': value === opt.value ? 'true' : 'false',
+        disabled: disabled || opt.disabled === true,
+        onClick: () => onChange(opt.value),
+      }, opt.label)))
+    }
+
+    /**
+     * Inline version pill showing `vX.Y.Z`, or `vX.Y.Z → vA.B.C` when an update is available.
+     * @param {string | null | undefined} current - installed version.
+     * @param {string | null | undefined} latest - latest version.
+     * @param {boolean} hasUpdate - whether latest is newer.
+     * @returns {object | null} pill element or null when no version is known.
+     */
+    function renderUpdateVersionPill(current, latest, hasUpdate) {
+      if (hasUpdate && latest) {
+        return h('span', { className: 'dsh-agchat-plugin-update-ver' },
+          current ? `v${current} → ` : '',
+          h('span', { className: 'dsh-agchat-plugin-update-ver-next' }, `v${latest}`))
+      }
+      if (current) return h('span', { className: 'dsh-agchat-plugin-update-ver' }, `v${current}`)
+      return null
+    }
+
     const MAX_CUSTOM_API_PROFILES = 20
 
     function isLocalOrPrivateApiHost(rawHostname) {
@@ -23992,6 +24209,7 @@ ${PLUGIN_UPDATE_STYLE}
       const view = usePluginUpdate(postAction)
       const headingId = useId()
       const confirmId = useId()
+      const autoCheckId = useId()
       const cancelRef = useRef(null)
       const installTriggerRef = useRef(null)
       const [confirmVersion, setConfirmVersion] = useState(null)
@@ -24045,36 +24263,24 @@ ${PLUGIN_UPDATE_STYLE}
         'data-pending': view.pending ?? undefined,
         'aria-labelledby': headingId,
       },
-      h('div', { className: 'dsh-agchat-plugin-update-head' },
-        h('h4', { id: headingId, className: 'dsh-agchat-plugin-update-title' }, t('plugin.update.title')),
-        badge !== null
-          ? h('span', {
-            className: 'dsh-agchat-plugin-update-badge',
-            'data-tone': badge.tone,
-          },
-          dotVisible
+      h('div', { className: 'dsh-agchat-plugin-update-top' },
+        h('div', { className: 'dsh-agchat-plugin-update-head' },
+          h('h4', { id: headingId, className: 'dsh-agchat-plugin-update-title' }, t('plugin.update.title')),
+          renderUpdateVersionPill(view.currentVersion, view.latestVersion, dotVisible),
+          badge !== null
             ? h('span', {
-              className: 'dsh-agchat-plugin-update-dot',
-              'data-tone': badge.dotTone ?? undefined,
-              'aria-hidden': 'true',
-            })
-            : null,
-          badge.text)
-          : null),
-      h('dl', { className: 'dsh-agchat-plugin-update-grid' },
-        h('div', { className: 'dsh-agchat-plugin-update-field' },
-          h('dt', null, t('plugin.update.currentVersion')),
-          h('dd', null, view.currentVersion ?? '—')),
-        h('div', { className: 'dsh-agchat-plugin-update-field' },
-          h('dt', null, t('plugin.update.latestVersion')),
-          h('dd', null, view.latestVersion ?? '—'))),
-      h('div', { className: 'dsh-agchat-plugin-update-bar' },
-        h('span', {
-          className: 'dsh-agchat-plugin-update-text',
-          role: 'status',
-          'aria-live': 'polite',
-          'data-tone': statusTone,
-        }, statusText),
+              className: 'dsh-agchat-plugin-update-badge',
+              'data-tone': badge.tone,
+            },
+            dotVisible
+              ? h('span', {
+                className: 'dsh-agchat-plugin-update-dot',
+                'data-tone': badge.dotTone ?? undefined,
+                'aria-hidden': 'true',
+              })
+              : null,
+            badge.text)
+            : null),
         h('div', { className: 'dsh-agchat-plugin-update-actions' },
           h('button', {
             type: 'button',
@@ -24098,6 +24304,35 @@ ${PLUGIN_UPDATE_STYLE}
               },
             }, t('plugin.update.install', { version: view.latestVersion }))
             : null)),
+      h('div', { className: 'dsh-agchat-plugin-update-bar' },
+        h('div', { className: 'dsh-agchat-plugin-update-meta' },
+          h('span', {
+            className: 'dsh-agchat-plugin-update-text',
+            role: 'status',
+            'aria-live': 'polite',
+            'data-tone': statusTone,
+          }, statusText),
+          checked === null
+            ? null
+            : h(React.Fragment, null,
+              h('span', { className: 'dsh-agchat-plugin-update-sep', 'aria-hidden': 'true' }, '·'),
+              h('span', null, t('plugin.update.checkedAt', { time: checked.text }))),
+          h('span', { className: 'dsh-agchat-plugin-update-sep', 'aria-hidden': 'true' }, '·'),
+          h('button', {
+            type: 'button',
+            className: 'dsh-agchat-plugin-update-link-btn',
+            'aria-expanded': notesOpen ? 'true' : 'false',
+            onClick: () => setNotesOpen(current => !current),
+          }, t(notesOpen ? 'releaseNotes.hide' : 'plugin.update.changelog'))),
+        h('div', { className: 'dsh-agchat-plugin-update-auto', title: t('plugin.update.autoCheckHint') },
+          h('label', { htmlFor: autoCheckId }, t('plugin.update.autoCheck')),
+          h(SettingsSwitch, {
+            id: autoCheckId,
+            compact: true,
+            checked: view.autoCheck,
+            title: t('plugin.update.autoCheckHint'),
+            onChange: next => { pluginUpdateStore.setAutoCheck(next) },
+          }))),
       view.pending !== null
         ? h('div', {
           className: 'dsh-agchat-plugin-update-progress',
@@ -24137,30 +24372,12 @@ ${PLUGIN_UPDATE_STYLE}
               onClick: requestInstall,
             }, t('plugin.update.confirmInstall'))))
         : null,
-      h('div', { className: 'dsh-agchat-plugin-update-links' },
-        h('button', {
-          type: 'button',
-          className: 'dsh-agchat-plugin-update-link-btn',
-          'aria-expanded': notesOpen ? 'true' : 'false',
-          onClick: () => setNotesOpen(current => !current),
-        }, t(notesOpen ? 'releaseNotes.hide' : 'plugin.update.changelog')),
-        checked === null
-          ? null
-          : h('span', null, t('plugin.update.checkedAt', { time: checked.text }))),
       h(ReleaseNotesPanel, {
         target: 'plugin',
         open: notesOpen,
         onClose: () => setNotesOpen(false),
         t,
-      }),
-      h('label', { className: 'dsh-agchat-plugin-update-toggle' },
-        h('input', {
-          type: 'checkbox',
-          checked: view.autoCheck,
-          onChange: event => { pluginUpdateStore.setAutoCheck(event.target.checked) },
-        }),
-        h('span', null, t('plugin.update.autoCheck'))),
-      h('p', { className: 'dsh-agchat-plugin-update-note' }, t('plugin.update.autoCheckHint')))
+      }))
     }
 
     /**
@@ -24306,13 +24523,22 @@ ${PLUGIN_UPDATE_STYLE}
       const logs = Array.isArray(update?.logs) ? update.logs : []
       const terminalStage = update?.stage === 'done' || update?.stage === 'error'
       const active = busyAction !== null || (!terminalStage && (update?.checking === true || update?.installing === true))
+      const showLogs = logs.length > 0 && (
+        busyAction === 'install'
+        || update?.installing === true
+        || update?.stage === 'error'
+        || logs.some(entry => entry?.level === 'error'
+          || entry?.code === 'failed'
+          || entry?.code === 'install-start'
+          || entry?.code === 'install-complete')
+      )
 
       useEffect(() => {
         const el = logBoxRef.current
         if (el) el.scrollTop = el.scrollHeight
-      }, [logs.length])
+      }, [logs.length, showLogs])
 
-      if (!active && logs.length === 0) return null
+      if (!active && !showLogs) return null
 
       let progressNode = null
       if (active) {
@@ -24346,7 +24572,7 @@ ${PLUGIN_UPDATE_STYLE}
           })))
       }
 
-      const logNode = logs.length === 0
+      const logNode = !showLogs
         ? null
         : h('div', {
           ref: logBoxRef,
@@ -24826,30 +25052,34 @@ ${PLUGIN_UPDATE_STYLE}
         return () => { active = false }
       }, [onboarding, canUpdate, cliUpdateShared.autoCheck])
 
-      const header = h('header', { className: 'dsh-agchat-settings-block dsh-agchat-settings-head' },
-        h('div', { className: 'dsh-agchat-settings-head-row' },
-          h('h3', { className: 'dsh-agchat-settings-title', id: titleId }, t(onboarding ? 'setup.title' : 'settings.title')),
-          onboarding ? null : h('span', { className: 'dsh-agchat-settings-scope' }, t('settings.section.hostScope'))))
+      const cliAutoCheckId = useId()
+      const sectionHeader = (id, title, meta = null) => h('div', { className: 'dsh-agchat-settings-sec-head' },
+        h('h3', { className: 'dsh-agchat-settings-sec-title', id }, title),
+        meta === null ? null : h('span', { className: 'dsh-agchat-settings-sec-meta' }, meta))
 
       if (status === 'loading') {
-        return h('section', { className: 'dsh-agchat-settings', 'aria-labelledby': titleId, 'aria-busy': 'true' },
-          header,
-          h('div', { className: 'dsh-agchat-settings-block dsh-agchat-settings-status', role: 'status' }, t('settings.loading')))
+        return h('div', { className: 'dsh-agchat-settings-stack' },
+          h('section', { className: 'dsh-agchat-settings-section', 'aria-labelledby': titleId, 'aria-busy': 'true' },
+            sectionHeader(titleId, t(onboarding ? 'setup.title' : 'settings.title')),
+            h('div', { className: 'dsh-agchat-settings' },
+              h('div', { className: 'dsh-agchat-settings-item dsh-agchat-settings-status', role: 'status' }, t('settings.loading')))))
       }
       if (status === 'error' || settings === null || draft === null) {
-        return h('section', { className: 'dsh-agchat-settings', 'aria-labelledby': titleId },
-          header,
-          h('div', { className: 'dsh-agchat-settings-block' },
-          h('p', { className: 'dsh-agchat-settings-error', role: 'alert' },
-            t('settings.loadError'),
-            ' ',
-            error === null ? null : settingsErrorText(t, error)),
-          h('div', { className: 'dsh-agchat-settings-actions' },
-            h('button', {
-              type: 'button',
-              className: 'dsh-agchat-settings-button',
-              onClick: () => void reload(),
-            }, t('settings.retry')))))
+        return h('div', { className: 'dsh-agchat-settings-stack' },
+          h('section', { className: 'dsh-agchat-settings-section', 'aria-labelledby': titleId },
+            sectionHeader(titleId, t(onboarding ? 'setup.title' : 'settings.title')),
+            h('div', { className: 'dsh-agchat-settings' },
+              h('div', { className: 'dsh-agchat-settings-item' },
+                h('p', { className: 'dsh-agchat-settings-error', role: 'alert' },
+                  t('settings.loadError'),
+                  ' ',
+                  error === null ? null : settingsErrorText(t, error)),
+                h('div', { className: 'dsh-agchat-settings-actions' },
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-settings-button',
+                    onClick: () => void reload(),
+                  }, t('settings.retry')))))))
       }
 
       const supportsReal = supportsNativeCli(settings.platform)
@@ -24896,21 +25126,26 @@ ${PLUGIN_UPDATE_STYLE}
         }
         clientPreferencesStore.setNotifyEnabled(true)
       }
-      const notifyPermissionKey = notifyPermission === 'granted'
-        ? 'settings.prefs.notifyPermissionGranted'
-        : notifyPermission === 'denied'
-          ? 'settings.prefs.notifyPermissionDenied'
-          : notifyPermission === 'unsupported'
-            ? 'settings.prefs.notifyPermissionUnsupported'
-            : 'settings.prefs.notifyPermissionDefault'
+      const notifyBlockedHint = notifyPermission === 'denied'
+        ? t('settings.prefs.notifyPermissionDenied')
+        : notifyPermission === 'unsupported'
+          ? t('settings.prefs.notifyPermissionUnsupported')
+          : null
       const recentModes = clientPrefs.recentModes
       const trimmedDefaultMode = (draft.defaultMode ?? '').trim()
-      const modeChipLabel = item => {
+      const modeChipDisplay = item => {
+        const localized = modeLabel(t, item.value, item.name)
+        const secondary = typeof item.name === 'string' && item.name.trim() !== '' ? item.name.trim() : item.value
         const normalize = text => String(text ?? '').toLowerCase().replace(/[\s_-]+/g, '')
-        return item.name !== item.value && normalize(item.name) !== normalize(item.value)
-          ? `${item.name} (${item.value})`
-          : item.name
+        return {
+          primary: localized,
+          secondary: normalize(localized) !== normalize(secondary) ? secondary : null,
+        }
       }
+      const matchedRecentMode = recentModes.find(item => item.value === trimmedDefaultMode) ?? null
+      const activeModeDescription = trimmedDefaultMode === ''
+        ? t('settings.defaultModeClearDesc')
+        : modeDescription(t, trimmedDefaultMode, matchedRecentMode?.description)
       const busyLabel = busy === 'save'
         ? t('settings.saving')
         : busy === 'discover'
@@ -24923,523 +25158,591 @@ ${PLUGIN_UPDATE_STYLE}
           : notice.kind === 'no-changes'
             ? t('settings.noChanges')
             : t('settings.savedRefetchFailed')
-      const statusText = busyLabel ?? noticeText
-      const statusTone = busyLabel !== null ? 'busy' : notice?.kind === 'saved' ? 'saved' : undefined
+      const statusText = busyLabel ?? noticeText ?? (dirty && !onboarding ? t('settings.unsaved') : null)
+      const statusTone = busyLabel !== null
+        ? 'busy'
+        : notice?.kind === 'saved'
+          ? 'saved'
+          : (notice === null && dirty && !onboarding ? 'dirty' : undefined)
 
+      const hasTopBanners = !writable || !supportsReal || settings.mode === 'setup'
       const showCliUpdates = (settings.platform === 'linux' || settings.platform === 'darwin') && !onboarding
-      const hostConfigSection = h('section', { className: 'dsh-agchat-settings', 'aria-labelledby': titleId },
-        header,
-        h('div', { className: 'dsh-agchat-settings-block' },
-          writable
-            ? null
-            : h('p', { className: 'dsh-agchat-settings-warning', role: 'status' }, t('settings.readOnly')),
-          supportsReal ? null : h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.realUnavailable')),
-          settings.mode === 'setup' ? h('p', { className: 'dsh-agchat-settings-note' }, t('setup.help')) : null,
-          settings.platform === 'win32' ? h('p', { id: `${commandId}-windows-hint`, className: 'dsh-agchat-settings-note' }, t('settings.windowsPathHint')) : null,
-          h('div', { className: 'dsh-agchat-settings-field' },
-            h('div', { className: 'dsh-agchat-settings-label-row' },
-              h('label', { className: 'dsh-agchat-settings-label', htmlFor: commandId }, t('settings.command')),
-              h('span', { className: 'dsh-agchat-settings-note' },
+      const hostConfigSection = h('section', { className: 'dsh-agchat-settings-section', 'aria-labelledby': titleId },
+        sectionHeader(
+          titleId,
+          t(onboarding ? 'setup.title' : 'settings.title'),
+          onboarding ? null : t('settings.section.hostScope'),
+        ),
+        h('div', { className: 'dsh-agchat-settings' },
+          hasTopBanners ? h('div', { className: 'dsh-agchat-settings-item' },
+            writable
+              ? null
+              : h('p', { className: 'dsh-agchat-settings-warning', role: 'status' }, t('settings.readOnly')),
+            supportsReal ? null : h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.realUnavailable')),
+            settings.mode === 'setup' ? h('p', { className: 'dsh-agchat-settings-note' }, t('setup.help')) : null) : null,
+          h('div', { className: 'dsh-agchat-settings-item' },
+            h('div', { className: 'dsh-agchat-settings-field' },
+              h('div', { className: 'dsh-agchat-settings-label-row' },
+                h('label', { className: 'dsh-agchat-settings-label', htmlFor: commandId }, t('settings.command')),
                 h('a', {
+                  className: 'dsh-agchat-settings-link',
                   href: AGY_DOCS_URL,
                   target: '_blank',
                   rel: 'noopener noreferrer',
-                }, t('settings.docsLink')))),
-            h('div', { className: 'dsh-agchat-settings-row' },
-              h('input', {
-                id: commandId,
-                className: 'dsh-agchat-settings-input',
-                type: 'text',
-                value: draft.command,
-                placeholder: settings.platform === 'win32' ? 'C:\\Users\\you\\AppData\\Local\\agy\\bin\\agy.exe' : t('settings.commandPlaceholder'),
-                'aria-describedby': settings.platform === 'win32' ? `${commandId}-windows-hint` : undefined,
-                spellCheck: false,
-                autoComplete: 'off',
-                dir: 'ltr',
-                disabled: commandDisabled,
-                onChange: event => updateDraft({ command: event.target.value }),
-              }),
-              h('button', {
-                type: 'button',
-                className: 'dsh-agchat-settings-button',
-                disabled: busy !== null,
-                'aria-busy': busy === 'discover' ? 'true' : undefined,
-                onClick: () => void discover(),
-              }, busy === 'discover' ? t('settings.discovering') : t(settings.mode === 'setup' && draft.command.trim() === '' ? 'setup.search' : 'settings.discover'))),
-            discoverError === null
-              ? null
-              : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' },
-                settingsErrorText(t, discoverError)),
-            discovered === null
-              ? null
-              : h('div', { className: 'dsh-agchat-settings-candidate' },
-                discovered.path === null
-                  ? h('span', { role: 'status' }, discovered.query === ''
-                    ? t('settings.candidateNoneSearch')
-                    : t('settings.candidateNoneAt', { path: discovered.query }))
-                  : h('div', { className: 'dsh-agchat-settings-candidate-row' },
-                    h('code', { role: 'status' }, t('settings.candidateFound', { path: discovered.path })),
-                    h('button', {
-                      type: 'button',
-                      className: 'dsh-agchat-settings-button',
-                      disabled: busy !== null || draft.command === discovered.path,
-                      onClick: () => updateDraft({ command: discovered.path }),
-                    }, t('settings.useCandidate'))),
-                discovered.source === null
-                  ? null
-                  : h('span', { className: 'dsh-agchat-settings-hint' },
-                    t('settings.candidateSource', { source: settingsSourceText(t, discovered.source) }))))),
-        showCustomApiSection ? h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${customApiId}-title` },
-          h('h4', { className: 'dsh-agchat-settings-group-title', id: `${customApiId}-title` }, t('settings.customApi.title')),
-          h('div', {
-            className: 'dsh-agchat-settings-segmented',
-            role: 'group',
-            'aria-label': t('settings.customApi.enable'),
-          },
-          h('button', {
-            type: 'button',
-            className: 'dsh-agchat-settings-segment',
-            'aria-pressed': !customApiDraft.enabled ? 'true' : 'false',
-            disabled: fieldsDisabled || profileEditor !== null,
-            onClick: () => toggleCustomApiEnabled(false),
-          }, t('settings.customApi.sourceCli')),
-          h('button', {
-            type: 'button',
-            className: 'dsh-agchat-settings-segment',
-            'aria-pressed': customApiDraft.enabled ? 'true' : 'false',
-            disabled: fieldsDisabled,
-            onClick: () => toggleCustomApiEnabled(true),
-          }, t('settings.customApi.sourceCustom'))),
-          customApiDraft.enabled ? h(React.Fragment, null,
-            h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.protocolScope')),
-            profileEditor === null ? h(React.Fragment, null,
-            settings.anyRouter && customApiDraft.profiles.length === 0
-              ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.customApi.legacyNotice'))
-              : null,
-
-            customApiDraft.profiles.length === 0
-              ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.empty'))
-              : h('ul', { className: 'dsh-agchat-settings-api-list' },
-                customApiDraft.profiles.map(profile => {
-                  const isActive = customApiDraft.activeId === profile.id
-                  const keyLabel = profile.hasApiKey
-                    ? t('settings.customApi.keySaved', { preview: profile.apiKeyPreview ?? '••••' })
-                    : t('settings.customApi.keyMissing')
-                  return h('li', {
-                    key: profile.id,
-                    className: 'dsh-agchat-settings-api-item',
-                    'data-active': isActive ? 'true' : 'false',
-                  },
-                  h('div', { className: 'dsh-agchat-settings-api-meta' },
-                    h('div', { className: 'dsh-agchat-settings-api-head' },
-                      h('span', { className: 'dsh-agchat-settings-api-name' }, profile.name),
-                      h('span', { className: 'dsh-agchat-settings-api-badge' }, t(profile.gateway ? 'settings.customApi.gatewayBadge' : 'settings.customApi.direct')),
-                      isActive ? h('span', { className: 'dsh-agchat-settings-api-badge' }, t('settings.customApi.active')) : null),
-                    h('code', { className: 'dsh-agchat-settings-api-url' }, profile.baseUrl),
-                    profile.model ? h('span', { className: 'dsh-agchat-settings-api-key' },
-                      t(profile.gateway === true ? 'settings.customApi.mainModelSummary' : 'settings.customApi.modelSummary', { model: profile.model })) : null,
-                    profile.gateway === true && profile.flashLite
-                      ? h('span', { className: 'dsh-agchat-settings-api-key' }, t('settings.customApi.flashLiteSummary', { model: profile.flashLite }))
-                      : null,
-                    h('span', { className: 'dsh-agchat-settings-api-key' }, keyLabel)),
-                  h('div', { className: 'dsh-agchat-settings-api-actions' },
-                    !isActive ? h('button', {
-                      type: 'button',
-                      className: 'dsh-agchat-settings-button',
-                      'data-size': 'sm',
-                      'aria-pressed': 'false',
-                      disabled: fieldsDisabled,
-                      onClick: () => updateCustomApi(current => ({ ...current, activeId: profile.id })),
-                    }, t('settings.customApi.use')) : null,
-                    h('button', {
-                      type: 'button',
-                      className: 'dsh-agchat-settings-button',
-                      'data-size': 'sm',
-                      disabled: fieldsDisabled,
-                      onClick: () => openEditProfileEditor(profile),
-                    }, t('settings.customApi.edit')),
-                    h('button', {
-                      type: 'button',
-                      className: 'dsh-agchat-settings-button',
-                      'data-size': 'sm',
-                      'data-tone': 'danger',
-                      disabled: fieldsDisabled,
-                      onClick: () => deleteCustomApiProfile(profile.id),
-                    }, t('settings.customApi.delete'))))
-                }))) : null,
-            profileEditor === null ? null : h('div', { className: 'dsh-agchat-settings-api-editor' },
-              h('h5', { className: 'dsh-agchat-settings-api-editor-title' },
-                t(profileEditor.isNew ? 'settings.customApi.editorAddTitle' : 'settings.customApi.editorEditTitle')),
-              h('div', { className: 'dsh-agchat-settings-field' },
-                h('div', { className: 'dsh-agchat-settings-segmented', role: 'group', 'aria-label': t('settings.customApi.protocol') },
-                  [false, true].map(gateway => h('button', {
-                    key: String(gateway), type: 'button', className: 'dsh-agchat-settings-segment',
-                    'aria-pressed': editorGateway === gateway, disabled: fieldsDisabled,
-                    onClick: () => {
-                      if (editorGateway === gateway) return
-                      setProfileEditor(current => current === null ? current : { ...current, gateway, apiKey: '' })
+                }, `${t('settings.docsLink')} ↗`)),
+              h('div', { className: 'dsh-agchat-settings-row' },
+                h('input', {
+                  id: commandId,
+                  className: 'dsh-agchat-settings-input',
+                  type: 'text',
+                  value: draft.command,
+                  placeholder: settings.platform === 'win32' ? 'C:\\Users\\you\\AppData\\Local\\agy\\bin\\agy.exe' : t('settings.commandPlaceholder'),
+                  'aria-describedby': settings.platform === 'win32' ? `${commandId}-windows-hint` : undefined,
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  dir: 'ltr',
+                  disabled: commandDisabled,
+                  onChange: event => updateDraft({ command: event.target.value }),
+                }),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-settings-button',
+                  disabled: busy !== null,
+                  'aria-busy': busy === 'discover' ? 'true' : undefined,
+                  onClick: () => void discover(),
+                }, busy === 'discover' ? t('settings.discovering') : t(settings.mode === 'setup' && draft.command.trim() === '' ? 'setup.search' : 'settings.discover'))),
+              settings.platform === 'win32'
+                ? h('p', { id: `${commandId}-windows-hint`, className: 'dsh-agchat-settings-hint' }, t('settings.windowsPathHint'))
+                : null,
+              discoverError === null
+                ? null
+                : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' },
+                  settingsErrorText(t, discoverError)),
+              discovered === null
+                ? null
+                : h('div', { className: 'dsh-agchat-settings-candidate' },
+                  discovered.path === null
+                    ? h('span', { role: 'status' }, discovered.query === ''
+                      ? t('settings.candidateNoneSearch')
+                      : t('settings.candidateNoneAt', { path: discovered.query }))
+                    : h('div', { className: 'dsh-agchat-settings-candidate-row' },
+                      h('code', { role: 'status' }, t('settings.candidateFound', { path: discovered.path })),
+                      h('button', {
+                        type: 'button',
+                        className: 'dsh-agchat-settings-button',
+                        'data-size': 'sm',
+                        'data-variant': 'primary',
+                        disabled: busy !== null || draft.command === discovered.path,
+                        onClick: () => updateDraft({ command: discovered.path }),
+                      }, t('settings.useCandidate'))),
+                  discovered.source === null
+                    ? null
+                    : h('span', { className: 'dsh-agchat-settings-hint' },
+                      t('settings.candidateSource', { source: settingsSourceText(t, discovered.source) }))))),
+          showCustomApiSection ? h('div', { className: 'dsh-agchat-settings-item' },
+            h('div', { className: 'dsh-agchat-settings-line' },
+              h('div', { className: 'dsh-agchat-settings-line-text' },
+                h('span', { className: 'dsh-agchat-settings-label', id: `${customApiId}-title` }, t('settings.customApi.title'))),
+              h('div', { className: 'dsh-agchat-settings-control' },
+                h(SettingsSegmented, {
+                  label: t('settings.customApi.enable'),
+                  value: customApiDraft.enabled,
+                  disabled: fieldsDisabled,
+                  options: [
+                    { value: false, label: t('settings.customApi.sourceCli'), disabled: profileEditor !== null },
+                    { value: true, label: t('settings.customApi.sourceCustom') },
+                  ],
+                  onChange: next => toggleCustomApiEnabled(next === true),
+                }))),
+            customApiDraft.enabled ? h('div', { className: 'dsh-agchat-settings-inset' },
+              h('div', { className: 'dsh-agchat-settings-inset-bar' },
+                h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.protocolScope')),
+                profileEditor !== null ? null : h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-settings-button',
+                  'data-size': 'sm',
+                  disabled: fieldsDisabled || customApiDraft.profiles.length >= MAX_CUSTOM_API_PROFILES,
+                  onClick: () => openNewProfileEditor(),
+                }, `+ ${t('settings.customApi.add')}`)),
+              profileEditor === null ? h(React.Fragment, null,
+                settings.anyRouter && customApiDraft.profiles.length === 0
+                  ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.customApi.legacyNotice'))
+                  : null,
+                customApiDraft.profiles.length === 0
+                  ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.empty'))
+                  : h('ul', { className: 'dsh-agchat-settings-api-list' },
+                    customApiDraft.profiles.map(profile => {
+                      const isActive = customApiDraft.activeId === profile.id
+                      const keyLabel = profile.hasApiKey
+                        ? t('settings.customApi.keySaved', { preview: profile.apiKeyPreview ?? '••••' })
+                        : t('settings.customApi.keyMissing')
+                      const modelLabel = profile.model
+                        ? t(profile.gateway === true ? 'settings.customApi.mainModelSummary' : 'settings.customApi.modelSummary', { model: profile.model })
+                        : null
+                      const flashLabel = profile.gateway === true && profile.flashLite
+                        ? t('settings.customApi.flashLiteSummary', { model: profile.flashLite })
+                        : null
+                      return h('li', {
+                        key: profile.id,
+                        className: 'dsh-agchat-settings-api-item',
+                        'data-active': isActive ? 'true' : 'false',
+                      },
+                      h('div', { className: 'dsh-agchat-settings-api-main' },
+                        h('span', { className: 'dsh-agchat-settings-api-radio', 'aria-hidden': 'true' }),
+                        h('div', { className: 'dsh-agchat-settings-api-meta' },
+                          h('div', { className: 'dsh-agchat-settings-api-head' },
+                            h('span', { className: 'dsh-agchat-settings-api-name' }, profile.name),
+                            h('span', { className: 'dsh-agchat-settings-api-badge' }, t(profile.gateway ? 'settings.customApi.gatewayBadge' : 'settings.customApi.direct')),
+                            isActive ? h('span', { className: 'dsh-agchat-settings-api-badge', 'data-tone': 'active' }, t('settings.customApi.active')) : null),
+                          h('div', { className: 'dsh-agchat-settings-api-detail' },
+                            h('code', { className: 'dsh-agchat-settings-api-url' }, profile.baseUrl),
+                            modelLabel ? h('span', null, `· ${modelLabel}`) : null,
+                            flashLabel ? h('span', null, `· ${flashLabel}`) : null,
+                            h('span', null, `· ${keyLabel}`)))),
+                      h('div', { className: 'dsh-agchat-settings-api-actions' },
+                        !isActive ? h('button', {
+                          type: 'button',
+                          className: 'dsh-agchat-settings-button',
+                          'data-size': 'sm',
+                          'aria-pressed': 'false',
+                          disabled: fieldsDisabled,
+                          onClick: () => updateCustomApi(current => ({ ...current, activeId: profile.id })),
+                        }, t('settings.customApi.use')) : null,
+                        h('button', {
+                          type: 'button',
+                          className: 'dsh-agchat-settings-button',
+                          'data-size': 'sm',
+                          'data-variant': 'ghost',
+                          disabled: fieldsDisabled,
+                          onClick: () => openEditProfileEditor(profile),
+                        }, t('settings.customApi.edit')),
+                        h('button', {
+                          type: 'button',
+                          className: 'dsh-agchat-settings-button',
+                          'data-size': 'sm',
+                          'data-variant': 'ghost',
+                          'data-tone': 'danger',
+                          disabled: fieldsDisabled,
+                          onClick: () => deleteCustomApiProfile(profile.id),
+                        }, t('settings.customApi.delete'))))
+                    }))) : null,
+              profileEditor === null ? null : h('div', { className: 'dsh-agchat-settings-api-editor' },
+                h('div', { className: 'dsh-agchat-settings-api-editor-head' },
+                  h('h5', { className: 'dsh-agchat-settings-api-editor-title' },
+                    t(profileEditor.isNew ? 'settings.customApi.editorAddTitle' : 'settings.customApi.editorEditTitle')),
+                  h(SettingsSegmented, {
+                    label: t('settings.customApi.protocol'),
+                    value: editorGateway,
+                    disabled: fieldsDisabled,
+                    options: [
+                      { value: false, label: t('settings.customApi.direct') },
+                      { value: true, label: t('settings.customApi.gateway') },
+                    ],
+                    onChange: gateway => {
+                      const nextGateway = gateway === true
+                      if (editorGateway === nextGateway) return
+                      setProfileEditor(current => current === null ? current : { ...current, gateway: nextGateway, apiKey: '' })
                       setShowEditorApiKey(false)
                       setProfileEditorError(null)
                       setError(null)
                     },
-                  }, t(gateway ? 'settings.customApi.gateway' : 'settings.customApi.direct')))),
-                h('p', { className: 'dsh-agchat-settings-hint' }, t(editorGateway ? 'settings.customApi.gatewayHint' : 'settings.customApi.directHint'))),
-              h('div', { className: 'dsh-agchat-settings-api-grid' },
-                h('div', { className: 'dsh-agchat-settings-field' },
-                  h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-name` }, t('settings.customApi.name')),
-                  h('input', {
-                    id: `${customApiId}-name`,
-                    className: 'dsh-agchat-settings-input',
-                    type: 'text',
-                    value: profileEditor.name,
-                    placeholder: t('settings.customApi.namePlaceholder'),
-                    autoComplete: 'off',
-                    disabled: fieldsDisabled,
-                    'aria-invalid': profileEditorError?.code === 'custom-api-name-invalid' || undefined,
-                    onChange: event => {
-                      setProfileEditor(current => (current === null ? current : { ...current, name: event.target.value }))
-                      setProfileEditorError(null)
-                      setError(null)
-                    },
                   })),
-
+                editorGateway
+                  ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.gatewayHint'))
+                  : null,
+                h('div', { className: 'dsh-agchat-settings-api-grid' },
+                  h('div', { className: 'dsh-agchat-settings-field' },
+                    h('label', { className: 'dsh-agchat-settings-sublabel', htmlFor: `${customApiId}-name` }, t('settings.customApi.name')),
+                    h('input', {
+                      id: `${customApiId}-name`,
+                      className: 'dsh-agchat-settings-input',
+                      type: 'text',
+                      value: profileEditor.name,
+                      placeholder: t('settings.customApi.namePlaceholder'),
+                      autoComplete: 'off',
+                      disabled: fieldsDisabled,
+                      'aria-invalid': profileEditorError?.code === 'custom-api-name-invalid' || undefined,
+                      onChange: event => {
+                        setProfileEditor(current => (current === null ? current : { ...current, name: event.target.value }))
+                        setProfileEditorError(null)
+                        setError(null)
+                      },
+                    })),
+                  h('div', { className: 'dsh-agchat-settings-field' },
+                    h('label', { className: 'dsh-agchat-settings-sublabel', htmlFor: `${customApiId}-url` }, t('settings.customApi.baseUrl')),
+                    h('input', {
+                      id: `${customApiId}-url`,
+                      className: 'dsh-agchat-settings-input',
+                      type: 'url',
+                      value: profileEditor.baseUrl,
+                      placeholder: t(editorGateway ? 'settings.customApi.gatewayBaseUrlPlaceholder' : 'settings.customApi.baseUrlPlaceholder'),
+                      spellCheck: false,
+                      autoComplete: 'off',
+                      dir: 'ltr',
+                      disabled: fieldsDisabled,
+                      'aria-invalid': profileEditorError?.code === 'custom-api-url-invalid'
+                        || profileEditorError?.code === 'custom-api-url-insecure'
+                        || profileEditorError?.code === 'custom-api-gateway-invalid' || undefined,
+                      onChange: event => {
+                        setProfileEditor(current => (current === null ? current : { ...current, baseUrl: event.target.value }))
+                        setProfileEditorError(null)
+                        setError(null)
+                      },
+                    }))),
                 h('div', { className: 'dsh-agchat-settings-field' },
-                  h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-url` }, t('settings.customApi.baseUrl')),
-                  h('input', {
-                    id: `${customApiId}-url`,
-                    className: 'dsh-agchat-settings-input',
-                    type: 'url',
-                    value: profileEditor.baseUrl,
-                    placeholder: t(editorGateway ? 'settings.customApi.gatewayBaseUrlPlaceholder' : 'settings.customApi.baseUrlPlaceholder'),
-                    spellCheck: false,
-                    autoComplete: 'off',
-                    dir: 'ltr',
-                    disabled: fieldsDisabled,
-                    'aria-invalid': profileEditorError?.code === 'custom-api-url-invalid'
-                      || profileEditorError?.code === 'custom-api-url-insecure'
-                      || profileEditorError?.code === 'custom-api-gateway-invalid' || undefined,
-                    onChange: event => {
-                      setProfileEditor(current => (current === null ? current : { ...current, baseUrl: event.target.value }))
-                      setProfileEditorError(null)
-                      setError(null)
-                    },
-                  }))),
-              h('div', { className: 'dsh-agchat-settings-field' },
-                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-key` }, t('settings.customApi.apiKey')),
-                h('div', { className: 'dsh-agchat-settings-row' },
-                  h('input', {
-                    id: `${customApiId}-key`,
-                    className: 'dsh-agchat-settings-input',
-                    type: showEditorApiKey ? 'text' : 'password',
-                    value: profileEditor.apiKey,
-                    placeholder: editorNeedsRekey
-                      ? t('settings.customApi.apiKeyPlaceholderRekey')
-                      : profileEditor.hasApiKey
-                        ? t('settings.customApi.apiKeyPlaceholderKeep', { preview: profileEditor.apiKeyPreview ?? '••••' })
-                        : t('settings.customApi.apiKeyPlaceholderNew'),
-                    spellCheck: false,
-                    autoComplete: 'off',
-                    dir: 'ltr',
-                    disabled: fieldsDisabled,
-                    'aria-invalid': profileEditorError?.code === 'custom-api-key-missing'
-                      || profileEditorError?.code === 'custom-api-key-invalid' || undefined,
-                    onChange: event => {
-                      setProfileEditor(current => (current === null ? current : { ...current, apiKey: event.target.value }))
-                      setProfileEditorError(null)
-                      setError(null)
-                    },
-                  }),
+                  h('label', { className: 'dsh-agchat-settings-sublabel', htmlFor: `${customApiId}-key` }, t('settings.customApi.apiKey')),
+                  h('div', { className: 'dsh-agchat-settings-row' },
+                    h('input', {
+                      id: `${customApiId}-key`,
+                      className: 'dsh-agchat-settings-input',
+                      type: showEditorApiKey ? 'text' : 'password',
+                      value: profileEditor.apiKey,
+                      placeholder: editorNeedsRekey
+                        ? t('settings.customApi.apiKeyPlaceholderRekey')
+                        : profileEditor.hasApiKey
+                          ? t('settings.customApi.apiKeyPlaceholderKeep', { preview: profileEditor.apiKeyPreview ?? '••••' })
+                          : t('settings.customApi.apiKeyPlaceholderNew'),
+                      spellCheck: false,
+                      autoComplete: 'off',
+                      dir: 'ltr',
+                      disabled: fieldsDisabled,
+                      'aria-invalid': profileEditorError?.code === 'custom-api-key-missing'
+                        || profileEditorError?.code === 'custom-api-key-invalid' || undefined,
+                      onChange: event => {
+                        setProfileEditor(current => (current === null ? current : { ...current, apiKey: event.target.value }))
+                        setProfileEditorError(null)
+                        setError(null)
+                      },
+                    }),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-agchat-settings-button',
+                      disabled: fieldsDisabled,
+                      onClick: () => setShowEditorApiKey(current => !current),
+                    }, t(showEditorApiKey ? 'settings.customApi.hideKey' : 'settings.customApi.showKey'))),
+                  editorNeedsRekey
+                    ? h('p', { className: 'dsh-agchat-settings-hint', 'data-tone': 'warn' }, t('settings.customApi.rekeyHint'))
+                    : null),
+                h('div', { className: 'dsh-agchat-settings-api-grid' },
+                  h('div', { className: 'dsh-agchat-settings-field' },
+                    h('label', { className: 'dsh-agchat-settings-sublabel', htmlFor: `${customApiId}-model` },
+                      t(editorGateway ? 'settings.customApi.gatewayModel' : 'settings.customApi.model')),
+                    h('input', {
+                      id: `${customApiId}-model`,
+                      className: 'dsh-agchat-settings-input',
+                      type: 'text',
+                      value: profileEditor.model ?? '',
+                      placeholder: t(editorGateway ? 'settings.customApi.gatewayModelPlaceholder' : 'settings.customApi.modelPlaceholder'),
+                      spellCheck: false,
+                      autoComplete: 'off',
+                      dir: 'ltr',
+                      disabled: fieldsDisabled,
+                      'aria-required': editorGateway ? 'true' : undefined,
+                      'aria-invalid': profileEditorError?.code === 'custom-api-model-invalid' || undefined,
+                      onChange: event => {
+                        setProfileEditor(current => (current === null ? current : { ...current, model: event.target.value }))
+                        setProfileEditorError(null)
+                        setError(null)
+                      },
+                    })),
+                  editorGateway ? h('div', { className: 'dsh-agchat-settings-field' },
+                    h('label', { className: 'dsh-agchat-settings-sublabel', htmlFor: `${customApiId}-flash-lite` }, t('settings.customApi.flashLite')),
+                    h('input', {
+                      id: `${customApiId}-flash-lite`,
+                      className: 'dsh-agchat-settings-input',
+                      type: 'text',
+                      value: profileEditor.flashLite ?? '',
+                      placeholder: t('settings.customApi.flashLitePlaceholder'),
+                      spellCheck: false,
+                      autoComplete: 'off',
+                      dir: 'ltr',
+                      disabled: fieldsDisabled,
+                      'aria-invalid': profileEditorError?.code === 'custom-api-model-invalid' || undefined,
+                      onChange: event => {
+                        setProfileEditor(current => (current === null ? current : { ...current, flashLite: event.target.value }))
+                        setProfileEditorError(null)
+                        setError(null)
+                      },
+                    })) : null),
+                h('p', { className: 'dsh-agchat-settings-hint' }, t(editorGateway ? 'settings.customApi.gatewayStorageHint' : 'settings.customApi.hint')),
+                profileEditorError === null && error === null ? null : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' },
+                  settingsErrorText(t, profileEditorError ?? error)),
+                h('div', { className: 'dsh-agchat-settings-actions' },
                   h('button', {
                     type: 'button',
                     className: 'dsh-agchat-settings-button',
-                    disabled: fieldsDisabled,
-                    onClick: () => setShowEditorApiKey(current => !current),
-                  }, t(showEditorApiKey ? 'settings.customApi.hideKey' : 'settings.customApi.showKey'))),
-                editorNeedsRekey
-                  ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.rekeyHint'))
-                  : null),
-              h('div', { className: 'dsh-agchat-settings-api-grid' },
-                h('div', { className: 'dsh-agchat-settings-field' },
-                  h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-model` },
-                    t(editorGateway ? 'settings.customApi.gatewayModel' : 'settings.customApi.model')),
+                    'data-variant': 'primary',
+                    'data-size': 'sm',
+                    disabled: fieldsDisabled || setupNeedsPath,
+                    onClick: () => void save(),
+                  }, t('settings.customApi.apply')),
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-settings-button',
+                    'data-size': 'sm',
+                    disabled: busy !== null,
+                    onClick: cancelProfileEditor,
+                  }, t('settings.customApi.cancel')))),
+              customApiDirty && profileEditor === null
+                ? h('p', { className: 'dsh-agchat-settings-hint', 'data-tone': 'warn' }, t('settings.customApi.unsavedHint'))
+                : null) : null) : null,
+          onboarding ? null : h('div', { className: 'dsh-agchat-settings-item' },
+            recentModes.length === 0
+              ? h('div', { className: 'dsh-agchat-settings-line' },
+                h('div', { className: 'dsh-agchat-settings-line-text' },
+                  h('label', { className: 'dsh-agchat-settings-label', htmlFor: defaultModeId }, t('settings.defaultMode')),
+                  h('p', { className: 'dsh-agchat-settings-hint', id: `${defaultModeId}-hint` }, t('settings.defaultModeHint'))),
+                h('div', { className: 'dsh-agchat-settings-control' },
                   h('input', {
-                    id: `${customApiId}-model`,
+                    id: defaultModeId,
                     className: 'dsh-agchat-settings-input',
+                    'data-compact': 'true',
                     type: 'text',
-                    value: profileEditor.model ?? '',
-                    placeholder: t(editorGateway ? 'settings.customApi.gatewayModelPlaceholder' : 'settings.customApi.modelPlaceholder'),
+                    value: draft.defaultMode,
+                    placeholder: t('settings.defaultModePlaceholder'),
                     spellCheck: false,
                     autoComplete: 'off',
                     dir: 'ltr',
                     disabled: fieldsDisabled,
-                    'aria-required': editorGateway ? 'true' : undefined,
-                    'aria-invalid': profileEditorError?.code === 'custom-api-model-invalid' || undefined,
-                    onChange: event => {
-                      setProfileEditor(current => (current === null ? current : { ...current, model: event.target.value }))
-                      setProfileEditorError(null)
-                      setError(null)
+                    'aria-describedby': `${defaultModeId}-hint`,
+                    'aria-invalid': error?.code === 'default-mode-invalid' || undefined,
+                    onChange: event => updateDraft({ defaultMode: event.target.value }),
+                  })))
+              : h(React.Fragment, null,
+                h('label', { className: 'dsh-agchat-settings-label', htmlFor: defaultModeId }, t('settings.defaultMode')),
+                h('div', { className: 'dsh-agchat-settings-chips', role: 'group', 'aria-label': t('settings.defaultModeRecent') },
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-settings-chip',
+                    'aria-pressed': trimmedDefaultMode === '' ? 'true' : 'false',
+                    disabled: fieldsDisabled,
+                    onClick: () => updateDraft({ defaultMode: '' }),
+                  },
+                  h('span', { className: 'dsh-agchat-settings-chip-dot', 'aria-hidden': 'true' }),
+                  t('settings.defaultModeClear')),
+                  recentModes.map(item => {
+                    const display = modeChipDisplay(item)
+                    return h('button', {
+                      key: item.value,
+                      type: 'button',
+                      className: 'dsh-agchat-settings-chip',
+                      'aria-pressed': trimmedDefaultMode === item.value ? 'true' : 'false',
+                      disabled: fieldsDisabled,
+                      title: modeDescription(t, item.value, item.description) ?? item.value,
+                      onClick: () => updateDraft({ defaultMode: item.value }),
                     },
+                    h('span', { className: 'dsh-agchat-settings-chip-dot', 'aria-hidden': 'true' }),
+                    h('span', null, display.primary),
+                    display.secondary !== null
+                      ? h('span', { className: 'dsh-agchat-settings-chip-sub' }, display.secondary)
+                      : null)
                   }),
-                  h('p', { className: 'dsh-agchat-settings-hint' },
-                    t(editorGateway ? 'settings.customApi.gatewayModelHint' : 'settings.customApi.modelHint'))),
-                editorGateway ? h('div', { className: 'dsh-agchat-settings-field' },
-                  h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-flash-lite` }, t('settings.customApi.flashLite')),
                   h('input', {
-                    id: `${customApiId}-flash-lite`,
+                    id: defaultModeId,
                     className: 'dsh-agchat-settings-input',
+                    'data-compact': 'true',
                     type: 'text',
-                    value: profileEditor.flashLite ?? '',
-                    placeholder: t('settings.customApi.flashLitePlaceholder'),
+                    value: draft.defaultMode,
+                    placeholder: t('settings.defaultModeCustomPlaceholder'),
                     spellCheck: false,
                     autoComplete: 'off',
                     dir: 'ltr',
                     disabled: fieldsDisabled,
-                    'aria-invalid': profileEditorError?.code === 'custom-api-model-invalid' || undefined,
-                    onChange: event => {
-                      setProfileEditor(current => (current === null ? current : { ...current, flashLite: event.target.value }))
-                      setProfileEditorError(null)
-                      setError(null)
-                    },
-                  }),
-                  h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.flashLiteHint'))) : null),
-              h('p', { className: 'dsh-agchat-settings-hint' }, t(editorGateway ? 'settings.customApi.gatewayStorageHint' : 'settings.customApi.hint')),
-              profileEditorError === null && error === null ? null : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' },
-                settingsErrorText(t, profileEditorError ?? error)),
+                    'aria-describedby': activeModeDescription !== null ? `${defaultModeId}-desc` : undefined,
+                    'aria-invalid': error?.code === 'default-mode-invalid' || undefined,
+                    onChange: event => updateDraft({ defaultMode: event.target.value }),
+                  })),
+                activeModeDescription === null
+                  ? null
+                  : h('p', { className: 'dsh-agchat-settings-hint', id: `${defaultModeId}-desc` }, activeModeDescription))),
+          onboarding ? null : h('div', { className: 'dsh-agchat-settings-item' },
+            h('div', { className: 'dsh-agchat-settings-line' },
+              h('div', { className: 'dsh-agchat-settings-line-text' },
+                h('label', { className: 'dsh-agchat-settings-label', htmlFor: idleId }, t('settings.idleTimeout')),
+                h('p', { className: 'dsh-agchat-settings-hint', id: `${idleId}-hint` }, t('settings.idleTimeoutHint'))),
+              h('div', { className: 'dsh-agchat-settings-control' },
+                h('div', {
+                  className: 'dsh-agchat-settings-unit-input',
+                  'data-invalid': error?.code === 'idle-timeout-out-of-range' ? 'true' : undefined,
+                  'data-disabled': fieldsDisabled ? 'true' : undefined,
+                },
+                h('input', {
+                  id: idleId,
+                  className: 'dsh-agchat-settings-input dsh-agchat-settings-number',
+                  type: 'number',
+                  min: '0',
+                  max: '1440',
+                  step: 'any',
+                  inputMode: 'decimal',
+                  value: draft.idleMinutes,
+                  disabled: fieldsDisabled,
+                  'aria-describedby': `${idleId}-hint`,
+                  'aria-invalid': error?.code === 'idle-timeout-out-of-range' || undefined,
+                  onChange: event => updateDraft({ idleMinutes: event.target.value }),
+                }),
+                h('span', { className: 'dsh-agchat-settings-unit', 'aria-hidden': 'true' }, t('settings.idleTimeoutUnit')))))),
+          onboarding ? null : h('div', { className: 'dsh-agchat-settings-item' },
+            h('div', { className: 'dsh-agchat-settings-line' },
+              h('div', { className: 'dsh-agchat-settings-line-text' },
+                h('label', { className: 'dsh-agchat-settings-label', htmlFor: maxId }, t('settings.maxAttachment')),
+                h('p', { className: 'dsh-agchat-settings-hint', id: `${maxId}-hint` }, t('settings.maxAttachmentHint'))),
+              h('div', { className: 'dsh-agchat-settings-control' },
+                h('div', {
+                  className: 'dsh-agchat-settings-unit-input',
+                  'data-invalid': error?.code === 'attachment-size-out-of-range' ? 'true' : undefined,
+                  'data-disabled': fieldsDisabled ? 'true' : undefined,
+                },
+                h('input', {
+                  id: maxId,
+                  className: 'dsh-agchat-settings-input dsh-agchat-settings-number',
+                  type: 'number',
+                  min: '0.000001',
+                  max: '4.194304',
+                  step: 'any',
+                  inputMode: 'decimal',
+                  value: draft.attachmentMB,
+                  disabled: fieldsDisabled,
+                  'aria-describedby': `${maxId}-hint`,
+                  'aria-invalid': error?.code === 'attachment-size-out-of-range' || undefined,
+                  onChange: event => updateDraft({ attachmentMB: event.target.value }),
+                }),
+                h('span', { className: 'dsh-agchat-settings-unit', 'aria-hidden': 'true' }, t('settings.maxAttachmentUnit')))))),
+          h('footer', { className: 'dsh-agchat-settings-footer' },
+            error === null || profileEditor !== null
+              ? null
+              : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' }, settingsErrorText(t, error)),
+            h('div', { className: 'dsh-agchat-settings-footer-bar' },
+              h('span', { className: 'dsh-agchat-settings-status', role: 'status', 'data-tone': statusTone },
+                statusTone === 'dirty' ? h('span', { className: 'dsh-agchat-settings-dirty-dot', 'aria-hidden': 'true' }) : null,
+                statusText),
               h('div', { className: 'dsh-agchat-settings-actions' },
                 h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-settings-button',
+                  'data-variant': 'ghost',
+                  disabled: busy !== null,
+                  onClick: () => {
+                    if (dirty) setReloadConfirm(true)
+                    else void reload()
+                  },
+                }, t('settings.reload')),
+                profileEditor !== null ? null : h('button', {
                   type: 'button',
                   className: 'dsh-agchat-settings-button',
                   'data-variant': 'primary',
-                  'data-size': 'sm',
-                  disabled: fieldsDisabled || setupNeedsPath,
+                  disabled: !writable || busy !== null || setupNeedsPath || (!dirty && !activatesReal),
+                  'aria-busy': busy === 'save' ? 'true' : undefined,
+                  title: writable && !dirty && !activatesReal ? t('settings.noChanges') : undefined,
                   onClick: () => void save(),
-                }, t('settings.customApi.apply')),
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-agchat-settings-button',
-                  'data-size': 'sm',
-                  disabled: busy !== null,
-                  onClick: cancelProfileEditor,
-                }, t('settings.customApi.cancel')))),
-            profileEditor !== null ? null : h('div', { className: 'dsh-agchat-settings-actions' },
-              h('button', {
-                type: 'button',
-                className: 'dsh-agchat-settings-button',
-                disabled: fieldsDisabled || customApiDraft.profiles.length >= MAX_CUSTOM_API_PROFILES,
-                onClick: () => openNewProfileEditor(),
-              }, t('settings.customApi.add')))) : null,
-          customApiDirty && profileEditor === null ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.unsavedHint')) : null) : null,
-        onboarding ? null : h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${idleId}-group` },
-          h('h4', { className: 'dsh-agchat-settings-group-title', id: `${idleId}-group` }, t('settings.limits')),
-          h('div', { className: 'dsh-agchat-settings-field' },
-            h('label', { className: 'dsh-agchat-settings-label', htmlFor: defaultModeId }, t('settings.defaultMode')),
-            h('input', {
-              id: defaultModeId,
-              className: 'dsh-agchat-settings-input',
-              type: 'text',
-              value: draft.defaultMode,
-              placeholder: t('settings.defaultModePlaceholder'),
-              spellCheck: false,
-              autoComplete: 'off',
-              dir: 'ltr',
-              disabled: fieldsDisabled,
-              'aria-describedby': `${defaultModeId}-hint`,
-              'aria-invalid': error?.code === 'default-mode-invalid' || undefined,
-              onChange: event => updateDraft({ defaultMode: event.target.value }),
-            }),
-            h('p', { className: 'dsh-agchat-settings-hint', id: `${defaultModeId}-hint` }, t('settings.defaultModeHint')),
-            recentModes.length === 0 ? null : h('div', { className: 'dsh-agchat-settings-chips', role: 'group', 'aria-label': t('settings.defaultModeRecent') },
-              h('button', {
-                type: 'button',
-                className: 'dsh-agchat-settings-chip',
-                'aria-pressed': trimmedDefaultMode === '' ? 'true' : 'false',
-                disabled: fieldsDisabled,
-                onClick: () => updateDraft({ defaultMode: '' }),
-              }, t('settings.defaultModeClear')),
-              recentModes.map(item => h('button', {
-                key: item.value,
-                type: 'button',
-                className: 'dsh-agchat-settings-chip',
-                'aria-pressed': trimmedDefaultMode === item.value ? 'true' : 'false',
-                disabled: fieldsDisabled,
-                title: item.value,
-                onClick: () => updateDraft({ defaultMode: item.value }),
-              }, modeChipLabel(item))))),
-          h('div', { className: 'dsh-agchat-settings-grid' },
-            h('div', { className: 'dsh-agchat-settings-field' },
-              h('label', { className: 'dsh-agchat-settings-label', htmlFor: idleId }, t('settings.idleTimeout')),
-              h('input', {
-                id: idleId,
-                className: 'dsh-agchat-settings-input dsh-agchat-settings-number',
-                type: 'number',
-                min: '0',
-                max: '1440',
-                step: 'any',
-                inputMode: 'decimal',
-                value: draft.idleMinutes,
-                disabled: fieldsDisabled,
-                'aria-describedby': `${idleId}-hint`,
-                'aria-invalid': error?.code === 'idle-timeout-out-of-range' || undefined,
-                onChange: event => updateDraft({ idleMinutes: event.target.value }),
-              }),
-              h('p', { className: 'dsh-agchat-settings-hint', id: `${idleId}-hint` },
-                t('settings.idleTimeoutHint'))),
-            h('div', { className: 'dsh-agchat-settings-field' },
-              h('label', { className: 'dsh-agchat-settings-label', htmlFor: maxId }, t('settings.maxAttachment')),
-              h('input', {
-                id: maxId,
-                className: 'dsh-agchat-settings-input dsh-agchat-settings-number',
-                type: 'number',
-                min: '0.000001',
-                max: '4.194304',
-                step: 'any',
-                inputMode: 'decimal',
-                value: draft.attachmentMB,
-                disabled: fieldsDisabled,
-                'aria-invalid': error?.code === 'attachment-size-out-of-range' || undefined,
-                onChange: event => updateDraft({ attachmentMB: event.target.value }),
-              })))),
-        h('footer', { className: 'dsh-agchat-settings-block dsh-agchat-settings-footer' },
-          error === null || profileEditor !== null
-            ? null
-            : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' }, settingsErrorText(t, error)),
-          h('div', { className: 'dsh-agchat-settings-actions' },
-            h('span', { className: 'dsh-agchat-settings-status', role: 'status', 'data-tone': statusTone }, statusText),
-            h('button', {
-              type: 'button',
-              className: 'dsh-agchat-settings-button',
-              disabled: busy !== null,
-              onClick: () => {
-                if (dirty) setReloadConfirm(true)
-                else void reload()
-              },
-            }, t('settings.reload')),
-            profileEditor !== null ? null : h('button', {
-              type: 'button',
-              className: 'dsh-agchat-settings-button',
-              'data-variant': 'primary',
-              disabled: !writable || busy !== null || setupNeedsPath || (!dirty && !activatesReal),
-              'aria-busy': busy === 'save' ? 'true' : undefined,
-              title: writable && !dirty && !activatesReal ? t('settings.noChanges') : undefined,
-              onClick: () => void save(),
-            }, busy === 'save' ? t('settings.saving') : t(activatesReal ? 'settings.saveAndEnable' : 'settings.save'))),
-          reloadConfirm
-            ? h('div', { className: 'dsh-agchat-settings-confirm', role: 'group' },
-              h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.reloadConfirm')),
-              h('div', { className: 'dsh-agchat-settings-actions' },
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-agchat-settings-button',
-                  disabled: busy !== null,
-                  onClick: () => {
-                    setReloadConfirm(false)
-                    void reload()
-                  },
-                }, t('settings.reloadDiscard')),
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-agchat-settings-button',
-                  disabled: busy !== null,
-                  onClick: () => setReloadConfirm(false),
-                }, t('settings.keepEditing'))))
-            : null))
+                }, busy === 'save' ? t('settings.saving') : t(activatesReal ? 'settings.saveAndEnable' : 'settings.save')))),
+            reloadConfirm
+              ? h('div', { className: 'dsh-agchat-settings-confirm', role: 'group' },
+                h('p', { className: 'dsh-agchat-settings-note' }, t('settings.reloadConfirm')),
+                h('div', { className: 'dsh-agchat-settings-actions' },
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-settings-button',
+                    'data-size': 'sm',
+                    'data-tone': 'danger',
+                    disabled: busy !== null,
+                    onClick: () => {
+                      setReloadConfirm(false)
+                      void reload()
+                    },
+                  }, t('settings.reloadDiscard')),
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-settings-button',
+                    'data-size': 'sm',
+                    disabled: busy !== null,
+                    onClick: () => setReloadConfirm(false),
+                  }, t('settings.keepEditing'))))
+              : null)))
 
-      const browserPrefsSection = onboarding ? null : h('section', { className: 'dsh-agchat-settings', 'aria-labelledby': `${prefsId}-title` },
-        h('header', { className: 'dsh-agchat-settings-block dsh-agchat-settings-head' },
-          h('div', { className: 'dsh-agchat-settings-head-row' },
-            h('h3', { className: 'dsh-agchat-settings-title', id: `${prefsId}-title` }, t('settings.prefs.title')),
-            h('span', { className: 'dsh-agchat-settings-scope' }, t('settings.section.browserScope'))),
-          h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.note'))),
-        h('div', { className: 'dsh-agchat-settings-block' },
-          h('div', { className: 'dsh-agchat-settings-subgrid' },
-            h('div', { className: 'dsh-agchat-settings-subcard' },
-              h('h4', { className: 'dsh-agchat-settings-subcard-title', id: `${prefsId}-send-key` }, t('settings.prefs.sendKey')),
-              h('div', {
-                className: 'dsh-agchat-settings-segmented',
-                role: 'group',
-                'aria-labelledby': `${prefsId}-send-key`,
+      const browserPrefsSection = onboarding ? null : h('section', { className: 'dsh-agchat-settings-section', 'aria-labelledby': `${prefsId}-title` },
+        sectionHeader(`${prefsId}-title`, t('settings.prefs.title'), t('settings.section.browserScope')),
+        h('div', { className: 'dsh-agchat-settings' },
+          h('div', { className: 'dsh-agchat-settings-item' },
+            h('div', { className: 'dsh-agchat-settings-line' },
+              h('div', { className: 'dsh-agchat-settings-line-text' },
+                h('span', { className: 'dsh-agchat-settings-label', id: `${prefsId}-send-key` }, t('settings.prefs.sendKey')),
+                h('p', { className: 'dsh-agchat-settings-hint' },
+                  t(clientPrefs.sendKey === 'mod-enter' ? 'settings.prefs.sendKeyHintModEnter' : 'settings.prefs.sendKeyHintEnter'))),
+              h('div', { className: 'dsh-agchat-settings-control' },
+                h(SettingsSegmented, {
+                  labelledBy: `${prefsId}-send-key`,
+                  value: clientPrefs.sendKey,
+                  options: [
+                    { value: 'enter', label: t('settings.prefs.sendKeyEnter') },
+                    { value: 'mod-enter', label: t('settings.prefs.sendKeyModEnter') },
+                  ],
+                  onChange: next => clientPreferencesStore.setSendKey(next),
+                })))),
+          h('div', { className: 'dsh-agchat-settings-item' },
+            h('div', { className: 'dsh-agchat-settings-line' },
+              h('div', { className: 'dsh-agchat-settings-line-text' },
+                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${prefsId}-notify` }, t('settings.prefs.notifyTitle')),
+                notifyBlockedHint === null
+                  ? null
+                  : h('p', { className: 'dsh-agchat-settings-hint', 'data-tone': 'warn', role: 'status' }, notifyBlockedHint)),
+              h('div', { className: 'dsh-agchat-settings-control' },
+                h(SettingsSwitch, {
+                  id: `${prefsId}-notify`,
+                  checked: clientPrefs.notifyEnabled,
+                  disabled: notifyPermission === 'unsupported',
+                  onChange: checked => { void toggleSettingsNotifications(checked) },
+                }))),
+            notifyNotice === null
+              ? null
+              : h('p', { className: 'dsh-agchat-settings-warning', role: 'alert' }, notifyNotice),
+            clientPrefs.notifyEnabled ? h('div', { className: 'dsh-agchat-settings-substrip', role: 'group', 'aria-label': t('settings.prefs.notifyTitle') },
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-settings-chip',
+                'aria-pressed': clientPrefs.notifyChannels.waiting ? 'true' : 'false',
+                onClick: () => clientPreferencesStore.setNotifyChannels({ waiting: !clientPrefs.notifyChannels.waiting }),
               },
+              h('span', { className: 'dsh-agchat-settings-chip-dot', 'aria-hidden': 'true' }),
+              t('settings.prefs.notifyWaiting')),
               h('button', {
                 type: 'button',
-                className: 'dsh-agchat-settings-segment',
-                'aria-pressed': clientPrefs.sendKey === 'enter' ? 'true' : 'false',
-                onClick: () => clientPreferencesStore.setSendKey('enter'),
-              }, t('settings.prefs.sendKeyEnter')),
-              h('button', {
-                type: 'button',
-                className: 'dsh-agchat-settings-segment',
-                'aria-pressed': clientPrefs.sendKey === 'mod-enter' ? 'true' : 'false',
-                onClick: () => clientPreferencesStore.setSendKey('mod-enter'),
-              }, t('settings.prefs.sendKeyModEnter'))),
-              h('p', { className: 'dsh-agchat-settings-hint' },
-                t(clientPrefs.sendKey === 'mod-enter' ? 'settings.prefs.sendKeyHintModEnter' : 'settings.prefs.sendKeyHintEnter'))),
-            h('div', { className: 'dsh-agchat-settings-subcard' },
-              h('h4', { className: 'dsh-agchat-settings-subcard-title' }, t('settings.prefs.notifyTitle')),
-              h('div', { className: 'dsh-agchat-settings-toggle-group' },
-                h('label', {
-                  className: 'dsh-agchat-settings-toggle',
-                  'data-disabled': notifyPermission === 'unsupported' ? 'true' : undefined,
-                },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: clientPrefs.notifyEnabled,
-                    disabled: notifyPermission === 'unsupported',
-                    onChange: event => { void toggleSettingsNotifications(event.target.checked) },
-                  }),
-                  h('span', null, t('settings.prefs.notifyEnable'))),
-                h('div', { className: 'dsh-agchat-settings-toggle-sub' },
-                  h('label', {
-                    className: 'dsh-agchat-settings-toggle',
-                    'data-disabled': !clientPrefs.notifyEnabled ? 'true' : undefined,
-                  },
-                    h('input', {
-                      type: 'checkbox',
-                      checked: clientPrefs.notifyChannels.waiting,
-                      disabled: !clientPrefs.notifyEnabled,
-                      onChange: event => { clientPreferencesStore.setNotifyChannels({ waiting: event.target.checked }) },
-                    }),
-                    h('span', null, t('settings.prefs.notifyWaiting'))),
-                  h('label', {
-                    className: 'dsh-agchat-settings-toggle',
-                    'data-disabled': !clientPrefs.notifyEnabled ? 'true' : undefined,
-                  },
-                    h('input', {
-                      type: 'checkbox',
-                      checked: clientPrefs.notifyChannels.done,
-                      disabled: !clientPrefs.notifyEnabled,
-                      onChange: event => { clientPreferencesStore.setNotifyChannels({ done: event.target.checked }) },
-                    }),
-                    h('span', null, t('settings.prefs.notifyDone'))))),
-              h('p', { className: 'dsh-agchat-settings-hint', role: 'status' }, t(notifyPermissionKey)),
-              notifyNotice === null ? null : h('p', { className: 'dsh-agchat-settings-warning', role: 'alert' }, notifyNotice)),
-            h('div', { className: 'dsh-agchat-settings-subcard' },
-              h('h4', { className: 'dsh-agchat-settings-subcard-title' }, t('settings.prefs.attachmentsTitle')),
-              h('label', { className: 'dsh-agchat-settings-toggle' },
-                h('input', {
-                  type: 'checkbox',
+                className: 'dsh-agchat-settings-chip',
+                'aria-pressed': clientPrefs.notifyChannels.done ? 'true' : 'false',
+                onClick: () => clientPreferencesStore.setNotifyChannels({ done: !clientPrefs.notifyChannels.done }),
+              },
+              h('span', { className: 'dsh-agchat-settings-chip-dot', 'aria-hidden': 'true' }),
+              t('settings.prefs.notifyDone'))) : null),
+          h('div', { className: 'dsh-agchat-settings-item' },
+            h('div', { className: 'dsh-agchat-settings-line' },
+              h('div', { className: 'dsh-agchat-settings-line-text' },
+                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${prefsId}-compress` }, t('settings.prefs.autoCompressImage')),
+                h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.autoCompressImageHint'))),
+              h('div', { className: 'dsh-agchat-settings-control' },
+                h(SettingsSwitch, {
+                  id: `${prefsId}-compress`,
                   checked: clientPrefs.autoCompressImage,
-                  onChange: event => { clientPreferencesStore.setAutoCompressImage(event.target.checked) },
-                }),
-                h('span', null, t('settings.prefs.autoCompressImage'))),
-              h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.autoCompressImageHint'))),
-            h('div', { className: 'dsh-agchat-settings-subcard' },
-              h('h4', { className: 'dsh-agchat-settings-subcard-title' }, t('settings.prefs.activityTitle')),
-              h('div', { className: 'dsh-agchat-settings-toggle-group' },
-                h('label', { className: 'dsh-agchat-settings-toggle' },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: clientPrefs.activityExpand.thought,
-                    onChange: event => { clientPreferencesStore.setActivityExpand({ thought: event.target.checked }) },
-                  }),
-                  h('span', null, t('settings.prefs.expandThought'))),
-                h('label', { className: 'dsh-agchat-settings-toggle' },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: clientPrefs.activityExpand.tools,
-                    onChange: event => { clientPreferencesStore.setActivityExpand({ tools: event.target.checked }) },
-                  }),
-                  h('span', null, t('settings.prefs.expandTools')))),
-              h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.activityHint'))))))
+                  onChange: checked => { clientPreferencesStore.setAutoCompressImage(checked) },
+                })))),
+          h('div', { className: 'dsh-agchat-settings-item' },
+            h('div', { className: 'dsh-agchat-settings-line' },
+              h('div', { className: 'dsh-agchat-settings-line-text' },
+                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${prefsId}-thought` }, t('settings.prefs.expandThought'))),
+              h('div', { className: 'dsh-agchat-settings-control' },
+                h(SettingsSwitch, {
+                  id: `${prefsId}-thought`,
+                  checked: clientPrefs.activityExpand.thought,
+                  onChange: checked => { clientPreferencesStore.setActivityExpand({ thought: checked }) },
+                })))),
+          h('div', { className: 'dsh-agchat-settings-item' },
+            h('div', { className: 'dsh-agchat-settings-line' },
+              h('div', { className: 'dsh-agchat-settings-line-text' },
+                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${prefsId}-tools` }, t('settings.prefs.expandTools'))),
+              h('div', { className: 'dsh-agchat-settings-control' },
+                h(SettingsSwitch, {
+                  id: `${prefsId}-tools`,
+                  checked: clientPrefs.activityExpand.tools,
+                  onChange: checked => { clientPreferencesStore.setActivityExpand({ tools: checked }) },
+                }))))))
 
       const cliBusyAction = busy === 'update-install' || cliUpdateShared.pending === 'install'
         ? 'install'
@@ -25469,119 +25772,118 @@ ${PLUGIN_UPDATE_STYLE}
         if (trigger !== null && typeof trigger.focus === 'function') trigger.focus()
       }
 
-      const updatesSection = h('section', { className: 'dsh-agchat-settings', 'aria-labelledby': `${updatesId}-title` },
-        onboarding ? null : h('header', { className: 'dsh-agchat-settings-block dsh-agchat-settings-head' },
-          h('div', { className: 'dsh-agchat-settings-head-row' },
-            h('h3', { className: 'dsh-agchat-settings-title', id: `${updatesId}-title` }, t('settings.section.updatesTitle')),
-            h('span', { className: 'dsh-agchat-settings-scope' }, t('settings.section.updatesScope'))),
-          h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.section.updatesNote'))),
-        showCliUpdates ? h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${commandId}-updates` },
-          h('div', {
-            className: 'dsh-agchat-plugin-update',
-            'data-variant': 'settings',
-            'data-pending': cliBusyAction ?? undefined,
-          },
-          h('div', { className: 'dsh-agchat-plugin-update-head' },
-            h('h4', { className: 'dsh-agchat-plugin-update-title', id: `${commandId}-updates` }, t('settings.updates')),
-            cliBadge !== null
-              ? h('span', { className: 'dsh-agchat-plugin-update-badge', 'data-tone': cliBadge.tone },
-                cliBadge.dot ? h('span', { className: 'dsh-agchat-plugin-update-dot', 'aria-hidden': 'true' }) : null,
-                cliBadge.text)
-              : null),
-          h('dl', { className: 'dsh-agchat-plugin-update-grid' },
-            h('div', { className: 'dsh-agchat-plugin-update-field' },
-              h('dt', null, t('plugin.update.currentVersion')),
-              h('dd', null, cliUpdate?.installedVersion ?? '—')),
-            h('div', { className: 'dsh-agchat-plugin-update-field' },
-              h('dt', null, t('plugin.update.latestVersion')),
-              h('dd', null, cliUpdate?.latestVersion ?? '—'))),
-          h('div', { className: 'dsh-agchat-plugin-update-bar' },
-            h('span', {
-              className: 'dsh-agchat-plugin-update-text',
-              role: 'status',
-              'aria-live': 'polite',
-              'data-tone': cliStatusTone,
-            }, cliStatusText),
-            h('div', { className: 'dsh-agchat-plugin-update-actions' },
-              h('button', {
-                type: 'button',
-                className: 'dsh-agchat-plugin-update-btn',
-                disabled: !canUpdate || busy !== null || cliBusyAction !== null,
-                'aria-busy': cliBusyAction === 'check' ? 'true' : undefined,
-                onClick: () => void runCliUpdate('check'),
-              }, h(RefreshIcon, { size: 12 }), t('diag.cli.checkUpdate')),
-              canInstall ? h('button', {
-                ref: cliInstallTriggerRef,
-                type: 'button',
-                className: 'dsh-agchat-plugin-update-btn',
-                'data-variant': 'primary',
-                disabled: busy !== null || cliBusyAction !== null,
-                'aria-busy': cliBusyAction === 'install' ? 'true' : undefined,
-                'aria-expanded': cliConfirmVisible,
-                'aria-controls': cliConfirmId,
-                onClick: () => setCliConfirmVersion(cliConfirmVisible ? null : cliUpdate.latestVersion),
-              }, t('diag.cli.installUpdate', { version: cliUpdate.latestVersion })) : null)),
-          canUpdate ? h(CliUpdateDetails, {
-            t,
-            update: cliUpdate,
-            busyAction: cliBusyAction,
-          }) : null,
-          cliConfirmVisible ? h('div', {
-            id: cliConfirmId,
-            className: 'dsh-agchat-plugin-update-confirm',
-            role: 'group',
-            'aria-label': t('cli.update.confirmInstall'),
-            onKeyDown: event => {
-              if (event.key !== 'Escape' || isComposingKey(event)) return
-              event.preventDefault()
-              event.stopPropagation()
-              cancelCliConfirm()
+      const updatesSection = h('section', { className: 'dsh-agchat-settings-section', 'aria-labelledby': onboarding ? undefined : `${updatesId}-title` },
+        onboarding ? null : sectionHeader(`${updatesId}-title`, t('settings.section.updatesTitle')),
+        h('div', { className: 'dsh-agchat-settings' },
+          showCliUpdates ? h('div', { className: 'dsh-agchat-settings-item' },
+            h('section', {
+              className: 'dsh-agchat-plugin-update',
+              'data-variant': 'settings',
+              'data-pending': cliBusyAction ?? undefined,
+              'aria-labelledby': `${commandId}-updates`,
             },
-          },
-            h('p', { role: 'status' }, t('cli.update.confirm', { version: cliUpdate.latestVersion })),
-            h('div', { className: 'dsh-agchat-plugin-update-actions' },
-              h('button', {
-                ref: cliCancelRef,
-                type: 'button',
-                className: 'dsh-agchat-plugin-update-btn',
-                onClick: cancelCliConfirm,
-              }, t('plugin.update.cancel')),
-              h('button', {
-                type: 'button',
-                className: 'dsh-agchat-plugin-update-btn',
-                'data-variant': 'primary',
-                onClick: () => void runCliUpdate('install'),
-              }, t('cli.update.confirmInstall')))) : null,
-          canInstall && !cliConfirmVisible && busy === null && cliUpdateError === null
-            ? h('p', { className: 'dsh-agchat-plugin-update-note' }, t('diag.cli.stopBeforeUpdate')) : null,
-          h('div', { className: 'dsh-agchat-plugin-update-links' },
-            h('button', {
-              type: 'button',
-              className: 'dsh-agchat-plugin-update-link-btn',
-              'aria-expanded': cliNotesOpen ? 'true' : 'false',
-              onClick: () => setCliNotesOpen(current => !current),
-            }, t(cliNotesOpen ? 'releaseNotes.hide' : 'releaseNotes.open')),
-            cliChecked === null ? null : h('span', null, t('plugin.update.checkedAt', { time: cliChecked.text }))),
-          h(ReleaseNotesPanel, {
-            target: 'cli',
-            open: cliNotesOpen,
-            onClose: () => setCliNotesOpen(false),
-            t,
-          }),
-          h('label', { className: 'dsh-agchat-plugin-update-toggle' },
-            h('input', {
-              type: 'checkbox',
-              checked: cliUpdateShared.autoCheck,
-              onChange: event => { cliUpdateStore.setAutoCheck(event.target.checked) },
-            }),
-            h('span', null, t('cli.update.autoCheck'))),
-          h('p', { className: 'dsh-agchat-plugin-update-note' }, t('cli.update.autoCheckHint')))) : null,
-        h('section', { className: 'dsh-agchat-settings-block', 'aria-label': t('plugin.update.title') },
-          h(PluginUpdateSection, {
-            t,
-            variant: 'settings',
-            postAction: (path, body) => postActionRoot(path, body),
-          })))
+            h('div', { className: 'dsh-agchat-plugin-update-top' },
+              h('div', { className: 'dsh-agchat-plugin-update-head' },
+                h('h4', { className: 'dsh-agchat-plugin-update-title', id: `${commandId}-updates` }, t('settings.updates')),
+                renderUpdateVersionPill(cliUpdate?.installedVersion, cliUpdate?.latestVersion, updateAvailable),
+                cliBadge !== null
+                  ? h('span', { className: 'dsh-agchat-plugin-update-badge', 'data-tone': cliBadge.tone },
+                    cliBadge.dot ? h('span', { className: 'dsh-agchat-plugin-update-dot', 'aria-hidden': 'true' }) : null,
+                    cliBadge.text)
+                  : null),
+              h('div', { className: 'dsh-agchat-plugin-update-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-plugin-update-btn',
+                  disabled: !canUpdate || busy !== null || cliBusyAction !== null,
+                  'aria-busy': cliBusyAction === 'check' ? 'true' : undefined,
+                  onClick: () => void runCliUpdate('check'),
+                }, h(RefreshIcon, { size: 12 }), t('diag.cli.checkUpdate')),
+                canInstall ? h('button', {
+                  ref: cliInstallTriggerRef,
+                  type: 'button',
+                  className: 'dsh-agchat-plugin-update-btn',
+                  'data-variant': 'primary',
+                  disabled: busy !== null || cliBusyAction !== null,
+                  'aria-busy': cliBusyAction === 'install' ? 'true' : undefined,
+                  'aria-expanded': cliConfirmVisible,
+                  'aria-controls': cliConfirmId,
+                  onClick: () => setCliConfirmVersion(cliConfirmVisible ? null : cliUpdate.latestVersion),
+                }, t('diag.cli.installUpdate', { version: cliUpdate.latestVersion })) : null)),
+            h('div', { className: 'dsh-agchat-plugin-update-bar' },
+              h('div', { className: 'dsh-agchat-plugin-update-meta' },
+                h('span', {
+                  className: 'dsh-agchat-plugin-update-text',
+                  role: 'status',
+                  'aria-live': 'polite',
+                  'data-tone': cliStatusTone,
+                }, cliStatusText),
+                cliChecked === null
+                  ? null
+                  : h(React.Fragment, null,
+                    h('span', { className: 'dsh-agchat-plugin-update-sep', 'aria-hidden': 'true' }, '·'),
+                    h('span', null, t('plugin.update.checkedAt', { time: cliChecked.text }))),
+                h('span', { className: 'dsh-agchat-plugin-update-sep', 'aria-hidden': 'true' }, '·'),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-plugin-update-link-btn',
+                  'aria-expanded': cliNotesOpen ? 'true' : 'false',
+                  onClick: () => setCliNotesOpen(current => !current),
+                }, t(cliNotesOpen ? 'releaseNotes.hide' : 'releaseNotes.open'))),
+              h('div', { className: 'dsh-agchat-plugin-update-auto', title: t('cli.update.autoCheckHint') },
+                h('label', { htmlFor: cliAutoCheckId }, t('cli.update.autoCheck')),
+                h(SettingsSwitch, {
+                  id: cliAutoCheckId,
+                  compact: true,
+                  checked: cliUpdateShared.autoCheck,
+                  title: t('cli.update.autoCheckHint'),
+                  onChange: next => { cliUpdateStore.setAutoCheck(next) },
+                }))),
+            canUpdate ? h(CliUpdateDetails, {
+              t,
+              update: cliUpdate,
+              busyAction: cliBusyAction,
+            }) : null,
+            cliConfirmVisible ? h('div', {
+              id: cliConfirmId,
+              className: 'dsh-agchat-plugin-update-confirm',
+              role: 'group',
+              'aria-label': t('cli.update.confirmInstall'),
+              onKeyDown: event => {
+                if (event.key !== 'Escape' || isComposingKey(event)) return
+                event.preventDefault()
+                event.stopPropagation()
+                cancelCliConfirm()
+              },
+            },
+              h('p', { role: 'status' }, t('cli.update.confirm', { version: cliUpdate.latestVersion })),
+              h('div', { className: 'dsh-agchat-plugin-update-actions' },
+                h('button', {
+                  ref: cliCancelRef,
+                  type: 'button',
+                  className: 'dsh-agchat-plugin-update-btn',
+                  onClick: cancelCliConfirm,
+                }, t('plugin.update.cancel')),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-plugin-update-btn',
+                  'data-variant': 'primary',
+                  onClick: () => void runCliUpdate('install'),
+                }, t('cli.update.confirmInstall')))) : null,
+            canInstall && !cliConfirmVisible && busy === null && cliUpdateError === null
+              ? h('p', { className: 'dsh-agchat-plugin-update-note' }, t('diag.cli.stopBeforeUpdate')) : null,
+            h(ReleaseNotesPanel, {
+              target: 'cli',
+              open: cliNotesOpen,
+              onClose: () => setCliNotesOpen(false),
+              t,
+            }))) : null,
+          h('div', { className: 'dsh-agchat-settings-item' },
+            h(PluginUpdateSection, {
+              t,
+              variant: 'settings',
+              postAction: (path, body) => postActionRoot(path, body),
+            }))))
 
       return h('div', { className: 'dsh-agchat-settings-stack' },
         hostConfigSection,
