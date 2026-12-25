@@ -80,6 +80,7 @@ test('unified composer session bar shows status, project and title above input c
   ]
   assert.deepEqual(slotApi.orderedLiveSessions(rows, '').map(r => r.slot), ['recent-a', 'recent-b', 'older-b'])
   assert.deepEqual(slotApi.orderedLiveSessions(rows, '/work/b').map(r => r.slot), ['recent-b', 'older-b', 'recent-a'])
+  assert.deepEqual(slotApi.orderedLiveSessions(rows, '/work/b/').map(r => r.slot), ['recent-b', 'older-b', 'recent-a'])
 
   assert.match(SOURCE, /renderLiveSessionBar\(\),\s*resumeTarget !== null \? renderResumeRow\(\) : null,\s*!connected \? null : h\('div', \{\s*className: 'dsh-agchat-card'/)
   assert.match(SOURCE, /if \(variant === 'secondary' && hasSessionSlots\) return null/)
@@ -91,7 +92,7 @@ test('unified composer session bar shows status, project and title above input c
   assert.match(SOURCE, /\.dsh-agchat-live-session-name \{[^}]*min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;/)
   assert.match(SOURCE, /className: 'dsh-agchat-resume-actions'/)
   assert.match(SOURCE, /hideSuspendedNotice: hasSessionSlots && idleResumable && entryIndex === lastEntryIndex/)
-  assert.match(SOURCE, /const canExpandSessionBar = hasSessionSlots && \(orderedSessions\.some\(row => row\.slot !== activeSlot\)\s*\|\| \(preferredSlotDirectory !== '' && orderedSessions\.some\(row => row\.directory !== preferredSlotDirectory\)\)\)/)
+  assert.match(SOURCE, /const canExpandSessionBar = hasSessionSlots && \(orderedSessions\.some\(row => row\.slot !== activeSlot\)\s*\|\| \(preferredSlotDirectory !== '' && orderedSessions\.some\(row => normalizeWorkspacePath\(row\.directory\) !== normalizeWorkspacePath\(preferredSlotDirectory\)\)\)\)/)
   assert.match(SOURCE, /t\('slots\.otherSessions', \{ count: hidden \}\)/)
   assert.match(SOURCE, /`\+\$\{hidden\}`/)
   assert.match(SOURCE, /className: 'dsh-agchat-live-bar-project'/)
@@ -333,10 +334,11 @@ test('right-sidebar switcher switches slot and composer focus without jumping DS
   assert.doesNotMatch(SOURCE, /slots\.currentWorkspace|dsh-agchat-live-switcher-item-current/)
   assert.doesNotMatch(SOURCE, /dsh-agchat-live-tab-project/)
   assert.doesNotMatch(SOURCE, /data-other-workspace/)
-  assert.match(SOURCE, /const tabWorkspaceDirectory = inRightSidebar\s*\?\s*preferredSlotDirectory\s*:\s*\(activeRow\?\.directory \|\| connectedDirectory \|\| \(\(connected \|\| connecting\) \? lockedPath : ''\) \|\| ''\)/)
+  assert.match(SOURCE, /const tabWorkspaceDirectory = activeRow\?\.directory\s*\|\|\s*connectedDirectory\s*\|\|\s*\(\(connected \|\| connecting\) \? lockedPath : ''\)\s*\|\|\s*\(inRightSidebar \? preferredSlotDirectory : ''\)/)
   assert.doesNotMatch(SOURCE, /\b(?:uiWorkspace|openSession|openWorkspace|navigateToWorkspace|resolveWorkspaceNavigationTarget)\b/)
   assert.match(SOURCE, /const selectLiveSession = async \(slot\) =>/)
-  assert.match(SOURCE, /\[connected, resumed, activeSlot, pending, resumeBusy, viewing, snapshot !== null, inRightSidebar\]/)
+  assert.match(SOURCE, /if \(!connected && !connecting && !pending && !resumeBusy\) \{\s*focusComposerRef\.current = false\s*\}/)
+  assert.match(SOURCE, /\[connected, resumed, connecting, activeSlot, pending, resumeBusy, viewing, snapshot !== null, inRightSidebar\]/)
   assert.match(SOURCE, /void selectLiveSession\(row\.slot\)/)
 })
 

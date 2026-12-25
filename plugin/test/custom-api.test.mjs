@@ -6,6 +6,8 @@ import { runInNewContext } from 'node:vm'
 import { AntigravityChat } from '../host/chat.js'
 import { describeLaunch, normalizeConfig, supportsMultiSession } from '../host/config.js'
 import {
+  getCustomApiSnapshotMeta,
+  hasCustomApiEnabled,
   isLocalOrPrivateHost,
   maskApiKey,
   MAX_CUSTOM_API_PROFILES,
@@ -157,13 +159,51 @@ test('settings support multi-profile CRUD, switching, key preservation/rotation,
     assert.equal(firstSave.value.customApi.profiles[0].model, 'gemini-4-neon')
     assert.equal(firstSave.value.customApi.profiles[1].model, null)
 
-    // Launch uses active profile p1 in single-session Gemini key mode.
-    let cfg = normalizeConfig(row)
+    // Launch uses active profile p1 in single-session Gemini key mode and strips
+    // conflicting inherited gateway, ADC, Vertex, and differently-cased key vars.
+    let cfg = normalizeConfig({
+      ...row,
+      real: {
+        ...row.real,
+        env: {
+          AGY_LLM_GATEWAY_URL: 'https://stale-gateway.example',
+          AGY_LLM_GATEWAY_API_KEY: 'stale-gw-key',
+          AGY_ACP_ENABLE_GATEWAY_AUTH: 'true',
+          AGY_ADC_AUTH: 'true',
+          GOOGLE_API_KEY: 'stale-google-key',
+          GOOGLE_GENAI_USE_VERTEXAI: 'true',
+          gemini_api_key: 'lowercase-stale-key',
+          google_gemini_base_url: 'https://lowercase-stale.example',
+        },
+      },
+    })
     assert.equal(supportsMultiSession(cfg, '1.6.4'), false)
     let launch = describeLaunch(cfg)
     assert.deepEqual(launch.args, ['--settings', '{"modelProvider":"gemini"}', 'acp'])
     assert.equal(launch.env.GEMINI_API_KEY, key1)
     assert.equal(launch.env.GOOGLE_GEMINI_BASE_URL, 'https://anyrouter.top')
+    for (const stale of [
+      'AGY_LLM_GATEWAY_URL', 'AGY_LLM_GATEWAY_API_KEY', 'AGY_ACP_ENABLE_GATEWAY_AUTH',
+      'AGY_ADC_AUTH', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_USE_VERTEXAI',
+      'gemini_api_key', 'google_gemini_base_url',
+    ]) {
+      assert.equal(launch.env[stale], undefined)
+    }
+
+    // Changing a direct profile's baseUrl without entering a new key must fail closed.
+    const urlChangedWithoutKey = await settings.save({
+      ...base,
+      customApi: {
+        enabled: true,
+        activeId: 'p1',
+        profiles: [
+          { id: 'p1', name: 'AnyRouter', baseUrl: 'https://other-provider.example.com', apiKey: '' },
+          { id: 'p2', name: 'Local Relay', baseUrl: 'http://192.168.1.50:3000/gemini' },
+        ],
+      },
+    })
+    assert.equal(urlChangedWithoutKey.ok, false)
+    assert.equal(urlChangedWithoutKey.error.code, 'custom-api-key-missing')
 
     // Edit profile p2 name + switch activeId to p2 while omitting apiKey -> keeps stored keys!
     const secondSave = await settings.save({
@@ -275,6 +315,22 @@ test('saving customApi supersedes legacy anyRouter and validates error cases', a
   assert.equal(validateCustomApiInput({ enabled: false, activeId: null, profiles: tooMany }).error.code, 'custom-api-too-many')
 
   // Saving customApi clears legacy anyRouter even if legacy key file is absent.
+  const coexistence = normalizeConfig({
+    mode: 'real',
+    real: {
+      enabled: true,
+      command: '/opt/agy',
+      anyRouter: true,
+      customApi: {
+        enabled: false,
+        activeId: 'p1',
+        profiles: [{ id: 'p1', name: 'Saved', baseUrl: 'https://api.example.com', apiKey: 'sk-123456789' }],
+      },
+    },
+  })
+  assert.equal(coexistence.real.anyRouter, false)
+  assert.equal(hasCustomApiEnabled(coexistence), false)
+  assert.equal(getCustomApiSnapshotMeta(coexistence), null)
   const migrated = await settings.save({
     ...form,
     customApi: {
@@ -499,12 +555,32 @@ test('client-side custom API helpers match Host validation, dirty tracking, and 
   })
   assert.equal(helpers.settingsMatchAttempt(updatedView, sent), true)
   assert.equal(helpers.settingsMatchAttempt(view, sent), false)
+  const legacyView = helpers.normalizeSettingsView({
+    mode: 'real', command: '/opt/agy', idleTimeoutMs: 600000, maxAttachmentBytes: 262144, platform: 'linux', writable: true, anyRouter: true,
+  })
+  const legacySent = { mode: 'real', command: '/opt/agy', anyRouter: true, idleTimeoutMs: 600000, maxAttachmentBytes: 262144 }
+  assert.equal(helpers.settingsMatchAttempt(legacyView, legacySent), true)
+  assert.equal(helpers.settingsMatchAttempt({ ...legacyView, anyRouter: false }, legacySent), false)
 
   const editor = { ...draft.customApi.profiles[0], gateway: true, originalGateway: false, model: 'fixture-main', flashLite: 'org/lite' }
   const commit = patch => helpers.commitProfileEditorToCustomApi(draft.customApi, { ...editor, ...patch })
   assert.equal(commit({ apiKey: '' }).error.code, 'custom-api-key-missing')
   assert.equal(commit({ apiKey: 'test-only', baseUrl: 'http://192.168.1.2' }).ok, false)
   assert.equal(commit({ apiKey: 'test-only', flashLite: 'bad,id' }).ok, false)
+  // Changing a direct profile's baseUrl in the client editor also requires re-entering the key.
+  const directEditor = {
+    ...draft.customApi.profiles[0],
+    originalGateway: false,
+    originalBaseUrl: draft.customApi.profiles[0].baseUrl,
+  }
+  assert.equal(
+    helpers.commitProfileEditorToCustomApi(draft.customApi, { ...directEditor, baseUrl: 'https://other.example.com', apiKey: '' }).error.code,
+    'custom-api-key-missing',
+  )
+  assert.equal(
+    helpers.commitProfileEditorToCustomApi(draft.customApi, { ...directEditor, baseUrl: 'https://api.example.com/', apiKey: '' }).ok,
+    true,
+  )
   const gateway = commit({ apiKey: 'test-only' })
   assert.equal(gateway.ok, true)
   assert.equal(gateway.value.profiles[0].flashLite, 'org/lite')

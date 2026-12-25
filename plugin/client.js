@@ -120,13 +120,23 @@ window.__ModuleLoader__.load({
      * entry pins the current workspace's sessions to the top while preserving
      * the Host's most-recent-first order within each group.
      */
+    function normalizeSlotDirectory(value) {
+      if (typeof value !== 'string') return ''
+      const raw = value.trim()
+      if (raw === '') return ''
+      const unified = /^[A-Za-z]:[\\/]/.test(raw) || raw.includes('\\') ? raw.replace(/\\+/g, '/') : raw
+      if (unified === '/' || /^[A-Za-z]:\/$/.test(unified)) return unified
+      return unified.replace(/\/+$/u, '')
+    }
+
     function orderedLiveSessions(rows, preferredDirectory = '') {
       if (!Array.isArray(rows) || rows.length === 0) return []
-      if (typeof preferredDirectory !== 'string' || preferredDirectory === '') return [...rows]
+      const target = normalizeSlotDirectory(preferredDirectory)
+      if (target === '') return [...rows]
       const current = []
       const others = []
       for (const row of rows) {
-        if (row?.directory === preferredDirectory) current.push(row)
+        if (normalizeSlotDirectory(row?.directory) === target) current.push(row)
         else others.push(row)
       }
       return [...current, ...others]
@@ -137,22 +147,14 @@ window.__ModuleLoader__.load({
     }
 
     function liveTabLayout(rows, activeSlot, sidebar, width, workspaceDirectory = '') {
-      const normalize = (value) => {
-        if (typeof value !== 'string') return ''
-        const raw = value.trim()
-        if (raw === '') return ''
-        const unified = /^[A-Za-z]:[\\/]/.test(raw) || raw.includes('\\') ? raw.replace(/\\+/g, '/') : raw
-        if (unified === '/' || /^[A-Za-z]:\/$/.test(unified)) return unified
-        return unified.replace(/\/+$/u, '')
-      }
       const groups = new Map()
       for (const row of rows) {
         if (!groups.has(row.directory)) groups.set(row.directory, [])
         groups.get(row.directory).push(row)
       }
-      const targetDirectory = normalize(workspaceDirectory)
+      const targetDirectory = normalizeSlotDirectory(workspaceDirectory)
       const visibleRows = targetDirectory !== ''
-        ? rows.filter(row => normalize(row.directory) === targetDirectory)
+        ? rows.filter(row => normalizeSlotDirectory(row.directory) === targetDirectory)
         : rows
       const active = visibleRows.find(row => row.slot === activeSlot)
       const capacity = Math.max(1, Math.floor((width - 64) / 120))
@@ -2562,8 +2564,8 @@ window.__ModuleLoader__.load({
       'settings.customApi.sourceCli': 'CLI default sign-in',
       'settings.customApi.sourceCustom': 'Third-party API',
       'settings.customApi.hint': 'Single session. Keys are saved in this DSH profile.',
+      'settings.customApi.gatewayStorageHint': 'Keys are saved in this DSH profile.',
       'settings.customApi.activeWarning': 'Prompts, files and resumed context may go to {url}. Quota still shows your Google plan, not third-party credit.',
-      'settings.customApi.selectPrompt': 'Add and select an API profile below before saving.',
       'settings.customApi.legacyNotice': 'Legacy AnyRouter file mode (~/.config/dsh-acp-agy/anyrouter.key) is active. Add a profile below and save to switch, or switch to CLI default sign-in and save to turn it off.',
       'settings.customApi.empty': 'No third-party API profiles configured yet.',
       'settings.customApi.add': '+ Add profile',
@@ -2572,7 +2574,7 @@ window.__ModuleLoader__.load({
       'settings.customApi.use': 'Select',
       'settings.customApi.active': 'Selected',
       'settings.customApi.keySaved': 'Key: {preview}',
-      'settings.customApi.keyPending': 'New key pending save',
+      'settings.customApi.keyMissing': 'Key missing',
       'settings.customApi.editorAddTitle': 'New profile',
       'settings.customApi.editorEditTitle': 'Edit profile',
       'settings.customApi.name': 'Name',
@@ -2603,7 +2605,7 @@ window.__ModuleLoader__.load({
       'settings.customApi.flashLitePlaceholder': 'Leave blank to follow the main model',
       'settings.customApi.flashLiteHint': 'Flash Lite tier, not the thinking level.',
       'settings.customApi.apiKeyPlaceholderRekey': 'Re-enter API key',
-      'settings.customApi.rekeyHint': 'Re-enter the key after changing protocol or gateway URL.',
+      'settings.customApi.rekeyHint': 'Re-enter the key after changing protocol or base URL.',
       'settings.customApi.showKey': 'Show',
       'settings.customApi.hideKey': 'Hide',
       'settings.customApi.apply': 'Save settings',
@@ -3541,8 +3543,8 @@ window.__ModuleLoader__.load({
       'settings.customApi.sourceCli': 'CLI 默认登录',
       'settings.customApi.sourceCustom': '第三方 API',
       'settings.customApi.hint': '仅支持单会话，密钥保存在当前 DSH 配置中。',
+      'settings.customApi.gatewayStorageHint': '密钥保存在当前 DSH 配置中。',
       'settings.customApi.activeWarning': '消息、文件和续接的历史上下文可能发送到 {url}。套餐额度仍指 Google 账号，不是第三方余额。',
-      'settings.customApi.selectPrompt': '请先在下方添加并选择一组 API 配置后再保存。',
       'settings.customApi.legacyNotice': '当前处于旧版 AnyRouter 密钥文件模式（~/.config/dsh-acp-agy/anyrouter.key）。在下方添加配置并保存即可切换为多配置管理，或切回“CLI 默认登录”并保存以停用。',
       'settings.customApi.empty': '尚未添加第三方 API 配置。',
       'settings.customApi.add': '＋ 添加配置',
@@ -3551,7 +3553,7 @@ window.__ModuleLoader__.load({
       'settings.customApi.use': '选用',
       'settings.customApi.active': '已选',
       'settings.customApi.keySaved': '密钥：{preview}',
-      'settings.customApi.keyPending': '新密钥待保存',
+      'settings.customApi.keyMissing': '缺少密钥',
       'settings.customApi.editorAddTitle': '新建配置',
       'settings.customApi.editorEditTitle': '编辑配置',
       'settings.customApi.name': '名称',
@@ -3582,7 +3584,7 @@ window.__ModuleLoader__.load({
       'settings.customApi.flashLitePlaceholder': '留空则跟随主模型',
       'settings.customApi.flashLiteHint': '用于 Flash Lite 轻量任务，不控制推理等级。',
       'settings.customApi.apiKeyPlaceholderRekey': '重新输入密钥',
-      'settings.customApi.rekeyHint': '协议或网关地址已更改，请重新输入密钥。',
+      'settings.customApi.rekeyHint': '协议或接口地址已更改，请重新输入密钥。',
       'settings.customApi.showKey': '显示',
       'settings.customApi.hideKey': '隐藏',
       'settings.customApi.apply': '保存设置',
@@ -9021,8 +9023,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 .dsh-agchat-settings-footer > .dsh-agchat-settings-actions > [role='status'] { margin-inline-end:auto; }
 .dsh-agchat-settings-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .dsh-agchat-settings-label { font-size:12.5px; line-height:18px; font-weight:550; color:var(--dsw-alias-label-primary); }
-.dsh-agchat-settings-check { display:flex; align-items:flex-start; gap:8px; font-size:12.5px; line-height:18px; font-weight:550; color:var(--dsw-alias-label-primary); cursor:pointer; }
-.dsh-agchat-settings-check input { margin:3px 0 0; accent-color:var(--dsw-alias-state-business-primary); }
 .dsh-agchat-settings-hint { margin:0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 .dsh-agchat-settings-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
 .dsh-agchat-settings-input { flex:none; box-sizing:border-box; min-width:0; width:100%; min-height:36px; padding:0 10px; border:1px solid var(--dsw-alias-border-l3); border-radius:8px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; }
@@ -15695,7 +15695,12 @@ ${PLUGIN_UPDATE_STYLE}
       useLayoutEffect(() => {
         if (!focusComposerRef.current) return
         const area = textareaRef.current
-        if (area === null || area.disabled) return
+        if (area === null || area.disabled) {
+          if (!connected && !connecting && !pending && !resumeBusy) {
+            focusComposerRef.current = false
+          }
+          return
+        }
         focusComposerRef.current = false
         scrollToBottom()
         area.focus({ preventScroll: true })
@@ -15705,7 +15710,7 @@ ${PLUGIN_UPDATE_STYLE}
         } catch {
           // Focus is the useful part; a caret is advisory.
         }
-      }, [connected, resumed, activeSlot, pending, resumeBusy, viewing, snapshot !== null, inRightSidebar])
+      }, [connected, resumed, connecting, activeSlot, pending, resumeBusy, viewing, snapshot !== null, inRightSidebar])
 
       // The command menu is one list of the agent's announced commands plus
       // its native model and thinking-level options. Every row comes from the
@@ -16027,7 +16032,7 @@ ${PLUGIN_UPDATE_STYLE}
         else if (left + tab.offsetWidth > list.clientWidth) list.scrollLeft += left + tab.offsetWidth - list.clientWidth
       }, [activeSlot, stripMounted, visible, inRightSidebar, mainWidth, chatWidth, orderedSessions.length])
       const canExpandSessionBar = hasSessionSlots && (orderedSessions.some(row => row.slot !== activeSlot)
-        || (preferredSlotDirectory !== '' && orderedSessions.some(row => row.directory !== preferredSlotDirectory)))
+        || (preferredSlotDirectory !== '' && orderedSessions.some(row => normalizeWorkspacePath(row.directory) !== normalizeWorkspacePath(preferredSlotDirectory))))
       useEffect(() => {
         if (!canExpandSessionBar || viewing || !visible) setSlotSwitcherOpen(false)
       }, [canExpandSessionBar, viewing, visible])
@@ -19285,12 +19290,15 @@ ${PLUGIN_UPDATE_STYLE}
       const renderMenu = () => {
         if (menu === null) return null
         const optionLabel = activeOption === null ? null : configLabel(t, activeOption)
-        const gatewayEffortHint = menuLevel === 'session' && menuOrigin === 'model'
+        const gatewayEffortHint = ((menuLevel === 'session' && menuOrigin === 'model')
+          || (menuLevel === 'option' && activeOption?.kind === 'model'))
           && snapshot?.customApi?.gateway === true && effortOption === null
           ? t('config.gatewayEffortUnavailable') : ''
         const menuDescription = menuLevel === 'session'
           ? [pickerOption === null ? '' : pickerOption.description, gatewayEffortHint].filter(Boolean).join(' ')
-          : menuLevel === 'option' && activeOption !== null ? activeOption.description : ''
+          : menuLevel === 'option' && activeOption !== null
+            ? [activeOption.description, gatewayEffortHint].filter(Boolean).join(' ')
+            : ''
         const title = menuLevel === 'mode'
           ? t('permission.mode.title')
           : menuLevel === 'session'
@@ -21303,16 +21311,17 @@ ${PLUGIN_UPDATE_STYLE}
            rows.unshift({ slot: activeSlot, phase, title: sessionTitle || t('session.connecting'),
              directory: connectedDirectory || lockedPath || '', pendingPermission: permissionWaiting, pendingElicitation: elicitationWaiting })
          }
-         const activeRow = rows.find(row => row.slot === activeSlot) ?? null
-        const tabWorkspaceDirectory = inRightSidebar
-          ? preferredSlotDirectory
-          : (activeRow?.directory || connectedDirectory || ((connected || connecting) ? lockedPath : '') || '')
+        const activeRow = rows.find(row => row.slot === activeSlot) ?? null
+        const tabWorkspaceDirectory = activeRow?.directory
+          || connectedDirectory
+          || ((connected || connecting) ? lockedPath : '')
+          || (inRightSidebar ? preferredSlotDirectory : '')
         const { groups, tabs, hidden } = liveTabLayout(rows, activeSlot, inRightSidebar, stripWidth, tabWorkspaceDirectory)
          const collapsed = tabs.length === 0 && hidden > 0
          const activeTab = tabs.find(row => row.slot === activeSlot) ?? null
          const barDirectory = tabs.length === 0
            ? ''
-           : (activeTab?.directory || (inRightSidebar && preferredSlotDirectory !== '' ? preferredSlotDirectory : (connectedDirectory || ((connected || connecting) ? lockedPath : '') || '')))
+           : (activeTab?.directory || tabWorkspaceDirectory)
          const waiting = backgroundWaitingSessions(snapshot)
          const folders = sessionFolderLabels([...rows.map(row => row.directory), barDirectory].filter(Boolean))
          const barFolder = barDirectory !== '' ? (folders.get(barDirectory) || baseName(barDirectory) || projectLabel(barDirectory)) : ''
@@ -22772,8 +22781,8 @@ ${PLUGIN_UPDATE_STYLE}
       if (editor === null || typeof editor !== 'object' || editor.hasApiKey !== true) return false
       const gateway = editor.gateway === true
       if (editor.originalGateway !== undefined && (editor.originalGateway === true) !== gateway) return true
-      if (gateway && typeof editor.originalBaseUrl === 'string') {
-        const urlCheck = validateGatewayUrlClient(editor.baseUrl)
+      if (typeof editor.originalBaseUrl === 'string') {
+        const urlCheck = gateway ? validateGatewayUrlClient(editor.baseUrl) : validateCustomApiUrlClient(editor.baseUrl)
         if (urlCheck.ok && urlCheck.value !== editor.originalBaseUrl) return true
         if (!urlCheck.ok && editor.baseUrl.trim() !== editor.originalBaseUrl) return true
       }
@@ -23037,6 +23046,7 @@ ${PLUGIN_UPDATE_STYLE}
         : { enabled: false, activeId: null, profiles: [] }
       const actual = value.customApi ?? { enabled: false, activeId: null, profiles: [] }
       if (sent.customApi !== undefined && value.anyRouter === true) return false
+      if (sent.anyRouter === true && value.anyRouter !== true) return false
       if ((actual.enabled === true) !== (target.enabled === true)) return false
       if ((actual.activeId ?? null) !== (target.activeId ?? null)) return false
       const targetProfiles = Array.isArray(target.profiles) ? target.profiles : []
@@ -23613,6 +23623,14 @@ ${PLUGIN_UPDATE_STYLE}
         setShowEditorApiKey(false)
       }
 
+      const cancelProfileEditor = () => {
+        closeProfileEditor()
+        setError(null)
+        if (!settings?.anyRouter && draft !== null && draft.customApi.enabled && draft.customApi.profiles.length === 0) {
+          updateCustomApi(current => (current.profiles.length === 0 ? { ...current, enabled: false } : current))
+        }
+      }
+
 
       const toggleCustomApiEnabled = checked => {
         if (draft === null || draft.customApi.enabled === checked) return
@@ -23639,7 +23657,6 @@ ${PLUGIN_UPDATE_STYLE}
           const enabled = profiles.length === 0 ? false : current.enabled
           return { ...current, enabled, activeId, profiles }
         })
-        if (profileEditor?.id === id) closeProfileEditor()
       }
 
       /**
@@ -23666,7 +23683,11 @@ ${PLUGIN_UPDATE_STYLE}
           setNotice({ kind: 'no-changes' })
           return
         }
-        if (effectiveCustomApi.enabled && (effectiveCustomApi.activeId === null
+        const preserveLegacyAnyRouter = settings.anyRouter === true
+          && effectiveCustomApi.enabled === true
+          && effectiveCustomApi.profiles.length === 0
+          && effectiveCustomApi.activeId === null
+        if (!preserveLegacyAnyRouter && effectiveCustomApi.enabled && (effectiveCustomApi.activeId === null
           || !effectiveCustomApi.profiles.some(item => item.id === effectiveCustomApi.activeId))) {
           setError({ code: 'custom-api-profile-required', message: '' })
           return
@@ -23710,7 +23731,7 @@ ${PLUGIN_UPDATE_STYLE}
         const sent = {
           mode,
           command,
-          customApi,
+          ...(preserveLegacyAnyRouter ? { anyRouter: true } : { customApi }),
           idleTimeoutMs,
           maxAttachmentBytes,
         }
@@ -23878,10 +23899,12 @@ ${PLUGIN_UPDATE_STYLE}
       const activeCustomApiProfile = customApiDraft.profiles.find(item => item.id === customApiDraft.activeId) ?? null
       const editorGateway = profileEditor?.gateway === true
       const editorNeedsRekey = profileEditor !== null && profileEditorNeedsRekey(profileEditor)
-      const customApiDirty = settingsDraftIsDirty(
-        { ...settings, command: draft.command.trim(), idleTimeoutMs: parseSettingsUnit(draft.idleMinutes, 60_000) ?? settings.idleTimeoutMs, maxAttachmentBytes: parseSettingsUnit(draft.attachmentMB, 1_000_000) ?? settings.maxAttachmentBytes },
-        draft,
-      )
+      const customApiDirty = settingsDraftIsDirty(settings, {
+        command: settings.command ?? '',
+        idleMinutes: String(settings.idleTimeoutMs / 60_000),
+        attachmentMB: String(settings.maxAttachmentBytes / 1_000_000),
+        customApi: draft.customApi,
+      })
       const busyLabel = busy === 'save'
         ? t('settings.saving')
         : busy === 'discover'
@@ -23994,9 +24017,9 @@ ${PLUGIN_UPDATE_STYLE}
               : h('ul', { className: 'dsh-agchat-settings-api-list' },
                 customApiDraft.profiles.map(profile => {
                   const isActive = customApiDraft.activeId === profile.id
-                  const keyLabel = profile.apiKey !== ''
-                    ? t('settings.customApi.keyPending')
-                    : t('settings.customApi.keySaved', { preview: profile.apiKeyPreview ?? '••••' })
+                  const keyLabel = profile.hasApiKey
+                    ? t('settings.customApi.keySaved', { preview: profile.apiKeyPreview ?? '••••' })
+                    : t('settings.customApi.keyMissing')
                   return h('li', {
                     key: profile.id,
                     className: 'dsh-agchat-settings-api-item',
@@ -24052,6 +24075,7 @@ ${PLUGIN_UPDATE_STYLE}
                       setProfileEditor(current => current === null ? current : { ...current, gateway, apiKey: '' })
                       setShowEditorApiKey(false)
                       setProfileEditorError(null)
+                      setError(null)
                     },
                   }, t(gateway ? 'settings.customApi.gateway' : 'settings.customApi.direct')))),
                 h('p', { className: 'dsh-agchat-settings-hint' }, t(editorGateway ? 'settings.customApi.gatewayHint' : 'settings.customApi.directHint'))),
@@ -24070,6 +24094,7 @@ ${PLUGIN_UPDATE_STYLE}
                     onChange: event => {
                       setProfileEditor(current => (current === null ? current : { ...current, name: event.target.value }))
                       setProfileEditorError(null)
+                      setError(null)
                     },
                   })),
 
@@ -24091,6 +24116,7 @@ ${PLUGIN_UPDATE_STYLE}
                     onChange: event => {
                       setProfileEditor(current => (current === null ? current : { ...current, baseUrl: event.target.value }))
                       setProfileEditorError(null)
+                      setError(null)
                     },
                   }))),
               h('div', { className: 'dsh-agchat-settings-field' },
@@ -24115,6 +24141,7 @@ ${PLUGIN_UPDATE_STYLE}
                     onChange: event => {
                       setProfileEditor(current => (current === null ? current : { ...current, apiKey: event.target.value }))
                       setProfileEditorError(null)
+                      setError(null)
                     },
                   }),
                   h('button', {
@@ -24145,6 +24172,7 @@ ${PLUGIN_UPDATE_STYLE}
                     onChange: event => {
                       setProfileEditor(current => (current === null ? current : { ...current, model: event.target.value }))
                       setProfileEditorError(null)
+                      setError(null)
                     },
                   }),
                   h('p', { className: 'dsh-agchat-settings-hint' },
@@ -24165,10 +24193,11 @@ ${PLUGIN_UPDATE_STYLE}
                     onChange: event => {
                       setProfileEditor(current => (current === null ? current : { ...current, flashLite: event.target.value }))
                       setProfileEditorError(null)
+                      setError(null)
                     },
                   }),
                   h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.flashLiteHint'))) : null),
-              h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.hint')),
+              h('p', { className: 'dsh-agchat-settings-hint' }, t(editorGateway ? 'settings.customApi.gatewayStorageHint' : 'settings.customApi.hint')),
               profileEditorError === null && error === null ? null : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' },
                 settingsErrorText(t, profileEditorError ?? error)),
               h('div', { className: 'dsh-agchat-settings-actions' },
@@ -24185,7 +24214,7 @@ ${PLUGIN_UPDATE_STYLE}
                   className: 'dsh-agchat-settings-button',
                   'data-size': 'sm',
                   disabled: busy !== null,
-                  onClick: closeProfileEditor,
+                  onClick: cancelProfileEditor,
                 }, t('settings.customApi.cancel')))),
             profileEditor !== null ? null : h('div', { className: 'dsh-agchat-settings-actions' },
               h('button', {

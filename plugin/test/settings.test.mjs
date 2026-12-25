@@ -179,7 +179,7 @@ test('the page uses the three Host settings routes and sends string commands', (
   assert.doesNotMatch(page, /discover-empty|discoverEmpty/, 'empty discovery is a PATH search, not an error')
   assert.match(page, /const command = draft\.command\.trim\(\)/)
   assert.match(page, /discoverSettingsCommand\(command\)/)
-  assert.match(page, /const sent = \{\s*mode,\s*command,\s*customApi,\s*idleTimeoutMs,\s*maxAttachmentBytes,\s*\}/)
+  assert.match(page, /const sent = \{\s*mode,\s*command,\s*\.\.\.\(preserveLegacyAnyRouter \? \{ anyRouter: true \} : \{ customApi \}\),\s*idleTimeoutMs,\s*maxAttachmentBytes,\s*\}/)
   assert.doesNotMatch(page, /command: command === '' \? null/, 'the Host requires a string command')
 })
 
@@ -276,9 +276,17 @@ test('dirty state blocks no-op saves and guards reload with an inline confirm', 
 test('profile editor saves in one step and compares the validated profile before skipping a write', () => {
   const save = page.slice(page.indexOf('const save = async'), page.indexOf('const result = await saveSettings(sent)'))
   assert.match(save, /commitProfileEditorToCustomApi[\s\S]*effectiveCustomApi = committed.value[\s\S]*customApi: effectiveCustomApi[\s\S]*settingsDraftIsDirty\(settings, pendingDraft\)/)
+  assert.match(save, /const preserveLegacyAnyRouter = settings\.anyRouter === true/)
+  assert.match(save, /if \(!preserveLegacyAnyRouter && effectiveCustomApi\.enabled/)
+  assert.match(save, /preserveLegacyAnyRouter \? \{ anyRouter: true \} : \{ customApi \}/)
   assert.match(page, /'aria-pressed': editorGateway === gateway/)
   assert.match(page, /onClick: \(\) => void save\(\),\s*\}, t\('settings.customApi.apply'\)/)
-  assert.match(SOURCE, /snapshot\?\.customApi\?\.gateway === true && effortOption === null\s*\? t\('config.gatewayEffortUnavailable'\)/)
+  assert.match(page, /onClick: cancelProfileEditor,\s*\}, t\('settings.customApi.cancel'\)/)
+  assert.match(page, /t\(editorGateway \? 'settings\.customApi\.gatewayStorageHint' : 'settings\.customApi\.hint'\)/)
+  assert.match(page, /profile\.hasApiKey\s*\?\s*t\('settings\.customApi\.keySaved'[\s\S]*:\s*t\('settings\.customApi\.keyMissing'\)/)
+  assert.match(page, /const customApiDirty = settingsDraftIsDirty\(settings, \{\s*command: settings\.command \?\? '',/)
+  assert.doesNotMatch(SOURCE, /dsh-agchat-settings-check|settings\.customApi\.selectPrompt|settings\.customApi\.keyPending/)
+  assert.match(SOURCE, /\(menuLevel === 'option' && activeOption\?\.kind === 'model'\)[\s\S]*snapshot\?\.customApi\?\.gateway === true && effortOption === null\s*\? t\('config.gatewayEffortUnavailable'\)/)
 })
 
 test('discovery distinguishes a blank search from a precise miss and offers the official guide', () => {
