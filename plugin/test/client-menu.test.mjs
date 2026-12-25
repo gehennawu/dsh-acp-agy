@@ -250,6 +250,7 @@ test('the client uses only the routes the Host mounts', () => {
   ])
   assert.deepEqual([...used].sort(), [
     '/cancel',
+    '/cli-update',
     '/cli-update/check',
     '/cli-update/install',
     '/config-option',
@@ -267,6 +268,7 @@ test('the client uses only the routes the Host mounts', () => {
     '/plugin-update',
     '/plugin-update/check',
     '/plugin-update/install',
+    '/release-notes',
     '/resume',
     '/select-slot',
     '/select-workspace',

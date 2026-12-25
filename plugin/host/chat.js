@@ -2253,6 +2253,14 @@ export class AntigravityChat {
   }
 
   /**
+   * Read the cached Antigravity CLI update status without spawning or fetching.
+   * @returns {{ok: true, value: object}} read-only status envelope.
+   */
+  getCliUpdate() {
+    return { ok: true, value: this.#cliUpdate.getStatus() }
+  }
+
+  /**
    * Check whether a newer official Antigravity CLI release is available.
    * @returns {ReturnType<CliUpdateService['check']>} outcome.
    */

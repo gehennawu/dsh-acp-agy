@@ -148,13 +148,21 @@ test('both dictionaries carry every settings key and the range copy', () => {
     'settings.prefs.notifyPermissionDenied', 'settings.prefs.notifyPermissionUnsupported',
     'settings.prefs.attachmentsTitle', 'settings.prefs.autoCompressImage', 'settings.prefs.autoCompressImageHint',
     'settings.prefs.activityTitle', 'settings.prefs.expandThought', 'settings.prefs.expandTools', 'settings.prefs.activityHint',
+    'settings.section.hostScope', 'settings.section.browserScope',
+    'settings.section.updatesTitle', 'settings.section.updatesScope', 'settings.section.updatesNote',
+    'cli.update.idle', 'cli.update.autoCheck', 'cli.update.autoCheckHint',
+    'cli.update.confirm', 'cli.update.confirmInstall',
+    'releaseNotes.open', 'releaseNotes.hide', 'releaseNotes.title.plugin', 'releaseNotes.title.cli',
+    'releaseNotes.loading', 'releaseNotes.empty', 'releaseNotes.error', 'releaseNotes.hostReload', 'releaseNotes.retry',
+    'releaseNotes.refresh', 'releaseNotes.close', 'releaseNotes.stale', 'releaseNotes.prerelease',
+    'releaseNotes.noBody', 'releaseNotes.publishedAt',
     'settings.save',
     'settings.saved', 'settings.savedRefetchFailed',
     'settings.noChanges', 'settings.saveAndEnable', 'settings.reloadConfirm',
     'settings.reloadDiscard', 'settings.keepEditing',
     'settings.docsLink',
     'settings.customApi.title', 'settings.customApi.enable', 'settings.customApi.sourceCli',
-    'settings.customApi.sourceCustom', 'settings.customApi.add',
+    'settings.customApi.sourceCustom', 'settings.customApi.protocolScope', 'settings.customApi.add',
     'settings.customApi.edit', 'settings.customApi.delete', 'settings.customApi.use',
     'settings.customApi.active', 'settings.customApi.name', 'settings.customApi.baseUrl',
     'settings.customApi.apiKey', 'settings.customApi.model', 'settings.customApi.apply', 'settings.customApi.cancel',
@@ -336,6 +344,8 @@ test('settings surfaces use theme tokens and never hardcoded colors', () => {
     '.dsh-agchat-settings-segment',
     '.dsh-agchat-settings-chip',
     '.dsh-agchat-settings-toggle',
+    '.dsh-agchat-settings-scope',
+    '.dsh-agchat-settings-subcard',
   ]) {
     const rule = cssRule(selector)
     assert.match(rule, /var\(--dsw-alias-|var\(--ds-font-family-code/, `${selector} must use theme tokens`)
@@ -356,6 +366,9 @@ test('the settings slot owns its stylesheet and groups controls without mounting
   assert.match(CSS, /\.dsh-agchat-settings-button:focus-visible/)
   assert.match(cssRule('.dsh-agchat-settings-input'), /flex:\s*none/)
   assert.match(cssRule('.dsh-agchat-settings-row > .dsh-agchat-settings-input'), /flex:\s*1 1 220px/)
+  assert.match(page, /className: 'dsh-agchat-settings-stack'/)
+  assert.match(page, /className: 'dsh-agchat-settings-subgrid'/)
+  assert.match(page, /className: 'dsh-agchat-settings-subcard'/)
 })
 
 test('defaultMode draft tracking and match verification stay accurate without hardcoded choices', () => {
@@ -500,4 +513,80 @@ test('browser chat preferences round-trip, filter notifications, gate send short
   runComposerKey({ key: 'Enter', ctrlKey: true, preventDefault() {}, stopPropagation() {} })
   assert.deepEqual(sentCalls, ['send'])
   assert.match(SOURCE, /if \(rejection === 'attachment-too-large' && autoCompressImage\)/)
+})
+
+test('CLI auto-check store and inline release notes reader work without external navigation', async () => {
+  const cliStoreCode = region('// #region cli-update-store', '// #endregion cli-update-store')
+  const normalizeCode = region('function normalizeCliUpdate(', 'function normalizeDiagnostics(')
+  const fetchCalls = []
+  let fetchPayload = null
+  const ctx = runInNewContext(
+    `${normalizeCode}\n${cliStoreCode}\n;({
+      CLI_UPDATE_AUTO_CHECK_KEY,
+      readCliUpdateAutoCheck,
+      writeCliUpdateAutoCheck,
+      readCliUpdateView,
+      normalizeReleaseNotes,
+      readReleaseNotes,
+      createCliUpdateStore,
+    })`,
+    {
+      API: '/dsh-antigravity-chat',
+      PLUGIN_UPDATE_AUTO_CHECK_INTERVAL_MS: 6 * 60 * 60 * 1000,
+      resolvePluginUpdateStorage: () => null,
+      epochMs: value => (typeof value === 'number' && Number.isFinite(value) ? value : (typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? Date.parse(value) : null)),
+      fetch: async (url, init) => {
+        fetchCalls.push({ url, init })
+        return { ok: true, status: 200, json: async () => fetchPayload }
+      },
+    },
+  )
+
+  const map = new Map()
+  const storage = {
+    getItem: key => map.get(key) ?? null,
+    setItem: (key, value) => map.set(key, String(value)),
+    removeItem: key => map.delete(key),
+  }
+
+  assert.equal(ctx.readCliUpdateAutoCheck(storage), false)
+  let checkRuns = 0
+  const store = ctx.createCliUpdateStore({
+    storage,
+    read: async () => ({
+      ok: true,
+      value: { supported: true, installedVersion: '1.6.1', latestVersion: null, updateAvailable: null, logs: [], stage: null },
+    }),
+  })
+  assert.equal(await store.maybeAutoCheck(async () => { checkRuns += 1 }, true), false)
+  store.setAutoCheck(true)
+  assert.equal(storage.getItem(ctx.CLI_UPDATE_AUTO_CHECK_KEY), '1')
+  assert.equal(await store.maybeAutoCheck(async () => { checkRuns += 1 }, false), false)
+  assert.equal(await store.maybeAutoCheck(async () => { checkRuns += 1 }, true), true)
+  assert.equal(checkRuns, 1)
+  assert.equal(await store.maybeAutoCheck(async () => { checkRuns += 1 }, true), false)
+
+  fetchPayload = {
+    ok: true,
+    value: {
+      target: 'cli',
+      fetchedAt: 1700000000000,
+      stale: false,
+      entries: [{ tag: 'v1.6.4', name: '1.6.4', publishedAt: '2026-12-20T00:00:00Z', prerelease: false, body: '## Notes\n- Fix' }],
+    },
+  }
+  const notes = await ctx.readReleaseNotes('cli', { refresh: true })
+  assert.equal(notes.ok, true)
+  assert.equal(notes.value.entries[0].tag, 'v1.6.4')
+  assert.equal(fetchCalls.at(-1).url, '/dsh-antigravity-chat/release-notes?target=cli&refresh=1')
+
+  const invalid = await ctx.readReleaseNotes('other')
+  assert.equal(invalid.ok, false)
+
+  // Both PluginUpdateSection and CLI updates render inline ReleaseNotesPanel instead of external release links.
+  const pluginSection = region('function PluginUpdateSection(', 'function SettingsPanel(')
+  assert.match(pluginSection, /h\(ReleaseNotesPanel, \{\s*target: 'plugin'/)
+  assert.doesNotMatch(pluginSection, /target: '_blank'/)
+  assert.match(page, /h\(ReleaseNotesPanel, \{\s*target: 'cli'/)
+  assert.match(page, /cliUpdateStore\.setAutoCheck/)
 })

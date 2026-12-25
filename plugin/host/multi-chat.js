@@ -200,6 +200,7 @@ export class MultiChat {
     return this.#current.getDiagnostics(running?.routerPid)
   }
   getUsage(refresh) { return this.#current.getUsage(refresh) }
+  getCliUpdate() { return this.#current.getCliUpdate() }
   checkCliUpdate() { return this.#current.checkCliUpdate() }
   listHistory(...args) { return this.#current.listHistory(...args) }
   getLatestHistory(...args) { return this.#current.getLatestHistory(...args) }

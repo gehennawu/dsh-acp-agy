@@ -12,6 +12,7 @@ import { SESSION_CHANGED_ERROR } from './multi-chat.js'
 import { redact } from './redact.js'
 import { createSettings } from './settings.js'
 import { createPluginUpdate } from './plugin-update.js'
+import { createReleaseNotes } from './release-notes.js'
 
 /** Base path shared with the browser half. */
 export const ROUTE_BASE = '/dsh-antigravity-chat'
@@ -206,14 +207,37 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
   })
 
   const updates = createPluginUpdate(() => ctx.get?.('pluginManager'), chat)
+  const releaseNotes = createReleaseNotes()
   const updateGuard = { bodyLimit: 1024, requireJson: true, sessionAction: false }
   readRoute('/plugin-update', (req, res) => respondJson(res, 200, updates.read()))
   route('/plugin-update/check', post(() => updates.check(), updateGuard))
   route('/plugin-update/install', post(body => updates.install(body.version), updateGuard))
 
+  readRoute('/cli-update', (req, res) => {
+    const value = typeof chat.getCliUpdate === 'function'
+      ? chat.getCliUpdate()
+      : { ok: true, value: chat.getDiagnostics?.()?.cliUpdate ?? null }
+    respondJson(res, 200, value)
+  })
   route('/cli-update/check', post(async () => chat.checkCliUpdate(), { sessionAction: false }))
 
   route('/cli-update/install', post(async () => chat.installCliUpdate(), { sessionAction: false }))
+
+  readRoute('/release-notes', (req, res) => {
+    void (async () => {
+      try {
+        const url = new URL(req.url ?? `${ROUTE_BASE}/release-notes`, 'http://localhost')
+        const target = url.searchParams.get('target') ?? ''
+        const refresh = url.searchParams.get('refresh') === '1'
+        respondJson(res, 200, await releaseNotes.read(target, { refresh }))
+      } catch (error) {
+        respondJson(res, 500, {
+          ok: false,
+          error: { code: 'release-notes-unavailable', message: redact(error instanceof Error ? error.message : 'release notes failed') },
+        })
+      }
+    })()
+  })
 
   const saveSettings = post(body => settings.save(body), { bodyLimit: 163840, requireJson: true, sessionAction: false })
   readRoute('/settings', (req, res) => respondJson(res, 200, settings.read()), saveSettings)
@@ -410,6 +434,7 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
 
   return () => {
     updates.dispose()
+    releaseNotes.dispose()
     for (const unload of stateWaiters) unload()
     for (const dispose of disposers) {
       try {

@@ -2567,7 +2567,7 @@ window.__ModuleLoader__.load({
       'settings.customApi.sourceCustom': 'Third-party API',
       'settings.customApi.hint': 'Single session. Keys are saved in this DSH profile.',
       'settings.customApi.gatewayStorageHint': 'Keys are saved in this DSH profile.',
-      'settings.customApi.activeWarning': 'Prompts, files and resumed context may go to {url}. Quota still shows your Google plan, not third-party credit.',
+      'settings.customApi.protocolScope': 'Gemini native (GenAI) protocols only: Direct API uses a Gemini API key (HTTPS, or HTTP for localhost/private networks); Gateway uses the GenAI wire protocol with Bearer auth (HTTPS, or HTTP for loopback only). OpenAI/Anthropic-compatible endpoints are not supported.',
       'settings.customApi.legacyNotice': 'Legacy AnyRouter file mode (~/.config/dsh-acp-agy/anyrouter.key) is active. Add a profile below and save to switch, or switch to CLI default sign-in and save to turn it off.',
       'settings.customApi.empty': 'No third-party API profiles configured yet.',
       'settings.customApi.add': '+ Add profile',
@@ -2615,7 +2615,7 @@ window.__ModuleLoader__.load({
       'settings.customApi.unsavedHint': 'Save settings to apply changes.',
       'settings.relayKey': 'Check ~/.config/dsh-acp-agy/anyrouter.key on the Host (owner only, mode 600, GEMINI_API_KEY=…).',
       'settings.commandPlaceholder': 'Absolute path, or leave blank to auto-detect',
-      'settings.limits': 'Session limits',
+      'settings.limits': 'Session defaults & limits',
       'settings.updates': 'CLI updates',
       'plugin.update.title': 'ACP plugin updates',
       'plugin.update.currentVersion': 'Current version',
@@ -2648,6 +2648,26 @@ window.__ModuleLoader__.load({
       'plugin.update.cancel': 'Cancel',
       'plugin.update.autoCheck': 'Automatically check for ACP plugin updates',
       'plugin.update.autoCheckHint': 'Off by default. When enabled, this browser checks for plugin updates when the page opens.',
+      'cli.update.idle': 'Not checked yet',
+      'cli.update.autoCheck': 'Automatically check for CLI updates',
+      'cli.update.autoCheckHint': 'Off by default. When enabled, this browser checks for CLI updates when the page opens (never installs automatically).',
+      'cli.update.confirm': 'Update Antigravity CLI to {version}? End any active Antigravity sessions before continuing.',
+      'cli.update.confirmInstall': 'Confirm update',
+      'releaseNotes.open': 'Release notes',
+      'releaseNotes.hide': 'Hide release notes',
+      'releaseNotes.title.plugin': 'ACP plugin release notes',
+      'releaseNotes.title.cli': 'Antigravity CLI release notes',
+      'releaseNotes.loading': 'Loading release notes…',
+      'releaseNotes.empty': 'No published release notes were found.',
+      'releaseNotes.error': 'Could not load release notes.',
+      'releaseNotes.hostReload': 'The host has not reloaded yet. End any active Antigravity sessions, wait for the process to exit, and refresh the page.',
+      'releaseNotes.retry': 'Retry',
+      'releaseNotes.refresh': 'Refresh',
+      'releaseNotes.close': 'Close',
+      'releaseNotes.stale': 'Showing cached release notes (refresh failed).',
+      'releaseNotes.prerelease': 'Pre-release',
+      'releaseNotes.noBody': 'No release notes were included for this version.',
+      'releaseNotes.publishedAt': 'Published {date}',
       'plugin.update.badge': 'Update available',
       'plugin.update.manualBadge': 'Manual update',
       'plugin.update.incompatibleBadge': 'Incompatible update',
@@ -2672,11 +2692,16 @@ window.__ModuleLoader__.load({
       'settings.maxAttachment': 'Max size per attachment (MB)',
       'settings.defaultMode': 'Default permission mode (optional)',
       'settings.defaultModePlaceholder': 'Leave blank to keep the agent default',
-      'settings.defaultModeHint': 'Applied to new or resumed chats only when the agent offers this mode ID. Unoffered values fall back to the agent default.',
-      'settings.defaultModeRecent': 'Recently offered in this browser:',
+      'settings.defaultModeHint': 'Applied when offered by the agent; otherwise keeps the agent default.',
+      'settings.defaultModeRecent': 'Recently offered permission modes',
       'settings.defaultModeClear': 'Agent default',
-      'settings.prefs.title': 'Chat preferences (this browser)',
-      'settings.prefs.note': 'Saved locally in this browser and applied immediately.',
+      'settings.prefs.title': 'Chat preferences',
+      'settings.prefs.note': 'Stored locally in this browser and applied immediately without saving the host configuration.',
+      'settings.section.hostScope': 'Host config · Save to apply',
+      'settings.section.browserScope': 'This browser · Instant',
+      'settings.section.updatesTitle': 'Updates & versions',
+      'settings.section.updatesScope': 'Independent',
+      'settings.section.updatesNote': 'Check or install CLI and plugin updates separately from the settings above.',
       'settings.prefs.sendKey': 'Send message shortcut',
       'settings.prefs.sendKeyEnter': 'Enter',
       'settings.prefs.sendKeyModEnter': 'Ctrl/⌘+Enter',
@@ -3576,7 +3601,7 @@ window.__ModuleLoader__.load({
       'settings.customApi.sourceCustom': '第三方 API',
       'settings.customApi.hint': '仅支持单会话，密钥保存在当前 DSH 配置中。',
       'settings.customApi.gatewayStorageHint': '密钥保存在当前 DSH 配置中。',
-      'settings.customApi.activeWarning': '消息、文件和续接的历史上下文可能发送到 {url}。套餐额度仍指 Google 账号，不是第三方余额。',
+      'settings.customApi.protocolScope': '仅支持 Gemini 原生（GenAI）协议：API 直连使用 Gemini API Key（公网仅 HTTPS，本机/内网允许 HTTP）；Gateway 使用 GenAI 协议与 Bearer 鉴权（公网仅 HTTPS，仅回环地址允许 HTTP）。不支持 OpenAI / Anthropic 兼容接口。',
       'settings.customApi.legacyNotice': '当前处于旧版 AnyRouter 密钥文件模式（~/.config/dsh-acp-agy/anyrouter.key）。在下方添加配置并保存即可切换为多配置管理，或切回“CLI 默认登录”并保存以停用。',
       'settings.customApi.empty': '尚未添加第三方 API 配置。',
       'settings.customApi.add': '＋ 添加配置',
@@ -3624,7 +3649,7 @@ window.__ModuleLoader__.load({
       'settings.customApi.unsavedHint': '尚未生效，请保存设置。',
       'settings.relayKey': '请检查宿主机 ~/.config/dsh-acp-agy/anyrouter.key（仅本人可读写，权限 600，内容为 GEMINI_API_KEY=…）。',
       'settings.commandPlaceholder': '绝对路径，留空则自动查找',
-      'settings.limits': '会话限制',
+      'settings.limits': '会话默认与限制',
       'settings.updates': 'CLI 更新',
       'plugin.update.title': 'ACP 插件更新',
       'plugin.update.currentVersion': '当前版本',
@@ -3657,6 +3682,26 @@ window.__ModuleLoader__.load({
       'plugin.update.cancel': '取消',
       'plugin.update.autoCheck': '自动检查 ACP 插件更新',
       'plugin.update.autoCheckHint': '默认关闭。开启后，每次打开页面时由当前浏览器检查插件更新。',
+      'cli.update.idle': '尚未检查更新',
+      'cli.update.autoCheck': '自动检查 CLI 更新',
+      'cli.update.autoCheckHint': '默认关闭。开启后，每次打开页面时由当前浏览器检查 CLI 更新（不会自动安装）。',
+      'cli.update.confirm': '确认将 Antigravity CLI 更新到 {version}？继续前请先结束所有活动中的 Antigravity 会话。',
+      'cli.update.confirmInstall': '确认更新',
+      'releaseNotes.open': '更新日志',
+      'releaseNotes.hide': '收起更新日志',
+      'releaseNotes.title.plugin': 'ACP 插件更新日志',
+      'releaseNotes.title.cli': 'Antigravity CLI 更新日志',
+      'releaseNotes.loading': '正在读取更新日志…',
+      'releaseNotes.empty': '暂未获取到已发布的更新日志。',
+      'releaseNotes.error': '无法加载更新日志。',
+      'releaseNotes.hostReload': '后端尚未重载，暂时无法读取更新日志。请先结束活动中的 Antigravity 会话，等待进程退出后按 F5 刷新页面。',
+      'releaseNotes.retry': '重试',
+      'releaseNotes.refresh': '刷新',
+      'releaseNotes.close': '关闭',
+      'releaseNotes.stale': '刷新失败，当前显示缓存的更新日志。',
+      'releaseNotes.prerelease': '预发布',
+      'releaseNotes.noBody': '此版本未提供详细更新说明。',
+      'releaseNotes.publishedAt': '发布于 {date}',
       'plugin.update.badge': '发现新版本',
       'plugin.update.manualBadge': '需手动更新',
       'plugin.update.incompatibleBadge': '不兼容新版本',
@@ -3681,11 +3726,16 @@ window.__ModuleLoader__.load({
       'settings.maxAttachment': '单个附件上限（MB）',
       'settings.defaultMode': '默认权限模式（可选）',
       'settings.defaultModePlaceholder': '留空保持 Agent 默认模式',
-      'settings.defaultModeHint': '仅在新建或续接会话且 Agent 当次声明了该模式 ID 时生效；未声明时自动保留 Agent 默认模式。',
-      'settings.defaultModeRecent': '本机近期会话见过的模式：',
+      'settings.defaultModeHint': '新建或续接会话时优先应用；若 Agent 当次未声明则保留默认。',
+      'settings.defaultModeRecent': '近期会话见过的权限模式',
       'settings.defaultModeClear': '跟随默认',
-      'settings.prefs.title': '聊天交互偏好（仅当前浏览器）',
-      'settings.prefs.note': '保存在当前浏览器本地，修改后立即生效，无需重启会话。',
+      'settings.prefs.title': '聊天交互偏好',
+      'settings.prefs.note': '仅保存在当前浏览器本地，修改后立即生效，无需点击保存设置。',
+      'settings.section.hostScope': '宿主配置 · 需保存生效',
+      'settings.section.browserScope': '仅当前浏览器 · 即时生效',
+      'settings.section.updatesTitle': '版本与更新',
+      'settings.section.updatesScope': '独立维护',
+      'settings.section.updatesNote': '独立检查或安装 CLI 与插件更新，不影响上方配置。',
       'settings.prefs.sendKey': '消息发送快捷键',
       'settings.prefs.sendKeyEnter': 'Enter 发送',
       'settings.prefs.sendKeyModEnter': 'Ctrl/⌘+Enter 发送',
@@ -4584,6 +4634,247 @@ window.__ModuleLoader__.load({
       } catch (error) {
         return { ok: false, error: { code: 'diagnostics-unreachable', message: String(error && error.message ? error.message : error) } }
       }
+    }
+
+    // #region cli-update-store
+    /** Opt-in browser preference for automatic CLI update checks; off by default. */
+    const CLI_UPDATE_AUTO_CHECK_KEY = 'dsh-acp-agy:cli-auto-check:v1'
+
+    /** @param {Storage | null} storage - browser storage. @returns {boolean} opt-in preference, default off. */
+    function readCliUpdateAutoCheck(storage) {
+      if (storage === null) return false
+      try {
+        return storage.getItem(CLI_UPDATE_AUTO_CHECK_KEY) === '1'
+      } catch {
+        return false
+      }
+    }
+
+    /**
+     * @param {Storage | null} storage - browser storage.
+     * @param {boolean} enabled - new preference.
+     * @returns {void}
+     */
+    function writeCliUpdateAutoCheck(storage, enabled) {
+      if (storage === null) return
+      try {
+        storage.setItem(CLI_UPDATE_AUTO_CHECK_KEY, enabled ? '1' : '0')
+      } catch {}
+    }
+
+    /**
+     * Read the cached CLI update status without spawning a CLI process or making network calls.
+     * @returns {Promise<{ok: boolean, value?: object, error?: {code: string, message: string}}>} outcome.
+     */
+    async function readCliUpdateView() {
+      try {
+        const response = await fetch(`${API}/cli-update`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          credentials: 'same-origin',
+        })
+        let body = null
+        try { body = await response.json() } catch {}
+        if (body !== null && typeof body === 'object' && body.ok === true && typeof body.value === 'object' && body.value !== null) {
+          return { ok: true, value: normalizeCliUpdate(body.value) }
+        }
+        return { ok: false, error: { code: 'cli-update-unavailable', message: `HTTP ${response.status}` } }
+      } catch (error) {
+        return { ok: false, error: { code: 'cli-update-unavailable', message: String(error && error.message ? error.message : error) } }
+      }
+    }
+
+    /**
+     * Normalize a release-notes envelope returned by `GET /release-notes`.
+     * @param {unknown} value - raw Host payload.
+     * @returns {{target: 'plugin' | 'cli', fetchedAt: number | null, stale: boolean, entries: Array<{tag: string, name: string, publishedAt: string | null, prerelease: boolean, body: string}>} | null} normalized view.
+     */
+    function normalizeReleaseNotes(value) {
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) return null
+      const target = value.target === 'plugin' || value.target === 'cli' ? value.target : null
+      if (target === null || !Array.isArray(value.entries)) return null
+      const entries = []
+      for (const item of value.entries) {
+        if (item === null || typeof item !== 'object' || Array.isArray(item)) continue
+        const tag = typeof item.tag === 'string' && item.tag.trim() !== '' ? item.tag.trim() : ''
+        const name = typeof item.name === 'string' && item.name.trim() !== '' ? item.name.trim() : tag
+        if (tag === '' && name === '') continue
+        entries.push({
+          tag: tag || name,
+          name,
+          publishedAt: typeof item.publishedAt === 'string' && item.publishedAt.trim() !== '' ? item.publishedAt.trim() : null,
+          prerelease: item.prerelease === true,
+          body: typeof item.body === 'string' ? item.body : '',
+        })
+      }
+      return {
+        target,
+        fetchedAt: typeof value.fetchedAt === 'number' && Number.isFinite(value.fetchedAt) && value.fetchedAt > 0 ? value.fetchedAt : null,
+        stale: value.stale === true,
+        entries,
+      }
+    }
+
+    /**
+     * Fetch public release notes through the Host route so the settings page can render them inline without leaving DSH.
+     * @param {'plugin' | 'cli'} target - release notes source.
+     * @param {{refresh?: boolean}} [options] - bypass Host cache when true.
+     * @returns {Promise<{ok: boolean, value?: object, error?: {code: string, message: string}}>} outcome.
+     */
+    async function readReleaseNotes(target, { refresh = false } = {}) {
+      if (target !== 'plugin' && target !== 'cli') {
+        return { ok: false, error: { code: 'invalid-request', message: 'invalid release notes target' } }
+      }
+      try {
+        const query = refresh ? `?target=${encodeURIComponent(target)}&refresh=1` : `?target=${encodeURIComponent(target)}`
+        const response = await fetch(`${API}/release-notes${query}`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          credentials: 'same-origin',
+        })
+        let body = null
+        try { body = await response.json() } catch {}
+        if (body !== null && typeof body === 'object' && body.ok === true) {
+          const normalized = normalizeReleaseNotes(body.value)
+          if (normalized !== null) return { ok: true, value: normalized }
+          return { ok: false, error: { code: 'release-notes-invalid', message: 'release notes payload was not usable' } }
+        }
+        const error = body !== null && typeof body === 'object' && body.error !== null && typeof body.error === 'object' ? body.error : null
+        if (error === null && response.status === 404) {
+          return { ok: false, error: { code: 'release-notes-host-reload', message: '' } }
+        }
+        return {
+          ok: false,
+          error: {
+            code: typeof error?.code === 'string' ? error.code : 'release-notes-unavailable',
+            message: typeof error?.message === 'string' && error.message !== '' ? error.message : `HTTP ${response.status}`,
+          },
+        }
+      } catch (error) {
+        return {
+          ok: false,
+          error: {
+            code: 'release-notes-unavailable',
+            message: String(error && error.message ? error.message : error),
+          },
+        }
+      }
+    }
+
+    /**
+     * Shared CLI update state for the settings page and opt-in background auto-check.
+     * @param {object} [options] - injectable storage/transport hooks for tests.
+     * @returns {object} external store.
+     */
+    function createCliUpdateStore(options = {}) {
+      const storage = options.storage === undefined ? resolvePluginUpdateStorage() : options.storage
+      const read = typeof options.read === 'function' ? options.read : readCliUpdateView
+      let snapshot = {
+        value: null,
+        error: null,
+        pending: null,
+        autoCheck: readCliUpdateAutoCheck(storage),
+      }
+      const listeners = new Set()
+      let loaded = false
+      let loadPromise = null
+      let autoCheckInFlight = false
+      let lastAutoCheckAt = 0
+
+      const emit = () => {
+        for (const listener of [...listeners]) listener()
+      }
+      const update = patch => {
+        snapshot = { ...snapshot, ...patch }
+        emit()
+      }
+
+      async function ensureLoaded() {
+        if (loaded) return snapshot
+        if (loadPromise !== null) return loadPromise
+        loadPromise = (async () => {
+          const result = await read()
+          loaded = true
+          if (result?.ok === true && result.value !== null && typeof result.value === 'object') {
+            update({ value: normalizeCliUpdate(result.value), error: null })
+          }
+          return snapshot
+        })().finally(() => { loadPromise = null })
+        return loadPromise
+      }
+
+      function setPending(pending) {
+        update({ pending })
+      }
+
+      function setProgress(value) {
+        update({ value: value === null ? null : normalizeCliUpdate(value), error: null })
+      }
+
+      function setResult(value, error = null) {
+        update({
+          value: value === null ? snapshot.value : normalizeCliUpdate(value),
+          error,
+          pending: null,
+        })
+      }
+
+      function setAutoCheck(enabled) {
+        const next = enabled === true
+        if (snapshot.autoCheck === next) return
+        writeCliUpdateAutoCheck(storage, next)
+        update({ autoCheck: next })
+      }
+
+      async function maybeAutoCheck(runCheck, canCheck = true) {
+        if (!snapshot.autoCheck || !canCheck || snapshot.pending !== null || autoCheckInFlight) return false
+        const now = Date.now()
+        if (lastAutoCheckAt !== 0 && now - lastAutoCheckAt < PLUGIN_UPDATE_AUTO_CHECK_INTERVAL_MS) return false
+        autoCheckInFlight = true
+        lastAutoCheckAt = now
+        try {
+          await ensureLoaded()
+          if (!snapshot.autoCheck || !canCheck || snapshot.pending !== null) return false
+          if (snapshot.value?.updateAvailable === true || snapshot.value?.checking === true || snapshot.value?.installing === true) return false
+          if (typeof runCheck === 'function') await runCheck()
+          return true
+        } finally {
+          autoCheckInFlight = false
+        }
+      }
+
+      return {
+        getSnapshot: () => snapshot,
+        subscribe(listener) {
+          if (typeof listener !== 'function') return () => {}
+          listeners.add(listener)
+          return () => { listeners.delete(listener) }
+        },
+        ensureLoaded,
+        setPending,
+        setProgress,
+        setResult,
+        setAutoCheck,
+        maybeAutoCheck,
+      }
+    }
+
+    const cliUpdateStore = createCliUpdateStore()
+    const releaseNotesMemoryCache = new Map()
+    // #endregion cli-update-store
+
+    function useCliUpdateStore() {
+      const view = React.useSyncExternalStore(
+        cliUpdateStore.subscribe,
+        cliUpdateStore.getSnapshot,
+        cliUpdateStore.getSnapshot,
+      )
+      useEffect(() => {
+        void cliUpdateStore.ensureLoaded()
+      }, [])
+      return view
     }
 
     /**
@@ -7678,6 +7969,7 @@ window.__ModuleLoader__.load({
 .dsh-agchat-plugin-update-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-plugin-update-btn[data-variant="primary"] { border-color:transparent; background:var(--dsw-alias-button-primary-fill); color:var(--dsw-alias-label-primary-foreground); font-weight:550; }
 .dsh-agchat-plugin-update-btn[data-variant="primary"]:hover:not(:disabled) { opacity:.9; }
+.dsh-agchat-plugin-update[data-variant="settings"] .dsh-agchat-plugin-update-title { font-size:13.5px; line-height:19px; font-weight:600; }
 .dsh-agchat-plugin-update[data-variant="settings"] .dsh-agchat-plugin-update-btn { min-height:36px; padding:6px 12px; border-radius:8px; font-size:13px; line-height:18px; font-weight:600; }
 .dsh-agchat-plugin-update-progress { position:relative; height:4px; border-radius:999px; background:var(--dsw-alias-border-l2); overflow:hidden; }
 .dsh-agchat-plugin-update-progress > span { display:block; width:38%; height:100%; border-radius:999px; background:var(--dsw-alias-state-business-primary); animation:dsh-agchat-plugin-progress 1.2s ease-in-out infinite; }
@@ -7687,6 +7979,32 @@ window.__ModuleLoader__.load({
 .dsh-agchat-plugin-update-links { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; font-size:11px; line-height:15px; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-plugin-update-links a { color:var(--dsw-alias-brand-text); text-decoration:underline; text-underline-offset:2px; }
 .dsh-agchat-plugin-update-links a:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); border-radius:2px; }
+.dsh-agchat-plugin-update-link-btn { padding:0; border:none; background:transparent; color:var(--dsw-alias-brand-text); font:inherit; font-size:11.5px; line-height:16px; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
+.dsh-agchat-plugin-update-link-btn:hover { opacity:.85; }
+.dsh-agchat-plugin-update-link-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); border-radius:2px; }
+.dsh-agchat-release-notes { display:flex; flex-direction:column; gap:10px; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); min-width:0; }
+.dsh-agchat-release-notes-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; min-width:0; }
+.dsh-agchat-release-notes-title { margin:0; font-size:12px; line-height:17px; font-weight:600; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-release-notes-actions { display:flex; align-items:center; gap:6px; flex:none; }
+.dsh-agchat-release-notes-tabs { display:flex; flex-wrap:wrap; gap:5px; min-width:0; }
+.dsh-agchat-release-notes-tab { box-sizing:border-box; padding:2px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:999px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); font:inherit; font-size:11px; line-height:16px; cursor:pointer; }
+.dsh-agchat-release-notes-tab:hover:not([aria-pressed='true']) { border-color:var(--dsw-alias-label-dimmed); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-release-notes-tab[aria-pressed='true'] { border-color:var(--dsw-alias-brand-primary); background:var(--dsw-alias-bg-layer-3); color:var(--dsw-alias-brand-text); font-weight:600; }
+.dsh-agchat-release-notes-tab:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
+.dsh-agchat-release-notes-meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-release-notes-heading { margin:0; font-size:13px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
+.dsh-agchat-release-notes-body { max-height:300px; overflow-y:auto; padding:8px 10px; border:1px solid var(--dsw-alias-border-l1); border-radius:var(--dsw-radius-xs, 6px); background:var(--dsw-alias-bg-layer-2); font-size:12px; line-height:1.6; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-release-notes-body p { margin:0 0 8px; }
+.dsh-agchat-release-notes-body p:last-child { margin-bottom:0; }
+.dsh-agchat-release-notes-body :is(h1, h2, h3, h4) { margin:10px 0 6px; font-size:12.5px; line-height:1.45; font-weight:650; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-release-notes-body :is(h1, h2, h3, h4):first-child { margin-top:0; }
+.dsh-agchat-release-notes-body :is(ul, ol) { margin:0 0 8px; padding-inline-start:18px; }
+.dsh-agchat-release-notes-body li { margin:2px 0; }
+.dsh-agchat-release-notes-body code { font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:11px; padding:1px 4px; border-radius:4px; background:var(--dsw-alias-bg-layer-3); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-release-notes-body pre { margin:6px 0; padding:8px; overflow-x:auto; border-radius:6px; background:var(--dsw-alias-bg-layer-3); }
+.dsh-agchat-release-notes-body pre code { padding:0; background:transparent; }
+.dsh-agchat-release-notes-body a { color:var(--dsw-alias-brand-text); text-decoration:underline; text-underline-offset:2px; }
+.dsh-agchat-release-notes-plain { margin:0; white-space:pre-wrap; font:inherit; }
 .dsh-agchat-plugin-update-note { margin:0; font-size:11px; line-height:15px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 .dsh-agchat-plugin-update-toggle { display:flex; align-items:center; gap:6px; min-width:0; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); cursor:pointer; }
 .dsh-agchat-plugin-update-toggle input { flex:none; accent-color:var(--dsw-alias-state-business-primary); }
@@ -9360,18 +9678,25 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 
     // The bundle detail page can mount without the chat and its stylesheet.
     const SETTINGS_STYLE = `
+.dsh-agchat-settings-stack { display:flex; flex-direction:column; gap:16px; min-width:0; }
 .dsh-agchat-settings { display:flex; flex-direction:column; min-width:0; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); font-family: var(--dsw-font-family, var(--dsh-font-family-text, inherit)); }
 .dsh-agchat-settings-block.dsh-agchat-settings-head { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.dsh-agchat-settings-head-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 10px; min-width:0; }
 .dsh-agchat-settings-title { margin:0; font-size:15px; line-height:1.4; font-weight:600; }
-.dsh-agchat-settings-block { display:grid; gap:12px; min-width:0; padding:14px 16px; }
+.dsh-agchat-settings-scope { display:inline-flex; align-items:center; padding:2px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:999px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-tertiary); font-size:11.5px; line-height:16px; font-weight:500; }
+.dsh-agchat-settings-block { display:grid; gap:14px; min-width:0; padding:16px 18px; }
 .dsh-agchat-settings-block + .dsh-agchat-settings-block { border-top:1px solid var(--dsw-alias-border-l2); }
-.dsh-agchat-settings-group-title { margin:0; font-size:13px; line-height:18px; font-weight:650; }
+.dsh-agchat-settings-group-title { margin:0; font-size:11.5px; line-height:16px; font-weight:600; letter-spacing:.02em; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-settings-subgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap:12px; min-width:0; }
+.dsh-agchat-settings-subcard { display:flex; flex-direction:column; gap:10px; min-width:0; padding:12px 14px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background:var(--dsw-alias-bg-layer-1); }
+.dsh-agchat-settings-subcard-title { margin:0; font-size:13px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-settings-footer { background:var(--dsw-alias-bg-layer-3); border-radius:0 0 11px 11px; }
 .dsh-agchat-settings-footer > .dsh-agchat-settings-actions { justify-content:flex-end; }
 .dsh-agchat-settings-footer > .dsh-agchat-settings-actions > [role='status'] { margin-inline-end:auto; }
 .dsh-agchat-settings-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
-.dsh-agchat-settings-label { font-size:12.5px; line-height:18px; font-weight:550; color:var(--dsw-alias-label-primary); }
-.dsh-agchat-settings-hint { margin:0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
+.dsh-agchat-settings-label-row { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 10px; min-width:0; }
+.dsh-agchat-settings-label { font-size:13px; line-height:18px; font-weight:500; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-settings-hint { margin:0; font-size:12px; line-height:17px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 .dsh-agchat-settings-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
 .dsh-agchat-settings-input { flex:none; box-sizing:border-box; min-width:0; width:100%; min-height:36px; padding:0 10px; border:1px solid var(--dsw-alias-border-l3); border-radius:8px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; }
 .dsh-agchat-settings-row > .dsh-agchat-settings-input { flex:1 1 220px; }
@@ -14390,6 +14715,21 @@ ${PLUGIN_UPDATE_STYLE}
       // red dot and allows the opt-in check without opening the popup.
       const pluginUpdateView = usePluginUpdate((path, body) => postAction(path, body))
       const pluginUpdateAvailable = pluginUpdateHasAvailable(pluginUpdateView)
+      const cliUpdateView = useCliUpdateStore()
+      const canAutoCheckCli = snapshot?.mode === 'real' && snapshot?.platform === 'linux'
+      useEffect(() => {
+        if (!cliUpdateView.autoCheck || !canAutoCheckCli) return undefined
+        let active = true
+        void cliUpdateStore.maybeAutoCheck(async () => {
+          if (!active) return
+          cliUpdateStore.setPending('check')
+          const result = await postAction('/cli-update/check', {})
+          if (!active) return
+          if (result.ok === true && result.value !== undefined) cliUpdateStore.setResult(result.value, null)
+          else cliUpdateStore.setResult(result.value ?? null, result.error ?? { code: 'update-failed', message: '' })
+        }, canAutoCheckCli)
+        return () => { active = false }
+      }, [cliUpdateView.autoCheck, canAutoCheckCli])
       const [handoffConfirm, setHandoffConfirm] = useState(false)
       const [handoffInfo, setHandoffInfo] = useState(null)
       const [forkConfirm, setForkConfirm] = useState(false)
@@ -23483,6 +23823,164 @@ ${PLUGIN_UPDATE_STYLE}
       return true
     }
 
+    function formatReleaseDate(raw) {
+      if (typeof raw !== 'string' || raw === '') return null
+      const date = new Date(raw)
+      if (Number.isNaN(date.getTime())) return raw.slice(0, 10)
+      try {
+        return new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(date)
+      } catch {
+        return date.toISOString().slice(0, 10)
+      }
+    }
+
+    /**
+     * Inline release notes reader rendered inside the settings/update card so
+     * users can read changelogs directly without leaving DSH.
+     * @param {{target: 'plugin' | 'cli', open: boolean, onClose: () => void, t: Function}} props - reader inputs.
+     * @returns {object | null} inline reader block when open.
+     */
+    function ReleaseNotesPanel({ target, open, onClose, t }) {
+      const panelId = useId()
+      const [loading, setLoading] = useState(false)
+      const [data, setData] = useState(() => releaseNotesMemoryCache.get(target) ?? null)
+      const [error, setError] = useState(null)
+      const [selectedTag, setSelectedTag] = useState(null)
+      const [markdown, setMarkdown] = useState(() => markdownRenderer)
+      const mountedRef = useRef(true)
+
+      useEffect(() => {
+        mountedRef.current = true
+        return () => { mountedRef.current = false }
+      }, [])
+
+      useEffect(() => {
+        if (!open) return undefined
+        if (markdownRenderer !== null) {
+          setMarkdown(() => markdownRenderer)
+          return undefined
+        }
+        const unsub = subscribeMarkdown(() => {
+          if (mountedRef.current) setMarkdown(() => markdownRenderer)
+        })
+        void ensureMarkdownRenderer()
+        return unsub
+      }, [open])
+
+      const load = async (refresh = false) => {
+        if (!refresh && releaseNotesMemoryCache.has(target)) {
+          const cached = releaseNotesMemoryCache.get(target)
+          setData(cached)
+          setError(null)
+          return
+        }
+        setLoading(true)
+        setError(null)
+        const result = await readReleaseNotes(target, { refresh })
+        if (!mountedRef.current) return
+        setLoading(false)
+        if (result.ok === true && result.value !== undefined) {
+          releaseNotesMemoryCache.set(target, result.value)
+          setData(result.value)
+          setError(null)
+        } else {
+          setError(result.error ?? { code: 'release-notes-unavailable', message: '' })
+        }
+      }
+
+      useEffect(() => {
+        if (!open) return
+        void load(false)
+      }, [open, target])
+
+      if (!open) return null
+
+      const entries = Array.isArray(data?.entries) ? data.entries : []
+      const activeEntry = entries.find(item => item.tag === selectedTag) ?? entries[0] ?? null
+      const published = activeEntry ? formatReleaseDate(activeEntry.publishedAt) : null
+      let renderedBody = null
+      if (activeEntry !== null) {
+        if (activeEntry.body === '') {
+          renderedBody = h('p', { className: 'dsh-agchat-plugin-update-note' }, t('releaseNotes.noBody'))
+        } else if (typeof markdown === 'function') {
+          try {
+            renderedBody = markdown(activeEntry.body, {
+              copyLabel: t('markdown.copy'),
+              copyPathLabel: t('markdown.copyPath'),
+            })
+          } catch {
+            renderedBody = h('pre', { className: 'dsh-agchat-release-notes-plain' }, activeEntry.body)
+          }
+        } else {
+          renderedBody = h('pre', { className: 'dsh-agchat-release-notes-plain' }, activeEntry.body)
+        }
+      }
+
+      return h('div', {
+        id: panelId,
+        className: 'dsh-agchat-release-notes',
+        role: 'region',
+        'aria-label': t(`releaseNotes.title.${target}`),
+        onKeyDown: event => {
+          if (event.key !== 'Escape' || isComposingKey(event)) return
+          event.preventDefault()
+          event.stopPropagation()
+          onClose()
+        },
+      },
+      h('div', { className: 'dsh-agchat-release-notes-head' },
+        h('h5', { className: 'dsh-agchat-release-notes-title' }, t(`releaseNotes.title.${target}`)),
+        h('div', { className: 'dsh-agchat-release-notes-actions' },
+          h('button', {
+            type: 'button',
+            className: 'dsh-agchat-plugin-update-btn',
+            disabled: loading,
+            onClick: () => { void load(true) },
+          }, h(RefreshIcon, { size: 12 }), t('releaseNotes.refresh')),
+          h('button', {
+            type: 'button',
+            className: 'dsh-agchat-plugin-update-btn',
+            onClick: onClose,
+          }, t('releaseNotes.close')))),
+      loading && entries.length === 0
+        ? h('p', { className: 'dsh-agchat-plugin-update-note', role: 'status' }, t('releaseNotes.loading'))
+        : error !== null && entries.length === 0
+          ? h('div', { className: 'dsh-agchat-plugin-update-bar' },
+            h('span', { className: 'dsh-agchat-plugin-update-text', 'data-tone': error.code === 'release-notes-host-reload' ? 'warn' : 'error', role: 'alert' },
+              error.code === 'release-notes-host-reload'
+                ? t('releaseNotes.hostReload')
+                : (error.message ? `${t('releaseNotes.error')} (${error.message})` : t('releaseNotes.error'))),
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-plugin-update-btn',
+              onClick: () => { void load(true) },
+            }, t('releaseNotes.retry')))
+          : entries.length === 0
+            ? h('p', { className: 'dsh-agchat-plugin-update-note' }, t('releaseNotes.empty'))
+            : h(React.Fragment, null,
+              data?.stale === true
+                ? h('p', { className: 'dsh-agchat-plugin-update-note', role: 'status' }, t('releaseNotes.stale'))
+                : null,
+              entries.length > 1
+                ? h('div', { className: 'dsh-agchat-release-notes-tabs', role: 'group', 'aria-label': t(`releaseNotes.title.${target}`) },
+                  entries.map(item => h('button', {
+                    key: item.tag,
+                    type: 'button',
+                    className: 'dsh-agchat-release-notes-tab',
+                    'aria-pressed': activeEntry?.tag === item.tag ? 'true' : 'false',
+                    onClick: () => setSelectedTag(item.tag),
+                  }, item.tag)))
+                : null,
+              activeEntry === null ? null : h(React.Fragment, null,
+                h('div', { className: 'dsh-agchat-release-notes-meta' },
+                  h('strong', { className: 'dsh-agchat-release-notes-heading' }, activeEntry.name),
+                  activeEntry.prerelease
+                    ? h('span', { className: 'dsh-agchat-plugin-update-badge', 'data-tone': 'warn' }, t('releaseNotes.prerelease'))
+                    : null,
+                  published !== null ? h('span', null, t('releaseNotes.publishedAt', { date: published })) : null),
+                h('div', { className: 'dsh-agchat-release-notes-body' }, renderedBody))))
+    }
+
     /**
      * Shared ACP plugin update controls used inside both the settings page and
      * the runtime popover. The confirmed install is the only call that sends a
@@ -23497,6 +23995,7 @@ ${PLUGIN_UPDATE_STYLE}
       const cancelRef = useRef(null)
       const installTriggerRef = useRef(null)
       const [confirmVersion, setConfirmVersion] = useState(null)
+      const [notesOpen, setNotesOpen] = useState(false)
       const canInstall = pluginUpdateCanInstall(view)
       const confirmVisible = canInstall && confirmVersion !== null && confirmVersion === view.latestVersion
       useEffect(() => {
@@ -23639,15 +24138,21 @@ ${PLUGIN_UPDATE_STYLE}
             }, t('plugin.update.confirmInstall'))))
         : null,
       h('div', { className: 'dsh-agchat-plugin-update-links' },
-        h('a', {
-          href: PLUGIN_UPDATE_RELEASES_URL,
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          title: PLUGIN_UPDATE_RELEASES_URL,
-        }, t('plugin.update.changelog')),
+        h('button', {
+          type: 'button',
+          className: 'dsh-agchat-plugin-update-link-btn',
+          'aria-expanded': notesOpen ? 'true' : 'false',
+          onClick: () => setNotesOpen(current => !current),
+        }, t(notesOpen ? 'releaseNotes.hide' : 'plugin.update.changelog')),
         checked === null
           ? null
           : h('span', null, t('plugin.update.checkedAt', { time: checked.text }))),
+      h(ReleaseNotesPanel, {
+        target: 'plugin',
+        open: notesOpen,
+        onClose: () => setNotesOpen(false),
+        t,
+      }),
       h('label', { className: 'dsh-agchat-plugin-update-toggle' },
         h('input', {
           type: 'checkbox',
@@ -23875,6 +24380,7 @@ ${PLUGIN_UPDATE_STYLE}
       const idleId = useId()
       const maxId = useId()
       const prefsId = useId()
+      const updatesId = useId()
       const clientPrefs = useClientPreferences()
       const readNotificationPermission = () => (typeof Notification === 'function' ? Notification.permission : 'unsupported')
       const [notifyPermission, setNotifyPermission] = useState(readNotificationPermission)
@@ -23888,6 +24394,12 @@ ${PLUGIN_UPDATE_STYLE}
       const [discovered, setDiscovered] = useState(null)
       const [discoverError, setDiscoverError] = useState(null)
       const [reloadConfirm, setReloadConfirm] = useState(false)
+      const cliUpdateShared = useCliUpdateStore()
+      const cliConfirmId = useId()
+      const cliCancelRef = useRef(null)
+      const cliInstallTriggerRef = useRef(null)
+      const [cliConfirmVersion, setCliConfirmVersion] = useState(null)
+      const [cliNotesOpen, setCliNotesOpen] = useState(false)
       const [cliUpdateResult, setCliUpdateResult] = useState(null)
       const [profileEditor, setProfileEditor] = useState(null)
       const [profileEditorError, setProfileEditorError] = useState(null)
@@ -24235,18 +24747,35 @@ ${PLUGIN_UPDATE_STYLE}
       const pathChanged = settings !== null && draft !== null && draft.command.trim() !== (settings.command ?? '')
       const canUpdate = settings?.platform === 'linux' && settings.mode === 'real'
         && settings.command?.startsWith('/') === true && !pathChanged
-      const cliUpdate = cliUpdateResult?.command === settings?.command ? cliUpdateResult?.value ?? null : null
-      const cliUpdateError = cliUpdateResult?.command === settings?.command ? cliUpdateResult?.error ?? null : null
+      const cliUpdate = cliUpdateResult?.command === settings?.command
+        ? cliUpdateResult?.value ?? null
+        : (canUpdate ? cliUpdateShared.value : null)
+      const cliUpdateError = cliUpdateResult?.command === settings?.command
+        ? cliUpdateResult?.error ?? null
+        : (canUpdate ? cliUpdateShared.error : null)
       const updateAvailable = canUpdate && cliUpdate?.updateAvailable === true && cliUpdate.latestVersion !== null
       const canInstall = updateAvailable && settings.writable
+      const cliConfirmVisible = canInstall && cliConfirmVersion !== null && cliConfirmVersion === cliUpdate?.latestVersion
+      useEffect(() => {
+        if (cliConfirmVersion !== null && (!canInstall || cliConfirmVersion !== cliUpdate?.latestVersion)) {
+          setCliConfirmVersion(null)
+        }
+      }, [canInstall, cliConfirmVersion, cliUpdate?.latestVersion])
+      useEffect(() => {
+        if (!cliConfirmVisible) return
+        const cancel = cliCancelRef.current
+        if (cancel !== null && typeof cancel.focus === 'function') cancel.focus()
+      }, [cliConfirmVisible])
       const runCliUpdate = async kind => {
         if (!canUpdate || busy !== null || (kind === 'install' && !canInstall)) return
         const command = settings.command
+        if (kind === 'install') setCliConfirmVersion(null)
         setBusy(kind === 'install' ? 'update-install' : 'update-check')
+        cliUpdateStore.setPending(kind)
         setCliUpdateResult(prev => ({
           command,
           value: normalizeCliUpdate({
-            ...(prev?.command === command ? prev.value : {}),
+            ...(prev?.command === command ? prev.value : cliUpdateShared.value ?? {}),
             checking: kind === 'check',
             installing: kind === 'install',
             stage: kind === 'install' ? 'checking-target' : 'fetching-manifest',
@@ -24263,25 +24792,44 @@ ${PLUGIN_UPDATE_STYLE}
             () => (kind === 'install' ? postAction('/cli-update/install', {}) : postAction('/cli-update/check', {})),
             next => {
               if (!mountedRef.current) return
+              cliUpdateStore.setProgress(next)
               setCliUpdateResult({ command, value: next, error: null })
             },
             () => !mountedRef.current,
           )
           if (!mountedRef.current) return
+          const settledValue = result.value === undefined
+            ? null
+            : normalizeCliUpdate({ ...result.value, checking: false, installing: false })
+          const settledError = result.ok === true ? null : result.error ?? { code: 'update-failed' }
+          cliUpdateStore.setResult(settledValue, settledError)
           setCliUpdateResult(prev => ({
             command,
-            value: result.value === undefined
-              ? (prev?.command === command && prev.value !== null ? { ...prev.value, checking: false, installing: false } : null)
-              : normalizeCliUpdate({ ...result.value, checking: false, installing: false }),
-            error: result.ok === true ? null : result.error ?? { code: 'update-failed' },
+            value: settledValue !== null
+              ? settledValue
+              : (prev?.command === command && prev.value !== null ? { ...prev.value, checking: false, installing: false } : null),
+            error: settledError,
           }))
         } finally {
           if (mountedRef.current) setBusy(null)
         }
       }
+      const runCliUpdateRef = useRef(runCliUpdate)
+      runCliUpdateRef.current = runCliUpdate
+      useEffect(() => {
+        if (onboarding || !canUpdate || !cliUpdateShared.autoCheck) return undefined
+        let active = true
+        void cliUpdateStore.maybeAutoCheck(async () => {
+          if (!active) return
+          await runCliUpdateRef.current('check')
+        }, true)
+        return () => { active = false }
+      }, [onboarding, canUpdate, cliUpdateShared.autoCheck])
 
       const header = h('header', { className: 'dsh-agchat-settings-block dsh-agchat-settings-head' },
-        h('h3', { className: 'dsh-agchat-settings-title', id: titleId }, t(onboarding ? 'setup.title' : 'settings.title')))
+        h('div', { className: 'dsh-agchat-settings-head-row' },
+          h('h3', { className: 'dsh-agchat-settings-title', id: titleId }, t(onboarding ? 'setup.title' : 'settings.title')),
+          onboarding ? null : h('span', { className: 'dsh-agchat-settings-scope' }, t('settings.section.hostScope'))))
 
       if (status === 'loading') {
         return h('section', { className: 'dsh-agchat-settings', 'aria-labelledby': titleId, 'aria-busy': 'true' },
@@ -24317,7 +24865,6 @@ ${PLUGIN_UPDATE_STYLE}
       const dirty = settingsDraftIsDirty(settings, draft) || profileEditor !== null
       const customApiDraft = draft.customApi
       const showCustomApiSection = supportsReal || customApiDraft.enabled || customApiDraft.profiles.length > 0 || settings.anyRouter
-      const activeCustomApiProfile = customApiDraft.profiles.find(item => item.id === customApiDraft.activeId) ?? null
       const editorGateway = profileEditor?.gateway === true
       const editorNeedsRekey = profileEditor !== null && profileEditorNeedsRekey(profileEditor)
       const customApiDirty = settingsDraftIsDirty(settings, {
@@ -24358,6 +24905,12 @@ ${PLUGIN_UPDATE_STYLE}
             : 'settings.prefs.notifyPermissionDefault'
       const recentModes = clientPrefs.recentModes
       const trimmedDefaultMode = (draft.defaultMode ?? '').trim()
+      const modeChipLabel = item => {
+        const normalize = text => String(text ?? '').toLowerCase().replace(/[\s_-]+/g, '')
+        return item.name !== item.value && normalize(item.name) !== normalize(item.value)
+          ? `${item.name} (${item.value})`
+          : item.name
+      }
       const busyLabel = busy === 'save'
         ? t('settings.saving')
         : busy === 'discover'
@@ -24373,67 +24926,69 @@ ${PLUGIN_UPDATE_STYLE}
       const statusText = busyLabel ?? noticeText
       const statusTone = busyLabel !== null ? 'busy' : notice?.kind === 'saved' ? 'saved' : undefined
 
-      return h('section', { className: 'dsh-agchat-settings', 'aria-labelledby': titleId },
+      const showCliUpdates = (settings.platform === 'linux' || settings.platform === 'darwin') && !onboarding
+      const hostConfigSection = h('section', { className: 'dsh-agchat-settings', 'aria-labelledby': titleId },
         header,
         h('div', { className: 'dsh-agchat-settings-block' },
-        writable
-          ? null
-          : h('p', { className: 'dsh-agchat-settings-warning', role: 'status' }, t('settings.readOnly')),
-        supportsReal ? null : h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.realUnavailable')),
-        settings.mode === 'setup' ? h('p', { className: 'dsh-agchat-settings-note' }, t('setup.help')) : null,
-        settings.platform === 'win32' ? h('p', { id: `${commandId}-windows-hint`, className: 'dsh-agchat-settings-note' }, t('settings.windowsPathHint')) : null,
-        h('div', { className: 'dsh-agchat-settings-field' },
-          h('label', { className: 'dsh-agchat-settings-label', htmlFor: commandId }, t('settings.command')),
-          h('div', { className: 'dsh-agchat-settings-row' },
-            h('input', {
-              id: commandId,
-              className: 'dsh-agchat-settings-input',
-              type: 'text',
-              value: draft.command,
-               placeholder: settings.platform === 'win32' ? 'C:\\Users\\you\\AppData\\Local\\agy\\bin\\agy.exe' : t('settings.commandPlaceholder'),
-               'aria-describedby': settings.platform === 'win32' ? `${commandId}-windows-hint` : undefined,
-              spellCheck: false,
-              autoComplete: 'off',
-              dir: 'ltr',
-              disabled: commandDisabled,
-              onChange: event => updateDraft({ command: event.target.value }),
-            }),
-            h('button', {
-              type: 'button',
-              className: 'dsh-agchat-settings-button',
-              disabled: busy !== null,
-              'aria-busy': busy === 'discover' ? 'true' : undefined,
-              onClick: () => void discover(),
-            }, busy === 'discover' ? t('settings.discovering') : t(settings.mode === 'setup' && draft.command.trim() === '' ? 'setup.search' : 'settings.discover'))),
-          h('p', { className: 'dsh-agchat-settings-note' },
-            h('a', {
-              href: AGY_DOCS_URL,
-              target: '_blank',
-              rel: 'noopener noreferrer',
-            }, t('settings.docsLink'))),
-          discoverError === null
+          writable
             ? null
-            : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' },
-              settingsErrorText(t, discoverError)),
-          discovered === null
-            ? null
-            : h('div', { className: 'dsh-agchat-settings-candidate' },
-              discovered.path === null
-                ? h('span', { role: 'status' }, discovered.query === ''
-                  ? t('settings.candidateNoneSearch')
-                  : t('settings.candidateNoneAt', { path: discovered.query }))
-                : h('div', { className: 'dsh-agchat-settings-candidate-row' },
-                  h('code', { role: 'status' }, t('settings.candidateFound', { path: discovered.path })),
-                  h('button', {
-                    type: 'button',
-                    className: 'dsh-agchat-settings-button',
-                    disabled: busy !== null || draft.command === discovered.path,
-                    onClick: () => updateDraft({ command: discovered.path }),
-                  }, t('settings.useCandidate'))),
-              discovered.source === null
-                ? null
-                : h('span', { className: 'dsh-agchat-settings-hint' },
-                  t('settings.candidateSource', { source: settingsSourceText(t, discovered.source) }))))),
+            : h('p', { className: 'dsh-agchat-settings-warning', role: 'status' }, t('settings.readOnly')),
+          supportsReal ? null : h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.realUnavailable')),
+          settings.mode === 'setup' ? h('p', { className: 'dsh-agchat-settings-note' }, t('setup.help')) : null,
+          settings.platform === 'win32' ? h('p', { id: `${commandId}-windows-hint`, className: 'dsh-agchat-settings-note' }, t('settings.windowsPathHint')) : null,
+          h('div', { className: 'dsh-agchat-settings-field' },
+            h('div', { className: 'dsh-agchat-settings-label-row' },
+              h('label', { className: 'dsh-agchat-settings-label', htmlFor: commandId }, t('settings.command')),
+              h('span', { className: 'dsh-agchat-settings-note' },
+                h('a', {
+                  href: AGY_DOCS_URL,
+                  target: '_blank',
+                  rel: 'noopener noreferrer',
+                }, t('settings.docsLink')))),
+            h('div', { className: 'dsh-agchat-settings-row' },
+              h('input', {
+                id: commandId,
+                className: 'dsh-agchat-settings-input',
+                type: 'text',
+                value: draft.command,
+                placeholder: settings.platform === 'win32' ? 'C:\\Users\\you\\AppData\\Local\\agy\\bin\\agy.exe' : t('settings.commandPlaceholder'),
+                'aria-describedby': settings.platform === 'win32' ? `${commandId}-windows-hint` : undefined,
+                spellCheck: false,
+                autoComplete: 'off',
+                dir: 'ltr',
+                disabled: commandDisabled,
+                onChange: event => updateDraft({ command: event.target.value }),
+              }),
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-settings-button',
+                disabled: busy !== null,
+                'aria-busy': busy === 'discover' ? 'true' : undefined,
+                onClick: () => void discover(),
+              }, busy === 'discover' ? t('settings.discovering') : t(settings.mode === 'setup' && draft.command.trim() === '' ? 'setup.search' : 'settings.discover'))),
+            discoverError === null
+              ? null
+              : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' },
+                settingsErrorText(t, discoverError)),
+            discovered === null
+              ? null
+              : h('div', { className: 'dsh-agchat-settings-candidate' },
+                discovered.path === null
+                  ? h('span', { role: 'status' }, discovered.query === ''
+                    ? t('settings.candidateNoneSearch')
+                    : t('settings.candidateNoneAt', { path: discovered.query }))
+                  : h('div', { className: 'dsh-agchat-settings-candidate-row' },
+                    h('code', { role: 'status' }, t('settings.candidateFound', { path: discovered.path })),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-agchat-settings-button',
+                      disabled: busy !== null || draft.command === discovered.path,
+                      onClick: () => updateDraft({ command: discovered.path }),
+                    }, t('settings.useCandidate'))),
+                discovered.source === null
+                  ? null
+                  : h('span', { className: 'dsh-agchat-settings-hint' },
+                    t('settings.candidateSource', { source: settingsSourceText(t, discovered.source) }))))),
         showCustomApiSection ? h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${customApiId}-title` },
           h('h4', { className: 'dsh-agchat-settings-group-title', id: `${customApiId}-title` }, t('settings.customApi.title')),
           h('div', {
@@ -24456,13 +25011,10 @@ ${PLUGIN_UPDATE_STYLE}
             onClick: () => toggleCustomApiEnabled(true),
           }, t('settings.customApi.sourceCustom'))),
           customApiDraft.enabled ? h(React.Fragment, null,
+            h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.protocolScope')),
             profileEditor === null ? h(React.Fragment, null,
             settings.anyRouter && customApiDraft.profiles.length === 0
               ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.customApi.legacyNotice'))
-              : null,
-            activeCustomApiProfile !== null
-              ? h('p', { className: 'dsh-agchat-settings-warning' },
-                t('settings.customApi.activeWarning', { url: activeCustomApiProfile.baseUrl }))
               : null,
 
             customApiDraft.profiles.length === 0
@@ -24677,241 +25229,364 @@ ${PLUGIN_UPDATE_STYLE}
                 onClick: () => openNewProfileEditor(),
               }, t('settings.customApi.add')))) : null,
           customApiDirty && profileEditor === null ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.unsavedHint')) : null) : null,
-        (settings.platform === 'linux' || settings.platform === 'darwin') && !onboarding ? h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${commandId}-updates` },
-          h('h4', { className: 'dsh-agchat-settings-group-title', id: `${commandId}-updates` }, t('settings.updates')),
+        onboarding ? null : h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${idleId}-group` },
+          h('h4', { className: 'dsh-agchat-settings-group-title', id: `${idleId}-group` }, t('settings.limits')),
+          h('div', { className: 'dsh-agchat-settings-field' },
+            h('label', { className: 'dsh-agchat-settings-label', htmlFor: defaultModeId }, t('settings.defaultMode')),
+            h('input', {
+              id: defaultModeId,
+              className: 'dsh-agchat-settings-input',
+              type: 'text',
+              value: draft.defaultMode,
+              placeholder: t('settings.defaultModePlaceholder'),
+              spellCheck: false,
+              autoComplete: 'off',
+              dir: 'ltr',
+              disabled: fieldsDisabled,
+              'aria-describedby': `${defaultModeId}-hint`,
+              'aria-invalid': error?.code === 'default-mode-invalid' || undefined,
+              onChange: event => updateDraft({ defaultMode: event.target.value }),
+            }),
+            h('p', { className: 'dsh-agchat-settings-hint', id: `${defaultModeId}-hint` }, t('settings.defaultModeHint')),
+            recentModes.length === 0 ? null : h('div', { className: 'dsh-agchat-settings-chips', role: 'group', 'aria-label': t('settings.defaultModeRecent') },
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-settings-chip',
+                'aria-pressed': trimmedDefaultMode === '' ? 'true' : 'false',
+                disabled: fieldsDisabled,
+                onClick: () => updateDraft({ defaultMode: '' }),
+              }, t('settings.defaultModeClear')),
+              recentModes.map(item => h('button', {
+                key: item.value,
+                type: 'button',
+                className: 'dsh-agchat-settings-chip',
+                'aria-pressed': trimmedDefaultMode === item.value ? 'true' : 'false',
+                disabled: fieldsDisabled,
+                title: item.value,
+                onClick: () => updateDraft({ defaultMode: item.value }),
+              }, modeChipLabel(item))))),
+          h('div', { className: 'dsh-agchat-settings-grid' },
+            h('div', { className: 'dsh-agchat-settings-field' },
+              h('label', { className: 'dsh-agchat-settings-label', htmlFor: idleId }, t('settings.idleTimeout')),
+              h('input', {
+                id: idleId,
+                className: 'dsh-agchat-settings-input dsh-agchat-settings-number',
+                type: 'number',
+                min: '0',
+                max: '1440',
+                step: 'any',
+                inputMode: 'decimal',
+                value: draft.idleMinutes,
+                disabled: fieldsDisabled,
+                'aria-describedby': `${idleId}-hint`,
+                'aria-invalid': error?.code === 'idle-timeout-out-of-range' || undefined,
+                onChange: event => updateDraft({ idleMinutes: event.target.value }),
+              }),
+              h('p', { className: 'dsh-agchat-settings-hint', id: `${idleId}-hint` },
+                t('settings.idleTimeoutHint'))),
+            h('div', { className: 'dsh-agchat-settings-field' },
+              h('label', { className: 'dsh-agchat-settings-label', htmlFor: maxId }, t('settings.maxAttachment')),
+              h('input', {
+                id: maxId,
+                className: 'dsh-agchat-settings-input dsh-agchat-settings-number',
+                type: 'number',
+                min: '0.000001',
+                max: '4.194304',
+                step: 'any',
+                inputMode: 'decimal',
+                value: draft.attachmentMB,
+                disabled: fieldsDisabled,
+                'aria-invalid': error?.code === 'attachment-size-out-of-range' || undefined,
+                onChange: event => updateDraft({ attachmentMB: event.target.value }),
+              })))),
+        h('footer', { className: 'dsh-agchat-settings-block dsh-agchat-settings-footer' },
+          error === null || profileEditor !== null
+            ? null
+            : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' }, settingsErrorText(t, error)),
           h('div', { className: 'dsh-agchat-settings-actions' },
+            h('span', { className: 'dsh-agchat-settings-status', role: 'status', 'data-tone': statusTone }, statusText),
             h('button', {
-              type: 'button', className: 'dsh-agchat-settings-button', disabled: !canUpdate || busy !== null,
-              'aria-busy': busy === 'update-check' ? 'true' : undefined,
-              onClick: () => void runCliUpdate('check'),
-            }, t('diag.cli.checkUpdate')),
-            canInstall ? h('button', {
-              type: 'button', className: 'dsh-agchat-settings-button', disabled: busy !== null,
-              'aria-busy': busy === 'update-install' ? 'true' : undefined,
-              onClick: () => void runCliUpdate('install'),
-            }, t('diag.cli.installUpdate', { version: cliUpdate.latestVersion })) : null),
-          h('div', { className: 'dsh-agchat-settings-status', role: 'status' },
-            canUpdate ? settingsCliUpdateText(t, busy, cliUpdate, cliUpdateError)
-              : t(pathChanged && settings.mode === 'real' ? 'settings.updateUnsavedPath' : 'settings.updateSavePath')),
+              type: 'button',
+              className: 'dsh-agchat-settings-button',
+              disabled: busy !== null,
+              onClick: () => {
+                if (dirty) setReloadConfirm(true)
+                else void reload()
+              },
+            }, t('settings.reload')),
+            profileEditor !== null ? null : h('button', {
+              type: 'button',
+              className: 'dsh-agchat-settings-button',
+              'data-variant': 'primary',
+              disabled: !writable || busy !== null || setupNeedsPath || (!dirty && !activatesReal),
+              'aria-busy': busy === 'save' ? 'true' : undefined,
+              title: writable && !dirty && !activatesReal ? t('settings.noChanges') : undefined,
+              onClick: () => void save(),
+            }, busy === 'save' ? t('settings.saving') : t(activatesReal ? 'settings.saveAndEnable' : 'settings.save'))),
+          reloadConfirm
+            ? h('div', { className: 'dsh-agchat-settings-confirm', role: 'group' },
+              h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.reloadConfirm')),
+              h('div', { className: 'dsh-agchat-settings-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-settings-button',
+                  disabled: busy !== null,
+                  onClick: () => {
+                    setReloadConfirm(false)
+                    void reload()
+                  },
+                }, t('settings.reloadDiscard')),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-settings-button',
+                  disabled: busy !== null,
+                  onClick: () => setReloadConfirm(false),
+                }, t('settings.keepEditing'))))
+            : null))
+
+      const browserPrefsSection = onboarding ? null : h('section', { className: 'dsh-agchat-settings', 'aria-labelledby': `${prefsId}-title` },
+        h('header', { className: 'dsh-agchat-settings-block dsh-agchat-settings-head' },
+          h('div', { className: 'dsh-agchat-settings-head-row' },
+            h('h3', { className: 'dsh-agchat-settings-title', id: `${prefsId}-title` }, t('settings.prefs.title')),
+            h('span', { className: 'dsh-agchat-settings-scope' }, t('settings.section.browserScope'))),
+          h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.note'))),
+        h('div', { className: 'dsh-agchat-settings-block' },
+          h('div', { className: 'dsh-agchat-settings-subgrid' },
+            h('div', { className: 'dsh-agchat-settings-subcard' },
+              h('h4', { className: 'dsh-agchat-settings-subcard-title', id: `${prefsId}-send-key` }, t('settings.prefs.sendKey')),
+              h('div', {
+                className: 'dsh-agchat-settings-segmented',
+                role: 'group',
+                'aria-labelledby': `${prefsId}-send-key`,
+              },
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-settings-segment',
+                'aria-pressed': clientPrefs.sendKey === 'enter' ? 'true' : 'false',
+                onClick: () => clientPreferencesStore.setSendKey('enter'),
+              }, t('settings.prefs.sendKeyEnter')),
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-settings-segment',
+                'aria-pressed': clientPrefs.sendKey === 'mod-enter' ? 'true' : 'false',
+                onClick: () => clientPreferencesStore.setSendKey('mod-enter'),
+              }, t('settings.prefs.sendKeyModEnter'))),
+              h('p', { className: 'dsh-agchat-settings-hint' },
+                t(clientPrefs.sendKey === 'mod-enter' ? 'settings.prefs.sendKeyHintModEnter' : 'settings.prefs.sendKeyHintEnter'))),
+            h('div', { className: 'dsh-agchat-settings-subcard' },
+              h('h4', { className: 'dsh-agchat-settings-subcard-title' }, t('settings.prefs.notifyTitle')),
+              h('div', { className: 'dsh-agchat-settings-toggle-group' },
+                h('label', {
+                  className: 'dsh-agchat-settings-toggle',
+                  'data-disabled': notifyPermission === 'unsupported' ? 'true' : undefined,
+                },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: clientPrefs.notifyEnabled,
+                    disabled: notifyPermission === 'unsupported',
+                    onChange: event => { void toggleSettingsNotifications(event.target.checked) },
+                  }),
+                  h('span', null, t('settings.prefs.notifyEnable'))),
+                h('div', { className: 'dsh-agchat-settings-toggle-sub' },
+                  h('label', {
+                    className: 'dsh-agchat-settings-toggle',
+                    'data-disabled': !clientPrefs.notifyEnabled ? 'true' : undefined,
+                  },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: clientPrefs.notifyChannels.waiting,
+                      disabled: !clientPrefs.notifyEnabled,
+                      onChange: event => { clientPreferencesStore.setNotifyChannels({ waiting: event.target.checked }) },
+                    }),
+                    h('span', null, t('settings.prefs.notifyWaiting'))),
+                  h('label', {
+                    className: 'dsh-agchat-settings-toggle',
+                    'data-disabled': !clientPrefs.notifyEnabled ? 'true' : undefined,
+                  },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: clientPrefs.notifyChannels.done,
+                      disabled: !clientPrefs.notifyEnabled,
+                      onChange: event => { clientPreferencesStore.setNotifyChannels({ done: event.target.checked }) },
+                    }),
+                    h('span', null, t('settings.prefs.notifyDone'))))),
+              h('p', { className: 'dsh-agchat-settings-hint', role: 'status' }, t(notifyPermissionKey)),
+              notifyNotice === null ? null : h('p', { className: 'dsh-agchat-settings-warning', role: 'alert' }, notifyNotice)),
+            h('div', { className: 'dsh-agchat-settings-subcard' },
+              h('h4', { className: 'dsh-agchat-settings-subcard-title' }, t('settings.prefs.attachmentsTitle')),
+              h('label', { className: 'dsh-agchat-settings-toggle' },
+                h('input', {
+                  type: 'checkbox',
+                  checked: clientPrefs.autoCompressImage,
+                  onChange: event => { clientPreferencesStore.setAutoCompressImage(event.target.checked) },
+                }),
+                h('span', null, t('settings.prefs.autoCompressImage'))),
+              h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.autoCompressImageHint'))),
+            h('div', { className: 'dsh-agchat-settings-subcard' },
+              h('h4', { className: 'dsh-agchat-settings-subcard-title' }, t('settings.prefs.activityTitle')),
+              h('div', { className: 'dsh-agchat-settings-toggle-group' },
+                h('label', { className: 'dsh-agchat-settings-toggle' },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: clientPrefs.activityExpand.thought,
+                    onChange: event => { clientPreferencesStore.setActivityExpand({ thought: event.target.checked }) },
+                  }),
+                  h('span', null, t('settings.prefs.expandThought'))),
+                h('label', { className: 'dsh-agchat-settings-toggle' },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: clientPrefs.activityExpand.tools,
+                    onChange: event => { clientPreferencesStore.setActivityExpand({ tools: event.target.checked }) },
+                  }),
+                  h('span', null, t('settings.prefs.expandTools')))),
+              h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.activityHint'))))))
+
+      const cliBusyAction = busy === 'update-install' || cliUpdateShared.pending === 'install'
+        ? 'install'
+        : (busy === 'update-check' || cliUpdateShared.pending === 'check' ? 'check' : null)
+      const cliStatusRaw = canUpdate
+        ? settingsCliUpdateText(t, cliBusyAction === 'install' ? 'update-install' : (cliBusyAction === 'check' ? 'update-check' : null), cliUpdate, cliUpdateError)
+        : t(pathChanged && settings.mode === 'real' ? 'settings.updateUnsavedPath' : 'settings.updateSavePath')
+      const cliStatusText = cliStatusRaw ?? t('cli.update.idle')
+      const cliStatusTone = cliBusyAction !== null
+        ? 'pending'
+        : cliUpdateError !== null
+          ? 'error'
+          : updateAvailable
+            ? 'available'
+            : (cliUpdate?.updatedToVersion != null || cliUpdate?.updateAvailable === false)
+              ? 'updated'
+              : undefined
+      const cliBadge = updateAvailable
+        ? { tone: 'available', text: t('plugin.update.badge'), dot: true }
+        : cliUpdate?.updatedToVersion != null
+          ? { tone: 'updated', text: t('plugin.update.updatedBadge'), dot: false }
+          : null
+      const cliChecked = formatSessionTime(cliUpdate?.checkedAt ?? null)
+      const cancelCliConfirm = () => {
+        setCliConfirmVersion(null)
+        const trigger = cliInstallTriggerRef.current
+        if (trigger !== null && typeof trigger.focus === 'function') trigger.focus()
+      }
+
+      const updatesSection = h('section', { className: 'dsh-agchat-settings', 'aria-labelledby': `${updatesId}-title` },
+        onboarding ? null : h('header', { className: 'dsh-agchat-settings-block dsh-agchat-settings-head' },
+          h('div', { className: 'dsh-agchat-settings-head-row' },
+            h('h3', { className: 'dsh-agchat-settings-title', id: `${updatesId}-title` }, t('settings.section.updatesTitle')),
+            h('span', { className: 'dsh-agchat-settings-scope' }, t('settings.section.updatesScope'))),
+          h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.section.updatesNote'))),
+        showCliUpdates ? h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${commandId}-updates` },
+          h('div', {
+            className: 'dsh-agchat-plugin-update',
+            'data-variant': 'settings',
+            'data-pending': cliBusyAction ?? undefined,
+          },
+          h('div', { className: 'dsh-agchat-plugin-update-head' },
+            h('h4', { className: 'dsh-agchat-plugin-update-title', id: `${commandId}-updates` }, t('settings.updates')),
+            cliBadge !== null
+              ? h('span', { className: 'dsh-agchat-plugin-update-badge', 'data-tone': cliBadge.tone },
+                cliBadge.dot ? h('span', { className: 'dsh-agchat-plugin-update-dot', 'aria-hidden': 'true' }) : null,
+                cliBadge.text)
+              : null),
+          h('dl', { className: 'dsh-agchat-plugin-update-grid' },
+            h('div', { className: 'dsh-agchat-plugin-update-field' },
+              h('dt', null, t('plugin.update.currentVersion')),
+              h('dd', null, cliUpdate?.installedVersion ?? '—')),
+            h('div', { className: 'dsh-agchat-plugin-update-field' },
+              h('dt', null, t('plugin.update.latestVersion')),
+              h('dd', null, cliUpdate?.latestVersion ?? '—'))),
+          h('div', { className: 'dsh-agchat-plugin-update-bar' },
+            h('span', {
+              className: 'dsh-agchat-plugin-update-text',
+              role: 'status',
+              'aria-live': 'polite',
+              'data-tone': cliStatusTone,
+            }, cliStatusText),
+            h('div', { className: 'dsh-agchat-plugin-update-actions' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-plugin-update-btn',
+                disabled: !canUpdate || busy !== null || cliBusyAction !== null,
+                'aria-busy': cliBusyAction === 'check' ? 'true' : undefined,
+                onClick: () => void runCliUpdate('check'),
+              }, h(RefreshIcon, { size: 12 }), t('diag.cli.checkUpdate')),
+              canInstall ? h('button', {
+                ref: cliInstallTriggerRef,
+                type: 'button',
+                className: 'dsh-agchat-plugin-update-btn',
+                'data-variant': 'primary',
+                disabled: busy !== null || cliBusyAction !== null,
+                'aria-busy': cliBusyAction === 'install' ? 'true' : undefined,
+                'aria-expanded': cliConfirmVisible,
+                'aria-controls': cliConfirmId,
+                onClick: () => setCliConfirmVersion(cliConfirmVisible ? null : cliUpdate.latestVersion),
+              }, t('diag.cli.installUpdate', { version: cliUpdate.latestVersion })) : null)),
           canUpdate ? h(CliUpdateDetails, {
             t,
             update: cliUpdate,
-            busyAction: busy === 'update-install' ? 'install' : busy === 'update-check' ? 'check' : null,
+            busyAction: cliBusyAction,
           }) : null,
-          canInstall && busy === null && cliUpdateError === null
-            ? h('p', { className: 'dsh-agchat-settings-hint' }, t('diag.cli.stopBeforeUpdate')) : null) : null,
+          cliConfirmVisible ? h('div', {
+            id: cliConfirmId,
+            className: 'dsh-agchat-plugin-update-confirm',
+            role: 'group',
+            'aria-label': t('cli.update.confirmInstall'),
+            onKeyDown: event => {
+              if (event.key !== 'Escape' || isComposingKey(event)) return
+              event.preventDefault()
+              event.stopPropagation()
+              cancelCliConfirm()
+            },
+          },
+            h('p', { role: 'status' }, t('cli.update.confirm', { version: cliUpdate.latestVersion })),
+            h('div', { className: 'dsh-agchat-plugin-update-actions' },
+              h('button', {
+                ref: cliCancelRef,
+                type: 'button',
+                className: 'dsh-agchat-plugin-update-btn',
+                onClick: cancelCliConfirm,
+              }, t('plugin.update.cancel')),
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-plugin-update-btn',
+                'data-variant': 'primary',
+                onClick: () => void runCliUpdate('install'),
+              }, t('cli.update.confirmInstall')))) : null,
+          canInstall && !cliConfirmVisible && busy === null && cliUpdateError === null
+            ? h('p', { className: 'dsh-agchat-plugin-update-note' }, t('diag.cli.stopBeforeUpdate')) : null,
+          h('div', { className: 'dsh-agchat-plugin-update-links' },
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-plugin-update-link-btn',
+              'aria-expanded': cliNotesOpen ? 'true' : 'false',
+              onClick: () => setCliNotesOpen(current => !current),
+            }, t(cliNotesOpen ? 'releaseNotes.hide' : 'releaseNotes.open')),
+            cliChecked === null ? null : h('span', null, t('plugin.update.checkedAt', { time: cliChecked.text }))),
+          h(ReleaseNotesPanel, {
+            target: 'cli',
+            open: cliNotesOpen,
+            onClose: () => setCliNotesOpen(false),
+            t,
+          }),
+          h('label', { className: 'dsh-agchat-plugin-update-toggle' },
+            h('input', {
+              type: 'checkbox',
+              checked: cliUpdateShared.autoCheck,
+              onChange: event => { cliUpdateStore.setAutoCheck(event.target.checked) },
+            }),
+            h('span', null, t('cli.update.autoCheck'))),
+          h('p', { className: 'dsh-agchat-plugin-update-note' }, t('cli.update.autoCheckHint')))) : null,
         h('section', { className: 'dsh-agchat-settings-block', 'aria-label': t('plugin.update.title') },
           h(PluginUpdateSection, {
             t,
             variant: 'settings',
             postAction: (path, body) => postActionRoot(path, body),
-          })),
-        onboarding ? null : h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${idleId}-group` },
-        h('h4', { className: 'dsh-agchat-settings-group-title', id: `${idleId}-group` }, t('settings.limits')),
-        h('div', { className: 'dsh-agchat-settings-field' },
-          h('label', { className: 'dsh-agchat-settings-label', htmlFor: defaultModeId }, t('settings.defaultMode')),
-          h('input', {
-            id: defaultModeId,
-            className: 'dsh-agchat-settings-input',
-            type: 'text',
-            value: draft.defaultMode,
-            placeholder: t('settings.defaultModePlaceholder'),
-            spellCheck: false,
-            autoComplete: 'off',
-            dir: 'ltr',
-            disabled: fieldsDisabled,
-            'aria-describedby': `${defaultModeId}-hint`,
-            'aria-invalid': error?.code === 'default-mode-invalid' || undefined,
-            onChange: event => updateDraft({ defaultMode: event.target.value }),
-          }),
-          h('p', { className: 'dsh-agchat-settings-hint', id: `${defaultModeId}-hint` }, t('settings.defaultModeHint')),
-          recentModes.length === 0 ? null : h('div', { className: 'dsh-agchat-settings-chips', role: 'group', 'aria-label': t('settings.defaultModeRecent') },
-            h('span', { className: 'dsh-agchat-settings-hint' }, t('settings.defaultModeRecent')),
-            h('button', {
-              type: 'button',
-              className: 'dsh-agchat-settings-chip',
-              'aria-pressed': trimmedDefaultMode === '' ? 'true' : 'false',
-              disabled: fieldsDisabled,
-              onClick: () => updateDraft({ defaultMode: '' }),
-            }, t('settings.defaultModeClear')),
-            recentModes.map(item => h('button', {
-              key: item.value,
-              type: 'button',
-              className: 'dsh-agchat-settings-chip',
-              'aria-pressed': trimmedDefaultMode === item.value ? 'true' : 'false',
-              disabled: fieldsDisabled,
-              title: item.value,
-              onClick: () => updateDraft({ defaultMode: item.value }),
-            }, item.name !== item.value ? `${item.name} (${item.value})` : item.value)))),
-        h('div', { className: 'dsh-agchat-settings-grid' },
-          h('div', { className: 'dsh-agchat-settings-field' },
-            h('label', { className: 'dsh-agchat-settings-label', htmlFor: idleId }, t('settings.idleTimeout')),
-            h('input', {
-              id: idleId,
-              className: 'dsh-agchat-settings-input dsh-agchat-settings-number',
-              type: 'number',
-              min: '0',
-              max: '1440',
-              step: 'any',
-              inputMode: 'decimal',
-              value: draft.idleMinutes,
-              disabled: fieldsDisabled,
-              'aria-describedby': `${idleId}-hint`,
-              'aria-invalid': error?.code === 'idle-timeout-out-of-range' || undefined,
-              onChange: event => updateDraft({ idleMinutes: event.target.value }),
-            }),
-            h('p', { className: 'dsh-agchat-settings-hint', id: `${idleId}-hint` },
-              t('settings.idleTimeoutHint'))),
-          h('div', { className: 'dsh-agchat-settings-field' },
-            h('label', { className: 'dsh-agchat-settings-label', htmlFor: maxId }, t('settings.maxAttachment')),
-            h('input', {
-              id: maxId,
-              className: 'dsh-agchat-settings-input dsh-agchat-settings-number',
-              type: 'number',
-              min: '0.000001',
-              max: '4.194304',
-              step: 'any',
-              inputMode: 'decimal',
-              value: draft.attachmentMB,
-              disabled: fieldsDisabled,
-              'aria-invalid': error?.code === 'attachment-size-out-of-range' || undefined,
-              onChange: event => updateDraft({ attachmentMB: event.target.value }),
-            })))),
-        onboarding ? null : h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${prefsId}-title` },
-          h('h4', { className: 'dsh-agchat-settings-group-title', id: `${prefsId}-title` }, t('settings.prefs.title')),
-          h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.note')),
-          h('div', { className: 'dsh-agchat-settings-field' },
-            h('span', { className: 'dsh-agchat-settings-label', id: `${prefsId}-send-key` }, t('settings.prefs.sendKey')),
-            h('div', {
-              className: 'dsh-agchat-settings-segmented',
-              role: 'group',
-              'aria-labelledby': `${prefsId}-send-key`,
-            },
-            h('button', {
-              type: 'button',
-              className: 'dsh-agchat-settings-segment',
-              'aria-pressed': clientPrefs.sendKey === 'enter' ? 'true' : 'false',
-              onClick: () => clientPreferencesStore.setSendKey('enter'),
-            }, t('settings.prefs.sendKeyEnter')),
-            h('button', {
-              type: 'button',
-              className: 'dsh-agchat-settings-segment',
-              'aria-pressed': clientPrefs.sendKey === 'mod-enter' ? 'true' : 'false',
-              onClick: () => clientPreferencesStore.setSendKey('mod-enter'),
-            }, t('settings.prefs.sendKeyModEnter'))),
-            h('p', { className: 'dsh-agchat-settings-hint' },
-              t(clientPrefs.sendKey === 'mod-enter' ? 'settings.prefs.sendKeyHintModEnter' : 'settings.prefs.sendKeyHintEnter'))),
-          h('div', { className: 'dsh-agchat-settings-field' },
-            h('span', { className: 'dsh-agchat-settings-label' }, t('settings.prefs.notifyTitle')),
-            h('div', { className: 'dsh-agchat-settings-toggle-group' },
-              h('label', {
-                className: 'dsh-agchat-settings-toggle',
-                'data-disabled': notifyPermission === 'unsupported' ? 'true' : undefined,
-              },
-                h('input', {
-                  type: 'checkbox',
-                  checked: clientPrefs.notifyEnabled,
-                  disabled: notifyPermission === 'unsupported',
-                  onChange: event => { void toggleSettingsNotifications(event.target.checked) },
-                }),
-                h('span', null, t('settings.prefs.notifyEnable'))),
-              h('div', { className: 'dsh-agchat-settings-toggle-sub' },
-                h('label', {
-                  className: 'dsh-agchat-settings-toggle',
-                  'data-disabled': !clientPrefs.notifyEnabled ? 'true' : undefined,
-                },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: clientPrefs.notifyChannels.waiting,
-                    disabled: !clientPrefs.notifyEnabled,
-                    onChange: event => { clientPreferencesStore.setNotifyChannels({ waiting: event.target.checked }) },
-                  }),
-                  h('span', null, t('settings.prefs.notifyWaiting'))),
-                h('label', {
-                  className: 'dsh-agchat-settings-toggle',
-                  'data-disabled': !clientPrefs.notifyEnabled ? 'true' : undefined,
-                },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: clientPrefs.notifyChannels.done,
-                    disabled: !clientPrefs.notifyEnabled,
-                    onChange: event => { clientPreferencesStore.setNotifyChannels({ done: event.target.checked }) },
-                  }),
-                  h('span', null, t('settings.prefs.notifyDone'))))),
-            h('p', { className: 'dsh-agchat-settings-hint', role: 'status' }, t(notifyPermissionKey)),
-            notifyNotice === null ? null : h('p', { className: 'dsh-agchat-settings-warning', role: 'alert' }, notifyNotice)),
-          h('div', { className: 'dsh-agchat-settings-field' },
-            h('span', { className: 'dsh-agchat-settings-label' }, t('settings.prefs.attachmentsTitle')),
-            h('label', { className: 'dsh-agchat-settings-toggle' },
-              h('input', {
-                type: 'checkbox',
-                checked: clientPrefs.autoCompressImage,
-                onChange: event => { clientPreferencesStore.setAutoCompressImage(event.target.checked) },
-              }),
-              h('span', null, t('settings.prefs.autoCompressImage'))),
-            h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.autoCompressImageHint'))),
-          h('div', { className: 'dsh-agchat-settings-field' },
-            h('span', { className: 'dsh-agchat-settings-label' }, t('settings.prefs.activityTitle')),
-            h('div', { className: 'dsh-agchat-settings-toggle-group' },
-              h('label', { className: 'dsh-agchat-settings-toggle' },
-                h('input', {
-                  type: 'checkbox',
-                  checked: clientPrefs.activityExpand.thought,
-                  onChange: event => { clientPreferencesStore.setActivityExpand({ thought: event.target.checked }) },
-                }),
-                h('span', null, t('settings.prefs.expandThought'))),
-              h('label', { className: 'dsh-agchat-settings-toggle' },
-                h('input', {
-                  type: 'checkbox',
-                  checked: clientPrefs.activityExpand.tools,
-                  onChange: event => { clientPreferencesStore.setActivityExpand({ tools: event.target.checked }) },
-                }),
-                h('span', null, t('settings.prefs.expandTools')))),
-            h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.activityHint')))),
-        h('footer', { className: 'dsh-agchat-settings-block dsh-agchat-settings-footer' },
-        error === null || profileEditor !== null
-          ? null
-          : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' }, settingsErrorText(t, error)),
-        h('div', { className: 'dsh-agchat-settings-actions' },
-          h('span', { className: 'dsh-agchat-settings-status', role: 'status', 'data-tone': statusTone }, statusText),
-          h('button', {
-            type: 'button',
-            className: 'dsh-agchat-settings-button',
-            disabled: busy !== null,
-            onClick: () => {
-              if (dirty) setReloadConfirm(true)
-              else void reload()
-            },
-          }, t('settings.reload')),
-          profileEditor !== null ? null : h('button', {
-            type: 'button',
-            className: 'dsh-agchat-settings-button',
-            'data-variant': 'primary',
-            disabled: !writable || busy !== null || setupNeedsPath || (!dirty && !activatesReal),
-            'aria-busy': busy === 'save' ? 'true' : undefined,
-            title: writable && !dirty && !activatesReal ? t('settings.noChanges') : undefined,
-            onClick: () => void save(),
-          }, busy === 'save' ? t('settings.saving') : t(activatesReal ? 'settings.saveAndEnable' : 'settings.save'))),
-        reloadConfirm
-          ? h('div', { className: 'dsh-agchat-settings-confirm', role: 'group' },
-            h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.reloadConfirm')),
-            h('div', { className: 'dsh-agchat-settings-actions' },
-              h('button', {
-                type: 'button',
-                className: 'dsh-agchat-settings-button',
-                disabled: busy !== null,
-                onClick: () => {
-                  setReloadConfirm(false)
-                  void reload()
-                },
-              }, t('settings.reloadDiscard')),
-              h('button', {
-                type: 'button',
-                className: 'dsh-agchat-settings-button',
-                disabled: busy !== null,
-                onClick: () => setReloadConfirm(false),
-              }, t('settings.keepEditing'))))
-          : null))
+          })))
+
+      return h('div', { className: 'dsh-agchat-settings-stack' },
+        hostConfigSection,
+        browserPrefsSection,
+        updatesSection)
     }
 
     // Resolve the right pane once per entry/workspace change, not on every

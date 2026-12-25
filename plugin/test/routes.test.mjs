@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { registerChatRoutes, ROUTE_BASE } from '../host/routes.js'
 import { createSettings } from '../host/settings.js'
+import { createReleaseNotes, parseReleaseNotes, RELEASE_NOTE_ENDPOINTS } from '../host/release-notes.js'
 
 /**
  * Serve the registered routes over a real HTTP listener, as the Host would.
@@ -358,7 +359,7 @@ test('the sidebar routes expose one ACP conversation over HTTP', async t => {
     },
   }
   const disposeRoutes = registerChatRoutes(ctx, chat, config)
-  assert.equal(routes.size, 27)
+  assert.equal(routes.size, 29)
   const server = await serveRoutes(routes)
   t.after(async () => {
     disposeRoutes()
@@ -521,6 +522,12 @@ test('the sidebar routes expose one ACP conversation over HTTP', async t => {
   assert.equal((await (await fetch(`${server.base}/plugin-update`)).json()).value.status, 'idle')
   assert.equal((await fetch(`${server.base}/plugin-update/check`)).status, 405)
   assert.equal((await fetch(`${server.base}/plugin-update/install`, { method: 'POST', body: '{}' })).status, 415)
+  const cliUpdateView = await fetch(`${server.base}/cli-update`).then(res => res.json())
+  assert.equal(cliUpdateView.ok, true)
+  assert.equal(cliUpdateView.value.supported, false)
+  const badNotes = await fetch(`${server.base}/release-notes?target=other`).then(res => res.json())
+  assert.equal(badNotes.ok, false)
+  assert.equal(badNotes.error.code, 'invalid-request')
   const wrongCliMethod = await fetch(`${server.base}/cli-update/check`, { method: 'GET' })
   assert.equal(wrongCliMethod.status, 405)
   assert.equal(wrongCliMethod.headers.get('allow'), 'POST')
@@ -718,4 +725,67 @@ test('state long-poll wakes on change and cleans up on disconnect or unload', { 
   const reloaded = await read(current.cursor)
   assert.notEqual(reloaded.cursor, current.cursor, 'a previous host cursor returns immediately')
   assert.equal(reloaded.value.rev, current.value.rev)
+})
+
+test('release notes service fetches fixed public endpoints, caches results and falls back cleanly', async () => {
+  const parsed = parseReleaseNotes([
+    { tag_name: 'v0.4.0', name: 'Release 0.4.0', published_at: '2026-12-25T00:00:00Z', draft: false, prerelease: false, body: 'Notes\r\nLine 2' },
+    { tag_name: 'v0.5.0-draft', name: 'Draft', draft: true, body: 'Hidden' },
+  ])
+  assert.deepEqual(parsed, [
+    { tag: 'v0.4.0', name: 'Release 0.4.0', publishedAt: '2026-12-25T00:00:00Z', prerelease: false, body: 'Notes\nLine 2' },
+  ])
+  assert.equal(parseReleaseNotes({}), null)
+
+  let now = 1_000_000
+  let failNext = false
+  const requested = []
+  const notes = createReleaseNotes({
+    now: () => now,
+    cacheMs: 60_000,
+    fetch: async (url, init) => {
+      requested.push({ url, redirect: init.redirect })
+      if (failNext) return { ok: false, status: 503, text: async () => '' }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify([
+          { tag_name: 'v1.6.4', name: '1.6.4', published_at: '2026-12-24T00:00:00Z', body: '## Fixes\n- Item' },
+        ]),
+      }
+    },
+  })
+
+  const invalid = await notes.read('evil')
+  assert.equal(invalid.ok, false)
+  assert.equal(invalid.error.code, 'invalid-request')
+  assert.equal(requested.length, 0)
+
+  const first = await notes.read('cli')
+  assert.equal(first.ok, true)
+  assert.equal(first.value.target, 'cli')
+  assert.equal(first.value.stale, false)
+  assert.equal(first.value.entries[0].tag, 'v1.6.4')
+  assert.equal(requested.length, 1)
+  assert.equal(requested[0].url, RELEASE_NOTE_ENDPOINTS.cli)
+  assert.equal(requested[0].redirect, 'error')
+
+  // Within cache window, no extra network request is issued.
+  const second = await notes.read('cli')
+  assert.equal(second.ok, true)
+  assert.equal(requested.length, 1)
+
+  // Failed forced refresh preserves cached data marked stale.
+  failNext = true
+  const stale = await notes.read('cli', { refresh: true })
+  assert.equal(stale.ok, true)
+  assert.equal(stale.value.stale, true)
+  assert.equal(stale.value.entries[0].tag, 'v1.6.4')
+  assert.equal(requested.length, 2)
+
+  // First-time failure without cache returns an error envelope.
+  const failed = await notes.read('plugin')
+  assert.equal(failed.ok, false)
+  assert.equal(failed.error.code, 'release-notes-unavailable')
+  notes.dispose()
 })
