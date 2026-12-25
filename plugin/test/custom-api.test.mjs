@@ -134,7 +134,7 @@ test('settings support multi-profile CRUD, switching, key preservation/rotation,
         enabled: true,
         activeId: 'p1',
         profiles: [
-          { id: 'p1', name: 'AnyRouter', baseUrl: 'https://anyrouter.top/', apiKey: key1 },
+          { id: 'p1', name: 'AnyRouter', baseUrl: 'https://anyrouter.top/', apiKey: key1, model: 'gemini-4-neon' },
           { id: 'p2', name: 'Local Relay', baseUrl: 'http://192.168.1.50:3000/gemini/', apiKey: key2 },
         ],
       },
@@ -142,7 +142,9 @@ test('settings support multi-profile CRUD, switching, key preservation/rotation,
     assert.equal(firstSave.ok, true, JSON.stringify(firstSave))
     assert.equal(row.real.customApi.profiles[0].apiKey, key1, 'key stored directly in DSH profile config')
     assert.equal(row.real.customApi.profiles[0].baseUrl, 'https://anyrouter.top')
+    assert.equal(row.real.customApi.profiles[0].model, 'gemini-4-neon')
     assert.equal(row.real.customApi.profiles[1].baseUrl, 'http://192.168.1.50:3000/gemini')
+    assert.equal(row.real.customApi.profiles[1].model, undefined)
 
     // GET /settings projection must never echo plaintext keys.
     const serializedRead = JSON.stringify([firstSave.value, settings.read().value])
@@ -150,6 +152,8 @@ test('settings support multi-profile CRUD, switching, key preservation/rotation,
     assert.equal(serializedRead.includes(key2), false)
     assert.equal(firstSave.value.customApi.profiles[0].hasApiKey, true)
     assert.equal(firstSave.value.customApi.profiles[0].apiKeyPreview, maskApiKey(key1))
+    assert.equal(firstSave.value.customApi.profiles[0].model, 'gemini-4-neon')
+    assert.equal(firstSave.value.customApi.profiles[1].model, null)
 
     // Launch uses active profile p1 in single-session Gemini key mode.
     let cfg = normalizeConfig(row)
@@ -253,6 +257,10 @@ test('saving customApi supersedes legacy anyRouter and validates error cases', a
     ...form,
     customApi: { enabled: false, activeId: null, profiles: [{ id: 'p1', name: 'BadKey', baseUrl: 'https://example.com', apiKey: 'sk bad key' }] },
   })).error.code, 'custom-api-key-invalid')
+  assert.equal((await settings.save({
+    ...form,
+    customApi: { enabled: false, activeId: null, profiles: [{ id: 'p1', name: 'BadModel', baseUrl: 'https://example.com', apiKey: 'sk-123456789', model: 'bad\nmodel' }] },
+  })).error.code, 'custom-api-model-invalid')
 
   const tooMany = Array.from({ length: MAX_CUSTOM_API_PROFILES + 1 }, (_, i) => ({
     id: `p${i}`, name: `P${i}`, baseUrl: 'https://example.com', apiKey: 'sk-123456789',
@@ -302,7 +310,7 @@ test('malformed hand-edited customApi fails closed on launch instead of falling 
   assert.throws(() => describeLaunch(insecureUrl), { code: 'custom-api-url-insecure' })
 })
 
-test('customApi profile runs explicit ACP gemini-api-key auth and exposes only safe metadata in snapshot', async t => {
+test('customApi profile runs explicit ACP gemini-api-key auth, applies advertised default model, and exposes only safe metadata', async t => {
   const secretKey = 'sk-private-custom-api-key-987654'
   const fixture = normalizeConfig({ mode: 'offline', offline: { args: ['--require-key'] } })
   const config = normalizeConfig({
@@ -313,7 +321,7 @@ test('customApi profile runs explicit ACP gemini-api-key auth and exposes only s
       customApi: {
         enabled: true,
         activeId: 'relay-1',
-        profiles: [{ id: 'relay-1', name: 'My Relay', baseUrl: 'https://relay.example.com/v1', apiKey: secretKey }],
+        profiles: [{ id: 'relay-1', name: 'My Relay', baseUrl: 'https://relay.example.com/v1', apiKey: secretKey, model: 'fixture b' }],
       },
     },
   })
@@ -324,16 +332,40 @@ test('customApi profile runs explicit ACP gemini-api-key auth and exposes only s
   assert.equal(result.ok, true, JSON.stringify(result))
   const snapshot = chat.getSnapshot()
   assert.equal(snapshot.relayAuth, 'accepted')
+  assert.equal(snapshot.options.find(item => item.kind === 'model')?.currentValue, 'Fixture B')
   assert.deepEqual(snapshot.customApi, {
     id: 'relay-1',
     name: 'My Relay',
     baseUrl: 'https://relay.example.com/v1',
     host: 'relay.example.com',
+    model: 'fixture b',
     legacy: false,
   })
   assert.equal(JSON.stringify(snapshot).includes(secretKey), false)
   assert.equal(redact(`apiKey=${secretKey}`).includes(secretKey), false)
   assert.equal(redact(`api_key: ${secretKey}`).includes(secretKey), false)
+})
+
+test('customApi default model that is not advertised by ACP leaves agent default intact', async t => {
+  const fixture = normalizeConfig({ mode: 'offline', offline: { args: ['--require-key'] } })
+  const config = normalizeConfig({
+    mode: 'real',
+    real: {
+      enabled: true,
+      command: '/invalid/fixture-only',
+      customApi: {
+        enabled: true,
+        activeId: 'relay-1',
+        profiles: [{ id: 'relay-1', name: 'My Relay', baseUrl: 'https://relay.example.com/v1', apiKey: 'sk-private-key-1234', model: 'unlisted-model' }],
+      },
+    },
+  })
+  const chat = new AntigravityChat(config, undefined, null, null, null, null, new AgentProcessGate(), null, process.platform, null,
+    () => describeLaunch(fixture))
+  t.after(() => chat.dispose())
+  const result = await chat.connect()
+  assert.equal(result.ok, true, JSON.stringify(result))
+  assert.equal(chat.getSnapshot().options.find(item => item.kind === 'model')?.currentValue, 'Fixture A')
 })
 
 test('HTTP /settings endpoint round-trips multi-profile custom API settings', async t => {
@@ -412,9 +444,10 @@ test('client-side custom API helpers match Host validation, dirty tracking, and 
   assert.equal(helpers.settingsDraftIsDirty(view, draft), false)
 
   const committed = helpers.commitProfileEditorToCustomApi(draft.customApi, {
-    id: 'p2', name: 'Local', baseUrl: 'http://localhost:8080/', apiKey: 'sk-local-key-1234', hasApiKey: false, apiKeyPreview: null,
+    id: 'p2', name: 'Local', baseUrl: 'http://localhost:8080/', model: 'gemini-4-carbon', apiKey: 'sk-local-key-1234', hasApiKey: false, apiKeyPreview: null,
   })
   assert.equal(committed.ok, true)
+  assert.equal(committed.value.profiles[1].model, 'gemini-4-carbon')
   assert.equal(helpers.settingsDraftIsDirty(view, { ...draft, customApi: committed.value }), true)
 
   const sent = {
@@ -427,7 +460,7 @@ test('client-side custom API helpers match Host validation, dirty tracking, and 
       activeId: 'p1',
       profiles: [
         { id: 'p1', name: 'Primary', baseUrl: 'https://api.example.com' },
-        { id: 'p2', name: 'Local', baseUrl: 'http://localhost:8080', apiKey: 'sk-local-key-1234' },
+        { id: 'p2', name: 'Local', baseUrl: 'http://localhost:8080', model: 'gemini-4-carbon', apiKey: 'sk-local-key-1234' },
       ],
     },
   }
@@ -442,8 +475,8 @@ test('client-side custom API helpers match Host validation, dirty tracking, and 
       enabled: true,
       activeId: 'p1',
       profiles: [
-        { id: 'p1', name: 'Primary', baseUrl: 'https://api.example.com', hasApiKey: true, apiKeyPreview: 'sk-1…8901' },
-        { id: 'p2', name: 'Local', baseUrl: 'http://localhost:8080', hasApiKey: true, apiKeyPreview: 'sk-l…1234' },
+        { id: 'p1', name: 'Primary', baseUrl: 'https://api.example.com', model: null, hasApiKey: true, apiKeyPreview: 'sk-1…8901' },
+        { id: 'p2', name: 'Local', baseUrl: 'http://localhost:8080', model: 'gemini-4-carbon', hasApiKey: true, apiKeyPreview: 'sk-l…1234' },
       ],
     },
   })

@@ -18,7 +18,7 @@ import { CliInfoService } from './cli-info.js'
 import { CliUpdateService, compareSemver } from './cli-update.js'
 import { normalizeCommands } from './commands.js'
 import { describeLaunch, displayMode, PLUGIN_VERSION } from './config.js'
-import { getCustomApiSnapshotMeta } from './custom-api.js'
+import { getActiveCustomApiDefaultModel, getCustomApiSnapshotMeta } from './custom-api.js'
 import { RuntimeDiagnostics } from './diagnostics.js'
 import { buildHandoffCommand, isHandoffSessionId } from './handoff.js'
 import { AgentProcessGate, hostAgentProcessGate } from './process-gate.js'
@@ -2055,6 +2055,7 @@ export class AntigravityChat {
           name: customApiMeta.name,
           baseUrl: customApiMeta.baseUrl,
           host: customApiMeta.host,
+          model: customApiMeta.model,
           legacy: customApiMeta.legacy,
         },
         ...(customApiMeta.legacy ? { anyRouter: true } : {}),
@@ -3148,6 +3149,10 @@ export class AntigravityChat {
         this.#state.sessionId = created.sessionId
         this.#state.additionalDirectories = roots
         this.#state.options = sessionOptions(created.configOptions)
+        const withDefaultModel = await this.#applyDefaultCustomApiModel(connection, created.sessionId, this.#state.options)
+        if (!this.#connectCurrent(op, connection)) return failure('not-connected', 'the conversation has ended')
+        if (this.#historyViewActive()) throw new AcpError('busy', 'close the history view before starting a session')
+        if (withDefaultModel !== null) this.#state.options = withDefaultModel
         const configured = await this.#applyDefaultMode(connection, created.sessionId, this.#state.options)
         if (!this.#connectCurrent(op, connection)) return failure('not-connected', 'the conversation has ended')
         if (this.#historyViewActive()) throw new AcpError('busy', 'close the history view before starting a session')
@@ -3486,6 +3491,43 @@ export class AntigravityChat {
       review.signature = signature
       this.#state.resumeOptionsWarning = { id: randomUUID(), changes }
     }
+  }
+
+  /**
+   * Apply the active third-party API profile's optional default model before
+   * publishing a new session.
+   *
+   * Matches only against models advertised by the agent for this session
+   * (exact choice value or unique case-insensitive value/name match). An
+   * unoffered model or a refused switch leaves the agent's own default intact.
+   * @param {AcpConnection} connection - initialized child connection.
+   * @param {string} sessionId - the session that was just created.
+   * @param {ReturnType<typeof sessionOptions>} options - options advertised for this session.
+   * @returns {Promise<ReturnType<typeof sessionOptions> | null>} agent-confirmed options, if returned.
+   */
+  async #applyDefaultCustomApiModel(connection, sessionId, options) {
+    const wanted = getActiveCustomApiDefaultModel(this.#config)
+    if (wanted === null) return null
+    const option = options.find(item => item.kind === 'model')
+    if (option === undefined) return null
+    const lower = wanted.toLowerCase()
+    const match = option.choices.find(choice => choice.value === wanted)
+      ?? (() => {
+        const valueMatches = option.choices.filter(choice => choice.value.toLowerCase() === lower)
+        if (valueMatches.length === 1) return valueMatches[0]
+        const exactNameMatches = option.choices.filter(choice => choice.name === wanted)
+        if (exactNameMatches.length === 1) return exactNameMatches[0]
+        const nameMatches = option.choices.filter(choice => choice.name.toLowerCase() === lower)
+        return nameMatches.length === 1 ? nameMatches[0] : null
+      })()
+    if (match === null || option.currentValue === match.value) return null
+    try {
+      const result = await connection.request('session/set_config_option', { sessionId, configId: option.id, value: match.value }, { timeoutMs: SETUP_TIMEOUT_MS })
+      if (Array.isArray(result?.configOptions)) return sessionOptions(result.configOptions)
+    } catch {
+      // The agent keeps its own default model; the picker still offers switching.
+    }
+    return null
   }
 
   /**

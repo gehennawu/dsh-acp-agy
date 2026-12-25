@@ -13,6 +13,7 @@ export const MAX_CUSTOM_API_PROFILES = 20
 export const MAX_CUSTOM_API_NAME_LENGTH = 80
 export const MAX_CUSTOM_API_URL_LENGTH = 2048
 export const MAX_CUSTOM_API_KEY_LENGTH = 4096
+export const MAX_CUSTOM_API_MODEL_LENGTH = 160
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
@@ -140,6 +141,18 @@ export function normalizeProfileName(value) {
 }
 
 /**
+ * Validate an optional default model value (model ID or display label) for a profile.
+ * @param {unknown} value - candidate model string.
+ * @returns {string | null} trimmed model string, or null when unset/invalid.
+ */
+export function normalizeProfileModel(value) {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (trimmed === '' || trimmed.length > MAX_CUSTOM_API_MODEL_LENGTH || CONTROL_CHARS.test(trimmed)) return null
+  return trimmed
+}
+
+/**
  * Validate a Gemini API key string (printable non-whitespace ASCII).
  * @param {unknown} value - candidate key.
  * @returns {string | null} trimmed key, or null when invalid.
@@ -171,7 +184,7 @@ export function maskApiKey(value) {
  * broken URL or missing key so launch fails closed instead of silently falling
  * back to default Google OAuth sign-in.
  * @param {unknown} raw - raw `real.customApi` config object.
- * @returns {{enabled: boolean, activeId: string | null, profiles: Array<{id: string, name: string, baseUrl: string, apiKey: string | null}>}} normalized config.
+ * @returns {{enabled: boolean, activeId: string | null, profiles: Array<{id: string, name: string, baseUrl: string, apiKey: string | null, model: string | null}>}} normalized config.
  */
 export function normalizeCustomApiConfig(raw) {
   const input = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw : {}
@@ -191,7 +204,8 @@ export function normalizeCustomApiConfig(raw) {
     const urlCheck = validateCustomApiBaseUrl(rawUrl)
     const baseUrl = urlCheck.ok ? urlCheck.value : rawUrl
     const apiKey = normalizeApiKey(entry.apiKey)
-    profiles.push({ id, name, baseUrl, apiKey })
+    const model = normalizeProfileModel(entry.model)
+    profiles.push({ id, name, baseUrl, apiKey, model })
   }
   return { enabled, activeId, profiles }
 }
@@ -201,7 +215,7 @@ export function normalizeCustomApiConfig(raw) {
  * preserving stored API keys for existing profile IDs left blank during edits.
  * @param {unknown} raw - request `customApi` object.
  * @param {Array<{id: string, apiKey: string | null}>} [existingProfiles] - currently stored profiles.
- * @returns {{ok: true, value: {enabled: boolean, activeId: string | null, profiles: Array<{id: string, name: string, baseUrl: string, apiKey: string}>}} | {ok: false, error: {code: string, message: string}}} outcome.
+ * @returns {{ok: true, value: {enabled: boolean, activeId: string | null, profiles: Array<{id: string, name: string, baseUrl: string, apiKey: string, model: string | null}>}} | {ok: false, error: {code: string, message: string}}} outcome.
  */
 export function validateCustomApiInput(raw, existingProfiles = []) {
   const fail = (code, message) => ({ ok: false, error: { code, message } })
@@ -258,7 +272,23 @@ export function validateCustomApiInput(raw, existingProfiles = []) {
     } else {
       return fail('custom-api-key-invalid', `API key for "${name}" must be a string.`)
     }
-    profiles.push({ id, name, baseUrl: urlCheck.value, apiKey })
+    let model = null
+    if (item.model !== undefined && item.model !== null) {
+      if (typeof item.model !== 'string') {
+        return fail('custom-api-model-invalid', `Default model for "${name}" must be a string.`)
+      }
+      if (CONTROL_CHARS.test(item.model)) {
+        return fail('custom-api-model-invalid', `Default model for "${name}" must not contain control characters.`)
+      }
+      const trimmedModel = item.model.trim()
+      if (trimmedModel !== '') {
+        if (trimmedModel.length > MAX_CUSTOM_API_MODEL_LENGTH) {
+          return fail('custom-api-model-invalid', `Default model for "${name}" must be at most ${MAX_CUSTOM_API_MODEL_LENGTH} characters.`)
+        }
+        model = trimmedModel
+      }
+    }
+    profiles.push({ id, name, baseUrl: urlCheck.value, apiKey, model })
   }
   const activeId = typeof raw.activeId === 'string' && raw.activeId.trim() !== '' ? raw.activeId.trim() : null
   if (activeId !== null && !seen.has(activeId)) {
@@ -273,7 +303,7 @@ export function validateCustomApiInput(raw, existingProfiles = []) {
 /**
  * Project custom API settings for `GET /settings` without plaintext keys.
  * @param {ReturnType<typeof normalizeCustomApiConfig>} customApi - normalized config.
- * @returns {{enabled: boolean, activeId: string | null, profiles: Array<{id: string, name: string, baseUrl: string, hasApiKey: boolean, apiKeyPreview: string | null}>}} safe view.
+ * @returns {{enabled: boolean, activeId: string | null, profiles: Array<{id: string, name: string, baseUrl: string, model: string | null, hasApiKey: boolean, apiKeyPreview: string | null}>}} safe view.
  */
 export function summarizeCustomApiForSettings(customApi) {
   return {
@@ -283,6 +313,7 @@ export function summarizeCustomApiForSettings(customApi) {
       id: profile.id,
       name: profile.name,
       baseUrl: profile.baseUrl,
+      model: profile.model ?? null,
       hasApiKey: profile.apiKey !== null,
       apiKeyPreview: maskApiKey(profile.apiKey),
     })),
@@ -302,11 +333,24 @@ export function equalCustomApi(a, b) {
     const left = a.profiles[i]
     const right = b.profiles[i]
     if (left.id !== right.id || left.name !== right.name
-      || left.baseUrl !== right.baseUrl || (left.apiKey ?? null) !== (right.apiKey ?? null)) {
+      || left.baseUrl !== right.baseUrl
+      || (left.model ?? null) !== (right.model ?? null)
+      || (left.apiKey ?? null) !== (right.apiKey ?? null)) {
       return false
     }
   }
   return true
+}
+
+/**
+ * Return the active third-party API profile's configured default model, if any.
+ * @param {object} config - normalized plugin config.
+ * @returns {string | null} trimmed model ID or label, or null when unset.
+ */
+export function getActiveCustomApiDefaultModel(config) {
+  if (config?.mode !== 'real' || config.real?.customApi?.enabled !== true) return null
+  const profile = config.real.customApi.profiles.find(item => item.id === config.real.customApi.activeId) ?? null
+  return profile?.model ?? null
 }
 
 /**
@@ -336,7 +380,7 @@ function safeHost(rawUrl) {
 /**
  * Non-secret metadata for snapshots and runtime diagnostics. Never includes API keys.
  * @param {object} config - normalized plugin config.
- * @returns {{id: string | null, name: string | null, baseUrl: string | null, host: string | null, legacy: boolean} | null} active custom API metadata, or null when disabled.
+ * @returns {{id: string | null, name: string | null, baseUrl: string | null, host: string | null, model: string | null, legacy: boolean} | null} active custom API metadata, or null when disabled.
  */
 export function getCustomApiSnapshotMeta(config) {
   if (config?.mode !== 'real') return null
@@ -347,6 +391,7 @@ export function getCustomApiSnapshotMeta(config) {
       name: profile?.name ?? null,
       baseUrl: profile?.baseUrl ?? null,
       host: safeHost(profile?.baseUrl),
+      model: profile?.model ?? null,
       legacy: false,
     }
   }
@@ -356,6 +401,7 @@ export function getCustomApiSnapshotMeta(config) {
       name: 'AnyRouter',
       baseUrl: 'https://anyrouter.top',
       host: 'anyrouter.top',
+      model: null,
       legacy: true,
     }
   }

@@ -105,6 +105,7 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
                     name: item.name,
                     baseUrl: item.baseUrl,
                     apiKey: item.apiKey,
+                    ...(item.model ? { model: item.model } : {}),
                   })),
                 }
               } else {

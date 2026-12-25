@@ -141,16 +141,18 @@ test('both dictionaries carry every settings key and the range copy', () => {
     'settings.noChanges', 'settings.saveAndEnable', 'settings.reloadConfirm',
     'settings.reloadDiscard', 'settings.keepEditing',
     'settings.docsLink',
-    'settings.customApi.title', 'settings.customApi.enable', 'settings.customApi.add',
+    'settings.customApi.title', 'settings.customApi.enable', 'settings.customApi.sourceCli',
+    'settings.customApi.sourceCustom', 'settings.customApi.add',
     'settings.customApi.edit', 'settings.customApi.delete', 'settings.customApi.use',
     'settings.customApi.active', 'settings.customApi.name', 'settings.customApi.baseUrl',
-    'settings.customApi.apiKey', 'settings.customApi.apply', 'settings.customApi.cancel',
+    'settings.customApi.apiKey', 'settings.customApi.model', 'settings.customApi.apply', 'settings.customApi.cancel',
     'settings.error.busy', 'settings.error.session-active', 'settings.error.not-writable',
     'settings.error.platform-unsupported', 'settings.error.save-failed',
     'settings.error.cli-not-found-blank', 'settings.error.cli-not-found-at',
     'settings.error.idle-timeout-out-of-range', 'settings.error.attachment-size-out-of-range',
     'settings.error.custom-api-profile-required', 'settings.error.custom-api-url-invalid',
     'settings.error.custom-api-url-insecure', 'settings.error.custom-api-key-missing',
+    'settings.error.custom-api-model-invalid',
   ]) {
     assert.ok(key in en, `EN is missing ${key}`)
     assert.ok(key in zh, `ZH is missing ${key}`)
@@ -158,6 +160,7 @@ test('both dictionaries carry every settings key and the range copy', () => {
   for (const catalog of [en, zh]) {
     assert.match(catalog['settings.idleTimeoutHint'], /0/)
     assert.match(catalog['settings.maxAttachment'], /MB/)
+    assert.doesNotMatch(catalog['settings.customApi.namePlaceholder'], /anyrouter/i)
   }
   assert.match(en['settings.idleTimeout'], /stop.*agy CLI.*minutes/i)
   assert.equal(zh['settings.idleTimeout'], '空闲超时自动停止agy cli进程 （分钟）')
@@ -300,6 +303,8 @@ test('settings surfaces use theme tokens and never hardcoded colors', () => {
     '.dsh-agchat-settings-note',
     '.dsh-agchat-settings-api-item',
     '.dsh-agchat-settings-api-editor',
+    '.dsh-agchat-settings-segmented',
+    '.dsh-agchat-settings-segment',
   ]) {
     const rule = cssRule(selector)
     assert.match(rule, /var\(--dsw-alias-|var\(--ds-font-family-code/, `${selector} must use theme tokens`)

@@ -2547,10 +2547,12 @@ window.__ModuleLoader__.load({
       'settings.command': 'Antigravity CLI path',
       'settings.customApi.title': 'Third-party Gemini API',
       'settings.customApi.enable': 'Use third-party Gemini API instead of CLI default sign-in',
+      'settings.customApi.sourceCli': 'CLI default sign-in',
+      'settings.customApi.sourceCustom': 'Third-party Gemini API',
       'settings.customApi.hint': 'Uses Gemini API key mode (single-session ACP). Supports https:// endpoints and http:// on localhost or private networks. API keys are saved in this DSH profile.',
       'settings.customApi.activeWarning': 'Prompts, files and resumed context may go to {url}. Quota still shows your Google plan, not third-party credit.',
       'settings.customApi.selectPrompt': 'Add and select an API profile below before saving.',
-      'settings.customApi.legacyNotice': 'Legacy AnyRouter file mode (~/.config/dsh-acp-agy/anyrouter.key) is active. Add a profile below and save to switch, or disable and save to turn it off.',
+      'settings.customApi.legacyNotice': 'Legacy AnyRouter file mode (~/.config/dsh-acp-agy/anyrouter.key) is active. Add a profile below and save to switch, or switch to CLI default sign-in and save to turn it off.',
       'settings.customApi.empty': 'No third-party API profiles configured yet.',
       'settings.customApi.add': 'Add API profile',
       'settings.customApi.edit': 'Edit',
@@ -2562,12 +2564,16 @@ window.__ModuleLoader__.load({
       'settings.customApi.editorAddTitle': 'New third-party API profile',
       'settings.customApi.editorEditTitle': 'Edit third-party API profile',
       'settings.customApi.name': 'Name',
-      'settings.customApi.namePlaceholder': 'e.g. AnyRouter or Local Relay',
+      'settings.customApi.namePlaceholder': 'e.g. Custom Relay or Local Gateway',
       'settings.customApi.baseUrl': 'Base URL',
       'settings.customApi.baseUrlPlaceholder': 'https://api.example.com or http://127.0.0.1:8080',
       'settings.customApi.apiKey': 'API Key',
       'settings.customApi.apiKeyPlaceholderNew': 'Enter GEMINI_API_KEY',
       'settings.customApi.apiKeyPlaceholderKeep': 'Leave blank to keep saved key ({preview})',
+      'settings.customApi.model': 'Default model (optional)',
+      'settings.customApi.modelPlaceholder': 'Leave blank for CLI default, or enter model ID / name',
+      'settings.customApi.modelHint': 'Auto-selected on new sessions when advertised by agy acp.',
+      'settings.customApi.modelSummary': 'Default model: {model}',
       'settings.customApi.showKey': 'Show',
       'settings.customApi.hideKey': 'Hide',
       'settings.customApi.apply': 'Done',
@@ -2664,6 +2670,7 @@ window.__ModuleLoader__.load({
       'settings.error.custom-api-url-insecure': 'Public endpoints must use https://. Plain http:// is only allowed for localhost or private network addresses.',
       'settings.error.custom-api-key-missing': 'Enter an API key for this third-party API profile.',
       'settings.error.custom-api-key-invalid': 'API key must use printable ASCII characters without spaces.',
+      'settings.error.custom-api-model-invalid': 'Default model must be 1 to 160 characters without control characters.',
       'settings.error.custom-api-too-many': 'At most 20 third-party API profiles can be saved.',
     }
     const ZH = {
@@ -3497,10 +3504,12 @@ window.__ModuleLoader__.load({
       'settings.command': 'Antigravity CLI 路径',
       'settings.customApi.title': '第三方 Gemini API',
       'settings.customApi.enable': '使用第三方 Gemini API 替代 CLI 默认登录',
+      'settings.customApi.sourceCli': 'CLI 默认登录',
+      'settings.customApi.sourceCustom': '第三方 Gemini API',
       'settings.customApi.hint': '使用 Gemini API Key 模式（单会话 ACP）。支持 https:// 以及本机或内网 http:// 端点。API Key 将随当前 DSH profile 配置保存。',
       'settings.customApi.activeWarning': '消息、文件和续接的历史上下文可能发送到 {url}。套餐额度仍指 Google 账号，不是第三方余额。',
       'settings.customApi.selectPrompt': '请先在下方添加并选择一组 API 配置后再保存。',
-      'settings.customApi.legacyNotice': '当前处于旧版 AnyRouter 密钥文件模式（~/.config/dsh-acp-agy/anyrouter.key）。在下方添加配置并保存即可切换为多配置管理，或关闭开关后保存以停用。',
+      'settings.customApi.legacyNotice': '当前处于旧版 AnyRouter 密钥文件模式（~/.config/dsh-acp-agy/anyrouter.key）。在下方添加配置并保存即可切换为多配置管理，或切回“CLI 默认登录”并保存以停用。',
       'settings.customApi.empty': '尚未添加第三方 API 配置。',
       'settings.customApi.add': '添加 API 配置',
       'settings.customApi.edit': '编辑',
@@ -3512,12 +3521,16 @@ window.__ModuleLoader__.load({
       'settings.customApi.editorAddTitle': '新增第三方 API 配置',
       'settings.customApi.editorEditTitle': '编辑第三方 API 配置',
       'settings.customApi.name': '名称',
-      'settings.customApi.namePlaceholder': '例如：AnyRouter 或内网中转',
+      'settings.customApi.namePlaceholder': '例如：自定义中转或内网网关',
       'settings.customApi.baseUrl': 'Base URL',
       'settings.customApi.baseUrlPlaceholder': 'https://api.example.com 或 http://127.0.0.1:8080',
       'settings.customApi.apiKey': 'API Key',
       'settings.customApi.apiKeyPlaceholderNew': '请输入 GEMINI_API_KEY',
       'settings.customApi.apiKeyPlaceholderKeep': '留空则保留当前已保存密钥（{preview}）',
+      'settings.customApi.model': '默认模型（可选）',
+      'settings.customApi.modelPlaceholder': '留空使用 CLI 默认，或填写模型 ID / 名称',
+      'settings.customApi.modelHint': '新建会话时，若 agy acp 下发的可用模型中包含该项则自动切换。',
+      'settings.customApi.modelSummary': '默认模型：{model}',
       'settings.customApi.showKey': '显示',
       'settings.customApi.hideKey': '隐藏',
       'settings.customApi.apply': '确认',
@@ -3614,6 +3627,7 @@ window.__ModuleLoader__.load({
       'settings.error.custom-api-url-insecure': '公网端点必须使用 https://，仅本机或内网地址允许使用 http://。',
       'settings.error.custom-api-key-missing': '请为该第三方 API 配置填写 API Key。',
       'settings.error.custom-api-key-invalid': 'API Key 仅支持不含空格的可打印 ASCII 字符。',
+      'settings.error.custom-api-model-invalid': '默认模型长度需在 1 到 160 个字符以内，且不能包含控制字符。',
       'settings.error.custom-api-too-many': '最多支持保存 20 组第三方 API 配置。',
     }
 
@@ -9006,8 +9020,13 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 .dsh-agchat-settings-status { font-size:12px; line-height:18px; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-settings-status[data-tone='saved'] { color:var(--dsw-alias-label-primary); }
 .dsh-agchat-settings-status[data-tone='busy'] { color:var(--dsw-alias-label-tertiary); }
-.dsh-agchat-settings-toggle { display:flex; align-items:flex-start; gap:8px; font-size:12.5px; line-height:18px; font-weight:550; color:var(--dsw-alias-label-primary); cursor:pointer; }
-.dsh-agchat-settings-toggle input { margin:2px 0 0; flex:none; }
+.dsh-agchat-settings-segmented { display:inline-grid; grid-template-columns:repeat(2, minmax(0, 1fr)); align-items:stretch; gap:4px; width:fit-content; max-width:100%; padding:3px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background:var(--dsw-alias-bg-layer-1); box-sizing:border-box; }
+.dsh-agchat-settings-segment { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; padding:5px 14px; border:1px solid transparent; border-radius:7px; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12.5px; line-height:18px; font-weight:550; cursor:pointer; overflow-wrap:anywhere; transition:background .14s ease, color .14s ease, border-color .14s ease; }
+.dsh-agchat-settings-segment:hover:not(:disabled):not([aria-pressed='true']) { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-settings-segment[aria-pressed='true'] { background:var(--dsw-alias-button-primary-fill); color:var(--dsw-alias-label-primary-foreground); font-weight:600; }
+.dsh-agchat-settings-segment[aria-pressed='true']:hover:not(:disabled) { background:var(--dsw-alias-button-primary-hover); }
+.dsh-agchat-settings-segment:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
+.dsh-agchat-settings-segment:disabled { opacity:.55; cursor:not-allowed; }
 .dsh-agchat-settings-api-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
 .dsh-agchat-settings-api-item { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:8px 12px; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-bg-layer-1); min-width:0; }
 .dsh-agchat-settings-api-item[data-active='true'] { border-color:var(--dsw-alias-brand-primary); }
@@ -9037,7 +9056,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 .dsh-agchat-cli-update-log-msg { min-width:0; overflow-wrap:anywhere; }
 ${PLUGIN_UPDATE_STYLE}
 @media (pointer: coarse) {
-  .dsh-agchat-settings-input, .dsh-agchat-settings-button { min-height:44px; }
+  .dsh-agchat-settings-input, .dsh-agchat-settings-button, .dsh-agchat-settings-segment { min-height:44px; }
   .dsh-agchat-settings-button[data-size='sm'] { min-height:36px; }
   .dsh-agchat-settings-input { font-size:16px; }
 }
@@ -22568,6 +22587,7 @@ ${PLUGIN_UPDATE_STYLE}
         'custom-api-url-insecure': 'settings.error.custom-api-url-insecure',
         'custom-api-key-missing': 'settings.error.custom-api-key-missing',
         'custom-api-key-invalid': 'settings.error.custom-api-key-invalid',
+        'custom-api-model-invalid': 'settings.error.custom-api-model-invalid',
         'custom-api-too-many': 'settings.error.custom-api-too-many',
       }
       const key = known[error.code]
@@ -22712,6 +22732,7 @@ ${PLUGIN_UPDATE_STYLE}
             id,
             name,
             baseUrl,
+            model: typeof item.model === 'string' && item.model.trim() !== '' ? item.model.trim() : null,
             hasApiKey: item.hasApiKey === true,
             apiKeyPreview: typeof item.apiKeyPreview === 'string' && item.apiKeyPreview !== '' ? item.apiKeyPreview : null,
           })
@@ -22754,10 +22775,19 @@ ${PLUGIN_UPDATE_STYLE}
       } else if (rawKey.length > 4096 || !/^[!-~]+$/.test(rawKey)) {
         return { ok: false, error: { code: 'custom-api-key-invalid', message: '' } }
       }
+      const rawModel = typeof editor.model === 'string' ? editor.model : ''
+      if (/[\u0000-\u001f\u007f]/.test(rawModel)) {
+        return { ok: false, error: { code: 'custom-api-model-invalid', message: '' } }
+      }
+      const model = rawModel.trim()
+      if (model.length > 160) {
+        return { ok: false, error: { code: 'custom-api-model-invalid', message: '' } }
+      }
       const nextEntry = {
         id: editor.id,
         name,
         baseUrl: urlCheck.value,
+        model: model === '' ? null : model,
         apiKey: rawKey,
         hasApiKey: editor.hasApiKey === true,
         apiKeyPreview: editor.apiKeyPreview ?? null,
@@ -22819,6 +22849,7 @@ ${PLUGIN_UPDATE_STYLE}
             id: item.id,
             name: item.name,
             baseUrl: item.baseUrl,
+            model: typeof item.model === 'string' && item.model.trim() !== '' ? item.model.trim() : null,
             apiKey: '',
             hasApiKey: item.hasApiKey === true,
             apiKeyPreview: typeof item.apiKeyPreview === 'string' ? item.apiKeyPreview : null,
@@ -22865,7 +22896,8 @@ ${PLUGIN_UPDATE_STYLE}
       for (let i = 0; i < nextProfiles.length; i += 1) {
         const left = nextProfiles[i]
         const right = baseProfiles[i]
-        if (left.id !== right.id || left.name !== right.name || left.baseUrl !== right.baseUrl || (left.apiKey ?? '') !== '') {
+        if (left.id !== right.id || left.name !== right.name || left.baseUrl !== right.baseUrl
+          || (left.model ?? null) !== (right.model ?? null) || (left.apiKey ?? '') !== '') {
           return true
         }
       }
@@ -22909,7 +22941,9 @@ ${PLUGIN_UPDATE_STYLE}
       for (let i = 0; i < targetProfiles.length; i += 1) {
         const left = actual.profiles[i]
         const right = targetProfiles[i]
-        if (left.id !== right.id || left.name !== right.name || left.baseUrl !== right.baseUrl || !left.hasApiKey) {
+        const targetModel = typeof right.model === 'string' && right.model.trim() !== '' ? right.model.trim() : null
+        if (left.id !== right.id || left.name !== right.name || left.baseUrl !== right.baseUrl
+          || (left.model ?? null) !== targetModel || !left.hasApiKey) {
           return false
         }
         if (typeof right.apiKey === 'string' && right.apiKey !== ''
@@ -23426,6 +23460,7 @@ ${PLUGIN_UPDATE_STYLE}
           id: createCustomApiProfileId(existingProfiles),
           name: '',
           baseUrl: '',
+          model: '',
           apiKey: '',
           hasApiKey: false,
           apiKeyPreview: null,
@@ -23440,6 +23475,7 @@ ${PLUGIN_UPDATE_STYLE}
           id: profile.id,
           name: profile.name,
           baseUrl: profile.baseUrl,
+          model: profile.model ?? '',
           apiKey: profile.apiKey ?? '',
           hasApiKey: profile.hasApiKey === true,
           apiKeyPreview: profile.apiKeyPreview ?? null,
@@ -23466,7 +23502,7 @@ ${PLUGIN_UPDATE_STYLE}
       }
 
       const toggleCustomApiEnabled = checked => {
-        if (draft === null) return
+        if (draft === null || draft.customApi.enabled === checked) return
         const profiles = draft.customApi.profiles
         updateCustomApi(current => ({
           ...current,
@@ -23477,8 +23513,7 @@ ${PLUGIN_UPDATE_STYLE}
         }))
         if (checked && profiles.length === 0 && profileEditor === null) {
           openNewProfileEditor(profiles)
-        } else if (!checked && profileEditor?.isNew === true
-          && profileEditor.name === '' && profileEditor.baseUrl === '' && profileEditor.apiKey === '') {
+        } else if (!checked && profileEditor !== null) {
           closeProfileEditor()
         }
       }
@@ -23551,6 +23586,7 @@ ${PLUGIN_UPDATE_STYLE}
             id: item.id,
             name: item.name,
             baseUrl: item.baseUrl,
+            ...(item.model ? { model: item.model } : {}),
             ...(item.apiKey !== '' ? { apiKey: item.apiKey } : {}),
           })),
         }
@@ -23805,28 +23841,40 @@ ${PLUGIN_UPDATE_STYLE}
                   t('settings.candidateSource', { source: settingsSourceText(t, discovered.source) }))))),
         showCustomApiSection ? h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${customApiId}-title` },
           h('h4', { className: 'dsh-agchat-settings-group-title', id: `${customApiId}-title` }, t('settings.customApi.title')),
-          h('label', { className: 'dsh-agchat-settings-toggle' },
-            h('input', {
-              type: 'checkbox',
-              checked: customApiDraft.enabled,
-              disabled: fieldsDisabled,
-              onChange: event => toggleCustomApiEnabled(event.target.checked),
-            }),
-            h('span', null, t('settings.customApi.enable'))),
-          h('p', { className: 'dsh-agchat-settings-note' }, t('settings.customApi.hint')),
-          settings.anyRouter && customApiDraft.profiles.length === 0
-            ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.customApi.legacyNotice'))
-            : null,
-          customApiDraft.enabled && activeCustomApiProfile !== null
-            ? h('p', { className: 'dsh-agchat-settings-warning' },
-              t('settings.customApi.activeWarning', { url: activeCustomApiProfile.baseUrl }))
-            : null,
-          customApiDraft.enabled && activeCustomApiProfile === null && !(settings.anyRouter && customApiDraft.profiles.length === 0)
-            ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.customApi.selectPrompt'))
-            : null,
-          customApiDraft.profiles.length === 0
-            ? (customApiDraft.enabled ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.empty')) : null)
-            : h('ul', { className: 'dsh-agchat-settings-api-list' },
+          h('div', {
+            className: 'dsh-agchat-settings-segmented',
+            role: 'group',
+            'aria-label': t('settings.customApi.enable'),
+          },
+          h('button', {
+            type: 'button',
+            className: 'dsh-agchat-settings-segment',
+            'aria-pressed': !customApiDraft.enabled ? 'true' : 'false',
+            disabled: fieldsDisabled,
+            onClick: () => toggleCustomApiEnabled(false),
+          }, t('settings.customApi.sourceCli')),
+          h('button', {
+            type: 'button',
+            className: 'dsh-agchat-settings-segment',
+            'aria-pressed': customApiDraft.enabled ? 'true' : 'false',
+            disabled: fieldsDisabled,
+            onClick: () => toggleCustomApiEnabled(true),
+          }, t('settings.customApi.sourceCustom'))),
+          customApiDraft.enabled ? h(React.Fragment, null,
+            h('p', { className: 'dsh-agchat-settings-note' }, t('settings.customApi.hint')),
+            settings.anyRouter && customApiDraft.profiles.length === 0
+              ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.customApi.legacyNotice'))
+              : null,
+            activeCustomApiProfile !== null
+              ? h('p', { className: 'dsh-agchat-settings-warning' },
+                t('settings.customApi.activeWarning', { url: activeCustomApiProfile.baseUrl }))
+              : null,
+            activeCustomApiProfile === null && !(settings.anyRouter && customApiDraft.profiles.length === 0)
+              ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.customApi.selectPrompt'))
+              : null,
+            customApiDraft.profiles.length === 0
+              ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.empty'))
+              : h('ul', { className: 'dsh-agchat-settings-api-list' },
                 customApiDraft.profiles.map(profile => {
                   const isActive = customApiDraft.activeId === profile.id
                   const keyLabel = profile.apiKey !== ''
@@ -23842,6 +23890,7 @@ ${PLUGIN_UPDATE_STYLE}
                       h('span', { className: 'dsh-agchat-settings-api-name' }, profile.name),
                       isActive ? h('span', { className: 'dsh-agchat-settings-api-badge' }, t('settings.customApi.active')) : null),
                     h('code', { className: 'dsh-agchat-settings-api-url' }, profile.baseUrl),
+                    profile.model ? h('span', { className: 'dsh-agchat-settings-api-key' }, t('settings.customApi.modelSummary', { model: profile.model })) : null,
                     h('span', { className: 'dsh-agchat-settings-api-key' }, keyLabel)),
                   h('div', { className: 'dsh-agchat-settings-api-actions' },
                     !isActive ? h('button', {
@@ -23934,6 +23983,25 @@ ${PLUGIN_UPDATE_STYLE}
                     disabled: fieldsDisabled,
                     onClick: () => setShowEditorApiKey(current => !current),
                   }, t(showEditorApiKey ? 'settings.customApi.hideKey' : 'settings.customApi.showKey')))),
+              h('div', { className: 'dsh-agchat-settings-field' },
+                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-model` }, t('settings.customApi.model')),
+                h('input', {
+                  id: `${customApiId}-model`,
+                  className: 'dsh-agchat-settings-input',
+                  type: 'text',
+                  value: profileEditor.model ?? '',
+                  placeholder: t('settings.customApi.modelPlaceholder'),
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  dir: 'ltr',
+                  disabled: fieldsDisabled,
+                  'aria-invalid': profileEditorError?.code === 'custom-api-model-invalid' || undefined,
+                  onChange: event => {
+                    setProfileEditor(current => (current === null ? current : { ...current, model: event.target.value }))
+                    setProfileEditorError(null)
+                  },
+                }),
+                h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.modelHint'))),
               profileEditorError === null ? null : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' },
                 settingsErrorText(t, profileEditorError)),
               h('div', { className: 'dsh-agchat-settings-actions' },
@@ -23958,8 +24026,8 @@ ${PLUGIN_UPDATE_STYLE}
                 className: 'dsh-agchat-settings-button',
                 disabled: fieldsDisabled || profileEditor !== null || customApiDraft.profiles.length >= MAX_CUSTOM_API_PROFILES,
                 onClick: () => openNewProfileEditor(),
-              }, t('settings.customApi.add'))),
-            customApiDirty ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.unsavedHint')) : null) : null,
+              }, t('settings.customApi.add')))) : null,
+          customApiDirty ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.unsavedHint')) : null) : null,
         (settings.platform === 'linux' || settings.platform === 'darwin') && !onboarding ? h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${commandId}-updates` },
           h('h4', { className: 'dsh-agchat-settings-group-title', id: `${commandId}-updates` }, t('settings.updates')),
           h('div', { className: 'dsh-agchat-settings-actions' },
