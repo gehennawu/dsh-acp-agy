@@ -16,7 +16,7 @@
 插件是**薄 ACP 客户端**：提示词只含用户键入的内容和附件，由 `agy` 管理原生会话、历史、工具与上下文。按[现行条款第 6 条](https://antigravity.google/terms)，未修改的 Antigravity 可以走受支持的 ACP 界面，也可作为工具或子代理调用，但不得用作外部 agent 循环的裸模型代理或推理后端。插件维持以下项目边界：
 
 - 不注册 DSH 模型 provider，不加入 DSH 工具或子代理委派，也不替 `agy` 执行工具回调。
-- 不读取 OAuth token、钥匙串或 ACP 凭据文件，不调用未公开接口。套餐额度只由官方 CLI 执行 `agy usage --output-format json` 读取快照（CLI 1.5.22 起，`num_turns: 0`）。
+- 不读取 OAuth token、钥匙串或 ACP 凭据文件，不调用未公开接口。唯一例外是在设置页提交认证方式切换且确认无 `agy` 进程运行时，允许按严格校验将仅含上一档 `{"methodId":"gemini-api-key"|"gateway"}` 的 `~/.gemini/antigravity-cli/cache/acp-auth-state.json` 备份改名为 `.dsh-<uuid>.bak`（不触碰 OAuth/钥匙串或任何其他字段）。套餐额度只由官方 CLI 执行 `agy usage --output-format json` 读取快照（CLI 1.5.22 起，`num_turns: 0`）。
 - 如实声明客户端身份；不注入请求头，不把历史重新拼进提示词。
 
 模型、推理等级、权限档位等可选值一律来自 agent 当次会话声明（`configOptions` / `modes`），不要硬编码，也不要伪造缺省值。
