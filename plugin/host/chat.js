@@ -2056,6 +2056,7 @@ export class AntigravityChat {
           baseUrl: customApiMeta.baseUrl,
           host: customApiMeta.host,
           model: customApiMeta.model,
+          ...(customApiMeta.gateway ? { gateway: true, flashLite: customApiMeta.flashLite ?? customApiMeta.model } : {}),
           legacy: customApiMeta.legacy,
         },
         ...(customApiMeta.legacy ? { anyRouter: true } : {}),
@@ -2112,6 +2113,9 @@ export class AntigravityChat {
           : [
             'relay-auth-failed',
             'relay-auth-unsupported',
+            'gateway-auth-failed',
+            'gateway-auth-unsupported',
+            'custom-api-gateway-invalid',
             'relay-key-missing',
             'custom-api-profile-missing',
             'custom-api-key-missing',
@@ -2693,9 +2697,13 @@ export class AntigravityChat {
    * @throws {AcpError} when the agent does not negotiate ACP v1.
    */
   async #initialize(connection) {
+    const gateway = this.#state.customApi?.gateway === true
     const initialized = await connection.request('initialize', {
       protocolVersion: PROTOCOL_VERSION,
       clientCapabilities: {
+        // Gateway is opt-in on both sides: the process flag enables it,
+        // and the client must request it before agy advertises the method.
+        ...(gateway ? { auth: { _meta: { gateway: true } } } : {}),
         fs: { readTextFile: false, writeTextFile: false },
         terminal: false,
         // ACP v1 `PlanCapabilities`: `{}` advertises support for both
@@ -2733,13 +2741,15 @@ export class AntigravityChat {
     if (this.#state.customApi !== undefined) {
       // Do not let a cached Google sign-in satisfy session setup. Only the
       // method ID crosses ACP; the CLI reads the key from its environment.
-      const methodId = 'gemini-api-key'
+      const methodId = gateway ? 'gateway' : 'gemini-api-key'
       if (!Array.isArray(initialized.authMethods) || !initialized.authMethods.some(item => item?.id === methodId)) {
+        if (gateway) throw new AcpError('gateway-auth-unsupported', 'The CLI did not advertise gateway authentication.')
         throw new AcpError('relay-auth-unsupported', 'The CLI did not advertise Gemini API key authentication.')
       }
       const reply = await connection.request('authenticate', { methodId }, { timeoutMs: SETUP_TIMEOUT_MS })
         .catch(() => null)
       if (!reply || typeof reply !== 'object' || Array.isArray(reply) || Object.keys(reply).some(key => key !== '_meta')) {
+        if (gateway) throw new AcpError('gateway-auth-failed', 'Gateway authentication failed. Session setup stopped.')
         throw new AcpError('relay-auth-failed', 'Gemini API key authentication failed. Session setup stopped.')
       }
       this.#keyAuthenticated.add(connection)
@@ -2796,9 +2806,11 @@ export class AntigravityChat {
 
   #authFailure(error, connection) {
     if (this.#state.customApi !== undefined && error instanceof AcpError) {
+      if (['gateway-auth-unsupported', 'gateway-auth-failed', 'gateway-model-unavailable'].includes(error.code)) return failure(error.code, error.message)
       if (error.code === 'relay-auth-unsupported' || error.code === 'relay-auth-failed') return failure(error.code, error.message)
       if (error.code === 'agent-error' && error.cause?.code === -32000) {
         this.#keyAuthenticated.delete(connection)
+        if (this.#state.customApi.gateway) return failure('gateway-auth-failed', 'Gateway authentication required.')
         return failure('relay-auth-failed', 'Gemini API key authentication required.')
       }
     }
@@ -3509,6 +3521,18 @@ export class AntigravityChat {
     const wanted = getActiveCustomApiDefaultModel(this.#config)
     if (wanted === null) return null
     const option = options.find(item => item.kind === 'model')
+    // A gateway's fallback catalog may point to an unrelated billable model.
+    // Unlike the legacy optional preference, require confirmation of the ID.
+    if (this.#state.customApi?.gateway) {
+      const unavailable = new AcpError('gateway-model-unavailable', 'The gateway did not confirm the requested model.')
+      if (!option?.choices.some(choice => choice.value === wanted)) throw unavailable
+      if (option.currentValue === wanted) return null
+      const result = await connection.request('session/set_config_option', { sessionId, configId: option.id, value: wanted }, { timeoutMs: SETUP_TIMEOUT_MS })
+        .catch(error => { throw error?.cause?.code === -32000 ? error : unavailable })
+      const confirmed = sessionOptions(result?.configOptions)
+      if (!confirmed.some(item => item.kind === 'model' && item.currentValue === wanted)) throw unavailable
+      return confirmed
+    }
     if (option === undefined) return null
     const lower = wanted.toLowerCase()
     const match = option.choices.find(choice => choice.value === wanted)

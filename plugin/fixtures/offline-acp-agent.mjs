@@ -1967,6 +1967,7 @@ function fixtureOptions(session) {
         name: 'Scripted models',
         options: [
           { value: 'Fixture A', name: 'Fixture A', description: 'The default scripted model.' },
+          ...(argv.has('--require-gateway') ? [{ value: 'fixture-main', name: 'Gateway main' }] : []),
           ...(session.resumed && argv.has('--hide-resumed-model-b') ? [] : [
             { value: 'Fixture B', name: 'Fixture B', description: 'The alternate scripted model.' },
           ]),
@@ -2195,13 +2196,14 @@ function handleSessionClose(id, params) {
  * @returns {Promise<void>} resolution after the answer.
  */
 async function handleRequest(id, method, params) {
-  if (argv.has('--require-key') && method.startsWith('session/') && !keyAuthenticated) {
+  if ((argv.has('--require-key') || argv.has('--require-gateway')) && method.startsWith('session/') && !keyAuthenticated) {
     respondError(id, -32000, 'expected explicit key authentication before session access')
     return
   }
   switch (method) {
     case 'authenticate': {
-      if (!argv.has('--require-key') || params?.methodId !== 'gemini-api-key' || Object.keys(params).length !== 1 || argv.has('--reject-key')) {
+      const expected = argv.has('--require-gateway') ? 'gateway' : argv.has('--require-key') ? 'gemini-api-key' : null
+      if (!expected || params?.methodId !== expected || Object.keys(params).length !== 1 || argv.has('--reject-key')) {
         respondError(id, -32000, 'fixture-private-message')
         return
       }
@@ -2210,6 +2212,10 @@ async function handleRequest(id, method, params) {
       return
     }
     case 'initialize': {
+      // Reproduce the CLI's capability negotiation: enabling the process
+      // alone does not mean this client can authenticate through a gateway.
+      const gatewayOffered = argv.has('--require-gateway')
+        && params?.clientCapabilities?.auth?._meta?.gateway === true
       const sessionCapabilities = {}
       if (!argv.has('--no-list')) sessionCapabilities.list = {}
       if (!argv.has('--no-resume')) sessionCapabilities.resume = {}
@@ -2247,7 +2253,8 @@ async function handleRequest(id, method, params) {
           sessionCapabilities,
           ...(argv.has('--auto-review') ? { _meta: { antigravity: { autoReview: true } } } : {}),
         },
-         authMethods: argv.has('--require-key') ? [{ id: 'gemini-api-key', name: 'Gemini API key' }] : argv.has('--auth-methods') ? [
+         authMethods: gatewayOffered ? [{ id: 'gateway', name: 'Gateway' }, { id: 'gemini-api-key', name: 'Gemini API key' }]
+           : argv.has('--require-key') ? [{ id: 'gemini-api-key', name: 'Gemini API key' }] : argv.has('--auth-methods') ? [
            { id: 'fixture-auth-id', name: 'Fixture\nSign-in', description: 'fixture-description', env: { SECRET: 'fixture-environment' } },
            { id: 'fixture-auth-duplicate', name: 'Fixture Sign-in' },
            { id: 'fixture-auth-empty', name: '' },

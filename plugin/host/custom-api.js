@@ -18,6 +18,7 @@ export const MAX_CUSTOM_API_MODEL_LENGTH = 160
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 const SAFE_API_KEY = /^[!-~]+$/
+const GATEWAY_MODEL_ID = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,127}$/
 const SINGLE_LABEL_HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 const LOCAL_SUFFIXES = ['.localhost', '.local', '.lan', '.internal', '.localdomain', '.home.arpa']
 
@@ -77,6 +78,31 @@ export function isLocalOrPrivateHost(rawHostname) {
 }
 
 /**
+ * Whether a URL hostname is a loopback address.
+ * Gateway profiles allow plain `http://` only for these hosts.
+ * @param {string} rawHostname - `URL.hostname` (may include IPv6 brackets).
+ * @returns {boolean} true for localhost, 127.0.0.0/8 or ::1.
+ */
+export function isLoopbackHost(rawHostname) {
+  // URL.hostname is already normalized by the URL parser.
+  return rawHostname === 'localhost' || rawHostname === '[::1]' || /^127(?:\.\d+){3}$/.test(rawHostname)
+}
+
+/**
+ * Whether a value is a safe gateway model ID.
+ * Letters, digits and `. _ / -` only; at most 128 characters; no empty,
+ * `.` or `..` path segments (so the value cannot escape a model path).
+ * @param {unknown} raw - candidate model ID.
+ * @returns {boolean} true when valid.
+ */
+function isGatewayModelId(raw) {
+  if (typeof raw !== 'string') return false
+  const value = raw.trim()
+  if (!GATEWAY_MODEL_ID.test(value)) return false
+  return value.split('/').every(segment => segment !== '' && segment !== '.' && segment !== '..')
+}
+
+/**
  * Validate and normalize one custom Gemini API base URL.
  * Allows `https://` for any host and `http://` only for loopback/private hosts.
  * Rejects embedded credentials, query strings and fragments.
@@ -115,6 +141,62 @@ export function validateCustomApiBaseUrl(raw) {
   }
   const pathname = parsed.pathname.replace(/\/+$/, '')
   return { ok: true, value: `${parsed.origin}${pathname}` }
+}
+
+/**
+ * Validate and normalize a gateway profile base URL.
+ * Gateway endpoints allow `https://` anywhere and plain `http://` only on
+ * loopback hosts. Any failure uses the gateway-specific error code.
+ * @param {unknown} raw - candidate URL string.
+ * @returns {{ok: true, value: string} | {ok: false, code: 'custom-api-gateway-invalid', message: string}} result.
+ */
+export function validateGatewayBaseUrl(raw) {
+  const result = validateCustomApiBaseUrl(raw)
+  if (!result.ok) {
+    return {
+      ok: false,
+      code: 'custom-api-gateway-invalid',
+      message: result.code === 'custom-api-url-insecure'
+        ? 'Gateway endpoints must use https://. Plain http:// is only allowed for loopback addresses (localhost, 127.0.0.1, ::1).'
+        : 'Enter a valid https:// gateway URL (or http:// for loopback addresses), without credentials, query parameters, or fragments.',
+    }
+  }
+  let parsed
+  try {
+    parsed = new URL(result.value)
+  } catch {
+    return { ok: false, code: 'custom-api-gateway-invalid', message: 'Enter a valid https:// gateway URL (or http:// for loopback addresses).' }
+  }
+  if (parsed.protocol === 'http:' && !isLoopbackHost(parsed.hostname)) {
+    return {
+      ok: false,
+      code: 'custom-api-gateway-invalid',
+      message: 'Gateway endpoints must use https://. Plain http:// is only allowed for loopback addresses (localhost, 127.0.0.1, ::1).',
+    }
+  }
+  return result
+}
+
+/**
+ * Whether a normalized profile is a valid gateway profile.
+ * A gateway profile requires a valid gateway base URL and a main model ID;
+ * `flashLite` is optional and must use the same model ID format.
+ * Plain profiles return false because this predicate is only for profiles
+ * carrying `gateway: true`.
+ * @param {unknown} profile - normalized profile.
+ * @returns {boolean} true when the gateway profile can be launched.
+ */
+export function isValidGatewayProfile(profile) {
+  if (typeof profile !== 'object' || profile === null || Array.isArray(profile)) return false
+  if (profile.gateway !== true) return false
+  if (profile.gatewayInvalid === true) return false
+  if (!isGatewayModelId(profile.model)) return false
+  const flashLite = profile.flashLite
+  if (flashLite !== undefined && flashLite !== null) {
+    if (typeof flashLite !== 'string') return false
+    if (flashLite.trim() !== '' && !isGatewayModelId(flashLite)) return false
+  }
+  return validateGatewayBaseUrl(profile.baseUrl).ok
 }
 
 /**
@@ -182,9 +264,11 @@ export function maskApiKey(value) {
  *
  * Preserves `enabled` and `activeId` even if a hand-edited profile has a
  * broken URL or missing key so launch fails closed instead of silently falling
- * back to default Google OAuth sign-in.
+ * back to default Google OAuth sign-in. A hand-edited gateway profile keeps
+ * its `gateway: true` marker even when its URL or models are invalid, so it
+ * cannot degrade into a direct Gemini API profile.
  * @param {unknown} raw - raw `real.customApi` config object.
- * @returns {{enabled: boolean, activeId: string | null, profiles: Array<{id: string, name: string, baseUrl: string, apiKey: string | null, model: string | null}>}} normalized config.
+ * @returns {{enabled: boolean, activeId: string | null, profiles: Array<{id: string, name: string, baseUrl: string, apiKey: string | null, model: string | null, gateway?: true, flashLite?: string, gatewayInvalid?: true}>}} normalized config.
  */
 export function normalizeCustomApiConfig(raw) {
   const input = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw : {}
@@ -201,11 +285,30 @@ export function normalizeCustomApiConfig(raw) {
     seen.add(id)
     const name = normalizeProfileName(entry.name) ?? id
     const rawUrl = typeof entry.baseUrl === 'string' ? entry.baseUrl.trim() : ''
-    const urlCheck = validateCustomApiBaseUrl(rawUrl)
+    const gatewayFlag = entry.gateway
+    const gatewayDeclared = gatewayFlag !== undefined
+    const gateway = gatewayFlag === true
+    const gatewayInvalidFlag = gatewayDeclared && typeof gatewayFlag !== 'boolean'
+    const isGateway = gateway || gatewayInvalidFlag
+    const urlCheck = isGateway ? validateGatewayBaseUrl(rawUrl) : validateCustomApiBaseUrl(rawUrl)
     const baseUrl = urlCheck.ok ? urlCheck.value : rawUrl
     const apiKey = normalizeApiKey(entry.apiKey)
     const model = normalizeProfileModel(entry.model)
-    profiles.push({ id, name, baseUrl, apiKey, model })
+    const profile = { id, name, baseUrl, apiKey, model }
+    if (isGateway) {
+      profile.gateway = true
+      if (gatewayInvalidFlag) {
+        profile.gatewayInvalid = true
+      } else if (entry.flashLite !== undefined && entry.flashLite !== null) {
+        if (typeof entry.flashLite !== 'string') {
+          profile.gatewayInvalid = true
+        } else {
+          const flashLite = entry.flashLite.trim()
+          if (flashLite !== '') profile.flashLite = flashLite
+        }
+      }
+    }
+    profiles.push(profile)
   }
   return { enabled, activeId, profiles }
 }
@@ -214,8 +317,8 @@ export function normalizeCustomApiConfig(raw) {
  * Strictly validate a `customApi` payload submitted to `POST /settings`,
  * preserving stored API keys for existing profile IDs left blank during edits.
  * @param {unknown} raw - request `customApi` object.
- * @param {Array<{id: string, apiKey: string | null}>} [existingProfiles] - currently stored profiles.
- * @returns {{ok: true, value: {enabled: boolean, activeId: string | null, profiles: Array<{id: string, name: string, baseUrl: string, apiKey: string, model: string | null}>}} | {ok: false, error: {code: string, message: string}}} outcome.
+ * @param {Array<{id: string, apiKey: string | null, gateway?: true, baseUrl: string}>} [existingProfiles] - currently stored profiles.
+ * @returns {{ok: true, value: {enabled: boolean, activeId: string | null, profiles: Array<{id: string, name: string, baseUrl: string, apiKey: string, model: string | null, gateway?: true, flashLite?: string}>}} | {ok: false, error: {code: string, message: string}}} outcome.
  */
 export function validateCustomApiInput(raw, existingProfiles = []) {
   const fail = (code, message) => ({ ok: false, error: { code, message } })
@@ -253,12 +356,30 @@ export function validateCustomApiInput(raw, existingProfiles = []) {
     if (name === null) {
       return fail('custom-api-name-invalid', 'Enter a profile name (1 to 80 characters).')
     }
-    const urlCheck = validateCustomApiBaseUrl(item.baseUrl)
+    if (item.gateway !== undefined && typeof item.gateway !== 'boolean') {
+      return fail('custom-api-gateway-invalid', `The gateway flag for "${name}" must be a boolean.`)
+    }
+    const gateway = item.gateway === true
+    const urlCheck = gateway ? validateGatewayBaseUrl(item.baseUrl) : validateCustomApiBaseUrl(item.baseUrl)
     if (!urlCheck.ok) {
       return fail(urlCheck.code, urlCheck.message)
     }
+    // A stored key is only reused when the authentication path is unchanged.
+    // Switching between direct API and gateway, and changing a gateway address,
+    // both require the owner to enter the key again.
+    const existing = existingById.get(id)
+    let requiresFreshKey = false
+    if (existing !== undefined) {
+      const existingGateway = existing.gateway === true
+      const existingBaseUrl = typeof existing.baseUrl === 'string' ? existing.baseUrl.trim() : ''
+      requiresFreshKey = existingGateway !== gateway
+        || (gateway && existingBaseUrl !== urlCheck.value)
+    }
     let apiKey = null
     if (item.apiKey === undefined || item.apiKey === null || (typeof item.apiKey === 'string' && item.apiKey.trim() === '')) {
+      if (requiresFreshKey) {
+        return fail('custom-api-key-missing', `Re-enter the API key for "${name}" after switching between direct API and gateway, or after changing the gateway address.`)
+      }
       const existingKey = normalizeApiKey(existingById.get(id)?.apiKey)
       if (existingKey === null) {
         return fail('custom-api-key-missing', `Enter an API key for "${name}".`)
@@ -273,7 +394,19 @@ export function validateCustomApiInput(raw, existingProfiles = []) {
       return fail('custom-api-key-invalid', `API key for "${name}" must be a string.`)
     }
     let model = null
-    if (item.model !== undefined && item.model !== null) {
+    if (gateway) {
+      if (typeof item.model !== 'string') {
+        return fail('custom-api-model-invalid', `Main model for gateway profile "${name}" must be a string.`)
+      }
+      if (CONTROL_CHARS.test(item.model)) {
+        return fail('custom-api-model-invalid', `Main model for gateway profile "${name}" must not contain control characters.`)
+      }
+      const trimmedModel = item.model.trim()
+      if (!isGatewayModelId(trimmedModel)) {
+        return fail('custom-api-model-invalid', `Main model for gateway profile "${name}" must be a model ID with letters, digits, . _ / - only, at most 128 characters, and no empty, "." or ".." path segments.`)
+      }
+      model = trimmedModel
+    } else if (item.model !== undefined && item.model !== null) {
       if (typeof item.model !== 'string') {
         return fail('custom-api-model-invalid', `Default model for "${name}" must be a string.`)
       }
@@ -288,7 +421,28 @@ export function validateCustomApiInput(raw, existingProfiles = []) {
         model = trimmedModel
       }
     }
-    profiles.push({ id, name, baseUrl: urlCheck.value, apiKey, model })
+    let flashLite = null
+    if (gateway && item.flashLite !== undefined && item.flashLite !== null) {
+      if (typeof item.flashLite !== 'string') {
+        return fail('custom-api-model-invalid', `Flash Lite model for gateway profile "${name}" must be a string.`)
+      }
+      if (CONTROL_CHARS.test(item.flashLite)) {
+        return fail('custom-api-model-invalid', `Flash Lite model for gateway profile "${name}" must not contain control characters.`)
+      }
+      const trimmedFlashLite = item.flashLite.trim()
+      if (trimmedFlashLite !== '') {
+        if (!isGatewayModelId(trimmedFlashLite)) {
+          return fail('custom-api-model-invalid', `Flash Lite model for gateway profile "${name}" must use the same model ID format as the main model.`)
+        }
+        flashLite = trimmedFlashLite
+      }
+    }
+    const profile = { id, name, baseUrl: urlCheck.value, apiKey, model }
+    if (gateway) {
+      profile.gateway = true
+      if (flashLite !== null) profile.flashLite = flashLite
+    }
+    profiles.push(profile)
   }
   const activeId = typeof raw.activeId === 'string' && raw.activeId.trim() !== '' ? raw.activeId.trim() : null
   if (activeId !== null && !seen.has(activeId)) {
@@ -302,8 +456,9 @@ export function validateCustomApiInput(raw, existingProfiles = []) {
 
 /**
  * Project custom API settings for `GET /settings` without plaintext keys.
+ * Gateway-only fields are added only for gateway profiles.
  * @param {ReturnType<typeof normalizeCustomApiConfig>} customApi - normalized config.
- * @returns {{enabled: boolean, activeId: string | null, profiles: Array<{id: string, name: string, baseUrl: string, model: string | null, hasApiKey: boolean, apiKeyPreview: string | null}>}} safe view.
+ * @returns {{enabled: boolean, activeId: string | null, profiles: Array<{id: string, name: string, baseUrl: string, model: string | null, gateway?: true, flashLite?: string, hasApiKey: boolean, apiKeyPreview: string | null}>}} safe view.
  */
 export function summarizeCustomApiForSettings(customApi) {
   return {
@@ -314,6 +469,10 @@ export function summarizeCustomApiForSettings(customApi) {
       name: profile.name,
       baseUrl: profile.baseUrl,
       model: profile.model ?? null,
+      ...(profile.gateway === true ? {
+        gateway: true,
+        ...(profile.flashLite ? { flashLite: profile.flashLite } : {}),
+      } : {}),
       hasApiKey: profile.apiKey !== null,
       apiKeyPreview: maskApiKey(profile.apiKey),
     })),
@@ -335,6 +494,9 @@ export function equalCustomApi(a, b) {
     if (left.id !== right.id || left.name !== right.name
       || left.baseUrl !== right.baseUrl
       || (left.model ?? null) !== (right.model ?? null)
+      || (left.gateway === true) !== (right.gateway === true)
+      || (left.gatewayInvalid === true) !== (right.gatewayInvalid === true)
+      || (left.flashLite ?? null) !== (right.flashLite ?? null)
       || (left.apiKey ?? null) !== (right.apiKey ?? null)) {
       return false
     }
@@ -380,7 +542,7 @@ function safeHost(rawUrl) {
 /**
  * Non-secret metadata for snapshots and runtime diagnostics. Never includes API keys.
  * @param {object} config - normalized plugin config.
- * @returns {{id: string | null, name: string | null, baseUrl: string | null, host: string | null, model: string | null, legacy: boolean} | null} active custom API metadata, or null when disabled.
+ * @returns {{id: string | null, name: string | null, baseUrl: string | null, host: string | null, model: string | null, gateway?: true, flashLite?: string, legacy: boolean} | null} active custom API metadata, or null when disabled.
  */
 export function getCustomApiSnapshotMeta(config) {
   if (config?.mode !== 'real') return null
@@ -392,6 +554,10 @@ export function getCustomApiSnapshotMeta(config) {
       baseUrl: profile?.baseUrl ?? null,
       host: safeHost(profile?.baseUrl),
       model: profile?.model ?? null,
+      ...(profile?.gateway === true ? {
+        gateway: true,
+        ...(profile.flashLite ? { flashLite: profile.flashLite } : {}),
+      } : {}),
       legacy: false,
     }
   }

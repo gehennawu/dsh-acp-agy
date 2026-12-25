@@ -18,7 +18,7 @@
  * and base URL into the real ACP child, never Google login state.
  */
 import { anyRouterKey } from './anyrouter.js'
-import { hasCustomApiEnabled, normalizeCustomApiConfig, validateCustomApiBaseUrl } from './custom-api.js'
+import { hasCustomApiEnabled, isValidGatewayProfile, normalizeCustomApiConfig, validateCustomApiBaseUrl } from './custom-api.js'
 import { isAbsolute, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compareSemver } from './cli-update.js'
@@ -271,10 +271,14 @@ export function describeLaunch(config, options = {}) {
       }
       let apiKey
       let baseUrl
+      let gateway = null
       if (useCustomApi) {
         const profile = config.real.customApi.profiles.find(item => item.id === config.real.customApi.activeId) ?? null
         if (profile === null) {
           throw new ConfigError('custom-api-profile-missing', 'Select a third-party API profile in plugin settings.')
+        }
+        if (profile.gateway && !isValidGatewayProfile(profile)) {
+          throw new ConfigError('custom-api-gateway-invalid', 'Invalid gateway profile.')
         }
         const urlCheck = validateCustomApiBaseUrl(profile.baseUrl)
         if (!urlCheck.ok) {
@@ -285,14 +289,29 @@ export function describeLaunch(config, options = {}) {
         }
         apiKey = profile.apiKey
         baseUrl = urlCheck.value
+        if (profile.gateway) gateway = profile
       } else {
         apiKey = (options.readRelayKey ?? anyRouterKey)()
         if (!apiKey) throw new ConfigError('relay-key-missing', 'Check ~/.config/dsh-acp-agy/anyrouter.key (mode 600).')
         baseUrl = 'https://anyrouter.top'
       }
-      args.unshift('--settings', JSON.stringify({ modelProvider: 'gemini' }))
-      env.GEMINI_API_KEY = apiKey
-      env.GOOGLE_GEMINI_BASE_URL = baseUrl
+      if (gateway) {
+        // Never combine a gateway key with an inherited endpoint, header or tier.
+        for (const name of Object.keys(env)) {
+          if (/^(?:AGY_LLM_GATEWAY_.*|AGY_ACP_ENABLE_GATEWAY_AUTH|AGY_ADC_AUTH|GOOGLE_API_KEY|GEMINI_API_KEY|GOOGLE_GEMINI_BASE_URL|GOOGLE_GENAI_USE_VERTEXAI)$/i.test(name)) delete env[name]
+        }
+        const lite = gateway.flashLite || gateway.model
+        env.AGY_ACP_ENABLE_GATEWAY_AUTH = 'true'
+        env.AGY_LLM_GATEWAY_URL = baseUrl
+        env.AGY_LLM_GATEWAY_API_KEY = apiKey
+        env.AGY_LLM_GATEWAY_WIRE_PROTOCOL = 'genai'
+        env.AGY_LLM_GATEWAY_MODELS = [...new Set([gateway.model, lite])].join(',')
+        env.AGY_LLM_GATEWAY_TIER_FLASH_LITE = lite
+      } else {
+        args.unshift('--settings', JSON.stringify({ modelProvider: 'gemini' }))
+        env.GEMINI_API_KEY = apiKey
+        env.GOOGLE_GEMINI_BASE_URL = baseUrl
+      }
     }
     return {
       kind: 'real',

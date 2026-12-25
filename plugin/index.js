@@ -15,6 +15,7 @@ import { ConversationStore, MemoryKvTable, openHistoryDomain } from './host/hist
 import { redact } from './host/redact.js'
 import { registerChatRoutes } from './host/routes.js'
 import { createSettings } from './host/settings.js'
+import { retireKeyMethod } from './host/acp-auth-state.js'
 import { installPageRefresh } from './host/dev-reload.js'
 
 /** The Web server is the only Host service this bundle needs. */
@@ -35,7 +36,7 @@ export function apply(ctx, rawConfig) {
   const config = normalizeConfig(rawConfig)
   const history = new ConversationStore({ logger: ctx.logger ?? null, table: new MemoryKvTable() })
   const chat = new MultiChat(config, () => ctx.get('workspaceRegistry')?.list() ?? [], history)
-  const settings = createSettings({ config, chat, entry: ctx.fiber?.entry, getEditor: () => ctx.get?.('configEditor') })
+  const settings = createSettings({ config, chat, retireKeyMethod, entry: ctx.fiber?.entry, getEditor: () => ctx.get?.('configEditor') })
   let domain = null
   const persistenceReady = (async () => {
     const facility = typeof ctx.get === 'function' ? ctx.get('storageDomain') : undefined

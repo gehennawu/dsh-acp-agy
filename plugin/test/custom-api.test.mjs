@@ -113,7 +113,9 @@ test('settings support multi-profile CRUD, switching, key preservation/rotation,
   for (const platform of ['linux', 'win32']) {
     const command = platform === 'win32' ? 'C:\\Users\\test\\AppData\\Local\\agy\\bin\\agy.exe' : '/opt/agy'
     let row = { mode: 'real', real: { command, enabled: true, args: ['acp'] } }
+    let retirements = 0
     const settings = createSettings({
+      retireKeyMethod: () => { retirements++ },
       config: normalizeConfig(row),
       entry: {},
       platform,
@@ -200,6 +202,7 @@ test('settings support multi-profile CRUD, switching, key preservation/rotation,
     assert.equal(row.real.customApi.profiles[1].apiKey, key2Rotated)
     assert.equal(rotated.value.customApi.profiles[1].apiKeyPreview, maskApiKey(key2Rotated))
 
+    assert.equal(retirements, 0)
     // Disable customApi while keeping profiles saved -> reverts to multi-session default launch.
     const disabled = await settings.save({
       ...base,
@@ -213,12 +216,16 @@ test('settings support multi-profile CRUD, switching, key preservation/rotation,
       },
     })
     assert.equal(disabled.ok, true)
+    assert.equal(retirements, 1)
     assert.equal(disabled.value.customApi.enabled, false)
     assert.equal(disabled.value.customApi.profiles.length, 2)
     cfg = normalizeConfig(row)
     assert.equal(supportsMultiSession(cfg, '1.6.4'), true)
     launch = describeLaunch(cfg)
     assert.deepEqual(launch.args, ['acp', '--process-per-session'])
+    assert.equal(launch.env.GEMINI_API_KEY === process.env.GEMINI_API_KEY, true)
+    assert.equal(launch.env.GOOGLE_GEMINI_BASE_URL === process.env.GOOGLE_GEMINI_BASE_URL, true)
+    assert.equal(launch.env.GEMINI_API_KEY === key1 || launch.env.GEMINI_API_KEY === key2, false)
 
     // Delete all profiles -> cleans up row.real.customApi.
     const cleared = await settings.save({
@@ -308,6 +315,16 @@ test('malformed hand-edited customApi fails closed on launch instead of falling 
     },
   })
   assert.throws(() => describeLaunch(insecureUrl), { code: 'custom-api-url-insecure' })
+})
+
+test('default ACP sign-in errors distinguish session authentication from terminal login in both locales', () => {
+  const messages = [...CLIENT_SOURCE.matchAll(/'error\.auth-required': '([^']+)'/g)].map(match => match[1])
+  assert.equal(messages.length, 2)
+  for (const message of messages) {
+    assert.match(message, /ACP/)
+    assert.match(message, /agy login --status/)
+    assert.doesNotMatch(message, /agy logout/)
+  }
 })
 
 test('customApi profile runs explicit ACP gemini-api-key auth, applies advertised default model, and exposes only safe metadata', async t => {
@@ -482,4 +499,18 @@ test('client-side custom API helpers match Host validation, dirty tracking, and 
   })
   assert.equal(helpers.settingsMatchAttempt(updatedView, sent), true)
   assert.equal(helpers.settingsMatchAttempt(view, sent), false)
+
+  const editor = { ...draft.customApi.profiles[0], gateway: true, originalGateway: false, model: 'fixture-main', flashLite: 'org/lite' }
+  const commit = patch => helpers.commitProfileEditorToCustomApi(draft.customApi, { ...editor, ...patch })
+  assert.equal(commit({ apiKey: '' }).error.code, 'custom-api-key-missing')
+  assert.equal(commit({ apiKey: 'test-only', baseUrl: 'http://192.168.1.2' }).ok, false)
+  assert.equal(commit({ apiKey: 'test-only', flashLite: 'bad,id' }).ok, false)
+  const gateway = commit({ apiKey: 'test-only' })
+  assert.equal(gateway.ok, true)
+  assert.equal(gateway.value.profiles[0].flashLite, 'org/lite')
+  const gatewayView = helpers.normalizeSettingsView({ ...view, customApi: { ...view.customApi, profiles: [editor] } })
+  const gatewayDraft = helpers.settingsDraft(gatewayView)
+  assert.equal(helpers.settingsDraftIsDirty(gatewayView, gatewayDraft), false)
+  gatewayDraft.customApi.profiles[0].flashLite = 'other'
+  assert.equal(helpers.settingsDraftIsDirty(gatewayView, gatewayDraft), true)
 })

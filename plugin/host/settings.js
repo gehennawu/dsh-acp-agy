@@ -3,13 +3,14 @@ import { displayMode, MAX_ATTACHMENT_BYTES_CEILING, MIN_IDLE_TIMEOUT_MS, MAX_IDL
 import { equalCustomApi, summarizeCustomApiForSettings, validateCustomApiInput } from './custom-api.js'
 import { redact } from './redact.js'
 import { anyRouterKey } from './anyrouter.js'
+import { selectedKeyMethod } from './acp-auth-state.js'
 
 const ok = value => ({ ok: true, value })
 const fail = (code, message) => ({ ok: false, error: { code, message } })
 const validCommand = value => typeof value === 'string' && value.length <= 4096 && !/[\u0000-\u001f\u007f]/.test(value)
 
 /** Owner-only settings. Discover never spawns a process; save never starts a session. */
-export function createSettings({ config, entry, getEditor, chat, platform = process.platform, discover = discoverAgy, readRelayKey = anyRouterKey }) {
+export function createSettings({ config, entry, getEditor, chat, platform = process.platform, discover = discoverAgy, readRelayKey = anyRouterKey, retireKeyMethod }) {
   let effective = config
   const editor = () => entry == null ? undefined : getEditor?.()
   const locate = command => discover({ command, platform, requireNativeName: true })
@@ -106,6 +107,10 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
                     baseUrl: item.baseUrl,
                     apiKey: item.apiKey,
                     ...(item.model ? { model: item.model } : {}),
+                    ...(item.gateway === true ? {
+                      gateway: true,
+                      ...(item.flashLite ? { flashLite: item.flashLite } : {}),
+                    } : {}),
                   })),
                 }
               } else {
@@ -128,7 +133,13 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
         } catch (error) {
           return fail('settings-save-failed', redact(error instanceof Error ? error.message : 'Could not save plugin settings.'))
         }
+        const previous = effective.real
+        const methodId = selectedKeyMethod(previous)
         effective = normalizeConfig(next)
+        if (before.mode === 'real' && mode === 'real' && previous.command === effective.real.command
+          && methodId !== null && methodId !== selectedKeyMethod(effective.real)) {
+          retireKeyMethod?.(effective.real, { methodId })
+        }
         return read()
       })
     },
