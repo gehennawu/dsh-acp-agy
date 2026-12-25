@@ -264,13 +264,21 @@ test('fields are disabled while a request runs and stale path discoveries disapp
 
 test('dirty state blocks no-op saves and guards reload with an inline confirm', () => {
   assert.match(page, /const dirty = settingsDraftIsDirty\(settings, draft\)/)
-  assert.match(page, /if \(mode === settings\.mode && !settingsDraftIsDirty\(settings, draft\)\) \{\s*setNotice\(\{ kind: 'no-changes' \}\)/)
+  assert.match(page, /if \(mode === settings\.mode && !settingsDraftIsDirty\(settings, pendingDraft\)\) \{\s*closeProfileEditor\(\)\s*setNotice\(\{ kind: 'no-changes' \}\)/)
   assert.match(page, /disabled: !writable \|\| busy !== null \|\| setupNeedsPath \|\| \(!dirty && !activatesReal\)/)
   assert.match(page, /if \(dirty\) setReloadConfirm\(true\)/)
   assert.match(page, /setReloadConfirm\(false\)/)
   assert.match(page, /settings\.reloadConfirm/)
   assert.match(page, /settings\.reloadDiscard/)
   assert.match(page, /settings\.keepEditing/)
+})
+
+test('profile editor saves in one step and compares the validated profile before skipping a write', () => {
+  const save = page.slice(page.indexOf('const save = async'), page.indexOf('const result = await saveSettings(sent)'))
+  assert.match(save, /commitProfileEditorToCustomApi[\s\S]*effectiveCustomApi = committed.value[\s\S]*customApi: effectiveCustomApi[\s\S]*settingsDraftIsDirty\(settings, pendingDraft\)/)
+  assert.match(page, /'aria-pressed': editorGateway === gateway/)
+  assert.match(page, /onClick: \(\) => void save\(\),\s*\}, t\('settings.customApi.apply'\)/)
+  assert.match(SOURCE, /snapshot\?\.customApi\?\.gateway === true && effortOption === null\s*\? t\('config.gatewayEffortUnavailable'\)/)
 })
 
 test('discovery distinguishes a blank search from a precise miss and offers the official guide', () => {

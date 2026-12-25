@@ -2549,55 +2549,58 @@ window.__ModuleLoader__.load({
       'settings.realUnavailable': 'CLI sessions require a Linux or Windows DSH host.',
       'settings.windowsPathHint': 'Enter the native agy.exe path on the DSH host. Detection checks %LOCALAPPDATA%\\agy\\bin and PATH; WSL paths and .cmd or .bat wrappers are not accepted.',
       'settings.command': 'Antigravity CLI path',
-      'settings.customApi.title': 'Third-party Gemini API',
-      'settings.customApi.enable': 'Use third-party Gemini API instead of CLI default sign-in',
+      'settings.customApi.title': 'Connection',
+      'settings.customApi.enable': 'Connection source',
       'settings.customApi.sourceCli': 'CLI default sign-in',
-      'settings.customApi.sourceCustom': 'Third-party Gemini API',
-      'settings.customApi.hint': 'Uses third-party authentication (single-session ACP). Supports https:// endpoints and http:// on localhost or private networks; Gateway profiles are stricter. API keys are saved in this DSH profile.',
+      'settings.customApi.sourceCustom': 'Third-party API',
+      'settings.customApi.hint': 'Single session. Keys are saved in this DSH profile.',
       'settings.customApi.activeWarning': 'Prompts, files and resumed context may go to {url}. Quota still shows your Google plan, not third-party credit.',
       'settings.customApi.selectPrompt': 'Add and select an API profile below before saving.',
       'settings.customApi.legacyNotice': 'Legacy AnyRouter file mode (~/.config/dsh-acp-agy/anyrouter.key) is active. Add a profile below and save to switch, or switch to CLI default sign-in and save to turn it off.',
       'settings.customApi.empty': 'No third-party API profiles configured yet.',
-      'settings.customApi.add': 'Add API profile',
+      'settings.customApi.add': '+ Add profile',
       'settings.customApi.edit': 'Edit',
       'settings.customApi.delete': 'Delete',
-      'settings.customApi.use': 'Use',
-      'settings.customApi.active': 'Active',
+      'settings.customApi.use': 'Select',
+      'settings.customApi.active': 'Selected',
       'settings.customApi.keySaved': 'Key: {preview}',
       'settings.customApi.keyPending': 'New key pending save',
-      'settings.customApi.editorAddTitle': 'New third-party API profile',
-      'settings.customApi.editorEditTitle': 'Edit third-party API profile',
+      'settings.customApi.editorAddTitle': 'New profile',
+      'settings.customApi.editorEditTitle': 'Edit profile',
       'settings.customApi.name': 'Name',
       'settings.customApi.namePlaceholder': 'e.g. Custom Relay or Local Gateway',
       'settings.customApi.baseUrl': 'Base URL',
       'settings.customApi.baseUrlPlaceholder': 'https://api.example.com or http://127.0.0.1:8080',
       'settings.customApi.apiKey': 'API Key',
-      'settings.customApi.apiKeyPlaceholderNew': 'Enter GEMINI_API_KEY',
+      'settings.customApi.apiKeyPlaceholderNew': 'Enter API key',
       'settings.customApi.apiKeyPlaceholderKeep': 'Leave blank to keep saved key ({preview})',
       'settings.customApi.model': 'Default model (optional)',
       'settings.customApi.modelPlaceholder': 'Leave blank for CLI default, or enter model ID / name',
-      'settings.customApi.modelHint': 'Auto-selected on new sessions when advertised by agy acp.',
+      'settings.customApi.modelHint': 'Selected if available in a new chat.',
       'settings.customApi.modelSummary': 'Default model: {model}',
-      'settings.customApi.mainModelSummary': 'Main model: {model}',
-      'settings.customApi.flashLiteSummary': 'Flash Lite: {model}',
-      'settings.customApi.gateway': 'Gateway (GenAI)',
+      'settings.customApi.mainModelSummary': 'Main: {model}',
+      'settings.customApi.flashLiteSummary': 'Utility: {model}',
+      'settings.customApi.gateway': 'Gateway',
       'settings.customApi.gatewayBadge': 'Gateway',
-      'settings.customApi.gatewayHint': 'Optional per-profile Gateway (GenAI) routing. Experimental; Gateway runs single-session ACP only. Use it only when your gateway provider permits this use. If the CLI does not support gateway authentication, the connection stops without falling back to CLI sign-in or another route.',
-      'settings.customApi.gatewayActiveWarning': 'Gateway (GenAI) is experimental and single-session. If the CLI rejects gateway authentication, the session stops without falling back.',
+      'settings.customApi.gatewayHint': 'Experimental GenAI gateway. Use only if permitted. No fallback on failure.',
+      'settings.customApi.protocol': 'Protocol',
+      'settings.customApi.direct': 'Direct API',
+      'settings.customApi.directHint': 'Use a Gemini API key.',
+      'config.gatewayEffortUnavailable': 'This Gateway session offers no separate thinking level. Check the model list for variants.',
       'settings.customApi.gatewayBaseUrlPlaceholder': 'https://gateway.example.com or http://127.0.0.1:8080',
-      'settings.customApi.gatewayModel': 'Main model (required for Gateway)',
+      'settings.customApi.gatewayModel': 'Main model ID',
       'settings.customApi.gatewayModelPlaceholder': 'e.g. gemini-2.5-pro',
-      'settings.customApi.gatewayModelHint': 'Model ID only: letters, digits, . _ / -, up to 128 characters; no spaces or commas, and no empty, . or .. path segments. Selected only after the session advertises it.',
-      'settings.customApi.flashLite': 'Flash Lite model (optional)',
+      'settings.customApi.gatewayModelHint': 'Use the exact model ID offered by your gateway.',
+      'settings.customApi.flashLite': 'Utility model ID (optional)',
       'settings.customApi.flashLitePlaceholder': 'Leave blank to follow the main model',
-      'settings.customApi.flashLiteHint': 'Optional lightweight-task model ID in the same format. Routed only when the gateway provider supports the Flash Lite tier.',
-      'settings.customApi.apiKeyPlaceholderRekey': 'Re-enter the API key after switching protocol or changing the gateway address',
-      'settings.customApi.rekeyHint': 'Switching between direct API and Gateway, or changing the gateway address, requires re-entering the API key.',
+      'settings.customApi.flashLiteHint': 'Flash Lite tier, not the thinking level.',
+      'settings.customApi.apiKeyPlaceholderRekey': 'Re-enter API key',
+      'settings.customApi.rekeyHint': 'Re-enter the key after changing protocol or gateway URL.',
       'settings.customApi.showKey': 'Show',
       'settings.customApi.hideKey': 'Hide',
-      'settings.customApi.apply': 'Done',
+      'settings.customApi.apply': 'Save settings',
       'settings.customApi.cancel': 'Cancel',
-      'settings.customApi.unsavedHint': 'Profile edits are staged. Click Save settings below to apply them.',
+      'settings.customApi.unsavedHint': 'Save settings to apply changes.',
       'settings.relayKey': 'Check ~/.config/dsh-acp-agy/anyrouter.key on the Host (owner only, mode 600, GEMINI_API_KEY=…).',
       'settings.commandPlaceholder': 'Absolute path, or leave blank to auto-detect',
       'settings.limits': 'Session limits',
@@ -3526,55 +3529,58 @@ window.__ModuleLoader__.load({
       'settings.realUnavailable': 'CLI 会话需要 Linux 或 Windows DSH 宿主。',
       'settings.windowsPathHint': '请填写 DSH 宿主上的原生 agy.exe 路径。检测会查找 %LOCALAPPDATA%\\agy\\bin 和 PATH；不接受 WSL 路径或 .cmd、.bat 包装脚本。',
       'settings.command': 'Antigravity CLI 路径',
-      'settings.customApi.title': '第三方 Gemini API',
-      'settings.customApi.enable': '使用第三方 Gemini API 替代 CLI 默认登录',
+      'settings.customApi.title': '接入方式',
+      'settings.customApi.enable': '接入来源',
       'settings.customApi.sourceCli': 'CLI 默认登录',
-      'settings.customApi.sourceCustom': '第三方 Gemini API',
-      'settings.customApi.hint': '使用第三方认证（单会话 ACP）。支持 https:// 以及本机或内网 http:// 端点，Gateway 配置限制更严格。API Key 将随当前 DSH profile 配置保存。',
+      'settings.customApi.sourceCustom': '第三方 API',
+      'settings.customApi.hint': '仅支持单会话，密钥保存在当前 DSH 配置中。',
       'settings.customApi.activeWarning': '消息、文件和续接的历史上下文可能发送到 {url}。套餐额度仍指 Google 账号，不是第三方余额。',
       'settings.customApi.selectPrompt': '请先在下方添加并选择一组 API 配置后再保存。',
       'settings.customApi.legacyNotice': '当前处于旧版 AnyRouter 密钥文件模式（~/.config/dsh-acp-agy/anyrouter.key）。在下方添加配置并保存即可切换为多配置管理，或切回“CLI 默认登录”并保存以停用。',
       'settings.customApi.empty': '尚未添加第三方 API 配置。',
-      'settings.customApi.add': '添加 API 配置',
+      'settings.customApi.add': '＋ 添加配置',
       'settings.customApi.edit': '编辑',
       'settings.customApi.delete': '删除',
-      'settings.customApi.use': '切换使用',
-      'settings.customApi.active': '当前选中',
+      'settings.customApi.use': '选用',
+      'settings.customApi.active': '已选',
       'settings.customApi.keySaved': '密钥：{preview}',
       'settings.customApi.keyPending': '新密钥待保存',
-      'settings.customApi.editorAddTitle': '新增第三方 API 配置',
-      'settings.customApi.editorEditTitle': '编辑第三方 API 配置',
+      'settings.customApi.editorAddTitle': '新建配置',
+      'settings.customApi.editorEditTitle': '编辑配置',
       'settings.customApi.name': '名称',
       'settings.customApi.namePlaceholder': '例如：自定义中转或内网网关',
       'settings.customApi.baseUrl': 'Base URL',
       'settings.customApi.baseUrlPlaceholder': 'https://api.example.com 或 http://127.0.0.1:8080',
       'settings.customApi.apiKey': 'API Key',
-      'settings.customApi.apiKeyPlaceholderNew': '请输入 GEMINI_API_KEY',
+      'settings.customApi.apiKeyPlaceholderNew': '输入 API Key',
       'settings.customApi.apiKeyPlaceholderKeep': '留空则保留当前已保存密钥（{preview}）',
       'settings.customApi.model': '默认模型（可选）',
       'settings.customApi.modelPlaceholder': '留空使用 CLI 默认，或填写模型 ID / 名称',
-      'settings.customApi.modelHint': '新建会话时，若 agy acp 下发的可用模型中包含该项则自动切换。',
+      'settings.customApi.modelHint': '新对话提供此模型时自动选用。',
       'settings.customApi.modelSummary': '默认模型：{model}',
       'settings.customApi.mainModelSummary': '主模型：{model}',
-      'settings.customApi.flashLiteSummary': 'Flash Lite：{model}',
-      'settings.customApi.gateway': 'Gateway (GenAI)',
+      'settings.customApi.flashLiteSummary': '辅助：{model}',
+      'settings.customApi.gateway': 'Gateway',
       'settings.customApi.gatewayBadge': 'Gateway',
-      'settings.customApi.gatewayHint': '可按配置启用 Gateway (GenAI)。该功能为实验性，仅支持单会话 ACP；仅在网关服务方允许此种用法时使用。若 CLI 不支持 Gateway 认证，连接会直接停止，不会回退到 CLI 登录或其他通道。',
-      'settings.customApi.gatewayActiveWarning': 'Gateway (GenAI) 为实验性功能且仅支持单会话。若 CLI 拒绝 Gateway 认证，会话将直接停止且不回退。',
+      'settings.customApi.gatewayHint': 'GenAI 协议 · 实验性。仅在服务方允许时使用，失败不回退。',
+      'settings.customApi.protocol': '接入协议',
+      'settings.customApi.direct': 'API 直连',
+      'settings.customApi.directHint': '使用 Gemini 原生 API 密钥认证。',
+      'config.gatewayEffortUnavailable': '当前 Gateway 会话未提供独立的推理等级选项。如有不同档位，请在模型列表中选择。',
       'settings.customApi.gatewayBaseUrlPlaceholder': 'https://gateway.example.com 或 http://127.0.0.1:8080',
-      'settings.customApi.gatewayModel': '主模型（Gateway 必填）',
+      'settings.customApi.gatewayModel': '主模型 ID',
       'settings.customApi.gatewayModelPlaceholder': '例如 gemini-2.5-pro',
-      'settings.customApi.gatewayModelHint': '仅填写模型 ID：字母、数字及 . _ / -，最长 128 个字符；不能含空格或逗号，不能出现空路径段、. 或 .. 段。只有在会话声明该模型后才会自动选中。',
-      'settings.customApi.flashLite': 'Flash Lite 模型（可选）',
+      'settings.customApi.gatewayModelHint': '填写网关提供的完整模型 ID。',
+      'settings.customApi.flashLite': '辅助模型 ID（可选）',
       'settings.customApi.flashLitePlaceholder': '留空则跟随主模型',
-      'settings.customApi.flashLiteHint': '可选轻量任务模型 ID，格式与主模型相同；仅当网关服务方支持 Flash Lite 层级时才会路由。',
-      'settings.customApi.apiKeyPlaceholderRekey': '切换协议或修改网关地址后，请重新输入 API Key',
-      'settings.customApi.rekeyHint': '在直连 API 与 Gateway 之间切换，或修改网关地址后，需要重新输入 API Key。',
+      'settings.customApi.flashLiteHint': '用于 Flash Lite 轻量任务，不控制推理等级。',
+      'settings.customApi.apiKeyPlaceholderRekey': '重新输入密钥',
+      'settings.customApi.rekeyHint': '协议或网关地址已更改，请重新输入密钥。',
       'settings.customApi.showKey': '显示',
       'settings.customApi.hideKey': '隐藏',
-      'settings.customApi.apply': '确认',
+      'settings.customApi.apply': '保存设置',
       'settings.customApi.cancel': '取消',
-      'settings.customApi.unsavedHint': '配置改动已暂存，请点击下方“保存设置”使其生效。',
+      'settings.customApi.unsavedHint': '尚未生效，请保存设置。',
       'settings.relayKey': '请检查宿主机 ~/.config/dsh-acp-agy/anyrouter.key（仅本人可读写，权限 600，内容为 GEMINI_API_KEY=…）。',
       'settings.commandPlaceholder': '绝对路径，留空则自动查找',
       'settings.limits': '会话限制',
@@ -9081,6 +9087,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 .dsh-agchat-settings-api-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; flex:none; }
 .dsh-agchat-settings-button[data-size='sm'] { min-height:28px; padding:4px 9px; font-size:12px; }
 .dsh-agchat-settings-button[data-tone='danger'] { color:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-settings-api-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:10px 16px; min-width:0; }
 .dsh-agchat-settings-api-editor { display:flex; flex-direction:column; gap:10px; padding:12px; border:1px solid var(--dsw-alias-border-l3); border-radius:8px; background:var(--dsw-alias-bg-layer-1); min-width:0; }
 .dsh-agchat-settings-api-editor-title { margin:0; font-size:12.5px; line-height:18px; font-weight:650; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-cli-update-details { display:flex; flex-direction:column; gap:6px; min-width:0; }
@@ -19296,8 +19303,11 @@ ${PLUGIN_UPDATE_STYLE}
       const renderMenu = () => {
         if (menu === null) return null
         const optionLabel = activeOption === null ? null : configLabel(t, activeOption)
+        const gatewayEffortHint = menuLevel === 'session' && menuOrigin === 'model'
+          && snapshot?.customApi?.gateway === true && effortOption === null
+          ? t('config.gatewayEffortUnavailable') : ''
         const menuDescription = menuLevel === 'session'
-          ? (pickerOption === null ? '' : pickerOption.description)
+          ? [pickerOption === null ? '' : pickerOption.description, gatewayEffortHint].filter(Boolean).join(' ')
           : menuLevel === 'option' && activeOption !== null ? activeOption.description : ''
         const title = menuLevel === 'mode'
           ? t('permission.mode.title')
@@ -23572,6 +23582,8 @@ ${PLUGIN_UPDATE_STYLE}
 
       const openNewProfileEditor = (existingProfiles = draft?.customApi?.profiles ?? []) => {
         if (existingProfiles.length >= MAX_CUSTOM_API_PROFILES) return
+        setNotice(null)
+        setError(null)
         setProfileEditor({
           isNew: true,
           id: createCustomApiProfileId(existingProfiles),
@@ -23591,6 +23603,8 @@ ${PLUGIN_UPDATE_STYLE}
       }
 
       const openEditProfileEditor = profile => {
+        setNotice(null)
+        setError(null)
         setProfileEditor({
           isNew: false,
           id: profile.id,
@@ -23615,16 +23629,6 @@ ${PLUGIN_UPDATE_STYLE}
         setShowEditorApiKey(false)
       }
 
-      const applyProfileEditor = () => {
-        if (draft === null || profileEditor === null) return
-        const committed = commitProfileEditorToCustomApi(draft.customApi, profileEditor)
-        if (!committed.ok) {
-          setProfileEditorError(committed.error)
-          return
-        }
-        updateCustomApi(() => committed.value)
-        closeProfileEditor()
-      }
 
       const toggleCustomApiEnabled = checked => {
         if (draft === null || draft.customApi.enabled === checked) return
@@ -23662,10 +23666,7 @@ ${PLUGIN_UPDATE_STYLE}
         if (settings === null || draft === null || busy !== null) return
         if (settings.mode === 'setup' && (!supportsNativeCli(settings.platform) || draft.command.trim() === '')) return
         const mode = supportsNativeCli(settings.platform) ? 'real' : settings.mode
-        if (mode === settings.mode && !settingsDraftIsDirty(settings, draft)) {
-          setNotice({ kind: 'no-changes' })
-          return
-        }
+
         let effectiveCustomApi = draft.customApi
         if (profileEditor !== null) {
           const committed = commitProfileEditorToCustomApi(draft.customApi, profileEditor)
@@ -23674,8 +23675,12 @@ ${PLUGIN_UPDATE_STYLE}
             return
           }
           effectiveCustomApi = committed.value
-          setDraft(current => (current === null ? current : { ...current, customApi: effectiveCustomApi }))
+        }
+        const pendingDraft = { ...draft, customApi: effectiveCustomApi }
+        if (mode === settings.mode && !settingsDraftIsDirty(settings, pendingDraft)) {
           closeProfileEditor()
+          setNotice({ kind: 'no-changes' })
+          return
         }
         if (effectiveCustomApi.enabled && (effectiveCustomApi.activeId === null
           || !effectiveCustomApi.profiles.some(item => item.id === effectiveCustomApi.activeId))) {
@@ -23883,7 +23888,7 @@ ${PLUGIN_UPDATE_STYLE}
       // Discovery is a read-only filesystem probe, so it stays available when
       // the profile cannot save; only a running request stops it.
       const commandDisabled = busy !== null
-      const dirty = settingsDraftIsDirty(settings, draft)
+      const dirty = settingsDraftIsDirty(settings, draft) || profileEditor !== null
       const customApiDraft = draft.customApi
       const showCustomApiSection = supportsReal || customApiDraft.enabled || customApiDraft.profiles.length > 0 || settings.anyRouter
       const activeCustomApiProfile = customApiDraft.profiles.find(item => item.id === customApiDraft.activeId) ?? null
@@ -23980,7 +23985,7 @@ ${PLUGIN_UPDATE_STYLE}
             type: 'button',
             className: 'dsh-agchat-settings-segment',
             'aria-pressed': !customApiDraft.enabled ? 'true' : 'false',
-            disabled: fieldsDisabled,
+            disabled: fieldsDisabled || profileEditor !== null,
             onClick: () => toggleCustomApiEnabled(false),
           }, t('settings.customApi.sourceCli')),
           h('button', {
@@ -23991,7 +23996,7 @@ ${PLUGIN_UPDATE_STYLE}
             onClick: () => toggleCustomApiEnabled(true),
           }, t('settings.customApi.sourceCustom'))),
           customApiDraft.enabled ? h(React.Fragment, null,
-            h('p', { className: 'dsh-agchat-settings-note' }, t('settings.customApi.hint')),
+            profileEditor === null ? h(React.Fragment, null,
             settings.anyRouter && customApiDraft.profiles.length === 0
               ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.customApi.legacyNotice'))
               : null,
@@ -23999,12 +24004,7 @@ ${PLUGIN_UPDATE_STYLE}
               ? h('p', { className: 'dsh-agchat-settings-warning' },
                 t('settings.customApi.activeWarning', { url: activeCustomApiProfile.baseUrl }))
               : null,
-            activeCustomApiProfile?.gateway === true
-              ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.customApi.gatewayActiveWarning'))
-              : null,
-            activeCustomApiProfile === null && !(settings.anyRouter && customApiDraft.profiles.length === 0)
-              ? h('p', { className: 'dsh-agchat-settings-warning' }, t('settings.customApi.selectPrompt'))
-              : null,
+
             customApiDraft.profiles.length === 0
               ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.empty'))
               : h('ul', { className: 'dsh-agchat-settings-api-list' },
@@ -24021,7 +24021,7 @@ ${PLUGIN_UPDATE_STYLE}
                   h('div', { className: 'dsh-agchat-settings-api-meta' },
                     h('div', { className: 'dsh-agchat-settings-api-head' },
                       h('span', { className: 'dsh-agchat-settings-api-name' }, profile.name),
-                      profile.gateway === true ? h('span', { className: 'dsh-agchat-settings-api-badge' }, t('settings.customApi.gatewayBadge')) : null,
+                      h('span', { className: 'dsh-agchat-settings-api-badge' }, t(profile.gateway ? 'settings.customApi.gatewayBadge' : 'settings.customApi.direct')),
                       isActive ? h('span', { className: 'dsh-agchat-settings-api-badge' }, t('settings.customApi.active')) : null),
                     h('code', { className: 'dsh-agchat-settings-api-url' }, profile.baseUrl),
                     profile.model ? h('span', { className: 'dsh-agchat-settings-api-key' },
@@ -24054,59 +24054,61 @@ ${PLUGIN_UPDATE_STYLE}
                       disabled: fieldsDisabled,
                       onClick: () => deleteCustomApiProfile(profile.id),
                     }, t('settings.customApi.delete'))))
-                })),
+                }))) : null,
             profileEditor === null ? null : h('div', { className: 'dsh-agchat-settings-api-editor' },
               h('h5', { className: 'dsh-agchat-settings-api-editor-title' },
                 t(profileEditor.isNew ? 'settings.customApi.editorAddTitle' : 'settings.customApi.editorEditTitle')),
               h('div', { className: 'dsh-agchat-settings-field' },
-                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-name` }, t('settings.customApi.name')),
-                h('input', {
-                  id: `${customApiId}-name`,
-                  className: 'dsh-agchat-settings-input',
-                  type: 'text',
-                  value: profileEditor.name,
-                  placeholder: t('settings.customApi.namePlaceholder'),
-                  autoComplete: 'off',
-                  disabled: fieldsDisabled,
-                  'aria-invalid': profileEditorError?.code === 'custom-api-name-invalid' || undefined,
-                  onChange: event => {
-                    setProfileEditor(current => (current === null ? current : { ...current, name: event.target.value }))
-                    setProfileEditorError(null)
-                  },
-                })),
-              h('div', { className: 'dsh-agchat-settings-field' },
-                h('label', { className: 'dsh-agchat-settings-check' },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: editorGateway,
-                    disabled: fieldsDisabled,
-                    onChange: event => {
-                      setProfileEditor(current => (current === null ? current : { ...current, gateway: event.target.checked }))
+                h('div', { className: 'dsh-agchat-settings-segmented', role: 'group', 'aria-label': t('settings.customApi.protocol') },
+                  [false, true].map(gateway => h('button', {
+                    key: String(gateway), type: 'button', className: 'dsh-agchat-settings-segment',
+                    'aria-pressed': editorGateway === gateway, disabled: fieldsDisabled,
+                    onClick: () => {
+                      if (editorGateway === gateway) return
+                      setProfileEditor(current => current === null ? current : { ...current, gateway, apiKey: '' })
+                      setShowEditorApiKey(false)
                       setProfileEditorError(null)
                     },
-                  }),
-                  h('span', null, t('settings.customApi.gateway'))),
-                h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.gatewayHint'))),
-              h('div', { className: 'dsh-agchat-settings-field' },
-                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-url` }, t('settings.customApi.baseUrl')),
-                h('input', {
-                  id: `${customApiId}-url`,
-                  className: 'dsh-agchat-settings-input',
-                  type: 'url',
-                  value: profileEditor.baseUrl,
-                  placeholder: t(editorGateway ? 'settings.customApi.gatewayBaseUrlPlaceholder' : 'settings.customApi.baseUrlPlaceholder'),
-                  spellCheck: false,
-                  autoComplete: 'off',
-                  dir: 'ltr',
-                  disabled: fieldsDisabled,
-                  'aria-invalid': profileEditorError?.code === 'custom-api-url-invalid'
-                    || profileEditorError?.code === 'custom-api-url-insecure'
-                    || profileEditorError?.code === 'custom-api-gateway-invalid' || undefined,
-                  onChange: event => {
-                    setProfileEditor(current => (current === null ? current : { ...current, baseUrl: event.target.value }))
-                    setProfileEditorError(null)
-                  },
-                })),
+                  }, t(gateway ? 'settings.customApi.gateway' : 'settings.customApi.direct')))),
+                h('p', { className: 'dsh-agchat-settings-hint' }, t(editorGateway ? 'settings.customApi.gatewayHint' : 'settings.customApi.directHint'))),
+              h('div', { className: 'dsh-agchat-settings-api-grid' },
+                h('div', { className: 'dsh-agchat-settings-field' },
+                  h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-name` }, t('settings.customApi.name')),
+                  h('input', {
+                    id: `${customApiId}-name`,
+                    className: 'dsh-agchat-settings-input',
+                    type: 'text',
+                    value: profileEditor.name,
+                    placeholder: t('settings.customApi.namePlaceholder'),
+                    autoComplete: 'off',
+                    disabled: fieldsDisabled,
+                    'aria-invalid': profileEditorError?.code === 'custom-api-name-invalid' || undefined,
+                    onChange: event => {
+                      setProfileEditor(current => (current === null ? current : { ...current, name: event.target.value }))
+                      setProfileEditorError(null)
+                    },
+                  })),
+
+                h('div', { className: 'dsh-agchat-settings-field' },
+                  h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-url` }, t('settings.customApi.baseUrl')),
+                  h('input', {
+                    id: `${customApiId}-url`,
+                    className: 'dsh-agchat-settings-input',
+                    type: 'url',
+                    value: profileEditor.baseUrl,
+                    placeholder: t(editorGateway ? 'settings.customApi.gatewayBaseUrlPlaceholder' : 'settings.customApi.baseUrlPlaceholder'),
+                    spellCheck: false,
+                    autoComplete: 'off',
+                    dir: 'ltr',
+                    disabled: fieldsDisabled,
+                    'aria-invalid': profileEditorError?.code === 'custom-api-url-invalid'
+                      || profileEditorError?.code === 'custom-api-url-insecure'
+                      || profileEditorError?.code === 'custom-api-gateway-invalid' || undefined,
+                    onChange: event => {
+                      setProfileEditor(current => (current === null ? current : { ...current, baseUrl: event.target.value }))
+                      setProfileEditorError(null)
+                    },
+                  }))),
               h('div', { className: 'dsh-agchat-settings-field' },
                 h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-key` }, t('settings.customApi.apiKey')),
                 h('div', { className: 'dsh-agchat-settings-row' },
@@ -24140,57 +24142,59 @@ ${PLUGIN_UPDATE_STYLE}
                 editorNeedsRekey
                   ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.rekeyHint'))
                   : null),
-              h('div', { className: 'dsh-agchat-settings-field' },
-                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-model` },
-                  t(editorGateway ? 'settings.customApi.gatewayModel' : 'settings.customApi.model')),
-                h('input', {
-                  id: `${customApiId}-model`,
-                  className: 'dsh-agchat-settings-input',
-                  type: 'text',
-                  value: profileEditor.model ?? '',
-                  placeholder: t(editorGateway ? 'settings.customApi.gatewayModelPlaceholder' : 'settings.customApi.modelPlaceholder'),
-                  spellCheck: false,
-                  autoComplete: 'off',
-                  dir: 'ltr',
-                  disabled: fieldsDisabled,
-                  'aria-required': editorGateway ? 'true' : undefined,
-                  'aria-invalid': profileEditorError?.code === 'custom-api-model-invalid' || undefined,
-                  onChange: event => {
-                    setProfileEditor(current => (current === null ? current : { ...current, model: event.target.value }))
-                    setProfileEditorError(null)
-                  },
-                }),
-                h('p', { className: 'dsh-agchat-settings-hint' },
-                  t(editorGateway ? 'settings.customApi.gatewayModelHint' : 'settings.customApi.modelHint'))),
-              editorGateway ? h('div', { className: 'dsh-agchat-settings-field' },
-                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-flash-lite` }, t('settings.customApi.flashLite')),
-                h('input', {
-                  id: `${customApiId}-flash-lite`,
-                  className: 'dsh-agchat-settings-input',
-                  type: 'text',
-                  value: profileEditor.flashLite ?? '',
-                  placeholder: t('settings.customApi.flashLitePlaceholder'),
-                  spellCheck: false,
-                  autoComplete: 'off',
-                  dir: 'ltr',
-                  disabled: fieldsDisabled,
-                  'aria-invalid': profileEditorError?.code === 'custom-api-model-invalid' || undefined,
-                  onChange: event => {
-                    setProfileEditor(current => (current === null ? current : { ...current, flashLite: event.target.value }))
-                    setProfileEditorError(null)
-                  },
-                }),
-                h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.flashLiteHint'))) : null,
-              profileEditorError === null ? null : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' },
-                settingsErrorText(t, profileEditorError)),
+              h('div', { className: 'dsh-agchat-settings-api-grid' },
+                h('div', { className: 'dsh-agchat-settings-field' },
+                  h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-model` },
+                    t(editorGateway ? 'settings.customApi.gatewayModel' : 'settings.customApi.model')),
+                  h('input', {
+                    id: `${customApiId}-model`,
+                    className: 'dsh-agchat-settings-input',
+                    type: 'text',
+                    value: profileEditor.model ?? '',
+                    placeholder: t(editorGateway ? 'settings.customApi.gatewayModelPlaceholder' : 'settings.customApi.modelPlaceholder'),
+                    spellCheck: false,
+                    autoComplete: 'off',
+                    dir: 'ltr',
+                    disabled: fieldsDisabled,
+                    'aria-required': editorGateway ? 'true' : undefined,
+                    'aria-invalid': profileEditorError?.code === 'custom-api-model-invalid' || undefined,
+                    onChange: event => {
+                      setProfileEditor(current => (current === null ? current : { ...current, model: event.target.value }))
+                      setProfileEditorError(null)
+                    },
+                  }),
+                  h('p', { className: 'dsh-agchat-settings-hint' },
+                    t(editorGateway ? 'settings.customApi.gatewayModelHint' : 'settings.customApi.modelHint'))),
+                editorGateway ? h('div', { className: 'dsh-agchat-settings-field' },
+                  h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${customApiId}-flash-lite` }, t('settings.customApi.flashLite')),
+                  h('input', {
+                    id: `${customApiId}-flash-lite`,
+                    className: 'dsh-agchat-settings-input',
+                    type: 'text',
+                    value: profileEditor.flashLite ?? '',
+                    placeholder: t('settings.customApi.flashLitePlaceholder'),
+                    spellCheck: false,
+                    autoComplete: 'off',
+                    dir: 'ltr',
+                    disabled: fieldsDisabled,
+                    'aria-invalid': profileEditorError?.code === 'custom-api-model-invalid' || undefined,
+                    onChange: event => {
+                      setProfileEditor(current => (current === null ? current : { ...current, flashLite: event.target.value }))
+                      setProfileEditorError(null)
+                    },
+                  }),
+                  h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.flashLiteHint'))) : null),
+              h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.hint')),
+              profileEditorError === null && error === null ? null : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' },
+                settingsErrorText(t, profileEditorError ?? error)),
               h('div', { className: 'dsh-agchat-settings-actions' },
                 h('button', {
                   type: 'button',
                   className: 'dsh-agchat-settings-button',
                   'data-variant': 'primary',
                   'data-size': 'sm',
-                  disabled: fieldsDisabled,
-                  onClick: applyProfileEditor,
+                  disabled: fieldsDisabled || setupNeedsPath,
+                  onClick: () => void save(),
                 }, t('settings.customApi.apply')),
                 h('button', {
                   type: 'button',
@@ -24199,14 +24203,14 @@ ${PLUGIN_UPDATE_STYLE}
                   disabled: busy !== null,
                   onClick: closeProfileEditor,
                 }, t('settings.customApi.cancel')))),
-            h('div', { className: 'dsh-agchat-settings-actions' },
+            profileEditor !== null ? null : h('div', { className: 'dsh-agchat-settings-actions' },
               h('button', {
                 type: 'button',
                 className: 'dsh-agchat-settings-button',
-                disabled: fieldsDisabled || profileEditor !== null || customApiDraft.profiles.length >= MAX_CUSTOM_API_PROFILES,
+                disabled: fieldsDisabled || customApiDraft.profiles.length >= MAX_CUSTOM_API_PROFILES,
                 onClick: () => openNewProfileEditor(),
               }, t('settings.customApi.add')))) : null,
-          customApiDirty ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.unsavedHint')) : null) : null,
+          customApiDirty && profileEditor === null ? h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.customApi.unsavedHint')) : null) : null,
         (settings.platform === 'linux' || settings.platform === 'darwin') && !onboarding ? h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${commandId}-updates` },
           h('h4', { className: 'dsh-agchat-settings-group-title', id: `${commandId}-updates` }, t('settings.updates')),
           h('div', { className: 'dsh-agchat-settings-actions' },
@@ -24273,7 +24277,7 @@ ${PLUGIN_UPDATE_STYLE}
               onChange: event => updateDraft({ attachmentMB: event.target.value }),
             })))),
         h('footer', { className: 'dsh-agchat-settings-block dsh-agchat-settings-footer' },
-        error === null
+        error === null || profileEditor !== null
           ? null
           : h('p', { className: 'dsh-agchat-settings-error', role: 'alert' }, settingsErrorText(t, error)),
         h('div', { className: 'dsh-agchat-settings-actions' },
@@ -24287,7 +24291,7 @@ ${PLUGIN_UPDATE_STYLE}
               else void reload()
             },
           }, t('settings.reload')),
-          h('button', {
+          profileEditor !== null ? null : h('button', {
             type: 'button',
             className: 'dsh-agchat-settings-button',
             'data-variant': 'primary',
