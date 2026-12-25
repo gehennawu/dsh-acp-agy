@@ -1,6 +1,6 @@
 {
   "name": "dsh-acp-agy",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "Unofficial single-user Antigravity ACP chat for DSH Web. Not affiliated with Google.",
   "license": "MIT",
