@@ -195,7 +195,7 @@ test('owner settings routes discover without launch and serialize configuration 
   }).then(res => res.json())
   const getSettings = () => fetch(`${server.base}/settings`).then(res => res.json())
   assert.deepEqual((await getSettings()).value, {
-    mode: 'offline', command: null, idleTimeoutMs: 1800000, maxAttachmentBytes: 262144, platform: 'linux', writable: true,
+    mode: 'offline', command: null, defaultMode: null, idleTimeoutMs: 1800000, maxAttachmentBytes: 262144, platform: 'linux', writable: true,
   })
   assert.equal((await fetch(`${server.base}/settings`, { method: 'POST', body: '{}' })).status, 415)
   assert.deepEqual(await post('/settings/discover', { command: '' }), {
@@ -209,7 +209,7 @@ test('owner settings routes discover without launch and serialize configuration 
     assert.equal((await post('/settings', form)).error.code, 'busy')
     assert.equal((await post('/connect', {})).error.code, 'busy')
   } finally { unblock() }
-  assert.deepEqual((await save).value, { ...form, command: '/test/agy', platform: 'linux', writable: true })
+  assert.deepEqual((await save).value, { ...form, command: '/test/agy', defaultMode: null, platform: 'linux', writable: true })
   assert.deepEqual(raw.real, { enabled: true, command: '/test/agy', args: ['acp'], env: { EXAMPLE: 'private' } })
   assert.equal(raw.extra, 'preserved')
   assert.equal(chat.getProcessActive(), false)
@@ -284,6 +284,46 @@ test('a blank path on an already enabled real row still uses discovery', async (
   const saved = await settings.save({ mode: 'real', command: '', idleTimeoutMs: 1800000, maxAttachmentBytes: 262144 })
   assert.equal(saved.ok, true, JSON.stringify(saved))
   assert.equal(raw.real.command, '/found/agy')
+})
+
+test('settings persist, validate and clear defaultMode while keeping omitted callers compatible', async () => {
+  let raw = {
+    mode: 'real', real: { enabled: true, command: '/opt/agy', args: ['acp'] },
+    defaultMode: 'accept-edits', idleTimeoutMs: 1800000, maxAttachmentBytes: 262144,
+  }
+  let writes = 0
+  const settings = createSettings({
+    config: normalizeConfig(raw), entry: {}, platform: 'linux',
+    chat: { withSettingsEdit: edit => edit() },
+    discover: ({ platform, command }) => ({ platform, path: command, source: 'configured' }),
+    getEditor: () => ({ async edit(row, change) { writes += 1; raw = change(raw) } }),
+  })
+  assert.equal(settings.read().value.defaultMode, 'accept-edits')
+
+  // Omitting defaultMode preserves the configured value and does not cause a spurious write.
+  const noop = await settings.save({ mode: 'real', command: '/opt/agy', idleTimeoutMs: 1800000, maxAttachmentBytes: 262144 })
+  assert.equal(noop.ok, true)
+  assert.equal(noop.value.defaultMode, 'accept-edits')
+  assert.equal(writes, 0)
+
+  // Reject control characters, non-strings, and overlong values before editing.
+  assert.equal((await settings.save({ ...settings.read().value, defaultMode: 'plan\n' })).error.code, 'invalid-request')
+  assert.equal((await settings.save({ ...settings.read().value, defaultMode: 'x'.repeat(129) })).error.code, 'invalid-request')
+  assert.equal((await settings.save({ ...settings.read().value, defaultMode: 42 })).error.code, 'invalid-request')
+  assert.equal(writes, 0)
+
+  // Updating trims whitespace and writes through; blank clears back to null.
+  const updated = await settings.save({ ...settings.read().value, defaultMode: '  plan  ' })
+  assert.equal(updated.ok, true)
+  assert.equal(updated.value.defaultMode, 'plan')
+  assert.equal(raw.defaultMode, 'plan')
+  assert.equal(writes, 1)
+
+  const cleared = await settings.save({ ...settings.read().value, defaultMode: '   ' })
+  assert.equal(cleared.ok, true)
+  assert.equal(cleared.value.defaultMode, null)
+  assert.equal(raw.defaultMode, null)
+  assert.equal(writes, 2)
 })
 
 /**

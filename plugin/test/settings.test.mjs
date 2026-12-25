@@ -136,7 +136,19 @@ test('both dictionaries carry every settings key and the range copy', () => {
     'settings.realUnavailable', 'settings.command', 'settings.discover',
     'settings.candidateNoneSearch', 'settings.candidateNoneAt', 'settings.useCandidate',
     'settings.source.configured', 'settings.source.default', 'settings.source.path',
-    'settings.idleTimeout', 'settings.maxAttachment', 'settings.save',
+    'settings.idleTimeout', 'settings.maxAttachment', 'settings.defaultMode',
+    'settings.defaultModePlaceholder', 'settings.defaultModeHint',
+    'settings.defaultModeRecent', 'settings.defaultModeClear',
+    'settings.prefs.title', 'settings.prefs.note',
+    'settings.prefs.sendKey', 'settings.prefs.sendKeyEnter', 'settings.prefs.sendKeyModEnter',
+    'settings.prefs.sendKeyHintEnter', 'settings.prefs.sendKeyHintModEnter',
+    'settings.prefs.notifyTitle', 'settings.prefs.notifyEnable',
+    'settings.prefs.notifyWaiting', 'settings.prefs.notifyDone',
+    'settings.prefs.notifyPermissionGranted', 'settings.prefs.notifyPermissionDefault',
+    'settings.prefs.notifyPermissionDenied', 'settings.prefs.notifyPermissionUnsupported',
+    'settings.prefs.attachmentsTitle', 'settings.prefs.autoCompressImage', 'settings.prefs.autoCompressImageHint',
+    'settings.prefs.activityTitle', 'settings.prefs.expandThought', 'settings.prefs.expandTools', 'settings.prefs.activityHint',
+    'settings.save',
     'settings.saved', 'settings.savedRefetchFailed',
     'settings.noChanges', 'settings.saveAndEnable', 'settings.reloadConfirm',
     'settings.reloadDiscard', 'settings.keepEditing',
@@ -150,6 +162,7 @@ test('both dictionaries carry every settings key and the range copy', () => {
     'settings.error.platform-unsupported', 'settings.error.save-failed',
     'settings.error.cli-not-found-blank', 'settings.error.cli-not-found-at',
     'settings.error.idle-timeout-out-of-range', 'settings.error.attachment-size-out-of-range',
+    'settings.error.default-mode-invalid',
     'settings.error.custom-api-profile-required', 'settings.error.custom-api-url-invalid',
     'settings.error.custom-api-url-insecure', 'settings.error.custom-api-key-missing',
     'settings.error.custom-api-model-invalid',
@@ -179,7 +192,7 @@ test('the page uses the three Host settings routes and sends string commands', (
   assert.doesNotMatch(page, /discover-empty|discoverEmpty/, 'empty discovery is a PATH search, not an error')
   assert.match(page, /const command = draft\.command\.trim\(\)/)
   assert.match(page, /discoverSettingsCommand\(command\)/)
-  assert.match(page, /const sent = \{\s*mode,\s*command,\s*\.\.\.\(preserveLegacyAnyRouter \? \{ anyRouter: true \} : \{ customApi \}\),\s*idleTimeoutMs,\s*maxAttachmentBytes,\s*\}/)
+  assert.match(page, /const sent = \{\s*mode,\s*command,\s*\.\.\.\(preserveLegacyAnyRouter \? \{ anyRouter: true \} : \{ customApi \}\),\s*defaultMode,\s*idleTimeoutMs,\s*maxAttachmentBytes,\s*\}/)
   assert.doesNotMatch(page, /command: command === '' \? null/, 'the Host requires a string command')
 })
 
@@ -321,6 +334,8 @@ test('settings surfaces use theme tokens and never hardcoded colors', () => {
     '.dsh-agchat-settings-api-editor',
     '.dsh-agchat-settings-segmented',
     '.dsh-agchat-settings-segment',
+    '.dsh-agchat-settings-chip',
+    '.dsh-agchat-settings-toggle',
   ]) {
     const rule = cssRule(selector)
     assert.match(rule, /var\(--dsw-alias-|var\(--ds-font-family-code/, `${selector} must use theme tokens`)
@@ -341,4 +356,148 @@ test('the settings slot owns its stylesheet and groups controls without mounting
   assert.match(CSS, /\.dsh-agchat-settings-button:focus-visible/)
   assert.match(cssRule('.dsh-agchat-settings-input'), /flex:\s*none/)
   assert.match(cssRule('.dsh-agchat-settings-row > .dsh-agchat-settings-input'), /flex:\s*1 1 220px/)
+})
+
+test('defaultMode draft tracking and match verification stay accurate without hardcoded choices', () => {
+  const start = SOURCE.indexOf('    const MAX_CUSTOM_API_PROFILES =')
+  const end = SOURCE.indexOf('    function PluginUpdateSection(')
+  const helpers = runInNewContext(
+    `${SOURCE.slice(start, end)}
+;({ normalizeSettingsView, settingsDraft, settingsDraftIsDirty, settingsMatchAttempt })`,
+  )
+  const base = helpers.normalizeSettingsView({
+    mode: 'real', command: '/opt/agy', defaultMode: 'accept-edits',
+    idleTimeoutMs: 1800000, maxAttachmentBytes: 262144, platform: 'linux', writable: true,
+  })
+  assert.equal(base.defaultMode, 'accept-edits')
+  const draft = helpers.settingsDraft(base)
+  assert.equal(draft.defaultMode, 'accept-edits')
+  assert.equal(helpers.settingsDraftIsDirty(base, draft), false)
+  assert.equal(helpers.settingsDraftIsDirty(base, { ...draft, defaultMode: '  accept-edits  ' }), false)
+  assert.equal(helpers.settingsDraftIsDirty(base, { ...draft, defaultMode: 'plan' }), true)
+  assert.equal(helpers.settingsDraftIsDirty(base, { ...draft, defaultMode: '' }), true)
+
+  const sent = { mode: 'real', command: '/opt/agy', defaultMode: 'plan', idleTimeoutMs: 1800000, maxAttachmentBytes: 262144 }
+  assert.equal(helpers.settingsMatchAttempt({ ...base, defaultMode: 'plan' }, sent), true)
+  assert.equal(helpers.settingsMatchAttempt(base, sent), false)
+  assert.equal(helpers.settingsMatchAttempt({ ...base, defaultMode: null }, { ...sent, defaultMode: null }), true)
+  // Default permission suggestions come only from observed browser sessions, never hardcoded mode enums in SettingsPage.
+  assert.match(page, /const recentModes = clientPrefs\.recentModes/)
+  assert.doesNotMatch(page, /'accept-edits'|'bypassPermissions'/)
+})
+
+test('browser chat preferences round-trip, filter notifications, gate send shortcuts, compression and activity expansion', () => {
+  const notifyCode = region('// #region browser-notify', '// #endregion browser-notify')
+  const prefsCode = region('// #region client-preferences', '// #endregion client-preferences')
+  const ctx = runInNewContext(
+    `${notifyCode}\n${prefsCode}\n;({
+      readNotifyPreference, writeNotifyPreference, readNotifyChannels, writeNotifyChannels,
+      shouldEmitNotificationEvent, nextNotificationEvent,
+      readSendKeyPreference, writeSendKeyPreference, shouldSendOnKeyDown,
+      readAutoCompressImagePreference, writeAutoCompressImagePreference,
+      readActivityExpandPreference, writeActivityExpandPreference, shouldAutoExpandActivity,
+      readRecentModes, recordRecentModes, createClientPreferencesStore,
+    })`,
+  )
+  const map = new Map()
+  const storage = {
+    getItem: key => map.get(key) ?? null,
+    setItem: (key, value) => map.set(key, String(value)),
+    removeItem: key => map.delete(key),
+  }
+
+  // Notification channels default to both enabled and selectively filter events by kind.
+  assert.deepEqual({ ...ctx.readNotifyChannels(storage) }, { waiting: true, done: true })
+  ctx.writeNotifyChannels(storage, { waiting: true, done: false })
+  assert.deepEqual({ ...ctx.readNotifyChannels(storage) }, { waiting: true, done: false })
+  assert.equal(ctx.shouldEmitNotificationEvent(true, { waiting: true, done: false }, { kind: 'waiting' }), true)
+  assert.equal(ctx.shouldEmitNotificationEvent(true, { waiting: true, done: false }, { kind: 'done' }), false)
+  assert.equal(ctx.shouldEmitNotificationEvent(false, { waiting: true, done: true }, { kind: 'waiting' }), false)
+
+  const t = key => key
+  const permStep = ctx.nextNotificationEvent(
+    { working: false, permissionKey: null, elicitationKey: null, finishedEntryId: null },
+    { connected: true, viewing: false, working: true, permission: { id: 'p1', toolCall: { toolCallId: 't1', title: 'Run' } }, elicitation: null, lastEntry: null, hidden: false },
+    t,
+  )
+  assert.equal(permStep.event?.kind, 'waiting')
+  const doneStep = ctx.nextNotificationEvent(
+    { working: true, permissionKey: null, elicitationKey: null, finishedEntryId: null },
+    { connected: true, viewing: false, working: false, permission: null, elicitation: null, lastEntry: { id: 'a1', kind: 'agent', streaming: false, stopReason: 'end_turn' }, hidden: true },
+    t,
+  )
+  assert.equal(doneStep.event?.kind, 'done')
+
+  // Send shortcut defaults to Enter and switches cleanly to Ctrl/Meta+Enter.
+  assert.equal(ctx.readSendKeyPreference(storage), 'enter')
+  assert.equal(ctx.shouldSendOnKeyDown({ key: 'Enter' }, 'enter'), true)
+  assert.equal(ctx.shouldSendOnKeyDown({ key: 'Enter', shiftKey: true }, 'enter'), false)
+  assert.equal(ctx.shouldSendOnKeyDown({ key: 'Enter' }, 'mod-enter'), false)
+  assert.equal(ctx.shouldSendOnKeyDown({ key: 'Enter', ctrlKey: true }, 'mod-enter'), true)
+  assert.equal(ctx.shouldSendOnKeyDown({ key: 'Enter', metaKey: true }, 'mod-enter'), true)
+  assert.equal(ctx.shouldSendOnKeyDown({ key: 'Enter', ctrlKey: true, altKey: true }, 'mod-enter'), false)
+  ctx.writeSendKeyPreference(storage, 'mod-enter')
+  assert.equal(ctx.readSendKeyPreference(storage), 'mod-enter')
+
+  // Oversized image JPEG compression defaults to true and persists off cleanly.
+  assert.equal(ctx.readAutoCompressImagePreference(storage), true)
+  ctx.writeAutoCompressImagePreference(storage, false)
+  assert.equal(ctx.readAutoCompressImagePreference(storage), false)
+
+  // Activity expansion defaults to both collapsed and independently controls reasoning and tools.
+  assert.deepEqual({ ...ctx.readActivityExpandPreference(storage) }, { thought: false, tools: false })
+  assert.equal(ctx.shouldAutoExpandActivity({ thought: 'hmm', tools: [] }, { thought: true, tools: false }), true)
+  assert.equal(ctx.shouldAutoExpandActivity({ thought: '', tools: [{ toolCallId: '1' }] }, { thought: true, tools: false }), false)
+  assert.equal(ctx.shouldAutoExpandActivity({ thought: '', tools: [{ toolCallId: '1' }] }, { thought: false, tools: true }), true)
+  ctx.writeActivityExpandPreference(storage, { thought: true, tools: false })
+  assert.deepEqual({ ...ctx.readActivityExpandPreference(storage) }, { thought: true, tools: false })
+
+  // Recent modes sanitize invalid entries and deduplicate observed choices.
+  ctx.recordRecentModes(storage, [
+    { value: 'accept-edits', name: 'Accept Edits' },
+    { value: 'bad\nmode', name: 'Bad' },
+    { value: 'accept-edits', name: 'Duplicate' },
+  ])
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.readRecentModes(storage))), [{ value: 'accept-edits', name: 'Accept Edits' }])
+
+  // Store publishes updates synchronously across subscribers.
+  const store = ctx.createClientPreferencesStore(() => storage)
+  let notified = 0
+  const unsub = store.subscribe(() => { notified += 1 })
+  store.setSendKey('enter')
+  store.setAutoCompressImage(true)
+  store.setActivityExpand({ tools: true })
+  store.setNotifyEnabled(true)
+  store.setNotifyChannels({ waiting: false })
+  assert.deepEqual({ ...store.getSnapshot().notifyChannels }, { waiting: false, done: false })
+  store.setNotifyChannels({ done: true })
+  unsub()
+  assert.equal(notified, 6)
+  assert.equal(store.getSnapshot().sendKey, 'enter')
+  assert.equal(store.getSnapshot().autoCompressImage, true)
+  assert.deepEqual({ ...store.getSnapshot().activityExpand }, { thought: true, tools: true })
+  assert.equal(store.getSnapshot().notifyEnabled, true)
+  assert.deepEqual({ ...store.getSnapshot().notifyChannels }, { waiting: false, done: true })
+
+  // Verify composer key handler honors mod-enter preference and compression gate is wired.
+  const handler = SOURCE.slice(SOURCE.indexOf('const onComposerKeyDown'), SOURCE.indexOf('const onComposerChange'))
+  const ime = SOURCE.slice(SOURCE.indexOf('function isComposingKey'), SOURCE.indexOf('\n    }', SOURCE.indexOf('function isComposingKey')) + 6)
+  const sentCalls = []
+  const runComposerKey = new Function(
+    'viewing', 'historyViewBusy', 'menu', 'pending', 'text', 'attachments', 'readingFiles', 'transcript',
+    'sessionMenuOpen', 'resumeBusy', 'localOpenInFlightRef', 'snapshot', 'connectedDirectory', 'selectedDirectory',
+    'focusNewChatRef', 'working', 'canSend', 'sendKeyPreference', 'insertIntoComposer', 'openProjectSearch',
+    'toggleSessionMenu', 'requestSessionHistory', 'send', 'queueDraft',
+    `${ime}\n${handler}; return onComposerKeyDown`,
+  )(
+    false, false, null, false, 'hello', [], 0, [],
+    false, false, {}, {}, 'here', 'here',
+    {}, false, true, 'mod-enter', () => {}, () => {}, () => {}, () => {},
+    () => sentCalls.push('send'), () => sentCalls.push('queue'),
+  )
+  runComposerKey({ key: 'Enter', preventDefault() {}, stopPropagation() {} })
+  assert.deepEqual(sentCalls, [])
+  runComposerKey({ key: 'Enter', ctrlKey: true, preventDefault() {}, stopPropagation() {} })
+  assert.deepEqual(sentCalls, ['send'])
+  assert.match(SOURCE, /if \(rejection === 'attachment-too-large' && autoCompressImage\)/)
 })

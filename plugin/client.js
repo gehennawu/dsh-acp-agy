@@ -1788,6 +1788,7 @@ window.__ModuleLoader__.load({
       'placeholder.unavailable': 'The chat service is not reachable.',
       'placeholder.working': 'Draft your next message…',
       'draft.waiting': 'Enter queues it to send after this turn',
+      'draft.waiting.modEnter': 'Ctrl/⌘+Enter queues it to send after this turn',
       'queue.queued': 'Queued · sends after this turn',
       'queue.sending': 'Sending queued message…',
       'queue.held': 'Not sent · {reason}',
@@ -1930,6 +1931,7 @@ window.__ModuleLoader__.load({
       'reuse.cancel': 'Cancel',
       'reuse.send': 'Send again',
       'reuse.keys': '↑ Recall last text · Ctrl/⌘ K Search · Ctrl/⌘ ; New chat · Shift Enter New line',
+      'reuse.keys.modEnter': '↑ Recall last text · Ctrl/⌘ K Search · Ctrl/⌘ ; New chat · Ctrl/⌘ Enter Send · Enter New line',
       'question.dismiss': 'Hide options',
       'question.chooseAria': 'Send reply: {label}',
       'diag.open': 'Runtime status',
@@ -2668,6 +2670,33 @@ window.__ModuleLoader__.load({
       'settings.idleTimeout': 'Stop the agy CLI after idle time (minutes)',
       'settings.idleTimeoutHint': '0 disables the timeout.',
       'settings.maxAttachment': 'Max size per attachment (MB)',
+      'settings.defaultMode': 'Default permission mode (optional)',
+      'settings.defaultModePlaceholder': 'Leave blank to keep the agent default',
+      'settings.defaultModeHint': 'Applied to new or resumed chats only when the agent offers this mode ID. Unoffered values fall back to the agent default.',
+      'settings.defaultModeRecent': 'Recently offered in this browser:',
+      'settings.defaultModeClear': 'Agent default',
+      'settings.prefs.title': 'Chat preferences (this browser)',
+      'settings.prefs.note': 'Saved locally in this browser and applied immediately.',
+      'settings.prefs.sendKey': 'Send message shortcut',
+      'settings.prefs.sendKeyEnter': 'Enter',
+      'settings.prefs.sendKeyModEnter': 'Ctrl/⌘+Enter',
+      'settings.prefs.sendKeyHintEnter': 'Press Enter to send or queue, and Shift+Enter for a new line.',
+      'settings.prefs.sendKeyHintModEnter': 'Press Ctrl/⌘+Enter to send or queue, and Enter for a new line.',
+      'settings.prefs.notifyTitle': 'Desktop notifications',
+      'settings.prefs.notifyEnable': 'Enable desktop notifications',
+      'settings.prefs.notifyWaiting': 'Notify on pending approvals and questions',
+      'settings.prefs.notifyDone': 'Notify when a reply finishes in the background',
+      'settings.prefs.notifyPermissionGranted': 'Browser permission: granted.',
+      'settings.prefs.notifyPermissionDefault': 'Browser permission: not requested yet.',
+      'settings.prefs.notifyPermissionDenied': 'Browser permission: blocked for this site.',
+      'settings.prefs.notifyPermissionUnsupported': 'This browser does not support desktop notifications.',
+      'settings.prefs.attachmentsTitle': 'Image attachments',
+      'settings.prefs.autoCompressImage': 'Automatically compress oversized images as JPEG',
+      'settings.prefs.autoCompressImageHint': 'When off, images exceeding the attachment size limit are rejected without recompression.',
+      'settings.prefs.activityTitle': 'Activity & reasoning',
+      'settings.prefs.expandThought': 'Expand reasoning by default',
+      'settings.prefs.expandTools': 'Expand inline tool records by default',
+      'settings.prefs.activityHint': 'Applies to replies you have not toggled manually. Both stay collapsed by default.',
       'settings.save': 'Save settings',
       'settings.saveAndEnable': 'Save and enable CLI',
       'settings.saving': 'Saving…',
@@ -2693,6 +2722,7 @@ window.__ModuleLoader__.load({
       'settings.error.idle-timeout-out-of-range': 'Enter 0, or approximately 0.000833333 to 1440 minutes.',
       'settings.error.attachment-size-out-of-range': 'Enter 0.000001 to 4.194304 MB.',
       'settings.error.invalid-value': 'One of the values is not valid for this setting.',
+      'settings.error.default-mode-invalid': 'Default permission mode must be at most 128 characters without control characters.',
       'settings.error.save-failed': 'The settings could not be saved.',
       'settings.error.custom-api-profile-required': 'Add and select a third-party API profile before enabling custom API mode.',
       'settings.error.custom-api-profile-missing': 'The selected third-party API profile could not be found.',
@@ -2767,6 +2797,7 @@ window.__ModuleLoader__.load({
       'placeholder.unavailable': '无法访问聊天服务。',
       'placeholder.working': '写下一条消息…',
       'draft.waiting': '按 Enter 排队，本轮结束后发送',
+      'draft.waiting.modEnter': '按 Ctrl/⌘+Enter 排队，本轮结束后发送',
       'queue.queued': '已排队 · 本轮结束后发送',
       'queue.sending': '正在发送排队消息…',
       'queue.held': '未发送 · {reason}',
@@ -2909,6 +2940,7 @@ window.__ModuleLoader__.load({
       'reuse.cancel': '取消',
       'reuse.send': '确认重发',
       'reuse.keys': '↑ 取回上一条文字 · Ctrl/⌘ K 搜索 · Ctrl/⌘ ; 新建会话 · Shift Enter 换行',
+      'reuse.keys.modEnter': '↑ 取回上一条文字 · Ctrl/⌘ K 搜索 · Ctrl/⌘ ; 新建会话 · Ctrl/⌘ Enter 发送 · Enter 换行',
       'question.dismiss': '收起选项',
       'question.chooseAria': '发送回复：{label}',
       'diag.open': '运行状态',
@@ -3647,6 +3679,33 @@ window.__ModuleLoader__.load({
       'settings.idleTimeout': '空闲超时自动停止agy cli进程 （分钟）',
       'settings.idleTimeoutHint': '0 表示不超时。',
       'settings.maxAttachment': '单个附件上限（MB）',
+      'settings.defaultMode': '默认权限模式（可选）',
+      'settings.defaultModePlaceholder': '留空保持 Agent 默认模式',
+      'settings.defaultModeHint': '仅在新建或续接会话且 Agent 当次声明了该模式 ID 时生效；未声明时自动保留 Agent 默认模式。',
+      'settings.defaultModeRecent': '本机近期会话见过的模式：',
+      'settings.defaultModeClear': '跟随默认',
+      'settings.prefs.title': '聊天交互偏好（仅当前浏览器）',
+      'settings.prefs.note': '保存在当前浏览器本地，修改后立即生效，无需重启会话。',
+      'settings.prefs.sendKey': '消息发送快捷键',
+      'settings.prefs.sendKeyEnter': 'Enter 发送',
+      'settings.prefs.sendKeyModEnter': 'Ctrl/⌘+Enter 发送',
+      'settings.prefs.sendKeyHintEnter': '按 Enter 发送或排队，按 Shift+Enter 换行。',
+      'settings.prefs.sendKeyHintModEnter': '按 Ctrl/⌘+Enter 发送或排队，按 Enter 换行。',
+      'settings.prefs.notifyTitle': '桌面提醒',
+      'settings.prefs.notifyEnable': '开启桌面提醒',
+      'settings.prefs.notifyWaiting': '需要审批或提问时提醒',
+      'settings.prefs.notifyDone': '后台标签页或后台会话回复完成时提醒',
+      'settings.prefs.notifyPermissionGranted': '浏览器通知权限：已允许。',
+      'settings.prefs.notifyPermissionDefault': '浏览器通知权限：尚未授权。',
+      'settings.prefs.notifyPermissionDenied': '浏览器通知权限：已被此站点阻止。',
+      'settings.prefs.notifyPermissionUnsupported': '当前浏览器不支持桌面通知。',
+      'settings.prefs.attachmentsTitle': '图片附件',
+      'settings.prefs.autoCompressImage': '大图片超过上限时自动压缩为 JPEG',
+      'settings.prefs.autoCompressImageHint': '关闭后，超出单附件上限的图片将直接拒绝而不重新压缩。',
+      'settings.prefs.activityTitle': '思考与工具过程',
+      'settings.prefs.expandThought': '默认展开思考过程',
+      'settings.prefs.expandTools': '默认展开内联工具记录',
+      'settings.prefs.activityHint': '仅对尚未手动折叠/展开的回复生效；默认均为折叠。',
       'settings.save': '保存设置',
       'settings.saveAndEnable': '保存并启用 CLI',
       'settings.saving': '正在保存…',
@@ -3672,6 +3731,7 @@ window.__ModuleLoader__.load({
       'settings.error.idle-timeout-out-of-range': '请输入 0，或约 0.000833333 到 1440 分钟。',
       'settings.error.attachment-size-out-of-range': '请输入 0.000001 到 4.194304 MB。',
       'settings.error.invalid-value': '其中一项设置的值无效。',
+      'settings.error.default-mode-invalid': '默认权限模式长度需在 128 个字符以内且不能包含控制字符。',
       'settings.error.save-failed': '设置保存失败。',
       'settings.error.custom-api-profile-required': '启用第三方 API 前，请先添加并选择一组配置。',
       'settings.error.custom-api-profile-missing': '所选的第三方 API 配置不存在。',
@@ -4921,6 +4981,8 @@ window.__ModuleLoader__.load({
 
     // #region browser-notify
     const NOTIFY_STORAGE_KEY = 'dsh-antigravity-chat:notifications:v1'
+    const NOTIFY_CHANNELS_STORAGE_KEY = 'dsh-antigravity-chat:notification-channels:v1'
+    const DEFAULT_NOTIFY_CHANNELS = Object.freeze({ waiting: true, done: true })
 
     /** Read the opt-in browser notification preference (defaults to off). */
     function readNotifyPreference(storage) {
@@ -4939,6 +5001,43 @@ window.__ModuleLoader__.load({
       } catch {}
     }
 
+    /** Read per-category browser notification toggles (defaults to both on when notifications are enabled). */
+    function readNotifyChannels(storage) {
+      try {
+        const raw = storage?.getItem?.(NOTIFY_CHANNELS_STORAGE_KEY)
+        if (typeof raw !== 'string' || raw === '') return { ...DEFAULT_NOTIFY_CHANNELS }
+        const parsed = JSON.parse(raw)
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULT_NOTIFY_CHANNELS }
+        return {
+          waiting: parsed.waiting !== false,
+          done: parsed.done !== false,
+        }
+      } catch {
+        return { ...DEFAULT_NOTIFY_CHANNELS }
+      }
+    }
+
+    /** Persist per-category browser notification toggles best-effort. */
+    function writeNotifyChannels(storage, channels) {
+      const normalized = {
+        waiting: channels?.waiting !== false,
+        done: channels?.done !== false,
+      }
+      try {
+        if (normalized.waiting && normalized.done) storage?.removeItem?.(NOTIFY_CHANNELS_STORAGE_KEY)
+        else storage?.setItem?.(NOTIFY_CHANNELS_STORAGE_KEY, JSON.stringify(normalized))
+      } catch {}
+      return normalized
+    }
+
+    /** Whether a deduplicated browser notification event is allowed by the user's preferences. */
+    function shouldEmitNotificationEvent(enabled, channels, event) {
+      if (!enabled || event === null || typeof event !== 'object') return false
+      if (event.kind === 'waiting') return channels?.waiting !== false
+      if (event.kind === 'done') return channels?.done !== false
+      return true
+    }
+
     /**
      * Compute the next deduplicated browser notification event (if any) from
      * live chat transitions. Keying approvals by id + tool resource avoids
@@ -4947,7 +5046,7 @@ window.__ModuleLoader__.load({
      * @param {{working: boolean, permissionKey: string | null, elicitationKey: string | null, finishedEntryId: string | null}} prev - prior tracker state.
      * @param {{connected: boolean, viewing: boolean, working: boolean, permission: object | null, elicitation: object | null, lastEntry: object | null, hidden: boolean}} next - current facts.
      * @param {(key: string, params?: object) => string} t - translator.
-     * @returns {{state: object, event: {tag: string, title: string, body: string} | null}} next tracker state and optional notification.
+     * @returns {{state: object, event: {kind: 'waiting' | 'done', tag: string, title: string, body: string} | null}} next tracker state and optional notification.
      */
     function nextNotificationEvent(prev, next, t) {
       const permissionKey = next.connected && !next.viewing && next.permission !== null && typeof next.permission === 'object'
@@ -4969,6 +5068,7 @@ window.__ModuleLoader__.load({
       // not re-alert the user about an unchanged head.
       if (permissionKey !== null && (permissionKey !== prev.permissionKey || permissionQueue > (prev.permissionQueue ?? 0))) {
         event = {
+          kind: 'waiting',
           tag: permissionKey,
           title: t('notify.permissionTitle'),
           body: describeRequest(next.permission, (typeof next.permission.toolCall?.title === 'string' && next.permission.toolCall.title.trim() !== '')
@@ -4977,6 +5077,7 @@ window.__ModuleLoader__.load({
         }
       } else if (elicitationKey !== null && (elicitationKey !== prev.elicitationKey || questionQueue > (prev.questionQueue ?? 0))) {
         event = {
+          kind: 'waiting',
           tag: elicitationKey,
           title: t('notify.questionTitle'),
           body: describeRequest(next.elicitation, (typeof next.elicitation.message === 'string' && next.elicitation.message.trim() !== '')
@@ -4999,6 +5100,7 @@ window.__ModuleLoader__.load({
         && next.lastEntry.id !== prev.finishedEntryId) {
         finishedEntryId = next.lastEntry.id
         event = {
+          kind: 'done',
           tag: `done:${next.lastEntry.id}`,
           title: t('notify.doneTitle'),
           body: t('notify.doneBody'),
@@ -5020,12 +5122,14 @@ window.__ModuleLoader__.load({
             : (typeof row.directory === 'string' && row.directory !== '' ? row.directory.split(/[\\/]+/).filter(Boolean).at(-1) ?? row.directory : '')
           if (event === null && waitingKey !== null && waitingKey !== prevRow?.waitingKey) {
             event = {
+              kind: 'waiting',
               tag: `bg-wait:${waitingKey}`,
               title: t(waitingKind === 'permission' ? 'notify.permissionTitle' : 'notify.questionTitle'),
               body: label !== '' ? label : t(waitingKind === 'permission' ? 'notify.permissionBody' : 'notify.questionBody'),
             }
           } else if (event === null && prevRow?.working === true && !rowWorking && row.phase === 'ready' && waitingKey === null) {
             event = {
+              kind: 'done',
               tag: `bg-done:${row.slot}:${row.sessionId ?? ''}`,
               title: t('notify.doneTitle'),
               body: label !== '' ? label : t('notify.doneBody'),
@@ -5049,9 +5153,248 @@ window.__ModuleLoader__.load({
     }
     // #endregion browser-notify
 
+    // #region client-preferences
+    const SEND_KEY_STORAGE_KEY = 'dsh-acp-agy:send-key:v1'
+    const AUTO_COMPRESS_IMAGE_STORAGE_KEY = 'dsh-acp-agy:auto-compress-image:v1'
+    const ACTIVITY_EXPAND_STORAGE_KEY = 'dsh-acp-agy:activity-expand:v1'
+    const RECENT_MODES_STORAGE_KEY = 'dsh-acp-agy:recent-modes:v1'
+    const MAX_RECENT_MODES = 16
+    const DEFAULT_ACTIVITY_EXPAND = Object.freeze({ thought: false, tools: false })
+
+    /** Read preferred composer send shortcut (`enter` or `mod-enter`). */
+    function readSendKeyPreference(storage) {
+      try {
+        return storage?.getItem?.(SEND_KEY_STORAGE_KEY) === 'mod-enter' ? 'mod-enter' : 'enter'
+      } catch {
+        return 'enter'
+      }
+    }
+
+    /** Persist preferred composer send shortcut best-effort. */
+    function writeSendKeyPreference(storage, value) {
+      const normalized = value === 'mod-enter' ? 'mod-enter' : 'enter'
+      try {
+        if (normalized === 'enter') storage?.removeItem?.(SEND_KEY_STORAGE_KEY)
+        else storage?.setItem?.(SEND_KEY_STORAGE_KEY, normalized)
+      } catch {}
+      return normalized
+    }
+
+    /** Whether a non-composing Enter keydown should submit under the active shortcut preference. */
+    function shouldSendOnKeyDown(event, sendKey = 'enter') {
+      if (event?.key !== 'Enter') return false
+      if (sendKey === 'mod-enter') return (event.ctrlKey === true || event.metaKey === true) && event.altKey !== true
+      return event.shiftKey !== true
+    }
+
+    /** Read whether oversized images are automatically compressed to JPEG (defaults to true). */
+    function readAutoCompressImagePreference(storage) {
+      try {
+        return storage?.getItem?.(AUTO_COMPRESS_IMAGE_STORAGE_KEY) !== '0'
+      } catch {
+        return true
+      }
+    }
+
+    /** Persist whether oversized images are automatically compressed to JPEG. */
+    function writeAutoCompressImagePreference(storage, enabled) {
+      const normalized = enabled !== false
+      try {
+        if (normalized) storage?.removeItem?.(AUTO_COMPRESS_IMAGE_STORAGE_KEY)
+        else storage?.setItem?.(AUTO_COMPRESS_IMAGE_STORAGE_KEY, '0')
+      } catch {}
+      return normalized
+    }
+
+    /** Read default expansion preferences for thought text and inline tool activity. */
+    function readActivityExpandPreference(storage) {
+      try {
+        const raw = storage?.getItem?.(ACTIVITY_EXPAND_STORAGE_KEY)
+        if (typeof raw !== 'string' || raw === '') return { ...DEFAULT_ACTIVITY_EXPAND }
+        const parsed = JSON.parse(raw)
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULT_ACTIVITY_EXPAND }
+        return {
+          thought: parsed.thought === true,
+          tools: parsed.tools === true,
+        }
+      } catch {
+        return { ...DEFAULT_ACTIVITY_EXPAND }
+      }
+    }
+
+    /** Persist default expansion preferences for thought text and inline tool activity. */
+    function writeActivityExpandPreference(storage, value) {
+      const normalized = {
+        thought: value?.thought === true,
+        tools: value?.tools === true,
+      }
+      try {
+        if (!normalized.thought && !normalized.tools) storage?.removeItem?.(ACTIVITY_EXPAND_STORAGE_KEY)
+        else storage?.setItem?.(ACTIVITY_EXPAND_STORAGE_KEY, JSON.stringify(normalized))
+      } catch {}
+      return normalized
+    }
+
+    /** Whether an assistant turn's activity disclosure should open automatically under the user's preferences. */
+    function shouldAutoExpandActivity({ thought, tools }, prefs) {
+      const hasThought = typeof thought === 'string' && thought !== ''
+      const hasTools = Array.isArray(tools) && tools.length > 0
+      return (prefs?.thought === true && hasThought) || (prefs?.tools === true && hasTools)
+    }
+
+    /** Sanitize agent-advertised permission mode choices recorded as non-authoritative suggestions. */
+    function sanitizeRecentModes(entries) {
+      if (!Array.isArray(entries)) return []
+      const result = []
+      const seen = new Set()
+      for (const item of entries) {
+        if (result.length >= MAX_RECENT_MODES) break
+        if (item === null || typeof item !== 'object') continue
+        const rawValue = typeof item.value === 'string' ? item.value.trim() : ''
+        if (rawValue === '' || rawValue.length > 128 || /[\u0000-\u001f\u007f]/.test(rawValue) || seen.has(rawValue)) continue
+        seen.add(rawValue)
+        const rawName = typeof item.name === 'string' && !/[\u0000-\u001f\u007f]/.test(item.name) ? item.name.trim().slice(0, 128) : ''
+        result.push({ value: rawValue, name: rawName || rawValue })
+      }
+      return result
+    }
+
+    /** Read recently observed agent-advertised permission mode choices from local browser storage. */
+    function readRecentModes(storage) {
+      try {
+        const raw = storage?.getItem?.(RECENT_MODES_STORAGE_KEY)
+        if (typeof raw !== 'string' || raw === '') return []
+        return sanitizeRecentModes(JSON.parse(raw))
+      } catch {
+        return []
+      }
+    }
+
+    /** Merge newly observed permission mode choices into local browser storage without hardcoding defaults. */
+    function recordRecentModes(storage, choices) {
+      const incoming = sanitizeRecentModes(choices)
+      if (incoming.length === 0) return readRecentModes(storage)
+      const existing = readRecentModes(storage)
+      const merged = sanitizeRecentModes([...incoming, ...existing])
+      const unchanged = merged.length === existing.length
+        && merged.every((item, index) => item.value === existing[index].value && item.name === existing[index].name)
+      if (!unchanged) {
+        try {
+          storage?.setItem?.(RECENT_MODES_STORAGE_KEY, JSON.stringify(merged))
+        } catch {}
+      }
+      return merged
+    }
+
+    const CLIENT_PREFERENCE_KEYS = new Set([
+      NOTIFY_STORAGE_KEY,
+      NOTIFY_CHANNELS_STORAGE_KEY,
+      SEND_KEY_STORAGE_KEY,
+      AUTO_COMPRESS_IMAGE_STORAGE_KEY,
+      ACTIVITY_EXPAND_STORAGE_KEY,
+      RECENT_MODES_STORAGE_KEY,
+    ])
+
+    /** Shared browser-local preferences store keeping settings and chat panes synchronized. */
+    function createClientPreferencesStore(getStorage) {
+      const readAll = () => {
+        const storage = getStorage()
+        return {
+          notifyEnabled: readNotifyPreference(storage),
+          notifyChannels: readNotifyChannels(storage),
+          sendKey: readSendKeyPreference(storage),
+          autoCompressImage: readAutoCompressImagePreference(storage),
+          activityExpand: readActivityExpandPreference(storage),
+          recentModes: readRecentModes(storage),
+        }
+      }
+      let snapshot = readAll()
+      const listeners = new Set()
+      let listeningStorage = false
+      const notify = () => {
+        for (const listener of listeners) {
+          try { listener() } catch {}
+        }
+      }
+      const sameModes = (a, b) => a.length === b.length
+        && a.every((item, index) => item.value === b[index].value && item.name === b[index].name)
+      const commit = next => {
+        if (next.notifyEnabled === snapshot.notifyEnabled
+          && next.notifyChannels.waiting === snapshot.notifyChannels.waiting
+          && next.notifyChannels.done === snapshot.notifyChannels.done
+          && next.sendKey === snapshot.sendKey
+          && next.autoCompressImage === snapshot.autoCompressImage
+          && next.activityExpand.thought === snapshot.activityExpand.thought
+          && next.activityExpand.tools === snapshot.activityExpand.tools
+          && sameModes(next.recentModes, snapshot.recentModes)) {
+          return snapshot
+        }
+        snapshot = next
+        notify()
+        return snapshot
+      }
+      const onStorage = event => {
+        if (event?.key && !CLIENT_PREFERENCE_KEYS.has(event.key)) return
+        commit(readAll())
+      }
+      const ensureStorageListener = () => {
+        if (listeningStorage || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return
+        window.addEventListener('storage', onStorage)
+        listeningStorage = true
+      }
+      return {
+        getSnapshot() { return snapshot },
+        subscribe(listener) {
+          ensureStorageListener()
+          listeners.add(listener)
+          return () => { listeners.delete(listener) }
+        },
+        refresh() { return commit(readAll()) },
+        setNotifyEnabled(enabled) {
+          const nextEnabled = enabled === true
+          writeNotifyPreference(getStorage(), nextEnabled)
+          return commit({ ...snapshot, notifyEnabled: nextEnabled })
+        },
+        setNotifyChannels(patch) {
+          const nextChannels = writeNotifyChannels(getStorage(), { ...snapshot.notifyChannels, ...patch })
+          return commit({ ...snapshot, notifyChannels: nextChannels })
+        },
+        setSendKey(value) {
+          const nextSendKey = writeSendKeyPreference(getStorage(), value)
+          return commit({ ...snapshot, sendKey: nextSendKey })
+        },
+        setAutoCompressImage(enabled) {
+          const nextCompress = writeAutoCompressImagePreference(getStorage(), enabled)
+          return commit({ ...snapshot, autoCompressImage: nextCompress })
+        },
+        setActivityExpand(patch) {
+          const nextExpand = writeActivityExpandPreference(getStorage(), { ...snapshot.activityExpand, ...patch })
+          return commit({ ...snapshot, activityExpand: nextExpand })
+        },
+        recordRecentModes(choices) {
+          const nextModes = recordRecentModes(getStorage(), choices)
+          return commit({ ...snapshot, recentModes: nextModes })
+        },
+      }
+    }
+    // #endregion client-preferences
+
+    const clientPreferencesStore = createClientPreferencesStore(() => resolveHistoryStorage())
+
+    function useClientPreferences() {
+      const [prefs, setPrefs] = useState(() => clientPreferencesStore.getSnapshot())
+      useEffect(() => {
+        setPrefs(clientPreferencesStore.getSnapshot())
+        return clientPreferencesStore.subscribe(() => setPrefs(clientPreferencesStore.getSnapshot()))
+      }, [])
+      return prefs
+    }
+
     /** Own browser permission, persisted opt-in and per-panel event deduplication. */
     function useBrowserNotifications({ connected, viewing, working, permission, elicitation, transcript, activeSlot, liveSessions, t, revokedRef, setFailure }) {
-      const [notifyEnabled, setNotifyEnabled] = useState(() => readNotifyPreference(historyPinStore))
+      const prefs = useClientPreferences()
+      const notifyEnabled = prefs.notifyEnabled
+      const notifyChannels = prefs.notifyChannels
       const tracker = useRef({ working: false, permissionKey: null, elicitationKey: null, finishedEntryId: null, bgSlots: {} })
       const toggleBrowserNotifications = async () => {
         const enabled = !notifyEnabled
@@ -5067,8 +5410,7 @@ window.__ModuleLoader__.load({
             return
           }
         }
-        setNotifyEnabled(enabled)
-        writeNotifyPreference(historyPinStore, enabled)
+        clientPreferencesStore.setNotifyEnabled(enabled)
       }
       const lastEntry = transcript.at(-1) ?? null
       useEffect(() => {
@@ -5077,7 +5419,8 @@ window.__ModuleLoader__.load({
           hidden: typeof document !== 'undefined' && document.hidden === true,
         }, t)
         tracker.current = state
-        if (event === null || !notifyEnabled || typeof Notification !== 'function' || Notification.permission !== 'granted') return
+        if (!shouldEmitNotificationEvent(notifyEnabled, notifyChannels, event)
+          || typeof Notification !== 'function' || Notification.permission !== 'granted') return
         try {
           const notification = new Notification(event.title, { body: event.body, tag: event.tag })
           notification.onclick = () => {
@@ -5085,7 +5428,7 @@ window.__ModuleLoader__.load({
             notification.close?.()
           }
         } catch {}
-      }, [notifyEnabled, connected, viewing, working, permission, elicitation, lastEntry, activeSlot, liveSessions, t])
+      }, [notifyEnabled, notifyChannels.waiting, notifyChannels.done, connected, viewing, working, permission, elicitation, lastEntry, activeSlot, liveSessions, t])
       return { notifyEnabled, toggleBrowserNotifications }
     }
 
@@ -7663,6 +8006,11 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-tools { display:flex; flex-direction:column; gap:6px; min-width:0; container:dsh-agchat-tool-list / inline-size; }
 .dsh-agchat-row[data-kind="agent"] > .dsh-agchat-tools-group:not(:last-child), .dsh-agchat-row[data-kind="agent"] > .dsh-agchat-activity-static:not(:last-child) { padding-bottom:6px; border-bottom:1px solid var(--dsw-alias-border-l2); }
 .dsh-agchat-tools-group[open] > .dsh-agchat-tools { margin-top:6px; }
+.dsh-agchat-activity-subfold { margin-top:6px; border-left:2px solid var(--dsw-alias-border-l2); padding-left:10px; min-width:0; }
+.dsh-agchat-activity-subfold > summary { cursor:pointer; font-size:11.5px; line-height:18px; color:var(--dsw-alias-label-tertiary); list-style:none; display:inline-flex; align-items:center; gap:4px; }
+.dsh-agchat-activity-subfold > summary::-webkit-details-marker { display:none; }
+.dsh-agchat-activity-subfold > summary:hover { color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-activity-subfold[open] > .dsh-agchat-tools { margin-top:6px; }
 .dsh-agchat-tools-summary { display:flex; flex-direction:column; list-style:none; cursor:pointer; min-height:24px; line-height:24px; padding:2px 6px; margin-inline-start:-6px; border-radius:8px; font-size: calc(12px + var(--dsh-content-font-delta-secondary, 0px)); color: var(--dsw-alias-label-secondary); transition: background .15s ease; }
 .dsh-agchat-tools-summary::-webkit-details-marker { display:none; }
 .dsh-agchat-tools-summary-chevron { flex:none; display:inline-flex; align-items:center; justify-content:center; color: var(--dsw-alias-label-tertiary); transition: transform .15s ease; }
@@ -9073,6 +9421,18 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 .dsh-agchat-settings-api-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:10px 16px; min-width:0; }
 .dsh-agchat-settings-api-editor { display:flex; flex-direction:column; gap:10px; padding:12px; border:1px solid var(--dsw-alias-border-l3); border-radius:8px; background:var(--dsw-alias-bg-layer-1); min-width:0; }
 .dsh-agchat-settings-api-editor-title { margin:0; font-size:12.5px; line-height:18px; font-weight:650; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-settings-chips { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+.dsh-agchat-settings-chip { box-sizing:border-box; display:inline-flex; align-items:center; gap:4px; min-height:26px; max-width:100%; padding:2px 9px; border:1px solid var(--dsw-alias-border-l2); border-radius:999px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; line-height:16px; cursor:pointer; overflow-wrap:anywhere; }
+.dsh-agchat-settings-chip:hover:not(:disabled) { border-color:var(--dsw-alias-label-dimmed); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-settings-chip[aria-pressed='true'] { border-color:var(--dsw-alias-brand-primary); background:var(--dsw-alias-bg-layer-3); color:var(--dsw-alias-brand-text); font-weight:600; }
+.dsh-agchat-settings-chip:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
+.dsh-agchat-settings-chip:disabled { opacity:.55; cursor:not-allowed; }
+.dsh-agchat-settings-toggle-group { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.dsh-agchat-settings-toggle { display:inline-flex; align-items:center; gap:8px; width:fit-content; max-width:100%; font-size:13px; line-height:18px; color:var(--dsw-alias-label-primary); cursor:pointer; }
+.dsh-agchat-settings-toggle input { width:15px; height:15px; margin:0; accent-color:var(--dsw-alias-brand-primary); cursor:pointer; }
+.dsh-agchat-settings-toggle[data-disabled='true'] { opacity:.55; cursor:not-allowed; }
+.dsh-agchat-settings-toggle[data-disabled='true'] input { cursor:not-allowed; }
+.dsh-agchat-settings-toggle-sub { display:flex; flex-direction:column; gap:6px; padding-inline-start:22px; min-width:0; }
 .dsh-agchat-cli-update-details { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .dsh-agchat-cli-update-progress { display:flex; flex-direction:column; gap:4px; min-width:0; }
 .dsh-agchat-cli-update-progress-meta { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
@@ -9089,7 +9449,7 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 ${PLUGIN_UPDATE_STYLE}
 @media (pointer: coarse) {
   .dsh-agchat-settings-input, .dsh-agchat-settings-button, .dsh-agchat-settings-segment { min-height:44px; }
-  .dsh-agchat-settings-button[data-size='sm'] { min-height:36px; }
+  .dsh-agchat-settings-button[data-size='sm'], .dsh-agchat-settings-chip { min-height:36px; }
   .dsh-agchat-settings-input { font-size:16px; }
 }
 `
@@ -10456,15 +10816,17 @@ ${PLUGIN_UPDATE_STYLE}
      */
     function ToolCallList(props) {
       const { tools, thought, streaming, status, command, waiting, elapsed, stopReason, approvalReceipts, t, onOpenRuntime,
-        open, setOpen, activityJump, onActivityJump, onRevealActivity } = props
+        open, setOpen, activityJump, onActivityJump, onRevealActivity, activityExpand } = props
       const diffNodes = useRef(new Map())
       const toolNodes = useRef(new Map())
+      const toolsSubfoldRef = useRef(null)
       const lastActivityJump = useRef(null)
       // An external jump opens the group first; focus and scroll only after
       // React commits the disclosure so the destination has a layout box.
       useLayoutEffect(() => {
         if (!open || activityJump === null || lastActivityJump.current === activityJump) return
         lastActivityJump.current = activityJump
+        if (toolsSubfoldRef.current) toolsSubfoldRef.current.open = true
         if (activityJump.kind === 'diff') {
           jumpToDiff(activityJump.target)
         } else {
@@ -10627,6 +10989,25 @@ ${PLUGIN_UPDATE_STYLE}
               }))
             : null)
         }))
+      const splitThoughtFold = Boolean(thought) && tools.length > 0
+        && activityExpand?.tools === true && activityExpand?.thought !== true
+      const splitToolsFold = Boolean(thought) && tools.length > 0
+        && activityExpand?.thought === true && activityExpand?.tools !== true
+      const thoughtNode = thought ? h('div', { className: 'dsh-agchat-activity-thought' }, thought) : null
+      const renderedThought = thoughtNode === null
+        ? null
+        : splitThoughtFold
+          ? h('details', { className: 'dsh-agchat-activity-subfold' },
+            h('summary', null, t('thinking')),
+            thoughtNode)
+          : thoughtNode
+      const renderedTools = tools.length === 0
+        ? null
+        : splitToolsFold
+          ? h('details', { className: 'dsh-agchat-activity-subfold', ref: toolsSubfoldRef },
+            h('summary', null, count || t('tools.summary', { count: tools.length })),
+            cards)
+          : cards
       const disclosure = h('details', {
         className: 'dsh-agchat-tools-group',
         open,
@@ -10651,9 +11032,9 @@ ${PLUGIN_UPDATE_STYLE}
       kindChips === null ? null : h('div', { className: 'dsh-agchat-activity-breakdown' }, kindChips),
       omittedDiffs ? h('div', { className: 'dsh-agchat-diff-truncated' }, t('tools.diff.omitted')) : null,
        plans.length === 0 ? null : h(PlanList, { plans, t, initiallyOpen: plans.length === 1 }),
-      thought ? h('div', { className: 'dsh-agchat-activity-thought' }, thought) : null,
+      renderedThought,
       hasReceipts ? h('div', { className: 'dsh-agchat-receipts' }, approvalReceipts) : null,
-       tools.length === 0 ? null : cards)
+       renderedTools)
       return disclosure
     }
 
@@ -13322,12 +13703,18 @@ ${PLUGIN_UPDATE_STYLE}
       const {
         entry, anchorId, latest, t, markdown, waiting, approvalTool, elapsed, sentImages, onPreviewAttachment, onPreviewImage, onOpenRuntime, onOpenTimelineActivity, onRevealActivity,
         questionOptions, questionDisabled, onAnswerQuestion, onDismissQuestion, suppressError, suspendedNotice, hideSuspendedNotice, disconnectedUnavailable,
-        onForkMessage, forkDisabled, verificationHandoff, onHandoff, handoffDisabled, quotaSwitchModel, onSwitchModel, switchModelDisabled, onReuse, onResend, isUsageReply,
+        onForkMessage, forkDisabled, verificationHandoff, onHandoff, handoffDisabled, quotaSwitchModel, onSwitchModel, switchModelDisabled, onReuse, onResend, isUsageReply, activityExpand,
       } = props
       const [open, setOpen] = useState(false)
+      const [userToggled, setUserToggled] = useState(false)
       const [activityJump, setActivityJump] = useState(null)
       const bubbleRef = useRef(null)
+      const handleActivityToggle = nextOpen => {
+        setUserToggled(true)
+        setOpen(nextOpen)
+      }
       function jumpToActivity(kind, target) {
+        setUserToggled(true)
         setOpen(true)
         setActivityJump({ kind, target })
       }
@@ -13489,12 +13876,13 @@ ${PLUGIN_UPDATE_STYLE}
           turnUsage.thoughtTokens === null ? null : `${t('stats.usage.thought')}: ${formatExactTokens(turnUsage.thoughtTokens)}`,
           turnUsage.cacheHitPercent === null ? null : t('stats.cacheHit', { percent: turnUsage.cacheHitPercent }),
         ].filter(Boolean).join(' · ')
+      const effectiveOpen = userToggled ? open : (open || shouldAutoExpandActivity({ thought: entry.thought, tools }, activityExpand))
       return h('div', { className: 'dsh-agchat-row', 'data-kind': 'agent', 'data-latest': latestAttr },
         hasActivity ? h(ToolCallList, {
           tools, plans, thought: entry.thought, streaming: entry.streaming, status, waiting,
           elapsed: entry.streaming ? elapsed : entry.durationMs, stopReason: entry.stopReason,
           command: entry.streaming && !waiting ? runningCommand(tools, t) : '',
-          approvalReceipts, t, onOpenRuntime, open, setOpen, activityJump, onActivityJump: jumpToActivity, onRevealActivity,
+          approvalReceipts, t, onOpenRuntime, open: effectiveOpen, setOpen: handleActivityToggle, activityJump, onActivityJump: jumpToActivity, onRevealActivity, activityExpand,
         }) : null,
         h(TurnSubagentCard, { entry, entryTime, onOpenTimelineActivity, t }),
         Array.isArray(entry.elicitations) ? entry.elicitations.map(receipt => {
@@ -13960,6 +14348,10 @@ ${PLUGIN_UPDATE_STYLE}
       const [sessionRowActionsId, setSessionRowActionsId] = useState(null)
       const [historyViewBusy, setHistoryViewBusy] = useState(false)
       const [historyPins, setHistoryPins] = useState(() => readHistoryPins(historyPinStore))
+      const clientPrefs = useClientPreferences()
+      const sendKeyPreference = clientPrefs.sendKey
+      const autoCompressImage = clientPrefs.autoCompressImage
+      const activityExpand = clientPrefs.activityExpand
       const [historyViewQuery, setHistoryViewQuery] = useState('')
       const [historyHitState, setHistoryHitState] = useState({ index: 0, count: 0 })
       const [diagExpanded, setDiagOpen] = useState(false)
@@ -15316,6 +15708,11 @@ ${PLUGIN_UPDATE_STYLE}
       // The native mode option (default / accept-edits / auto / plan) is
       // agent-advertised; the chip only reads and reuses that option.
       const modeOption = configOptions.find(option => option.kind === 'mode') ?? null
+      useEffect(() => {
+        if (modeOption !== null && Array.isArray(modeOption.choices) && modeOption.choices.length > 0) {
+          clientPreferencesStore.recordRecentModes(modeOption.choices)
+        }
+      }, [modeOption])
       const modeValue = modeOption === null ? 'default' : configValue(modeOption, effectiveEdits)
       const modePending = modeOption !== null && Object.prototype.hasOwnProperty.call(sessionPendingConfigs, modeOption.id)
       const modeAgentName = modeOption === null
@@ -19559,7 +19956,7 @@ ${PLUGIN_UPDATE_STYLE}
             const name = attachmentName(file, mimeType)
             let rejection = attachmentRejection(file, mimeType)
             let conversion = null
-            if (rejection === 'attachment-too-large') {
+            if (rejection === 'attachment-too-large' && autoCompressImage) {
               conversion = await compressImageToBudget(file, mimeType, name, limits.maxAttachmentBytes)
               if (conversion !== null) rejection = null
             }
@@ -20507,7 +20904,11 @@ ${PLUGIN_UPDATE_STYLE}
           }
           return
         }
-        if (event.key !== 'Enter' || event.shiftKey) return
+        if (typeof sendKeyPreference === 'string' && sendKeyPreference === 'mod-enter') {
+          if (event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.altKey) return
+        } else {
+          if (event.key !== 'Enter' || event.shiftKey) return
+        }
         event.preventDefault()
         if (event.repeat) return
         if (working) {
@@ -20832,7 +21233,7 @@ ${PLUGIN_UPDATE_STYLE}
       const queueHint = readingFiles > 0
         ? ''
         : canQueue
-          ? (queueApprovalPending ? t('queue.wait.approval') : t('draft.waiting'))
+          ? (queueApprovalPending ? t('queue.wait.approval') : (sendKeyPreference === 'mod-enter' ? t('draft.waiting.modEnter') : t('draft.waiting')))
           : working && hasDraft && queueFull
             ? t('queue.fullLimit', { max: MAX_QUEUED_MESSAGES })
             : working && hasDraft && cancelRequested
@@ -21124,6 +21525,7 @@ ${PLUGIN_UPDATE_STYLE}
               markdown,
               isUsageReply: entry.kind === 'agent' && isUsageCommandPrompt(transcript[entryIndex - 1]),
               onRevealActivity: revealTranscriptNode,
+              activityExpand,
             }))
           })()),
         h('div', { className: 'dsh-agchat-session-preview-footer' },
@@ -21895,6 +22297,7 @@ ${PLUGIN_UPDATE_STYLE}
               : null,
             onPreviewAttachment: transcriptEntryActions.previewAttachment,
             onPreviewImage: transcriptEntryActions.previewImage,
+            activityExpand,
           })
         })
       }, [
@@ -21904,7 +22307,7 @@ ${PLUGIN_UPDATE_STYLE}
         forkSupported, forkMultiRoot, forkAvailable, pending, snapshotPlatform, handoffAvailable,
         canSelectConfig, stale, resumeBusy, historyViewBusy, resumeOptionsWarning, hasQueuedMessage,
         hasPendingConfigs, stableOpenQuotaModelPicker, stableInsertIntoComposer, stableSendQuestionReply,
-        openRuntime, stableOpenTimelineActivity, sentImageRevision,
+        openRuntime, stableOpenTimelineActivity, sentImageRevision, activityExpand,
       ])
 
       const renderedTurnNav = useMemo(() => (
@@ -22339,7 +22742,7 @@ ${PLUGIN_UPDATE_STYLE}
                   ? t('placeholder.working')
                   : t('placeholder.ready'),
               'aria-label': t('composer.label'),
-              title: t('reuse.keys'),
+              title: t(sendKeyPreference === 'mod-enter' ? 'reuse.keys.modEnter' : 'reuse.keys'),
               'aria-keyshortcuts': '/ ArrowUp Control+K Meta+K Control+; Meta+; Control+Enter Meta+Enter',
               'aria-controls': composerMenu && menuRows.length > 0 ? MENU_LIST_ID : undefined,
               'aria-activedescendant': composerMenu && menuActiveIndex >= 0 ? menuRowId(menuActiveIndex) : undefined,
@@ -22621,6 +23024,7 @@ ${PLUGIN_UPDATE_STYLE}
         'invalid-number': 'settings.error.invalid-number',
         'idle-timeout-out-of-range': 'settings.error.idle-timeout-out-of-range',
         'attachment-size-out-of-range': 'settings.error.attachment-size-out-of-range',
+        'default-mode-invalid': 'settings.error.default-mode-invalid',
         'invalid-value': 'settings.error.invalid-value',
         'settings-save-failed': 'settings.error.save-failed',
         'relay-key-missing': 'settings.relayKey',
@@ -22930,6 +23334,7 @@ ${PLUGIN_UPDATE_STYLE}
         command: typeof value.command === 'string' && value.command !== '' ? value.command : null,
         anyRouter: value.anyRouter === true,
         customApi: normalizeCustomApiView(value.customApi),
+        defaultMode: typeof value.defaultMode === 'string' && value.defaultMode.trim() !== '' ? value.defaultMode.trim() : null,
         idleTimeoutMs: idle,
         maxAttachmentBytes: max,
         platform: typeof value.platform === 'string' && value.platform !== '' ? value.platform : 'unknown',
@@ -22940,7 +23345,7 @@ ${PLUGIN_UPDATE_STYLE}
     /**
      * Turn accepted settings into editable input values.
      * @param {ReturnType<typeof normalizeSettingsView>} value - accepted settings.
-     * @returns {{command: string, customApi: {enabled: boolean, activeId: string | null, profiles: Array<object>}, idleMinutes: string, attachmentMB: string}} form draft.
+     * @returns {{command: string, customApi: {enabled: boolean, activeId: string | null, profiles: Array<object>}, defaultMode: string, idleMinutes: string, attachmentMB: string}} form draft.
      */
     function settingsDraft(value) {
       const custom = value?.customApi && typeof value.customApi === 'object' ? value.customApi : null
@@ -22964,6 +23369,7 @@ ${PLUGIN_UPDATE_STYLE}
             apiKeyPreview: typeof item.apiKeyPreview === 'string' ? item.apiKeyPreview : null,
           })),
         },
+        defaultMode: typeof value?.defaultMode === 'string' ? value.defaultMode : '',
         idleMinutes: String(value.idleTimeoutMs / 60_000),
         attachmentMB: String(value.maxAttachmentBytes / 1_000_000),
       }
@@ -22989,6 +23395,7 @@ ${PLUGIN_UPDATE_STYLE}
      */
     function settingsDraftIsDirty(value, draft) {
       if (draft.command.trim() !== (value.command ?? '')
+        || (draft.defaultMode ?? '').trim() !== (value.defaultMode ?? '')
         || parseSettingsUnit(draft.idleMinutes, 60_000) !== value.idleTimeoutMs
         || parseSettingsUnit(draft.attachmentMB, 1_000_000) !== value.maxAttachmentBytes) {
         return true
@@ -23037,6 +23444,7 @@ ${PLUGIN_UPDATE_STYLE}
       if (value === null
         || value.mode !== sent.mode
         || (value.command ?? '') !== sent.command
+        || (sent.defaultMode !== undefined && (value.defaultMode ?? null) !== sent.defaultMode)
         || value.idleTimeoutMs !== sent.idleTimeoutMs
         || value.maxAttachmentBytes !== sent.maxAttachmentBytes) {
         return false
@@ -23463,8 +23871,14 @@ ${PLUGIN_UPDATE_STYLE}
       const titleId = useId()
       const commandId = useId()
       const customApiId = useId()
+      const defaultModeId = useId()
       const idleId = useId()
       const maxId = useId()
+      const prefsId = useId()
+      const clientPrefs = useClientPreferences()
+      const readNotificationPermission = () => (typeof Notification === 'function' ? Notification.permission : 'unsupported')
+      const [notifyPermission, setNotifyPermission] = useState(readNotificationPermission)
+      const [notifyNotice, setNotifyNotice] = useState(null)
       const [status, setStatus] = useState('loading')
       const [settings, setSettings] = useState(null)
       const [draft, setDraft] = useState(null)
@@ -23693,6 +24107,12 @@ ${PLUGIN_UPDATE_STYLE}
           return
         }
         const command = draft.command.trim()
+        const rawDefaultMode = typeof draft.defaultMode === 'string' ? draft.defaultMode : ''
+        if (/[\u0000-\u001f\u007f]/.test(rawDefaultMode) || rawDefaultMode.trim().length > 128) {
+          setError({ code: 'default-mode-invalid', message: '' })
+          return
+        }
+        const defaultMode = rawDefaultMode.trim() === '' ? null : rawDefaultMode.trim()
         const idleTimeoutMs = parseSettingsUnit(draft.idleMinutes, 60_000)
         const maxAttachmentBytes = parseSettingsUnit(draft.attachmentMB, 1_000_000)
         if (idleTimeoutMs === null || maxAttachmentBytes === null) {
@@ -23732,6 +24152,7 @@ ${PLUGIN_UPDATE_STYLE}
           mode,
           command,
           ...(preserveLegacyAnyRouter ? { anyRouter: true } : { customApi }),
+          defaultMode,
           idleTimeoutMs,
           maxAttachmentBytes,
         }
@@ -23901,10 +24322,42 @@ ${PLUGIN_UPDATE_STYLE}
       const editorNeedsRekey = profileEditor !== null && profileEditorNeedsRekey(profileEditor)
       const customApiDirty = settingsDraftIsDirty(settings, {
         command: settings.command ?? '',
+        defaultMode: settings.defaultMode ?? '',
         idleMinutes: String(settings.idleTimeoutMs / 60_000),
         attachmentMB: String(settings.maxAttachmentBytes / 1_000_000),
         customApi: draft.customApi,
       })
+      const toggleSettingsNotifications = async checked => {
+        setNotifyNotice(null)
+        if (!checked) {
+          clientPreferencesStore.setNotifyEnabled(false)
+          return
+        }
+        if (typeof Notification !== 'function') {
+          setNotifyPermission('unsupported')
+          return
+        }
+        let permission = Notification.permission
+        if (permission === 'default') {
+          try { permission = await Notification.requestPermission() } catch { permission = 'denied' }
+        }
+        if (!mountedRef.current) return
+        setNotifyPermission(permission)
+        if (permission !== 'granted') {
+          setNotifyNotice(t('notify.denied'))
+          return
+        }
+        clientPreferencesStore.setNotifyEnabled(true)
+      }
+      const notifyPermissionKey = notifyPermission === 'granted'
+        ? 'settings.prefs.notifyPermissionGranted'
+        : notifyPermission === 'denied'
+          ? 'settings.prefs.notifyPermissionDenied'
+          : notifyPermission === 'unsupported'
+            ? 'settings.prefs.notifyPermissionUnsupported'
+            : 'settings.prefs.notifyPermissionDefault'
+      const recentModes = clientPrefs.recentModes
+      const trimmedDefaultMode = (draft.defaultMode ?? '').trim()
       const busyLabel = busy === 'save'
         ? t('settings.saving')
         : busy === 'discover'
@@ -24255,6 +24708,41 @@ ${PLUGIN_UPDATE_STYLE}
           })),
         onboarding ? null : h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${idleId}-group` },
         h('h4', { className: 'dsh-agchat-settings-group-title', id: `${idleId}-group` }, t('settings.limits')),
+        h('div', { className: 'dsh-agchat-settings-field' },
+          h('label', { className: 'dsh-agchat-settings-label', htmlFor: defaultModeId }, t('settings.defaultMode')),
+          h('input', {
+            id: defaultModeId,
+            className: 'dsh-agchat-settings-input',
+            type: 'text',
+            value: draft.defaultMode,
+            placeholder: t('settings.defaultModePlaceholder'),
+            spellCheck: false,
+            autoComplete: 'off',
+            dir: 'ltr',
+            disabled: fieldsDisabled,
+            'aria-describedby': `${defaultModeId}-hint`,
+            'aria-invalid': error?.code === 'default-mode-invalid' || undefined,
+            onChange: event => updateDraft({ defaultMode: event.target.value }),
+          }),
+          h('p', { className: 'dsh-agchat-settings-hint', id: `${defaultModeId}-hint` }, t('settings.defaultModeHint')),
+          recentModes.length === 0 ? null : h('div', { className: 'dsh-agchat-settings-chips', role: 'group', 'aria-label': t('settings.defaultModeRecent') },
+            h('span', { className: 'dsh-agchat-settings-hint' }, t('settings.defaultModeRecent')),
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-settings-chip',
+              'aria-pressed': trimmedDefaultMode === '' ? 'true' : 'false',
+              disabled: fieldsDisabled,
+              onClick: () => updateDraft({ defaultMode: '' }),
+            }, t('settings.defaultModeClear')),
+            recentModes.map(item => h('button', {
+              key: item.value,
+              type: 'button',
+              className: 'dsh-agchat-settings-chip',
+              'aria-pressed': trimmedDefaultMode === item.value ? 'true' : 'false',
+              disabled: fieldsDisabled,
+              title: item.value,
+              onClick: () => updateDraft({ defaultMode: item.value }),
+            }, item.name !== item.value ? `${item.name} (${item.value})` : item.value)))),
         h('div', { className: 'dsh-agchat-settings-grid' },
           h('div', { className: 'dsh-agchat-settings-field' },
             h('label', { className: 'dsh-agchat-settings-label', htmlFor: idleId }, t('settings.idleTimeout')),
@@ -24289,6 +24777,97 @@ ${PLUGIN_UPDATE_STYLE}
               'aria-invalid': error?.code === 'attachment-size-out-of-range' || undefined,
               onChange: event => updateDraft({ attachmentMB: event.target.value }),
             })))),
+        onboarding ? null : h('section', { className: 'dsh-agchat-settings-block', 'aria-labelledby': `${prefsId}-title` },
+          h('h4', { className: 'dsh-agchat-settings-group-title', id: `${prefsId}-title` }, t('settings.prefs.title')),
+          h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.note')),
+          h('div', { className: 'dsh-agchat-settings-field' },
+            h('span', { className: 'dsh-agchat-settings-label', id: `${prefsId}-send-key` }, t('settings.prefs.sendKey')),
+            h('div', {
+              className: 'dsh-agchat-settings-segmented',
+              role: 'group',
+              'aria-labelledby': `${prefsId}-send-key`,
+            },
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-settings-segment',
+              'aria-pressed': clientPrefs.sendKey === 'enter' ? 'true' : 'false',
+              onClick: () => clientPreferencesStore.setSendKey('enter'),
+            }, t('settings.prefs.sendKeyEnter')),
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-settings-segment',
+              'aria-pressed': clientPrefs.sendKey === 'mod-enter' ? 'true' : 'false',
+              onClick: () => clientPreferencesStore.setSendKey('mod-enter'),
+            }, t('settings.prefs.sendKeyModEnter'))),
+            h('p', { className: 'dsh-agchat-settings-hint' },
+              t(clientPrefs.sendKey === 'mod-enter' ? 'settings.prefs.sendKeyHintModEnter' : 'settings.prefs.sendKeyHintEnter'))),
+          h('div', { className: 'dsh-agchat-settings-field' },
+            h('span', { className: 'dsh-agchat-settings-label' }, t('settings.prefs.notifyTitle')),
+            h('div', { className: 'dsh-agchat-settings-toggle-group' },
+              h('label', {
+                className: 'dsh-agchat-settings-toggle',
+                'data-disabled': notifyPermission === 'unsupported' ? 'true' : undefined,
+              },
+                h('input', {
+                  type: 'checkbox',
+                  checked: clientPrefs.notifyEnabled,
+                  disabled: notifyPermission === 'unsupported',
+                  onChange: event => { void toggleSettingsNotifications(event.target.checked) },
+                }),
+                h('span', null, t('settings.prefs.notifyEnable'))),
+              h('div', { className: 'dsh-agchat-settings-toggle-sub' },
+                h('label', {
+                  className: 'dsh-agchat-settings-toggle',
+                  'data-disabled': !clientPrefs.notifyEnabled ? 'true' : undefined,
+                },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: clientPrefs.notifyChannels.waiting,
+                    disabled: !clientPrefs.notifyEnabled,
+                    onChange: event => { clientPreferencesStore.setNotifyChannels({ waiting: event.target.checked }) },
+                  }),
+                  h('span', null, t('settings.prefs.notifyWaiting'))),
+                h('label', {
+                  className: 'dsh-agchat-settings-toggle',
+                  'data-disabled': !clientPrefs.notifyEnabled ? 'true' : undefined,
+                },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: clientPrefs.notifyChannels.done,
+                    disabled: !clientPrefs.notifyEnabled,
+                    onChange: event => { clientPreferencesStore.setNotifyChannels({ done: event.target.checked }) },
+                  }),
+                  h('span', null, t('settings.prefs.notifyDone'))))),
+            h('p', { className: 'dsh-agchat-settings-hint', role: 'status' }, t(notifyPermissionKey)),
+            notifyNotice === null ? null : h('p', { className: 'dsh-agchat-settings-warning', role: 'alert' }, notifyNotice)),
+          h('div', { className: 'dsh-agchat-settings-field' },
+            h('span', { className: 'dsh-agchat-settings-label' }, t('settings.prefs.attachmentsTitle')),
+            h('label', { className: 'dsh-agchat-settings-toggle' },
+              h('input', {
+                type: 'checkbox',
+                checked: clientPrefs.autoCompressImage,
+                onChange: event => { clientPreferencesStore.setAutoCompressImage(event.target.checked) },
+              }),
+              h('span', null, t('settings.prefs.autoCompressImage'))),
+            h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.autoCompressImageHint'))),
+          h('div', { className: 'dsh-agchat-settings-field' },
+            h('span', { className: 'dsh-agchat-settings-label' }, t('settings.prefs.activityTitle')),
+            h('div', { className: 'dsh-agchat-settings-toggle-group' },
+              h('label', { className: 'dsh-agchat-settings-toggle' },
+                h('input', {
+                  type: 'checkbox',
+                  checked: clientPrefs.activityExpand.thought,
+                  onChange: event => { clientPreferencesStore.setActivityExpand({ thought: event.target.checked }) },
+                }),
+                h('span', null, t('settings.prefs.expandThought'))),
+              h('label', { className: 'dsh-agchat-settings-toggle' },
+                h('input', {
+                  type: 'checkbox',
+                  checked: clientPrefs.activityExpand.tools,
+                  onChange: event => { clientPreferencesStore.setActivityExpand({ tools: event.target.checked }) },
+                }),
+                h('span', null, t('settings.prefs.expandTools')))),
+            h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.activityHint')))),
         h('footer', { className: 'dsh-agchat-settings-block dsh-agchat-settings-footer' },
         error === null || profileEditor !== null
           ? null

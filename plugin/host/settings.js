@@ -8,6 +8,19 @@ import { selectedKeyMethod } from './acp-auth-state.js'
 const ok = value => ({ ok: true, value })
 const fail = (code, message) => ({ ok: false, error: { code, message } })
 const validCommand = value => typeof value === 'string' && value.length <= 4096 && !/[\u0000-\u001f\u007f]/.test(value)
+const MAX_DEFAULT_MODE_LENGTH = 128
+
+function parseDefaultMode(value) {
+  if (value === null) return { ok: true, value: null }
+  if (typeof value !== 'string') return fail('invalid-request', 'Default permission mode must be a string or null.')
+  if (/[\u0000-\u001f\u007f]/.test(value)) return fail('invalid-request', 'Default permission mode must not contain control characters.')
+  const trimmed = value.trim()
+  if (trimmed === '') return { ok: true, value: null }
+  if (trimmed.length > MAX_DEFAULT_MODE_LENGTH) {
+    return fail('invalid-request', `Default permission mode must be at most ${MAX_DEFAULT_MODE_LENGTH} characters.`)
+  }
+  return { ok: true, value: trimmed }
+}
 
 /** Owner-only settings. Discover never spawns a process; save never starts a session. */
 export function createSettings({ config, entry, getEditor, chat, platform = process.platform, discover = discoverAgy, readRelayKey = anyRouterKey, retireKeyMethod }) {
@@ -21,6 +34,7 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
       command: effective.real.command,
       ...(effective.real.anyRouter && !hasCustomApi ? { anyRouter: true } : {}),
       ...(hasCustomApi ? { customApi: summarizeCustomApiForSettings(effective.real.customApi) } : {}),
+      defaultMode: effective.defaultMode,
       idleTimeoutMs: effective.idleTimeoutMs,
       maxAttachmentBytes: effective.maxAttachmentBytes,
       platform,
@@ -34,9 +48,14 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
       if (!validCommand(command)) return fail('invalid-request', 'Enter a valid CLI path or leave it blank to search.')
       return ok(locate(command.trim()))
     },
-    async save({ mode, command, idleTimeoutMs, maxAttachmentBytes, anyRouter, customApi }) {
+    async save({ mode, command, defaultMode, idleTimeoutMs, maxAttachmentBytes, anyRouter, customApi }) {
       const target = editor()
       if (typeof target?.edit !== 'function') return fail('settings-read-only', 'This DSH profile does not allow saving plugin settings.')
+      const parsedDefaultMode = defaultMode === undefined
+        ? { ok: true, value: effective.defaultMode }
+        : parseDefaultMode(defaultMode)
+      if (!parsedDefaultMode.ok) return parsedDefaultMode
+      const nextDefaultMode = parsedDefaultMode.value
       const hasCustomApiInput = customApi !== undefined
       const nextAnyRouter = hasCustomApiInput
         ? false
@@ -84,6 +103,7 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
         if (mode === effective.mode && effective.real.enabled === (mode === 'real') && selected === before.command
           && nextAnyRouter === effective.real.anyRouter
           && equalCustomApi(nextCustomApi, effective.real.customApi)
+          && nextDefaultMode === effective.defaultMode
           && idleTimeoutMs === before.idleTimeoutMs && maxAttachmentBytes === before.maxAttachmentBytes) return read()
 
         let next
@@ -125,7 +145,7 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
               nextReal.args = ['acp']
             }
             next = {
-              ...current, mode, idleTimeoutMs, maxAttachmentBytes,
+              ...current, mode, defaultMode: nextDefaultMode, idleTimeoutMs, maxAttachmentBytes,
               real: nextReal,
             }
             return next
