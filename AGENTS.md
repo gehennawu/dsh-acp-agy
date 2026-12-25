@@ -48,7 +48,7 @@ npm run build:markdown                    # 改了 src/markdown.js 之后必须�
 本机 Web profile 直接链接上面的侧栏插件子目录，**无需复制或重新安装**。改动前用 `realpath -e "$DSH_PROFILE_DIR/node_modules/dsh-acp-agy"` 核对目标；若不是当前工作树的侧栏子目录，先报告差异，不向其他目录同步。切换分支也会改变线上可读的文件。
 
 1. 真实配置由 Web profile 中 `dsh-acp-agy:antigravity-chat` 的覆盖项提供。包内 `cordis.patch.yml` 保持 `setup` 安全默认值，勿写入真实配置或用默认值覆盖 profile。
-2. 在侧栏子目录按上文构建、测试。无需常驻监听。请用户在已登录的 Web 页面按 F5：页面启动时按需构建 Markdown、发布前端版本，并异步预检 `index.js` 和 `host/` 改动。ACP 活跃或无法确认空闲时跳过后端更新，等进程退出后再按 F5，不后台重试。
+2. 无需常驻监听。改动完成后请用户在已登录的 Web 页面按 F5：页面启动时按需构建 Markdown、发布前端版本，并异步预检 `index.js` 和 `host/` 改动。ACP 活跃或无法确认空闲时跳过后端更新，等进程退出后再按 F5，不后台重试。
 3. DSH 重载会检查整个 profile，并非单插件隔离。其他管理操作触发的重载不受本插件保护。仅在刷新失败或切换链接时手动重载：先执行 `pgrep -x agy`，确认无进程后用 `plugin_manager` 对 `include:dsh-acp-agy:antigravity-chat` 先停用再启用，核对两次 `application: applied`。匿名请求 `/dsh-antigravity-chat/state` 应从停用时的 404 恢复为 401。不要启动真实 `agy`、发消息或开 ACP 终端。
 
 仅在用户要求回滚时使用原部署目录 `/workspace/projects/dsh-acp-agy`。按上面的空闲检查并备份 profile 中该插件配置后，用 `plugin_manager` 移除当前 bundle，再以 `link:/workspace/projects/dsh-acp-agy` 安装，复核配置、链接与路由。保留原目录，不向其写入日常修改。
@@ -70,7 +70,7 @@ npm run build:markdown                    # 改了 src/markdown.js 之后必须�
 - **打开历史 / 查看历史不得启动 `agy`**，也不得改写活动会话状态。
 - 前端样式只用 `--dsw-alias-*` 等主题 token，不引入 DSH 内部客户端包；外观参照宿主组件时**复制标记与 CSS**，不 import。
 - 所有路由保持 owner-only 的默认准入，不做文件、终端、凭据、额度直连之类的新能力面。
-- 每完成一轮插件改动且 `npm run build` 与 `npm test` 验证通过后，及时将本轮改动提交到 git（仅暂存本轮相关文件，不 `git add` `KNOWLEDGE.md`，也不擅自 `git push`）。
+- 改动完成后先等待用户确认，再按指令执行测试（`npm run build` / `npm test`）或 `git commit`；不要自动跑测试，也不要自动提交或推送。用户确认提交时，仅暂存本轮相关文件，不 `git add` `KNOWLEDGE.md`。
 
 ## 记录与验证
 
