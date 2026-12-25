@@ -330,8 +330,7 @@ test('right-sidebar switcher switches slot and composer focus without jumping DS
   assert.equal(workspaceApi.normalizeWorkspacePath('/'), '/')
   assert.equal(workspaceApi.normalizeWorkspacePath(''), '')
 
-  assert.match(SOURCE, /className: 'dsh-agchat-live-switcher-item-current' \}, t\('slots\.currentWorkspace'\)/)
-  assert.match(SOURCE, /\.dsh-agchat-live-switcher-item-current \{[^}]*border-radius:999px; corner-shape:round;/)
+  assert.doesNotMatch(SOURCE, /slots\.currentWorkspace|dsh-agchat-live-switcher-item-current/)
   assert.doesNotMatch(SOURCE, /dsh-agchat-live-tab-project/)
   assert.doesNotMatch(SOURCE, /data-other-workspace/)
   assert.match(SOURCE, /const tabWorkspaceDirectory = inRightSidebar\s*\?\s*preferredSlotDirectory\s*:\s*\(activeRow\?\.directory \|\| connectedDirectory \|\| \(\(connected \|\| connecting\) \? lockedPath : ''\) \|\| ''\)/)

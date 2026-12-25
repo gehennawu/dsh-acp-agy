@@ -2075,7 +2075,6 @@ window.__ModuleLoader__.load({
       'slots.add': 'New chat',
       'slots.switch': 'Switch conversation',
       'slots.otherSessions': '{count} other conversation(s)',
-      'slots.currentWorkspace': 'Current workspace',
       'slots.closeCurrent': 'End this conversation',
       'slots.confirmClose': 'End “{title}”? Unsent drafts may be lost.',
       'slots.confirmCloseCancel': 'Cancel',
@@ -3055,7 +3054,6 @@ window.__ModuleLoader__.load({
       'slots.add': '新对话',
       'slots.switch': '切换对话',
       'slots.otherSessions': '其他 {count} 个会话',
-      'slots.currentWorkspace': '当前工作区',
       'slots.closeCurrent': '结束当前对话',
       'slots.confirmClose': '结束“{title}”吗？未发送的草稿可能丢失。',
       'slots.confirmCloseCancel': '取消',
@@ -7423,7 +7421,6 @@ body[data-ds-dark-theme] .dsh-agchat-live-close-confirm { --dsw-elevation-stroke
 .dsh-agchat-live-switcher-group { display:flex; align-items:center; gap:5px; padding:6px 8px 2px; font-size:11px; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-live-switcher-group bdi { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dsh-agchat-live-check { flex:none; width:13px; color:var(--dsw-alias-state-business-primary); }
-.dsh-agchat-live-switcher-item-current { flex:none; padding:0 5px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-tertiary); color:var(--dsw-alias-state-business-primary); font-size:10px; font-weight:500; line-height:15px; white-space:nowrap; }
 /* Header new-chat action: split on the main panel, single button in the right pane. */
 .dsh-agchat-newchat { anchor-name:--agy-new-chat; display:inline-flex; align-items:center; flex:none; min-width:0; }
 .dsh-agchat-newchat-main, .dsh-agchat-newchat-toggle { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; flex:none; height:28px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-card-fill); color:var(--dsw-alias-label-secondary); font:inherit; line-height:1; cursor:pointer; transition:background .15s ease, border-color .15s ease, color .15s ease; }
@@ -21373,12 +21370,9 @@ ${PLUGIN_UPDATE_STYLE}
             }, h(CloseIcon, { size: 13 })) : null)
          }
          const renderGroup = ([directory, sessions]) => {
-           const isCurrentWorkspace = directory
-             && normalizeWorkspacePath(directory) === normalizeWorkspacePath(preferredSlotDirectory || workspace.active)
            return h('div', { key: directory, role: 'group', 'aria-label': directory || t('slots.label') },
              directory ? h('div', { className: 'dsh-agchat-live-switcher-group', title: directory },
-               h(FolderIcon, { size: 12 }), h('bdi', null, folders.get(directory)),
-               isCurrentWorkspace ? h('span', { className: 'dsh-agchat-live-switcher-item-current' }, t('slots.currentWorkspace')) : null) : null,
+               h(FolderIcon, { size: 12 }), h('bdi', null, folders.get(directory))) : null,
              sessions.map(row => {
                const current = row.slot === activeSlot
                const description = describe(row)
