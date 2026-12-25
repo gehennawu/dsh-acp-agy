@@ -109,6 +109,15 @@ export class CliInfoService {
   }
 
   /**
+   * Read the last cached version string without touching the filesystem or
+   * spawning a `--version` probe.
+   * @returns {string | null} cached version, or null when unknown.
+   */
+  peekVersion() {
+    return this.#cache.version
+  }
+
+  /**
    * Drop the cached version so the next read or ensure probes the binary again.
    * @returns {void}
    */

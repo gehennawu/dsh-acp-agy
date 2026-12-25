@@ -355,8 +355,6 @@ test('all new UI enhancement locale keys exist in both EN and ZH dictionaries an
     'quotaCard.switchModel',
     'needsYou.badge',
     'needsYou.title',
-    'notify.enable',
-    'notify.disable',
     'notify.denied',
     'notify.permissionTitle',
     'notify.permissionBody',
@@ -384,11 +382,7 @@ test('all new UI enhancement locale keys exist in both EN and ZH dictionaries an
   assert.match(SOURCE, /readLatestHistory\(/)
   assert.match(SOURCE, /\.dsh-agchat-md-checkbox\[data-state="in-progress"\]/)
   assert.match(SOURCE, /\.dsh-agchat-md a\[data-external="true"\]::after/)
-  const bellBlock = SOURCE.match(/function BellIcon[\s\S]*?\n    \}/)?.[0] ?? ''
-  assert.match(bellBlock, /OutlineIcon\(size,\s*\[\s*h\('path',/, 'BellIcon must pass SVG path elements rather than raw strings')
-  const bellOffBlock = SOURCE.match(/function BellOffIcon[\s\S]*?\n    \}/)?.[0] ?? ''
-  assert.match(bellOffBlock, /OutlineIcon\(size,\s*\[\s*h\('path',/, 'BellOffIcon must pass SVG path elements rather than raw strings')
-  assert.match(SOURCE, /icon:\s*notifyEnabled \? BellOffIcon : BellIcon/)
+  assert.doesNotMatch(SOURCE, /key:\s*'notifications'/, 'desktop notifications are configured in plugin settings, not the chat More menu')
 })
 
 test('parseLatestHistoryEnvelope and resolveContinuableSession recover continuable sessions across host states', () => {

@@ -270,8 +270,17 @@ export class MultiChat {
     })
   }
 
-  handoff() {
-    return this.#exclusive(() => this.#onlyForeground() ? this.#current.handoff() : busy('End other sessions before terminal handoff.'))
+  handoff(input = {}) {
+    return this.#exclusive(async () => {
+      const offline = input?.source === 'suspended' || input?.source === 'history' || input?.historyId !== undefined
+      if (offline) {
+        if (this.#hasLiveSession()) return busy('End active sessions before terminal handoff.')
+      } else if (!this.#onlyForeground()) {
+        return busy('End other sessions before terminal handoff.')
+      }
+      if (!(await this.#awaitRouterStopping())) return busy(STOPPING_BUSY_MESSAGE)
+      return this.#current.handoff(input)
+    })
   }
 
   forkSession(input) { return this.#exclusive(() => this.#current.forkSession(input)) }

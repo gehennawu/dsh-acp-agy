@@ -6,7 +6,7 @@ An unofficial, single-user chat panel for Antigravity. It connects DSH Web to th
 
 In DSH Web, open **Plugins → Add plugin** and enter `dsh-acp-agy@0.4.0` (or `dsh-acp-agy`). For a source checkout, select this package directory (`plugin/`), not the repository root. After installing, refresh the page and use the sidebar setup flow below.
 
-**Platform support:** Linux supports real sessions, in-plugin CLI updates, terminal handoff, and process metrics. Windows (DSH Desktop) supports native Windows `agy.exe` (not WSL paths), without in-plugin CLI self-update, terminal handoff, or detailed process metrics. macOS supports CLI discovery only; real sessions are not supported on macOS.
+**Platform support:** Linux supports real sessions, in-plugin CLI updates, terminal handoff, and process metrics. Windows (DSH Desktop) supports native Windows `agy.exe` (not WSL paths) and PowerShell terminal handoff, without in-plugin CLI self-update or detailed process metrics. macOS supports CLI discovery only; real sessions are not supported on macOS.
 
 ## Start a chat
 
@@ -45,7 +45,7 @@ config:
     args: ['acp', '--process-per-session']
 ```
 
-Initial setup does not install the CLI or sign in for you. Real mode requires both `real.enabled: true` and a configured `real.command`. Keep the absolute executable path for quota reads and, on Linux, terminal handoff.
+Initial setup does not install the CLI or sign in for you. Real mode requires both `real.enabled: true` and a configured `real.command`. Keep the absolute executable path for quota reads and terminal handoff.
 
 On Linux, **CLI updates → Check for updates** checks the saved CLI and streams live progress and step logs. If a newer version is found, end any active Antigravity sessions before clicking **Update to …**. On Windows, update the CLI using the official instructions. Merely opening or saving settings does not check or install updates.
 
@@ -80,7 +80,7 @@ These owner-only management actions run on the Host, not through ACP. Saving edi
 - **Sending from multiple tabs.** A send targets the conversation shown in the composer. If another tab changes it, the send is rejected instead of going to the new conversation. Repeating the same submission does not start another turn. If a network error leaves delivery uncertain, check the transcript before sending again.
 - **Reading while the agent works.** Scroll up without being pulled back to the bottom. The jump button indicates generation, new replies, or a pending confirmation. Inline tool records start folded. Activity summaries count reported tool calls by kind, not distinct files.
 - **Needs you.** Select the badge to jump to an approval or question. In a multi-page agent form, **Skip** is available for optional pages only. Required fields and minimum selection counts still apply at submission.
-- **Desktop notifications.** In a supported browser, choose **More → Enable desktop notifications** and grant permission. This is off by default. Notifications may show the tool title or question text outside the chat. A successful reply can also trigger a notification while the browser tab is hidden. Disable reminders from the same menu.
+- **Desktop notifications.** In a supported browser, open **Plugins → Antigravity Chat** (or **More → Plugin settings**) and turn on **Enable desktop notifications** under browser preferences, then grant permission. This is off by default. Notifications may show the tool title or question text outside the chat. A successful reply can also trigger a notification while the browser tab is hidden. Change or disable reminders from plugin settings.
 
 ## Stored history
 
@@ -94,7 +94,7 @@ The session menu in the header shows one **Chat history** list for the selected 
 
 Starting with Antigravity CLI 1.6.4, newly started `-p` and `--input-format stream-json` runs that have not been resumed interactively are omitted from ACP `session/list`, even when the CLI's `Show Headless Sessions` setting is on; earlier runs are unchanged. This omission does not remove the DSH-side copy, which stays readable and deletable offline, but **Continue chat** cannot validate or reopen such a native session until it reappears. To restore visibility, resume it by exact ID in a local interactive `agy` (for example, `/resume <id>`) and send a turn there, or send a turn in an `agy acp` session, then reopen the plugin's history list.
 
-On Linux, **More → Continue in terminal** is available for an idle connected session with an absolute CLI path. After confirmation, the plugin closes its connection, waits for the ACP process to exit, and displays a command you can copy and run yourself (including `--no-server` on Antigravity CLI 1.6.0 or later so the terminal session stays standalone even if `Shared Server` is enabled). It does not open a terminal or run the command.
+On Linux and Windows, **Continue in terminal** is available from **More** for an idle connected or suspended session (when no other session is active and an absolute CLI path is configured). For an active session, the plugin confirms, closes its connection, and waits for the ACP process to exit; for a suspended session, it generates the command without starting `agy`. The command includes any additional workspace roots (`--add-dir`), uses POSIX syntax on Linux or PowerShell syntax on Windows, and adds `--no-server` when Antigravity CLI 1.6.0 or later is known. When a custom API or Gateway profile is active, the card warns that keys and custom environment variables are omitted. The card lets you copy the command, optionally copy and open DSH's right-sidebar terminal tab (without injecting or running the command), and select **Resume here** once you finish in the terminal.
 
 The Host permits only one plugin-owned ACP router, including across plugin reloads. Multi-session mode (`--process-per-session`) is enabled only when the installed CLI reports version 1.5.28 or newer (1.6.1 or newer when the Host runs as container PID 1); older or unknown versions fall back to single-session mode and report busy when another conversation is already active. If closing a non-final conversation fails or times out, that native session ID is quarantined (reporting busy on resume) until the final conversation ends and the router process exits. Before starting the router, real mode checks for visible Antigravity CLI processes using `/proc` on Linux or the system `tasklist.exe` on Windows. Background `agy` processes such as `agy server` or `agy --hub` also count as active and will make the plugin report busy until stopped. If the check is blocked, missing, or unreadable, no router starts. The scan cannot lock out an independently started client. Do not open the same native session elsewhere while it is live here.
 

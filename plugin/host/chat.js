@@ -20,7 +20,7 @@ import { normalizeCommands } from './commands.js'
 import { describeLaunch, displayMode, PLUGIN_VERSION } from './config.js'
 import { getActiveCustomApiDefaultModel, getCustomApiSnapshotMeta } from './custom-api.js'
 import { RuntimeDiagnostics } from './diagnostics.js'
-import { buildHandoffCommand, isHandoffSessionId } from './handoff.js'
+import { buildHandoffCommand, handoffShellFor, isHandoffSessionId, isSafeHandoffPath } from './handoff.js'
 import { AgentProcessGate, hostAgentProcessGate } from './process-gate.js'
 import { QuotaService, redactUsageMessage } from './quota.js'
 import { redact } from './redact.js'
@@ -3737,8 +3737,97 @@ export class AntigravityChat {
    * `/resume` can restore the conversation later.
    * @returns {Promise<{ok: true, value: {command: string, cwd: string, sessionId: string, project: string}} | {ok: false, error: {code: string, message: string}}>} outcome.
    */
-  async handoff() {
+  /**
+   * Build the non-sensitive custom API / Gateway notice attached to a handoff
+   * reply when the plugin launches ACP with custom environment overrides.
+   * @returns {{name: string, gateway: boolean, legacy: boolean} | null} safe notice metadata.
+   */
+  #handoffCustomApiNotice() {
+    const customApi = this.#state.customApi
+    if (customApi === undefined) return null
+    return {
+      name: typeof customApi.name === 'string' ? customApi.name : '',
+      gateway: customApi.gateway === true,
+      legacy: customApi.legacy === true,
+    }
+  }
+
+  /**
+   * Whether terminal handoff should include `--no-server`.
+   *
+   * Live handoffs rely exclusively on the active connection's reported
+   * `agentInfo`; offline handoffs (suspended or saved history) may consult the
+   * in-memory CLI version cache without spawning `agy --version`.
+   * @param {object | null} agent - active ACP agentInfo, or null for offline handoffs.
+   * @returns {boolean} true when Antigravity CLI 1.6.0+ is known.
+   */
+  #handoffNoServer(agent) {
+    if (agent !== null && agent !== undefined) return supportsNoServerHandoff(agent)
+    const cachedVersion = typeof this.#cli?.peekVersion === 'function' ? this.#cli.peekVersion() : null
+    if (typeof cachedVersion !== 'string' || cachedVersion === '') return false
+    return supportsNoServerHandoff({ name: 'Antigravity ACP Server', version: cachedVersion })
+  }
+
+  /**
+   * Build the validated handoff payload for one conversation without starting
+   * or stopping any process.
+   * @param {{cwd: unknown, sessionId: unknown, additionalDirectories?: unknown, agent?: object | null, historyId?: string | null}} target - handoff target facts.
+   * @returns {{ok: true, value: object} | {ok: false, error: {code: string, message: string}}} validated payload or failure.
+   */
+  #buildHandoffPayload({ cwd, sessionId, additionalDirectories = [], agent = null, historyId = null }) {
+    const executable = this.#config.real.command
+    if (!isSafeHandoffPath(executable, this.#platform)) {
+      return failure('real-command-missing', 'handoff needs real.command configured to an absolute executable')
+    }
+    if (!isHandoffSessionId(sessionId)) return failure('session-invalid', 'the session id cannot be handed off safely')
+    const roots = Array.isArray(additionalDirectories)
+      ? additionalDirectories.filter(dir => typeof dir === 'string' && dir !== '' && dir !== cwd)
+      : []
+    const command = buildHandoffCommand({
+      executable,
+      cwd,
+      sessionId,
+      additionalDirectories: roots,
+      platform: this.#platform,
+      noServer: this.#handoffNoServer(agent),
+    })
+    if (command === null) return failure('handoff-unavailable', 'the native handoff command could not be built')
+    const customApiNotice = this.#handoffCustomApiNotice()
+    return {
+      ok: true,
+      value: {
+        command,
+        cwd,
+        sessionId,
+        project: cwd,
+        shell: handoffShellFor(this.#platform),
+        ...(roots.length > 0 ? { additionalDirectories: roots } : {}),
+        ...(typeof historyId === 'string' && historyId !== '' ? { historyId } : {}),
+        ...(customApiNotice !== null ? { customApiNotice } : {}),
+      },
+    }
+  }
+
+  /**
+   * Generate a native-terminal handoff command for the current idle live
+   * session, the current idle-suspended session, or a stored conversation.
+   *
+   * For a live session, this stops the ACP child, waits until the operating
+   * system has observed its real exit, and checks process occupancy before
+   * returning the command. For a suspended or stored conversation, it never
+   * starts `agy` and never mutates active session state, while still requiring
+   * that no ACP child or external `agy` process is running.
+   * @param {{source?: 'live' | 'suspended' | 'history', historyId?: string}} [input] - optional offline target.
+   * @returns {Promise<{ok: true, value: object} | {ok: false, error: {code: string, message: string}}>} outcome.
+   */
+  async handoff(input = {}) {
     if (this.#disposed) return failure('disposed', 'this plugin instance has been disposed')
+    const source = input?.source === 'suspended'
+      ? 'suspended'
+      : (input?.source === 'history' || input?.historyId !== undefined ? 'history' : 'live')
+    if (source === 'suspended') return this.#handoffSuspended()
+    if (source === 'history') return this.#handoffHistory(input?.historyId)
+
     if (this.#state.permission !== null) {
       return failure('busy', 'a permission request is still waiting')
     }
@@ -3754,26 +3843,13 @@ export class AntigravityChat {
       || this.#state.sessionId === null || this.#state.directory === null) {
       return failure('not-connected', 'start a conversation first')
     }
-    // Native handoff emits a POSIX shell command. Windows has no equivalent,
-    // so refuse before disconnect() stops the live ACP child.
-    if (this.#platform === 'win32') {
-      return failure('handoff-unavailable', 'native handoff is not available on Windows')
-    }
-    const executable = this.#config.real.command
-    if (typeof executable !== 'string' || !isAbsolute(executable)) {
-      return failure('real-command-missing', 'handoff needs real.command configured to an absolute executable')
-    }
-    const sessionId = this.#state.sessionId
-    if (!isHandoffSessionId(sessionId)) return failure('session-invalid', 'the session id cannot be handed off safely')
-    const cwd = this.#state.directory
-    const command = buildHandoffCommand({
-      executable,
-      cwd,
-      sessionId,
-      platform: this.#platform,
-      noServer: supportsNoServerHandoff(this.#state.agent),
+    const built = this.#buildHandoffPayload({
+      cwd: this.#state.directory,
+      sessionId: this.#state.sessionId,
+      additionalDirectories: this.#state.additionalDirectories,
+      agent: this.#state.agent,
     })
-    if (command === null) return failure('handoff-unavailable', 'the native handoff command could not be built')
+    if (built.ok !== true) return built
 
     const stopped = this.disconnect()
     if (stopped.ok !== true) return stopped
@@ -3792,7 +3868,98 @@ export class AntigravityChat {
       return failure(error.code ?? 'busy', error.message)
     }
     this.#appendNotice('info', 'handoff')
-    return { ok: true, value: { command, cwd, sessionId, project: cwd } }
+    return built
+  }
+
+  /**
+   * Build a terminal handoff command for the currently suspended (idle-closed)
+   * conversation without starting `agy`.
+   * @returns {Promise<{ok: true, value: object} | {ok: false, error: {code: string, message: string}}>} outcome.
+   */
+  async #handoffSuspended() {
+    if (this.#connection !== null || this.#state.phase !== 'idle') {
+      return failure('busy', 'end the active session before handing off a suspended conversation')
+    }
+    if (this.#optionRequest !== null || this.#forkRequest !== null || this.#sessionOperation !== null) {
+      return failure('busy', 'another session operation is still running')
+    }
+    if (this.#historyViewActive()) return failure('busy', 'close the history view before handing off')
+    const target = this.#state.idleSession
+    if (target === null) return failure('not-connected', 'no suspended conversation is available to hand off')
+    const built = this.#buildHandoffPayload({
+      cwd: target.directory,
+      sessionId: target.sessionId,
+      additionalDirectories: target.additionalDirectories,
+      agent: null,
+    })
+    if (built.ok !== true) return built
+    const handoffEpoch = this.#epoch
+    const exited = await this.#awaitRetirement(this.#config.teardownTimeoutMs)
+    if (!exited) return failure('busy', 'the previous agent process has not exited yet; handoff is not safe')
+    if (this.#disposed || this.#epoch !== handoffEpoch || this.#connection !== null
+      || this.#sessionOperation !== null || this.#state.idleSession !== target) {
+      return failure('busy', 'a session operation started while waiting to hand off')
+    }
+    try {
+      this.#acquireProcess()()
+    } catch (error) {
+      return failure(error.code ?? 'busy', error.message)
+    }
+    this.#appendNotice('info', 'handoff')
+    return built
+  }
+
+  /**
+   * Build a terminal handoff command for a stored conversation record without
+   * starting `agy` or mutating active session state.
+   * @param {unknown} id - stored conversation id.
+   * @returns {Promise<{ok: true, value: object} | {ok: false, error: {code: string, message: string}}>} outcome.
+   */
+  async #handoffHistory(id) {
+    if (this.#connection !== null || this.#state.phase !== 'idle') {
+      return failure('busy', 'end the active session before continuing a saved conversation in a terminal')
+    }
+    if (this.#optionRequest !== null || this.#forkRequest !== null || this.#sessionOperation !== null) {
+      return failure('busy', 'another session operation is still running')
+    }
+    const conversationId = normalizeHistoryId(id)
+    if (conversationId === null) return failure('history-invalid', 'Choose a stored conversation.')
+    let record = null
+    if (this.#state.viewingHistory !== null && this.#state.viewingHistory.id === conversationId) {
+      record = this.#state.viewingHistory
+    } else {
+      if (this.#history === null) return failure('history-unavailable', 'Stored conversation history is not available.')
+      try {
+        record = await this.#history.get(conversationId)
+      } catch (error) {
+        return failure('history-failed', error instanceof Error ? error.message : 'could not read the stored conversation')
+      }
+    }
+    if (record === null) return failure('history-not-found', 'That stored conversation is no longer available.')
+    if (typeof record.nativeSessionId !== 'string' || record.nativeSessionId === '') {
+      return failure('session-invalid', 'This stored conversation is not linked to a native session.')
+    }
+    const built = this.#buildHandoffPayload({
+      cwd: record.project,
+      sessionId: record.nativeSessionId,
+      additionalDirectories: record.additionalDirectories,
+      agent: null,
+      historyId: record.id,
+    })
+    if (built.ok !== true) return built
+    const handoffEpoch = this.#epoch
+    const exited = await this.#awaitRetirement(this.#config.teardownTimeoutMs)
+    if (!exited) return failure('busy', 'the previous agent process has not exited yet; handoff is not safe')
+    if (this.#disposed || this.#epoch !== handoffEpoch || this.#connection !== null
+      || this.#state.phase !== 'idle' || this.#sessionOperation !== null) {
+      return failure('busy', 'a session operation started while waiting to hand off')
+    }
+    try {
+      this.#acquireProcess()()
+    } catch (error) {
+      return failure(error.code ?? 'busy', error.message)
+    }
+    return built
   }
 
   /**

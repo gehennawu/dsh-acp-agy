@@ -976,21 +976,22 @@ test('handoff offers an inline confirmation and copies the exact command', () =>
   assert.match(code, /white-space:pre-wrap/)
   assert.match(code, /user-select:all/)
 
-  // Only a live, idle session may hand off.
+  // Live idle and suspended sessions expose handoff in the top-right More menu on supported platforms.
+  assert.match(SOURCE, /const handoffPlatformSupported = snapshot\?\.platform === 'linux' \|\| snapshot\?\.platform === 'win32'/)
   assert.match(SOURCE, /const handoffAvailable = connected/)
   assert.match(SOURCE, /&& phase === 'ready'/)
   assert.match(SOURCE, /&& permissionWaiting === false/)
   assert.match(SOURCE, /&& viewing === false/)
-  assert.match(SOURCE, /disabled: !handoffAvailable \|\| pending/)
-  assert.match(SOURCE, /onClick: \(\) => \{ closeMoreMenu\(false\); setFreshConfirm\(false\); setHandoffConfirm\(true\) \}/, 'first click is inline confirmation, not a request')
+  assert.match(SOURCE, /disabled: \(connected \? !handoffAvailable : false\) \|\| pending \|\| resumeBusy \|\| historyViewBusy \|\| otherLiveSessions\.length > 0/)
+  assert.match(SOURCE, /if \(connected\) setHandoffConfirm\(true\)\s*\n\s*else void requestHandoff\(\{ source: 'suspended' \}\)/, 'live sessions confirm inline; suspended sessions generate the command directly')
 
   // Inline confirm then the one POST; no terminal typing path.
   assert.match(SOURCE, /const renderHandoffConfirm = \(\) => \{/)
   assert.match(SOURCE, /t\('handoff\.confirm'\)/)
   assert.match(SOURCE, /t\('handoff\.confirmButton'\)/)
   assert.match(SOURCE, /t\('handoff\.cancel'\)/)
-  assert.match(SOURCE, /const requestHandoff = async \(\) => \{/)
-  assert.match(SOURCE, /postAction\('\/handoff', \{\}\)/)
+  assert.match(SOURCE, /const requestHandoff = async \(options = \{\}\) => \{/)
+  assert.match(SOURCE, /postAction\('\/handoff', payload\)/)
   assert.equal((SOURCE.match(/postAction\('\/handoff'/g) ?? []).length, 1)
   assert.doesNotMatch(SOURCE, /postAction\('\/handoff\/[a-z-]+'/, 'no handoff sub-route')
   assert.match(SOURCE, /const info = normalizeHandoff\(result\.value\)/)
@@ -998,13 +999,15 @@ test('handoff offers an inline confirmation and copies the exact command', () =>
   assert.match(SOURCE, /const state = await readState\(\)/, 'the disconnected state is adopted immediately')
   assert.match(SOURCE, /if \(state\.ok === true\) setSnapshot\(state\.value\)/)
 
-  // Exact command, copy control, guidance and a closable panel.
+  // Exact command, copy control, optional terminal opener, resume-here action, guidance and a closable panel.
   assert.match(SOURCE, /const renderHandoffPanel = \(\) => \{/)
   assert.match(SOURCE, /h\('code', \{ className: 'dsh-agchat-handoff-code' \}, handoffInfo\.command\)/)
   assert.match(SOURCE, /h\(CopyButton, \{ text: handoffInfo\.command, t, label: t\('handoff\.copy'\) \}\)/)
-  assert.match(SOURCE, /t\('handoff\.guidance'\)/)
+  assert.match(SOURCE, /t\(handoffInfo\.shell === 'powershell' \? 'handoff\.guidanceWindows' : 'handoff\.guidance'\)/)
+  assert.match(SOURCE, /t\('handoff\.copyAndOpen'\)/)
+  assert.match(SOURCE, /t\('handoff\.resumeHere'\)/)
   assert.match(SOURCE, /t\('handoff\.close'\)/)
-  assert.match(SOURCE, /const closeHandoff = \(\) => setHandoffInfo\(null\)/)
+  assert.match(SOURCE, /const closeHandoff = \(\) => \{\s*\n\s*setHandoffInfo\(null\)\s*\n\s*setHandoffTerminalStatus\(null\)\s*\n\s*\}/)
   assert.match(SOURCE, /onKeyDown: onHandoffKeyDown/)
   assert.match(SOURCE, /const onHandoffKeyDown = \(event\) => \{\s*\n\s*if \(event\.key !== 'Escape' \|\| isComposingKey\(event\)\) return/)
   assert.match(SOURCE, /handoffPanelRef\.current/)

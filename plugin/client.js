@@ -2035,9 +2035,15 @@ window.__ModuleLoader__.load({
       'handoff.confirmButton': 'Continue',
       'handoff.cancel': 'Cancel',
       'handoff.title': 'Continue in terminal',
-      'handoff.guidance': 'Paste it in the terminal on the right. When you come back, use Session history → Continue.',
+      'handoff.guidance': 'Paste it in the terminal on the right. When you come back, select Resume here or use Session history → Continue.',
+      'handoff.guidanceWindows': 'Paste it in PowerShell on the DSH Host. When you come back, select Resume here or use Session history → Continue.',
       'handoff.close': 'Close terminal instructions',
       'handoff.copy': 'Copy command',
+      'handoff.copyAndOpen': 'Copy & open terminal',
+      'handoff.openedTerminal': 'Command copied and terminal opened.',
+      'handoff.resumeHere': 'Resume here',
+      'handoff.customApiNote': 'This session uses a custom API profile ({name}). For security, the command omits API keys and custom endpoint variables; set them in your terminal or switch auth before continuing.',
+      'handoff.gatewayNote': 'This session uses a Gateway profile ({name}). For security, the command omits Gateway keys and environment variables; set them in your terminal or switch auth before continuing.',
       'handoff.unavailable': 'Available when the agent is idle.',
       'handoff.otherSessions': 'End other active sessions before continuing in a terminal.',
       'handoff.verifyHint': 'Antigravity ACP did not return a verification link. Switch to a terminal to complete account verification, then resume here.',
@@ -2099,8 +2105,6 @@ window.__ModuleLoader__.load({
       'slots.phase.idle': 'Paused',
       'slots.phase.error': 'Disconnected',
       'needsYou.title': 'Jump to waiting confirmation',
-      'notify.enable': 'Enable desktop notifications',
-      'notify.disable': 'Disable desktop notifications',
       'notify.denied': 'Browser notifications are blocked for this site.',
       'notify.permissionTitle': 'Antigravity needs approval',
       'notify.permissionBody': 'Review the pending action in DSH Web.',
@@ -3079,9 +3083,15 @@ window.__ModuleLoader__.load({
       'handoff.confirmButton': '继续',
       'handoff.cancel': '取消',
       'handoff.title': '在终端继续',
-      'handoff.guidance': '在右侧终端粘贴运行；回来后用「历史会话 → 继续」接回。',
+      'handoff.guidance': '在右侧终端粘贴运行；回来后可直接点下方「接回会话」或从历史会话继续。',
+      'handoff.guidanceWindows': '在 DSH 宿主机的 PowerShell 中粘贴运行；回来后可直接点下方「接回会话」或从历史会话继续。',
       'handoff.close': '关闭终端继续说明',
       'handoff.copy': '复制命令',
+      'handoff.copyAndOpen': '复制并打开终端',
+      'handoff.openedTerminal': '已复制命令并打开右侧终端。',
+      'handoff.resumeHere': '接回会话',
+      'handoff.customApiNote': '当前会话使用自定义 API 配置（{name}）。为避免密钥泄露，命令不包含密钥与自定义接口环境变量；请在终端自行配置或切换登录后再继续。',
+      'handoff.gatewayNote': '当前会话使用 Gateway 配置（{name}）。为避免密钥泄露，命令不包含 Gateway 密钥与环境变量；请在终端自行配置或切换登录后再继续。',
       'handoff.unavailable': 'agent 空闲时可用。',
       'handoff.otherSessions': '请先结束其他活跃会话，再在终端继续。',
       'handoff.verifyHint': 'agy acp 未返回浏览器验证链接。可结束当前连接并在终端继续以获取验证链接，完成验证后再回来续聊。',
@@ -3143,8 +3153,6 @@ window.__ModuleLoader__.load({
       'slots.phase.idle': '暂停',
       'slots.phase.error': '异常',
       'needsYou.title': '定位到待确认卡片',
-      'notify.enable': '开启桌面提醒',
-      'notify.disable': '关闭桌面提醒',
       'notify.denied': '浏览器已阻止此站点的桌面通知权限。',
       'notify.permissionTitle': 'Antigravity 等待操作确认',
       'notify.permissionBody': '请前往 DSH Web 查看待审批操作。',
@@ -5708,28 +5716,12 @@ window.__ModuleLoader__.load({
       return prefs
     }
 
-    /** Own browser permission, persisted opt-in and per-panel event deduplication. */
-    function useBrowserNotifications({ connected, viewing, working, permission, elicitation, transcript, activeSlot, liveSessions, t, revokedRef, setFailure }) {
+    /** Emit deduplicated browser notifications using the persisted settings preference. */
+    function useBrowserNotifications({ connected, viewing, working, permission, elicitation, transcript, activeSlot, liveSessions, t }) {
       const prefs = useClientPreferences()
       const notifyEnabled = prefs.notifyEnabled
       const notifyChannels = prefs.notifyChannels
       const tracker = useRef({ working: false, permissionKey: null, elicitationKey: null, finishedEntryId: null, bgSlots: {} })
-      const toggleBrowserNotifications = async () => {
-        const enabled = !notifyEnabled
-        if (enabled) {
-          if (typeof Notification !== 'function') return
-          let result = Notification.permission
-          if (result === 'default') {
-            try { result = await Notification.requestPermission() } catch { result = 'denied' }
-          }
-          if (revokedRef.current) return
-          if (result !== 'granted') {
-            setFailure({ code: 'notify-denied', message: t('notify.denied') })
-            return
-          }
-        }
-        clientPreferencesStore.setNotifyEnabled(enabled)
-      }
       const lastEntry = transcript.at(-1) ?? null
       useEffect(() => {
         const { state, event } = nextNotificationEvent(tracker.current, {
@@ -5747,7 +5739,6 @@ window.__ModuleLoader__.load({
           }
         } catch {}
       }, [notifyEnabled, notifyChannels.waiting, notifyChannels.done, connected, viewing, working, permission, elicitation, lastEntry, activeSlot, liveSessions, t])
-      return { notifyEnabled, toggleBrowserNotifications }
     }
 
     // #region image-compress
@@ -6244,11 +6235,25 @@ window.__ModuleLoader__.load({
     function normalizeHandoff(value) {
       if (typeof value !== 'object' || value === null) return null
       if (typeof value.command !== 'string' || value.command.trim() === '') return null
+      const additionalDirectories = Array.isArray(value.additionalDirectories)
+        ? value.additionalDirectories.filter(dir => typeof dir === 'string' && dir !== '')
+        : []
+      const customApiNotice = value.customApiNotice !== null && typeof value.customApiNotice === 'object'
+        ? {
+          name: typeof value.customApiNotice.name === 'string' ? value.customApiNotice.name : '',
+          gateway: value.customApiNotice.gateway === true,
+          legacy: value.customApiNotice.legacy === true,
+        }
+        : null
       return {
         command: value.command,
         cwd: typeof value.cwd === 'string' ? value.cwd : '',
         sessionId: typeof value.sessionId === 'string' ? value.sessionId : '',
         project: typeof value.project === 'string' ? value.project : '',
+        shell: value.shell === 'powershell' ? 'powershell' : 'posix',
+        additionalDirectories,
+        historyId: typeof value.historyId === 'string' && value.historyId !== '' ? value.historyId : null,
+        customApiNotice,
       }
     }
 
@@ -9214,6 +9219,10 @@ ${PLUGIN_UPDATE_STYLE}
 .dsh-agchat-handoff-command { display:flex; align-items:flex-start; gap:8px; min-width:0; }
 .dsh-agchat-handoff-code { flex:1 1 auto; min-width:0; margin:0; padding:6px 8px; border-radius:8px; background: var(--dsw-alias-markdown-code-block); font-family: var(--ds-font-family-code, monospace); font-size: calc(12px + var(--dsh-code-font-delta, 0px)); line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; user-select:all; }
 .dsh-agchat-handoff-guide { margin:0; font-size:11.5px; line-height:1.5; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-handoff-warn { flex:1 0 100%; margin:0; padding:6px 8px; border:1px solid var(--dsw-alias-state-warn-primary); border-radius:8px; background: var(--dsw-alias-bg-layer-1); font-size:11.5px; line-height:1.5; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-handoff-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; min-width:0; }
+.dsh-agchat-handoff-actions .dsh-agchat-button { display:inline-flex; align-items:center; gap:5px; box-sizing:border-box; height:28px; padding:0 10px; border-radius:8px; font-size:12px; font-weight:550; }
+.dsh-agchat-handoff-status { font-size:11.5px; line-height:1.4; color: var(--dsw-alias-state-business-primary); }
 .dsh-agchat-composer { position:relative; flex:none; min-width:0; max-width:100%; border-top:0; background: transparent; padding:10px var(--dsh-agchat-safe-right) max(4px, env(safe-area-inset-bottom, 0px), var(--dsh-agchat-keyboard-inset, 0px)) var(--dsh-agchat-safe-left); display:flex; flex-direction:column; gap:6px; }
 .dsh-agchat:not([data-surface='right']) .dsh-agchat-composer > :not(.dsh-agchat-scroll-bottom) { width:100%; max-width:min(var(--dsh-chat-content-width, 760px), 100%); margin-inline:auto; }
 .dsh-agchat-card { position:relative; display:flex; flex-direction:column; gap:12px; min-width:0; max-width:100%; padding:8px 8px 0; border:0; border-radius: var(--dsw-radius-panel); background: var(--dsw-specific-input-major); box-shadow: var(--dsw-elevation-soft); --dsw-elevation-stroke-color: var(--dsw-alias-border-l2); --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); transition: box-shadow .15s ease; }
@@ -10424,6 +10433,10 @@ ${PLUGIN_UPDATE_STYLE}
         height: size,
         viewBox: '0 0 16 16',
         fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
         'aria-hidden': 'true',
         focusable: 'false',
       },
@@ -10446,10 +10459,6 @@ ${PLUGIN_UPDATE_STYLE}
         height: size,
         viewBox: '0 0 16 16',
         fill: 'none',
-        stroke: 'currentColor',
-        strokeWidth: 1,
-        strokeLinecap: 'round',
-        strokeLinejoin: 'round',
         'aria-hidden': 'true',
         focusable: 'false',
       },
@@ -10515,26 +10524,6 @@ ${PLUGIN_UPDATE_STYLE}
       h('path', { d: 'M8 1.75 3 3.75v3.9c0 3.05 2.13 5.52 5 6.6 2.87-1.08 5-3.55 5-6.6v-3.9L8 1.75Z', vectorEffect: 'non-scaling-stroke' }),
       h('path', { d: 'M8 5.25v3.2', vectorEffect: 'non-scaling-stroke' }),
       h('circle', { cx: 8, cy: 10.65, r: 0.65, fill: 'currentColor', stroke: 'none' }))
-    }
-
-    /** Bell glyph for enabling opt-in browser notifications. */
-    function BellIcon({ size = 16 }) {
-      return OutlineIcon(size, [
-        h('path', { d: 'M12.5 10.75H3.5c.8-.9 1.25-2.1 1.25-3.75a3.25 3.25 0 0 1 6.5 0c0 1.65.45 2.85 1.25 3.75Z' }),
-        h('path', { d: 'M6.5 12.75a1.5 1.5 0 0 0 3 0' }),
-        h('path', { d: 'M8 2.5v1.25' }),
-      ])
-    }
-
-    /** Slashed bell glyph for disabling active browser notifications. */
-    function BellOffIcon({ size = 16 }) {
-      return OutlineIcon(size, [
-        h('path', { d: 'M2.5 2.5l11 11' }),
-        h('path', { d: 'M8 2.5v1.25' }),
-        h('path', { d: 'M6.4 4.18a3.25 3.25 0 0 1 4.85 2.82c0 1.05.22 1.95.62 2.68' }),
-        h('path', { d: 'M4.75 7c0 1.65-.45 2.85-1.25 3.75H8.9' }),
-        h('path', { d: 'M6.5 12.75a1.5 1.5 0 0 0 3 0' }),
-      ])
     }
 
     /**
@@ -14669,6 +14658,8 @@ ${PLUGIN_UPDATE_STYLE}
       const onClose = typeof props.onClose === 'function' ? props.onClose : null
       const openPluginSettings = typeof props.openPluginSettings === 'function' ? props.openPluginSettings : null
       const canOpenPluginSettings = typeof props.canOpenPluginSettings === 'function' ? props.canOpenPluginSettings : null
+      const canOpenTerminal = typeof props.canOpenTerminal === 'function' ? props.canOpenTerminal : null
+      const openTerminal = typeof props.openTerminal === 'function' ? props.openTerminal : null
       const canCreateProject = typeof props.canCreateProject === 'function' ? props.canCreateProject : null
       const createWorkspaceProject = typeof props.createWorkspaceProject === 'function' ? props.createWorkspaceProject : null
       const renderFactorySlot = typeof props.renderFactorySlot === 'function' ? props.renderFactorySlot : null
@@ -14883,6 +14874,7 @@ ${PLUGIN_UPDATE_STYLE}
       }, [cliUpdateView.autoCheck, canAutoCheckCli])
       const [handoffConfirm, setHandoffConfirm] = useState(false)
       const [handoffInfo, setHandoffInfo] = useState(null)
+      const [handoffTerminalStatus, setHandoffTerminalStatus] = useState(null)
       const [forkConfirm, setForkConfirm] = useState(false)
       const [forkMessageId, setForkMessageId] = useState(null)
       const [freshConfirm, setFreshConfirm] = useState(false)
@@ -16151,7 +16143,9 @@ ${PLUGIN_UPDATE_STYLE}
       const sessionTokenUsage = viewing || offlinePreview
         ? viewingDerived.tokenUsage
         : normalizeSessionTokenUsage(snapshot?.tokenUsage)
+      const handoffPlatformSupported = snapshot?.platform === 'linux' || snapshot?.platform === 'win32'
       const handoffAvailable = connected
+        && handoffPlatformSupported
         && phase === 'ready'
         && pending === false
         && permissionWaiting === false
@@ -18292,6 +18286,9 @@ ${PLUGIN_UPDATE_STYLE}
           const result = await postAction('/resume', {
             directory: target.directory,
             sessionId: target.sessionId,
+            ...(Array.isArray(target.additionalDirectories) && target.additionalDirectories.length > 0
+              ? { additionalDirectories: target.additionalDirectories }
+              : {}),
           })
           if (revokedRef.current) return null
           if (result.ok !== true || !isChatView(result.value)) {
@@ -19949,7 +19946,10 @@ ${PLUGIN_UPDATE_STYLE}
        * Close the handoff instructions.
        * @returns {void}
        */
-      const closeHandoff = () => setHandoffInfo(null)
+      const closeHandoff = () => {
+        setHandoffInfo(null)
+        setHandoffTerminalStatus(null)
+      }
 
       /**
        * Escape closes the handoff panel from inside it.
@@ -19963,20 +19963,34 @@ ${PLUGIN_UPDATE_STYLE}
       }
 
       /**
-       * Ask the Host to hand the live session off to a native terminal.
+       * Ask the Host for a native-terminal handoff command (for the idle live
+       * session, a suspended session, or a stored history conversation).
        *
        * The client never runs the command itself: the reply is shown and copied
-       * only. The Host clears the session; a fresh `/state` read puts the page
-       * into its disconnected state without waiting for the next poll.
+       * only. For live sessions, a fresh `/state` read puts the page into its
+       * disconnected state without waiting for the next poll.
+       * @param {{source?: 'live' | 'suspended' | 'history', historyId?: string, closeHistoryAfter?: boolean}} [options] - handoff source.
        * @returns {Promise<void>} resolution after the attempt.
        */
-      const requestHandoff = async () => {
-        if (!handoffAvailable || pending) return
+      const requestHandoff = async (options = {}) => {
+        const source = options.source === 'suspended'
+          ? 'suspended'
+          : (options.source === 'history' ? 'history' : 'live')
+        if (pending || resumeBusy || historyViewBusy) return
+        if (source === 'live' && !handoffAvailable) return
+        if (source === 'suspended' && (!idleResumable || !handoffPlatformSupported)) return
+        if (source === 'history' && (!handoffPlatformSupported || typeof options.historyId !== 'string' || options.historyId === '')) return
         setHandoffConfirm(false)
+        setHandoffTerminalStatus(null)
         setPending(true)
         setFailure(null)
         try {
-          const result = await postAction('/handoff', {})
+          const payload = source === 'live'
+            ? {}
+            : (source === 'suspended'
+              ? { source: 'suspended' }
+              : { source: 'history', historyId: options.historyId })
+          const result = await postAction('/handoff', payload)
           if (revokedRef.current) return
           if (result.ok !== true) {
             setFailure(result.error)
@@ -19987,14 +20001,72 @@ ${PLUGIN_UPDATE_STYLE}
             setFailure({ code: 'handoff-invalid', message: 'the chat service returned no handoff command' })
             return
           }
+          if (options.closeHistoryAfter === true && viewing) {
+            const closed = await postAction('/history/close', {})
+            if (revokedRef.current) return
+            if (closed.ok === true && isChatView(closed.value)) {
+              localHistoryTokenRef.current += 1
+              advanceStateEpoch()
+              setSnapshot(closed.value)
+              setResumeConfirm(false)
+              historyViewReturnRef.current = null
+              closeSessionMenu(false)
+            }
+          }
           setHandoffInfo(info)
-          advanceStateEpoch()
-          const state = await readState()
-          if (revokedRef.current) return
-          if (state.ok === true) setSnapshot(state.value)
+          if (source !== 'history') {
+            advanceStateEpoch()
+            const state = await readState()
+            if (revokedRef.current) return
+            if (state.ok === true) setSnapshot(state.value)
+          }
         } finally {
           if (!revokedRef.current) setPending(false)
         }
+      }
+
+      /** Copy the handoff command and open DSH's right-sidebar terminal tab without injecting or executing it. */
+      const copyAndOpenHandoffTerminal = async () => {
+        if (handoffInfo === null) return
+        let copied = false
+        try {
+          if (typeof navigator !== 'undefined' && navigator.clipboard !== undefined && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(handoffInfo.command)
+            copied = true
+          }
+        } catch {}
+        let opened = false
+        if (openTerminal !== null) {
+          try { opened = openTerminal() === true } catch { opened = false }
+        }
+        if (revokedRef.current) return
+        if (opened && copied) setHandoffTerminalStatus(t('handoff.openedTerminal'))
+        else if (copied) setHandoffTerminalStatus(t('copy.copied'))
+        else setHandoffTerminalStatus(t('copy.failed'))
+      }
+
+      /** Reconnect directly to the conversation that was just handed off to a terminal. */
+      const resumeHandedOffSession = async () => {
+        if (handoffInfo === null || handoffInfo.cwd === '' || handoffInfo.sessionId === '') return
+        if (pending || resumeBusy || historyViewBusy || connected || connecting) return
+        if (!allowDraftTransfer(handoffInfo.cwd)) return
+        const resumedView = await resumeSessionTarget({
+          directory: handoffInfo.cwd,
+          sessionId: handoffInfo.sessionId,
+          additionalDirectories: handoffInfo.additionalDirectories,
+        }, { focusAfter: true })
+        if (resumedView !== null && !revokedRef.current) {
+          adoptSessionWorkspace(resumedView.directory || handoffInfo.cwd)
+          closeHandoff()
+        }
+      }
+
+      const handoffCustomApiNoticeText = (notice) => {
+        if (notice === null || notice === undefined) return null
+        const name = (typeof notice.name === 'string' && notice.name !== '')
+          ? notice.name
+          : (typeof notice.host === 'string' && notice.host !== '' ? notice.host : 'API')
+        return t(notice.gateway === true ? 'handoff.gatewayNote' : 'handoff.customApiNote', { name })
       }
 
       /**
@@ -20003,6 +20075,7 @@ ${PLUGIN_UPDATE_STYLE}
        */
       const renderHandoffConfirm = () => {
         if (!handoffConfirm) return null
+        const customApiWarning = handoffCustomApiNoticeText(snapshot?.customApi)
         return h('div', {
           className: 'dsh-agchat-handoff-confirm',
           role: 'group',
@@ -20015,7 +20088,7 @@ ${PLUGIN_UPDATE_STYLE}
           className: 'dsh-agchat-button',
           'data-variant': 'primary',
           disabled: pending,
-          onClick: () => { void requestHandoff() },
+          onClick: () => { void requestHandoff({ source: 'live' }) },
         }, t('handoff.confirmButton')),
         h('button', {
           type: 'button',
@@ -20026,7 +20099,10 @@ ${PLUGIN_UPDATE_STYLE}
             const action = handoffActionRef.current
             if (action !== null && typeof action.focus === 'function') action.focus()
           },
-        }, t('handoff.cancel')))
+        }, t('handoff.cancel')),
+        customApiWarning !== null
+          ? h('p', { className: 'dsh-agchat-handoff-warn', role: 'note' }, customApiWarning)
+          : null)
       }
 
       /**
@@ -20035,6 +20111,9 @@ ${PLUGIN_UPDATE_STYLE}
        */
       const renderHandoffPanel = () => {
         if (handoffInfo === null) return null
+        const terminalOpenerReady = canOpenTerminal !== null && openTerminal !== null && canOpenTerminal()
+        const canResumeBack = !connected && !connecting && !viewing && handoffInfo.cwd !== '' && handoffInfo.sessionId !== ''
+        const customApiWarning = handoffCustomApiNoticeText(handoffInfo.customApiNotice)
         return h('div', {
           ref: handoffPanelRef,
           className: 'dsh-agchat-handoff',
@@ -20055,7 +20134,34 @@ ${PLUGIN_UPDATE_STYLE}
         h('div', { className: 'dsh-agchat-handoff-command' },
           h('code', { className: 'dsh-agchat-handoff-code' }, handoffInfo.command),
           h(CopyButton, { text: handoffInfo.command, t, label: t('handoff.copy') })),
-        h('p', { className: 'dsh-agchat-handoff-guide' }, t('handoff.guidance')))
+        customApiWarning !== null
+          ? h('p', { className: 'dsh-agchat-handoff-warn', role: 'note' }, customApiWarning)
+          : null,
+        h('p', { className: 'dsh-agchat-handoff-guide' },
+          t(handoffInfo.shell === 'powershell' ? 'handoff.guidanceWindows' : 'handoff.guidance')),
+        terminalOpenerReady || canResumeBack || handoffTerminalStatus !== null
+          ? h('div', { className: 'dsh-agchat-handoff-actions' },
+            terminalOpenerReady
+              ? h('button', {
+                type: 'button',
+                className: 'dsh-agchat-button',
+                onClick: () => { void copyAndOpenHandoffTerminal() },
+              }, h(TerminalIcon, { size: 14 }), t('handoff.copyAndOpen'))
+              : null,
+            canResumeBack
+              ? h('button', {
+                type: 'button',
+                className: 'dsh-agchat-button',
+                'data-variant': 'primary',
+                disabled: pending || resumeBusy || historyViewBusy,
+                'aria-busy': resumeBusy || undefined,
+                onClick: () => { void resumeHandedOffSession() },
+              }, resumeBusy ? t('history.resuming') : t('handoff.resumeHere'))
+              : null,
+            handoffTerminalStatus !== null
+              ? h('span', { className: 'dsh-agchat-handoff-status', role: 'status', 'aria-live': 'polite' }, handoffTerminalStatus)
+              : null)
+          : null)
       }
 
       /**
@@ -21746,8 +21852,8 @@ ${PLUGIN_UPDATE_STYLE}
       // Secondary header actions live in one menu instead of a row of buttons:
       // the saved-history page (offline only), the terminal handoff and ending
       // the session. Each keeps the exact disabled rule its button had.
-      const { notifyEnabled, toggleBrowserNotifications } = useBrowserNotifications({
-        connected, viewing, working, permission, elicitation, transcript, activeSlot, liveSessions, t, revokedRef, setFailure,
+      useBrowserNotifications({
+        connected, viewing, working, permission, elicitation, transcript, activeSlot, liveSessions, t,
       })
 
       const jumpToWaitingCard = () => {
@@ -21776,22 +21882,22 @@ ${PLUGIN_UPDATE_STYLE}
             : (forkAvailable ? t('fork.action') : t('fork.unavailable')),
           onClick: () => { closeMoreMenu(false); setHandoffConfirm(false); setFreshConfirm(false); setForkMessageId(null); setForkConfirm(true) },
         }] : []),
-        ...(connected && snapshot?.platform === 'linux' ? [{
+        ...((connected || idleResumable) && handoffPlatformSupported ? [{
           key: 'handoff',
           icon: TerminalIcon,
           label: t('handoff.action'),
-          disabled: !handoffAvailable || pending || otherLiveSessions.length > 0,
+          disabled: (connected ? !handoffAvailable : false) || pending || resumeBusy || historyViewBusy || otherLiveSessions.length > 0,
           title: otherLiveSessions.length > 0
             ? t('handoff.otherSessions')
-            : (handoffAvailable ? t('handoff.action') : t('handoff.unavailable')),
-          onClick: () => { closeMoreMenu(false); setFreshConfirm(false); setHandoffConfirm(true) },
-        }] : []),
-        ...(typeof Notification === 'function' ? [{
-          key: 'notifications',
-          icon: notifyEnabled ? BellOffIcon : BellIcon,
-          label: t(notifyEnabled ? 'notify.disable' : 'notify.enable'),
-          title: t(notifyEnabled ? 'notify.disable' : 'notify.enable'),
-          onClick: () => { closeMoreMenu(false); void toggleBrowserNotifications() },
+            : (connected
+              ? (handoffAvailable ? t('handoff.action') : t('handoff.unavailable'))
+              : t('handoff.action')),
+          onClick: () => {
+            closeMoreMenu(false)
+            setFreshConfirm(false)
+            if (connected) setHandoffConfirm(true)
+            else void requestHandoff({ source: 'suspended' })
+          },
         }] : []),
       ]
       if (openPluginSettings !== null && canOpenPluginSettings !== null && canOpenPluginSettings()) {
@@ -22770,7 +22876,7 @@ ${PLUGIN_UPDATE_STYLE}
             onForkMessage: connected && forkSupported && !forkMultiRoot ? transcriptEntryActions.forkMessage : null,
             forkDisabled: !forkAvailable || pending,
             verificationHandoff,
-            onHandoff: connected && snapshot?.platform === 'linux' ? transcriptEntryActions.handoff : null,
+            onHandoff: connected && handoffPlatformSupported ? transcriptEntryActions.handoff : null,
             handoffDisabled: !handoffAvailable || pending,
             quotaSwitchModel,
             onSwitchModel: canSwitchQuotaModel ? stableOpenQuotaModelPicker : null,
@@ -25889,12 +25995,12 @@ ${PLUGIN_UPDATE_STYLE}
     // Resolve the right pane once per entry/workspace change, not on every
     // streamed update. Manual switches remain possible until the next entry.
     // Do not mount the composer with another project's draft while resolving.
-    function RightChatTab({ t, useTabInfo, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot }) {
+    function RightChatTab({ t, useTabInfo, workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal, renderFactorySlot }) {
       const { tab } = useTabInfo()
-      return h(WorkspaceEntry, { t, tab, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot })
+      return h(WorkspaceEntry, { t, tab, workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal, renderFactorySlot })
     }
 
-    function WorkspaceEntry({ t, tab, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot }) {
+    function WorkspaceEntry({ t, tab, workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal, renderFactorySlot }) {
       const { active } = React.useSyncExternalStore(workspaceSource.subscribe, workspaceSource.getSnapshot)
       const [entry, setEntry] = useState(null)
       const [retry, setRetry] = useState(0)
@@ -25935,7 +26041,7 @@ ${PLUGIN_UPDATE_STYLE}
               h('button', { type: 'button', className: 'dsh-agchat-button', onClick: () => setRetry(value => value + 1) }, t('history.retry')))
             : t('empty.loading')))
       }
-      return h(ChatPage, { t, inRightSidebar: true, visible: tab.visible, workspaceSource, canCreateProject, createWorkspaceProject, renderFactorySlot })
+      return h(ChatPage, { t, inRightSidebar: true, visible: tab.visible, workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal, renderFactorySlot })
     }
 
     return {
@@ -25961,6 +26067,29 @@ ${PLUGIN_UPDATE_STYLE}
               : null
           } catch {
             return null
+          }
+        }
+        const canOpenTerminal = () => {
+          try {
+            const right = ctx.get('sidebarRight')
+            const tabs = ctx.get('sidebarRightTabs')
+            if (!right || typeof right.openTab !== 'function') return false
+            if (!tabs || typeof tabs.get !== 'function' || tabs.get('terminal') === undefined) return false
+            const mounted = typeof right.mounted?.getSnapshot === 'function'
+              ? right.mounted.getSnapshot()
+              : right.active?.()
+            return mounted !== undefined && mounted !== null
+          } catch {
+            return false
+          }
+        }
+        const openTerminal = () => {
+          if (!canOpenTerminal()) return false
+          try {
+            ctx.get('sidebarRight').openTab('terminal')
+            return true
+          } catch {
+            return false
           }
         }
         const canCreateProject = () => {
@@ -26001,6 +26130,8 @@ ${PLUGIN_UPDATE_STYLE}
             onClose: () => ctx.layout.selectPanel(null),
             canOpenPluginSettings: () => pluginNavigation() !== null,
             openPluginSettings: () => { pluginNavigation()?.openBundle(SETTINGS_KEY) },
+            canOpenTerminal,
+            openTerminal,
           }),
         }, ChatPage))
         ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
@@ -26019,7 +26150,7 @@ ${PLUGIN_UPDATE_STYLE}
           rightCtx.slots.inject('sidebar.right.pane.tab', () => rightCtx.slots.register({
             name: 'sidebar.right.pane.tab',
             key: PANEL_ID,
-            inject: () => ({ workspaceSource, canCreateProject, createWorkspaceProject }),
+            inject: () => ({ workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal }),
             locale: NS,
           }, RightChatTab))
         })

@@ -333,8 +333,18 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
     return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
   }))
 
-  route('/handoff', post(async () => {
-    const outcome = await chat.handoff()
+  route('/handoff', post(async body => {
+    const source = body.source
+    if (source !== undefined && source !== 'live' && source !== 'suspended' && source !== 'history') {
+      throw new HttpError(400, 'invalid-request', 'handoff source must be live, suspended, or history')
+    }
+    if (body.historyId !== undefined && (typeof body.historyId !== 'string' || body.historyId.trim() === '')) {
+      throw new HttpError(400, 'invalid-request', 'handoff historyId must be a non-empty string')
+    }
+    const input = {}
+    if (source !== undefined) input.source = source
+    if (body.historyId !== undefined) input.historyId = body.historyId
+    const outcome = await chat.handoff(input)
     return outcome.ok === true ? { ok: true, value: outcome.value } : outcome
   }))
 
