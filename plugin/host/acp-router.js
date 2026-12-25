@@ -370,6 +370,7 @@ export class AcpRouter {
         unexpectedExit: null,
         initialize: null,
         initialized: null,
+        authentications: new Map(),
         closeTimeoutMs: Number.isFinite(options.closeTimeoutMs) && options.closeTimeoutMs > 0
           ? options.closeTimeoutMs : 1000,
         exitPromise: null,
@@ -410,6 +411,9 @@ export class AcpRouter {
     }
     if (method === 'initialize') {
       return this.#initialize(info, params, options)
+    }
+    if (method === 'authenticate') {
+      return this.#authenticate(info, virtual, params, options)
     }
     if (SETUP_METHODS.has(method)) {
       return this.#enqueueSetup(info, virtual, method, params, options)
@@ -529,6 +533,7 @@ export class AcpRouter {
       }
     }
     info.virtuals.clear()
+    info.authentications.clear()
     this.#routes.clear()
     this.#children.clear()
     this.#elicitationOwners.clear()
@@ -547,6 +552,36 @@ export class AcpRouter {
       )
     }
     return info.initialize.then(value => cloneResult(value), error => { throw cloneError(error, 'initialize-failed') })
+  }
+
+  #authenticate(info, virtual, params, options) {
+    const methodId = typeof params?.methodId === 'string' && params.methodId !== '' ? params.methodId : null
+    if (methodId === null) {
+      return Promise.reject(new AcpError('auth-invalid', 'an authentication method id is required'))
+    }
+    let request = info.authentications.get(methodId) ?? null
+    if (request === null) {
+      const sharedOptions = options !== null && typeof options === 'object' && options.timeoutMs !== undefined
+        ? { timeoutMs: options.timeoutMs }
+        : undefined
+      request = info.real.request('authenticate', { ...params, methodId }, sharedOptions)
+      info.authentications.set(methodId, request)
+      void request.then(
+        () => {},
+        () => { if (info.authentications.get(methodId) === request) info.authentications.delete(methodId) },
+      )
+    }
+    const own = virtual._signal()
+    const wait = request.then(value => cloneResult(value), error => { throw cloneError(error, 'authenticate-failed') })
+    if (own.aborted) return Promise.reject(new AcpError('connection-closed', 'the ACP connection is not running'))
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(new AcpError('connection-closed', 'the ACP connection is not running'))
+      own.addEventListener('abort', onAbort, { once: true })
+      wait.then(
+        value => { own.removeEventListener('abort', onAbort); resolve(value) },
+        error => { own.removeEventListener('abort', onAbort); reject(error) },
+      )
+    })
   }
 
   #isSessionMethod(method) {

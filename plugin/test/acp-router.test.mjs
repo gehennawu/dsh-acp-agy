@@ -558,3 +558,72 @@ test('a failed initialize does not stay permanently cached on a live router', as
     AcpConnection.prototype.request = original
   }
 })
+
+test('authenticate is deduplicated and cached per methodId on the shared router', async t => {
+  const h = harness(t, ['--require-gateway'])
+  const a = h.connect()
+  const b = h.connect()
+  await Promise.all([a.start(), b.start()])
+  const initParams = {
+    protocolVersion: 1,
+    clientCapabilities: { auth: { _meta: { gateway: true } }, fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+    clientInfo: { name: 'router-test', version: '0.0.0' },
+  }
+  await Promise.all([a.request('initialize', initParams), b.request('initialize', initParams)])
+
+  const [resA, resB] = await Promise.all([
+    a.request('authenticate', { methodId: 'gateway' }),
+    b.request('authenticate', { methodId: 'gateway' }),
+  ])
+  assert.deepEqual(resA, {})
+  assert.deepEqual(resB, {})
+
+  const c = h.connect()
+  await c.start()
+  const resC = await c.request('authenticate', { methodId: 'gateway' })
+  assert.deepEqual(resC, {})
+
+  const authRequests = h.trace().filter(event => event.type === 'request' && event.method === 'authenticate')
+  assert.equal(authRequests.length, 1)
+})
+
+test('closing one virtual during authenticate does not abort another virtual and failed authenticate is not cached', async t => {
+  const h = harness(t, ['--require-gateway'])
+  const a = h.connect()
+  const b = h.connect()
+  await Promise.all([a.start(), b.start()])
+  const initParams = {
+    protocolVersion: 1,
+    clientCapabilities: { auth: { _meta: { gateway: true } }, fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+    clientInfo: { name: 'router-test', version: '0.0.0' },
+  }
+  await a.request('initialize', initParams)
+
+  const original = AcpConnection.prototype.request
+  let releaseFirst
+  let authAttempts = 0
+  AcpConnection.prototype.request = function (method, params, options) {
+    if (method === 'authenticate') {
+      authAttempts += 1
+      if (authAttempts === 1) {
+        return new Promise((resolve, reject) => {
+          releaseFirst = () => reject(new AcpError('timeout', 'simulated auth timeout'))
+        })
+      }
+    }
+    return original.call(this, method, params, options)
+  }
+  try {
+    const authA = a.request('authenticate', { methodId: 'gateway' })
+    const authB = b.request('authenticate', { methodId: 'gateway' })
+    a.close()
+    await assert.rejects(authA, error => error instanceof AcpError && error.code === 'connection-closed')
+    releaseFirst()
+    await assert.rejects(authB, error => error instanceof AcpError && error.code === 'timeout')
+    const recovered = await b.request('authenticate', { methodId: 'gateway' })
+    assert.deepEqual(recovered, {})
+    assert.equal(authAttempts, 2)
+  } finally {
+    AcpConnection.prototype.request = original
+  }
+})

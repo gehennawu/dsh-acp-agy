@@ -1935,6 +1935,20 @@ function accumulateSessionStats(current, turn) {
 /**
  * Live ACP chat state and the protocol calls the routes drive.
  */
+const CUSTOM_API_AUTH_FAILURE_CODES = new Set([
+  'relay-auth-failed',
+  'relay-auth-unsupported',
+  'gateway-auth-failed',
+  'gateway-auth-unsupported',
+  'gateway-model-unavailable',
+  'custom-api-gateway-invalid',
+  'relay-key-missing',
+  'custom-api-profile-missing',
+  'custom-api-key-missing',
+  'custom-api-url-invalid',
+  'custom-api-url-insecure',
+])
+
 export class AntigravityChat {
   #shared
   #cancelTimer = null
@@ -2110,18 +2124,7 @@ export class AntigravityChat {
       ...(this.#state.customApi !== undefined ? {
         relayAuth: this.#keyAuthenticated.has(this.#connection) && this.#connection.live
           ? 'accepted'
-          : [
-            'relay-auth-failed',
-            'relay-auth-unsupported',
-            'gateway-auth-failed',
-            'gateway-auth-unsupported',
-            'custom-api-gateway-invalid',
-            'relay-key-missing',
-            'custom-api-profile-missing',
-            'custom-api-key-missing',
-            'custom-api-url-invalid',
-            'custom-api-url-insecure',
-          ].includes(this.#state.error?.code)
+          : CUSTOM_API_AUTH_FAILURE_CODES.has(this.#state.error?.code)
             ? 'failed'
             : 'configured',
       } : {}),
@@ -3402,14 +3405,27 @@ export class AntigravityChat {
         }
         const pendingOptions = op.pendingOptions
         const options = sessionOptions(Array.isArray(result.configOptions) ? result.configOptions : pendingOptions)
-        const wanted = suspended === null ? [] : this.#suspendedOptions.get(suspended) ?? []
+        const rawWanted = suspended === null ? [] : this.#suspendedOptions.get(suspended) ?? []
+        const wanted = this.#state.customApi?.gateway ? rawWanted.filter(item => item.kind !== 'model') : rawWanted
         const restored = suspended !== null ? await this.#restoreIdleOptions(op, connection, sessionId, options, wanted) : null
-        const configured = suspended !== null ? restored.options : await this.#applyDefaultMode(connection, sessionId, options)
+        const afterRestorePending = restored ? restored.pendingOptions : pendingOptions
+        const baseOptions = op.pendingOptions !== afterRestorePending
+          ? sessionOptions(op.pendingOptions)
+          : (restored?.options ?? options)
+        const gatewayModel = this.#state.customApi?.gateway
+          ? await this.#applyDefaultCustomApiModel(connection, sessionId, baseOptions)
+          : null
         if (!this.#operationCurrent(op)) return failure('not-connected', 'the session operation was cancelled')
         if (blockedByHistory()) throw new AcpError('busy', 'close the history view before continuing a session')
         if (!connection.live) throw new AcpError('connection-closed', connection.exitReason ?? 'the ACP process is not running')
-        const resumedOptions = op.pendingOptions !== (restored ? restored.pendingOptions : pendingOptions)
-          ? sessionOptions(op.pendingOptions) : (configured ?? options)
+        const afterModel = gatewayModel ?? baseOptions
+        const beforeModePending = op.pendingOptions
+        const configured = suspended !== null ? afterModel : await this.#applyDefaultMode(connection, sessionId, afterModel)
+        if (!this.#operationCurrent(op)) return failure('not-connected', 'the session operation was cancelled')
+        if (blockedByHistory()) throw new AcpError('busy', 'close the history view before continuing a session')
+        if (!connection.live) throw new AcpError('connection-closed', connection.exitReason ?? 'the ACP process is not running')
+        const resumedOptions = op.pendingOptions !== beforeModePending
+          ? sessionOptions(op.pendingOptions) : (configured ?? afterModel)
         // A saved disconnect notice describes an earlier connection, not the
         // resumed session. Keep it in the archive, but not in the live view.
         const priorTranscript = viewed !== null
@@ -3846,6 +3862,7 @@ export class AntigravityChat {
     }
     this.#forkRequest = request
     this.#clearIdleTimer()
+    let forked = false
     try {
       const result = await connection.request('session/fork', {
         sessionId,
@@ -3865,11 +3882,20 @@ export class AntigravityChat {
       if (forkedId === sessionId) {
         return failure('fork-invalid', 'the agent did not create a new session id for the fork')
       }
+      forked = true
       const pendingCommands = request.pendingCommands.get(forkedId) ?? null
       const pendingOptions = request.pendingOptions.get(forkedId) ?? null
       const pendingTitle = request.pendingTitle.has(forkedId) ? request.pendingTitle.get(forkedId) : null
       const options = sessionOptions(Array.isArray(result.configOptions) ? result.configOptions : pendingOptions)
-      this.#adoptForkedSession(connection, directory, forkedId, options, pendingCommands, pendingTitle)
+      const confirmedOptions = this.#state.customApi?.gateway
+        ? await this.#applyDefaultCustomApiModel(connection, forkedId, options)
+        : null
+      if (this.#disposed) return failure('disposed', 'this plugin instance has been disposed')
+      if (this.#forkRequest !== request || this.#connection !== connection || !connection.live || this.#epoch !== request.epoch) {
+        return failure('not-connected', 'the conversation has ended')
+      }
+      if (this.#historyViewActive()) return failure('busy', 'close the history view before forking a session')
+      this.#adoptForkedSession(connection, directory, forkedId, confirmedOptions ?? options, pendingCommands, pendingTitle)
       return { ok: true }
     } catch (error) {
       if (this.#disposed) return failure('disposed', 'this plugin instance has been disposed')
@@ -3877,6 +3903,33 @@ export class AntigravityChat {
         return failure('not-connected', 'the conversation has ended')
       }
       const auth = this.#authFailure(error, connection)
+      if (forked) {
+        // The parent session may already have been retired by the router;
+        // close the connection fail-closed rather than adopting an unconfirmed fork.
+        const detail = error instanceof AcpError ? error.message : String(error)
+        const stderr = connection.stderrTail.trim()
+        this.#cancelCards('session-reset')
+        this.#connection = null
+        this.#state.directory = null
+        this.#state.additionalDirectories = []
+        this.#state.options = []
+        this.#state.commands = []
+        this.#pendingCommands = null
+        this.#pendingSessionTitle = null
+        this.#clearSubagents()
+        this.#state.sessionId = null
+        this.#state.sessionTitle = null
+        this.#state.capabilities = null
+        this.#state.sessionCapabilities = null
+        this.#state.agentCapabilities = null
+        this.#state.agent = null
+        connection.close()
+        this.#retire(connection)
+        if (auth !== null) return this.#failPhase(auth.error.code, auth.error.message, auth.error.authMethods)
+        const code = error instanceof AcpError && error.code !== 'agent-error' && error.code !== 'connection-closed'
+          ? error.code : 'fork-failed'
+        return this.#failPhase(code, stderr === '' ? detail : `${detail} — ${stderr.slice(-400)}`)
+      }
       if (auth !== null) return auth
       if (isSessionNotFoundError(error)) {
         return failure('session-unavailable', 'This session is no longer available. Please reconnect.')

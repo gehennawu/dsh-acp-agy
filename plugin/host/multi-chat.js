@@ -79,7 +79,7 @@ export class MultiChat {
         router: this.#router, quota: this.#quota, cli: this.#cli, cliUpdate: this.#cliUpdate,
         multiSession: () => this.#multiSessionForRouter(),
         changed: () => { if (visible) this.#onSlotChanged(chat) },
-      })
+      }, ...(options?.launchSpec ? [options.launchSpec] : []))
       return chat
     }
     this.#slots.set(this.#active, this.#create())
@@ -280,7 +280,7 @@ export class MultiChat {
       if (!(await this.#awaitRouterStopping())) return busy(STOPPING_BUSY_MESSAGE)
       const allowMulti = await this.#prepareMultiSession()
       if (!allowMulti && this.#hasLiveSession()) {
-        return busy('End the active session before listing sessions on this CLI version.')
+        return this.#singleSessionBusy()
       }
       if (!this.#current.getProcessActive()) return this.#current.listSessions(directory)
       const reader = this.#create(false)
