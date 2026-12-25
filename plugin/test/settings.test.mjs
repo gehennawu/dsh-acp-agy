@@ -318,4 +318,6 @@ test('the settings slot owns its stylesheet and groups controls without mounting
   assert.match(page, /t\('settings.limits'\)/)
   assert.match(CSS, /minmax\(min\(100%, 180px\), 1fr\)/)
   assert.match(CSS, /\.dsh-agchat-settings-button:focus-visible/)
+  assert.match(cssRule('.dsh-agchat-settings-input'), /flex:\s*none/)
+  assert.match(cssRule('.dsh-agchat-settings-row > .dsh-agchat-settings-input'), /flex:\s*1 1 220px/)
 })

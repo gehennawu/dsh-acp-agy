@@ -8980,7 +8980,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 .dsh-agchat-settings-label { font-size:12.5px; line-height:18px; font-weight:550; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-settings-hint { margin:0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 .dsh-agchat-settings-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
-.dsh-agchat-settings-input { flex:1 1 220px; box-sizing:border-box; min-width:0; width:100%; min-height:36px; padding:0 10px; border:1px solid var(--dsw-alias-border-l3); border-radius:8px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; }
+.dsh-agchat-settings-input { flex:none; box-sizing:border-box; min-width:0; width:100%; min-height:36px; padding:0 10px; border:1px solid var(--dsw-alias-border-l3); border-radius:8px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; }
+.dsh-agchat-settings-row > .dsh-agchat-settings-input { flex:1 1 220px; }
 .dsh-agchat-settings-input:focus-visible, .dsh-agchat-settings-button:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
 .dsh-agchat-settings-input[aria-invalid='true'] { border-color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-settings-input:disabled { opacity:.55; cursor:not-allowed; }
