@@ -272,7 +272,11 @@ export function describeLaunch(config, options = {}) {
         }
       }
     }
-    const env = { ...process.env, ...config.real.env }
+    // Disable in-process background auto-update on the plugin-managed ACP
+    // router by default: renaming/unlinking the running binary breaks
+    // `--process-per-session` worker spawns (`fork/exec ... .old: ENOENT`).
+    // Explicit host or `real.env` values still take precedence.
+    const env = { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', ...process.env, ...config.real.env }
     if (customApiActive) {
       if (acp !== 0 || args.slice(1).some(arg => !/^--process-per-session(?:=true)?$/.test(arg))) {
         throw new ConfigError('config-invalid', 'Custom API mode requires standard agy acp arguments.')

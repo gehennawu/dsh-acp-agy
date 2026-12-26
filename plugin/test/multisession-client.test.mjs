@@ -399,10 +399,10 @@ test('background slot queues auto-dispatch via targetSlot without stealing foreg
     liveSessions: [{
       slot: 'slot-a', sessionId: 's1', directory: '/w', title: 'A', phase: 'ready',
       pendingPermission: false, pendingElicitation: false,
-      lastAgentTurn: { id: 't1', at: 100, streaming: false, stopReason: 'end_turn' },
+      lastAgentTurn: { id: 't1', at: 100, originId: 't1', originAt: 100, streaming: false, stopReason: 'end_turn' },
     }],
   })
-  assert.deepEqual(slots.liveSessions[0].lastAgentTurn, { id: 't1', at: 100, streaming: false, stopReason: 'end_turn' })
+  assert.deepEqual(slots.liveSessions[0].lastAgentTurn, { id: 't1', at: 100, originId: 't1', originAt: 100, streaming: false, stopReason: 'end_turn' })
 
   assert.match(SOURCE, /const submitBackgroundQueued = async \(slot, slotStore, item\) => \{/)
   assert.match(SOURCE, /targetSlot: slot,/)

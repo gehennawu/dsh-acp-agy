@@ -343,3 +343,35 @@ test('assistant tool rows keep bounded subagent launches and elapsed time withou
   assert.equal('updatedAt' in tool, false)
   assert.equal(tool.elapsedMs, 111)
 })
+
+test('appendAssistant persists bounded interrupted stopReason and searchAll finds across projects', async () => {
+  const table = new MemoryKvTable()
+  let tick = 0
+  const store = new ConversationStore({
+    table,
+    now: () => new Date(Date.UTC(2026, 0, 1, 0, 0, ++tick)).toISOString(),
+  })
+  const idA = await store.appendUser({ project: '/proj/alpha', nativeSessionId: 's-a', text: 'deploy alpha' })
+  // Empty interrupted turn is persisted with bounded stopReason; normal end_turn and unknown stopReason are omitted.
+  await store.appendAssistant({ project: '/proj/alpha', nativeSessionId: 's-a', text: '', stopReason: 'cancelled' })
+  await store.appendAssistant({ project: '/proj/alpha', nativeSessionId: 's-a', text: 'normal reply', stopReason: 'end_turn' })
+  await store.appendAssistant({ project: '/proj/alpha', nativeSessionId: 's-a', text: 'partial reply', stopReason: 'max_tokens' })
+  await store.appendAssistant({ project: '/proj/alpha', nativeSessionId: 's-a', text: 'clean reply', stopReason: 'weird_custom' })
+
+  const recA = await store.get(idA)
+  assert.equal(recA.messages.length, 5)
+  assert.equal(recA.messages[1].stopReason, 'cancelled')
+  assert.equal('stopReason' in recA.messages[2], false)
+  assert.equal(recA.messages[3].stopReason, 'max_tokens')
+  assert.equal('stopReason' in recA.messages[4], false)
+
+  await store.appendUser({ project: '/proj/beta', nativeSessionId: 's-b', text: 'deploy beta pipeline' })
+  await store.appendAssistant({ project: '/proj/beta', nativeSessionId: 's-b', text: 'beta deployed' })
+
+  const all = await store.searchAll('deploy')
+  assert.equal(all.conversations.length, 2)
+  assert.deepEqual(all.conversations.map(row => row.project).sort(), ['/proj/alpha', '/proj/beta'])
+  const scoped = await store.search('/proj/alpha', 'deploy')
+  assert.equal(scoped.conversations.length, 1)
+  assert.equal('project' in scoped.conversations[0], false, 'single-project search keeps existing row shape')
+})

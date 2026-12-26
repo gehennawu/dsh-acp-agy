@@ -20,6 +20,7 @@ assert.ok(regionStart >= 0 && regionEnd > regionStart, 'client.js must expose th
 const diff = new Function(
   `${SOURCE.slice(regionStart, regionEnd)}
   return { splitDiffLines, cropDiffLines, alignDiffLines, foldDiffRows, computeLineDiff, getToolLineDiff,
+    computeIntralineDiff, buildSplitDiffRows,
     MAX_LCS_CELLS, MAX_DIFF_ROWS, DIFF_FOLD_THRESHOLD }`,
 )()
 
@@ -346,4 +347,87 @@ test('completed-turn diff summary renders a structured edited-files card below t
   for (const key of ['tools.diff.edited', 'tools.diff.editedOne', 'stats.turnUsage', 'subagents.dock.label']) {
     assert.equal(SOURCE.split(`'${key}':`).length - 1, 2, `${key} must exist in both locales`)
   }
+})
+
+test('computeIntralineDiff and buildSplitDiffRows pair replacements and highlight changed substrings', () => {
+  const intra = diff.computeIntralineDiff('const count = 1;', 'const count = 42;')
+  assert.ok(intra !== null)
+  assert.equal(intra.oldParts.map(p => p.text).join(''), 'const count = 1;')
+  assert.equal(intra.newParts.map(p => p.text).join(''), 'const count = 42;')
+  assert.deepEqual(intra.oldParts.filter(p => p.changed).map(p => p.text), ['1'])
+  assert.deepEqual(intra.newParts.filter(p => p.changed).map(p => p.text), ['42'])
+  assert.equal(diff.computeIntralineDiff('a'.repeat(500), 'b'.repeat(500)), null, 'long lines stay bounded')
+
+  const computed = diff.computeLineDiff('keep\nconst a = 1\nend', 'keep\nconst a = 2\nextra\nend')
+  const paired = diff.buildSplitDiffRows(computed.rows)
+  assert.equal(paired.splitRows.length, 4)
+  assert.equal(paired.splitRows[1].left.kind, 'del')
+  assert.equal(paired.splitRows[1].right.kind, 'add')
+  assert.equal(paired.splitRows[2].left, null)
+  assert.equal(paired.splitRows[2].right.kind, 'add')
+  assert.ok(paired.intraline.has(paired.splitRows[1].left))
+  assert.ok(paired.intraline.has(paired.splitRows[1].right))
+})
+
+test('ToolDiff renders line numbers, split toggle, copy action, and inline line annotation controls', () => {
+  const scrollStart = SOURCE.indexOf('    function needsScrollRegion(')
+  const scrollEnd = SOURCE.indexOf('    function planTotals(')
+  const cardStart = SOURCE.indexOf('    function DiffStats(')
+  const cardEnd = SOURCE.indexOf('    function ToolCallList(')
+  const states = []
+  let idx = 0
+  const components = new Function('states', 'getIdx', 'incIdx', `
+    const h = (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false) })
+    const React = { Fragment: 'fragment' }
+    const useState = (init) => {
+      const slot = getIdx()
+      incIdx()
+      if (!(slot in states)) states[slot] = typeof init === 'function' ? init() : init
+      return [states[slot], (next) => { states[slot] = typeof next === 'function' ? next(states[slot]) : next }]
+    }
+    ${SOURCE.slice(scrollStart, scrollEnd)}
+    ${SOURCE.slice(regionStart, regionEnd)}
+    ${SOURCE.slice(cardStart, cardEnd)}
+    return { ToolDiff }
+  `)(states, () => idx, () => { idx += 1 })
+  const findAll = (node, pred, out = []) => {
+    if (Array.isArray(node)) { for (const c of node) findAll(c, pred, out); return out }
+    if (node === null || typeof node !== 'object') return out
+    if (pred(node)) out.push(node)
+    for (const c of node.children ?? []) findAll(c, pred, out)
+    return out
+  }
+  const renderDiff = (props) => { idx = 0; return components.ToolDiff(props) }
+  const annotations = []
+  const props = {
+    diff: { path: 'src/app.js', oldText: 'const x = 1\nconst y = 2', newText: 'const x = 2\nconst y = 2' },
+    t: key => key,
+    onAnnotate: note => annotations.push(note),
+  }
+
+  const unified = renderDiff(props)
+  assert.ok(findAll(unified, n => n.props.className === 'dsh-agchat-diff-ln').length >= 4)
+  assert.ok(findAll(unified, n => n.props.className === 'dsh-agchat-diff-intra').length >= 2)
+  const toolBtns = findAll(unified, n => n.props.className === 'dsh-agchat-diff-toolbtn')
+  assert.equal(toolBtns.length, 2, 'Split/Unified toggle and Copy diff buttons')
+
+  // Toggle into split mode.
+  toolBtns[0].props.onClick({ preventDefault() {}, stopPropagation() {} })
+  const split = renderDiff(props)
+  assert.ok(findAll(split, n => typeof n.props.className === 'string' && n.props.className.includes('dsh-agchat-diff-split')).length >= 1)
+
+  // Click an annotate line button, enter a comment, and submit.
+  const annBtns = findAll(unified, n => n.props.className === 'dsh-agchat-diff-ann-btn')
+  assert.ok(annBtns.length > 0)
+  annBtns[1].props.onClick({ shiftKey: false })
+  const withEditor = renderDiff(props)
+  const input = findAll(withEditor, n => n.props.className === 'dsh-agchat-diff-ann-input')[0]
+  assert.ok(input)
+  input.props.onChange({ target: { value: 'Rename variable x' } })
+  const readyEditor = renderDiff(props)
+  const submitBtn = findAll(readyEditor, n => n.props['data-variant'] === 'primary')[0]
+  submitBtn.props.onClick()
+  assert.equal(annotations.length, 1)
+  assert.equal(annotations[0].path, 'src/app.js')
+  assert.equal(annotations[0].comment, 'Rename variable x')
 })

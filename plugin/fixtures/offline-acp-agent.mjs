@@ -42,6 +42,10 @@
  *   --auto-review        advertise agentCapabilities._meta.antigravity.autoReview
  *   --acp-usage          advertise ACP /usage command and answer without a model call
  *   --model-family-effort give Fixture B a non-medium server default effort (High)
+ *   --steering           advertise the official agent version and accept a second
+ *                        session/prompt while a turn is running (ACP steering)
+ *   --session-title      advertise sessionCapabilities.title and handle session/set_title
+ *   --reject-title       return -32602 for session/set_title even when advertised
  *
  * Transport: JSON-RPC 2.0 as newline-delimited JSON on stdin/stdout. Diagnostics
  * go to stderr only, so stdout stays a clean protocol stream.
@@ -600,28 +604,46 @@ async function handlePrompt(id, params) {
     respondError(id, argv.has('--unknown-session-32002') ? -32002 : -32602, `unknown session ${String(sessionId)}`)
     return
   }
-  if (session.id !== null) {
-    respondError(id, -32000, 'a prompt turn is already running on this session')
-    return
-  }
-  const work = { cancelled: () => session.cancelled }
-  session.id = String(id)
-  session.cancelled = false
   const blocks = Array.isArray(params.prompt) ? params.prompt : []
   const texts = blocks.filter(block => block?.type === 'text').length
   const images = blocks.filter(block => block?.type === 'image')
   const audios = blocks.filter(block => block?.type === 'audio')
   const resources = blocks.filter(block => block?.type === 'resource')
-  if (argv.has('--reject-media-32602') && (images.length > 0 || audios.length > 0 || resources.length > 0)) {
-    session.id = null
-    respondError(id, -32602, 'media attachment rejected: invalid format or oversized payload')
-    return
-  }
   const promptText = blocks
     .filter(block => block?.type === 'text' && typeof block.text === 'string')
     .map(block => block.text)
     .join('\n')
     .trim()
+  if (argv.has('--reject-media-32602') && (images.length > 0 || audios.length > 0 || resources.length > 0)) {
+    respondError(id, -32602, 'media attachment rejected: invalid format or oversized payload')
+    return
+  }
+  if (session.id !== null) {
+    if (!argv.has('--steering') || session.cancelled) {
+      respondError(id, -32000, 'a prompt turn is already running on this session')
+      return
+    }
+    if (promptText === '/fixture-steer-reject') {
+      respondError(id, -32603, "Can't add this prompt to session while waiting for a permission or question answer")
+      return
+    }
+    session.steerCount = (session.steerCount ?? 0) + 1
+    const steered = { cancelled: () => session.cancelled }
+    if (promptText.startsWith('/fixture-steer-slow ')) {
+      const marker = promptText.slice('/fixture-steer-slow '.length).trim().slice(0, 24) || 'steer'
+      const lines = Array.from({ length: 12 }, (_, index) => `${marker}-${String(index + 1).padStart(2, '0')} `)
+      const completed = await streamText(sessionId, lines, steered)
+      respond(id, { stopReason: completed && !steered.cancelled() ? 'end_turn' : 'cancelled' })
+    } else {
+      await streamText(sessionId, [`steered: ${promptText}`], steered)
+      respond(id, { stopReason: steered.cancelled() ? 'cancelled' : 'end_turn' })
+    }
+    session.steerCompleted = true
+    return
+  }
+  const work = { cancelled: () => session.cancelled }
+  session.id = String(id)
+  session.cancelled = false
   touchSession(sessionId)
   const clearing = promptText === '/fixture-clear'  // A prompt-time update replaces the previous list; the special test prompt
   // sends the protocol's legitimate empty list, which clears the menu without
@@ -684,6 +706,34 @@ async function handlePrompt(id, params) {
     await streamText(sessionId, [`Inherited from ${session.forkedFrom ?? 'none'}${anchor}`], work)
     session.id = null
     respond(id, { stopReason: 'end_turn' })
+    return
+  }
+  if (promptText === '/fixture-steer-first') {
+    // Wait briefly for a second prompt. The first response resolves before
+    // the slower steered prompt, with one trailing chunk sent afterwards, so
+    // clients must keep the newest segment active without losing earlier output.
+    session.steerCount = 0
+    const before = await streamText(sessionId, ['before-steer '], work)
+    if (before) {
+      const deadline = Date.now() + 10000
+      while (session.steerCount === 0 && !work.cancelled() && Date.now() < deadline) await sleep(20)
+    }
+    session.id = null
+    respond(id, { stopReason: work.cancelled() ? 'cancelled' : 'end_turn' })
+    if (!work.cancelled() && session.steerCount > 0) {
+      await streamText(sessionId, ['trailing-after-end '], work)
+    }
+    return
+  }
+  if (promptText === '/fixture-steer-first-cancels') {
+    // The steered prompt finishes successfully first, then this earlier
+    // segment ends cancelled. Queue gating must still follow the whole group.
+    session.steerCompleted = false
+    await streamText(sessionId, ['before-cancel '], work)
+    const deadline = Date.now() + 10000
+    while (!session.steerCompleted && !work.cancelled() && Date.now() < deadline) await sleep(20)
+    session.id = null
+    respond(id, { stopReason: 'cancelled' })
     return
   }
   if (promptText === '/fixture-concurrent') {
@@ -2224,6 +2274,7 @@ async function handleRequest(id, method, params) {
       // does not ask for the graceful path.
       if (argv.has('--close')) sessionCapabilities.close = {}
       if (argv.has('--fork')) sessionCapabilities.fork = {}
+      if (argv.has('--session-title')) sessionCapabilities.title = {}
       if (argv.has('--additional-directories')) sessionCapabilities.additionalDirectories = {}
       // Purely observational: the stand-in uses this to choose the plan form
       // the client asked to receive, exactly as a real agent would.
@@ -2259,9 +2310,9 @@ async function handleRequest(id, method, params) {
            { id: 'fixture-auth-duplicate', name: 'Fixture Sign-in' },
            { id: 'fixture-auth-empty', name: '' },
          ] : [],
-        agentInfo: argv.has('--fork-message-id') ? {
+        agentInfo: argv.has('--fork-message-id') || argv.has('--steering') ? {
           name: 'Antigravity ACP Server',
-          version: argv.has('--legacy-fork') ? '1.5.27' : '1.5.28',
+          version: argv.has('--legacy-fork') ? '1.5.27' : argv.has('--steering') ? '1.6.0' : '1.5.28',
         } : {
           name: 'offline-acp-stand-in',
           title: 'Offline ACP stand-in (no model)',
@@ -2279,7 +2330,7 @@ async function handleRequest(id, method, params) {
       if (typeof params.cwd !== 'string' || !isAbsolute(params.cwd)) { respondError(id, -32602, 'cwd mismatch'); return }
       const index = nextSession++
       const sessionId = `offline-${process.pid}-${Date.now()}-${index}`
-      const session = { id: null, cancelled: false, model: 'Fixture A', level: 'Low', mode: 'default' }
+      const session = { id: null, cancelled: false, steerCount: 0, model: 'Fixture A', level: 'Low', mode: 'default' }
       runtimeSessions.set(sessionId, session)
       store.sessions[sessionId] = {
         sessionId,
@@ -2320,6 +2371,35 @@ async function handleRequest(id, method, params) {
     case 'session/close':
       handleSessionClose(id, params)
       return
+    case 'session/set_title': {
+      if (!argv.has('--session-title')) {
+        respondError(id, -32601, `method not found: ${method}`)
+        return
+      }
+      if (argv.has('--reject-title')) {
+        respondError(id, -32602, 'fixture rejected session rename')
+        return
+      }
+      const sessionId = params?.sessionId
+      const session = runtimeSessions.get(sessionId)
+      if (session === undefined) {
+        respondError(id, argv.has('--unknown-session-32002') ? -32002 : -32602, 'unknown session')
+        return
+      }
+      const nextTitle = typeof params?.title === 'string' ? params.title.trim() : ''
+      if (nextTitle === '') {
+        respondError(id, -32602, 'title must be a non-empty string')
+        return
+      }
+      if (store.sessions[sessionId]) {
+        store.sessions[sessionId].title = nextTitle
+        store.sessions[sessionId].updatedAt = new Date().toISOString()
+        saveStore()
+      }
+      sessionUpdate(sessionId, { sessionUpdate: 'session_info_update', title: nextTitle })
+      respond(id, { title: nextTitle })
+      return
+    }
     case 'session/set_config_option': {
       const { sessionId, configId, value } = params
       const session = runtimeSessions.get(sessionId)

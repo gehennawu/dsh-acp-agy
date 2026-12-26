@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createMarkdownRenderer, decodeEntities, parseFileRef, safeHref } from '../src/markdown.js'
+import { createMarkdownRenderer, decodeEntities, parseConversationRef, parseFileRef, safeHref, tokenizeCode } from '../src/markdown.js'
 
 /**
  * Contract tests for the safe Markdown renderer.
@@ -490,4 +490,69 @@ test('file:// links render as compact copyable pills without navigable file anch
     if (descriptor === undefined) delete globalThis.navigator
     else Object.defineProperty(globalThis, 'navigator', descriptor)
   }
+})
+
+test('conversation:// links render as compact non-navigable pills with 8-char short ids', () => {
+  assert.deepEqual(
+    parseConversationRef('conversation://b91077f9-d005-4ba5-9bf4-3d68c99753ad'),
+    { id: 'b91077f9-d005-4ba5-9bf4-3d68c99753ad', shortId: 'b91077f9' },
+  )
+  assert.deepEqual(
+    parseConversationRef('conversation://short'),
+    { id: 'short', shortId: 'short' },
+  )
+  assert.equal(parseConversationRef('conversation://'), null)
+  assert.equal(parseConversationRef('conversation://bad id with spaces'), null)
+  assert.equal(parseConversationRef('https://example.com'), null)
+
+  const nodes = render('See [Previous plan](conversation://b91077f9-d005-4ba5-9bf4-3d68c99753ad) for details.')
+  assert.equal(elements(nodes).filter(el => el.type === 'a').length, 0, 'never emit <a href="conversation://...">')
+  const pills = elements(nodes).filter(el => el.type === 'span' && el.props.className === 'dsh-agchat-md-conv')
+  assert.equal(pills.length, 1)
+  assert.equal(textOf(pills[0]), 'Previous planb91077f9')
+  assert.equal(pills[0].props.title, 'b91077f9-d005-4ba5-9bf4-3d68c99753ad')
+})
+
+test('tokenizeCode highlights supported languages with zero innerHTML and verbatim text preservation', () => {
+  const samples = [
+    ['js', 'const total = 42 // answer\nreturn `ok ${total}`'],
+    ['python', '# comment\ndef run(x=None):\n  return "hi"'],
+    ['json', '{"enabled": true, "count": 3}'],
+    ['diff', '@@ -1,2 +1,2 @@\n-old\n+new\n same'],
+    ['sql', 'SELECT id, name FROM users WHERE active = true;'],
+    ['yaml', 'mode: offline\nretries: 3 # bounded'],
+    ['bash', 'echo "hello" && ls -la'],
+  ]
+  for (const [lang, code] of samples) {
+    const tokens = tokenizeCode(code, lang)
+    assert.ok(Array.isArray(tokens) && tokens.length > 0, `expected tokens for ${lang}`)
+    assert.equal(tokens.map(token => token.text).join(''), code, `${lang} tokens must reconstruct source verbatim`)
+    assert.ok(tokens.some(token => token.type !== null), `${lang} should classify at least one token`)
+    const tree = render(`\`\`\`${lang}\n${code}\n\`\`\``)
+    const codeEl = elements(tree).find(el => el.type === 'code')
+    assert.equal(textOf(codeEl), code, `${lang} rendered code must equal source verbatim`)
+    assert.ok(elements(codeEl).some(el => typeof el.props.className === 'string' && el.props.className.startsWith('dsh-agchat-hl-')))
+  }
+
+  // Unknown language or oversized block falls back to plain text verbatim.
+  assert.equal(tokenizeCode('plain text', 'unknownlang'), null)
+  const huge = 'const x = 1;\n'.repeat(3000)
+  assert.equal(tokenizeCode(huge, 'js'), null)
+})
+
+test('mermaid fences delegate to options.renderMermaid when supplied and stay plain code otherwise', () => {
+  const src = '```mermaid\ngraph TD\n  A --> B\n```'
+  const plain = render(src)
+  assert.equal(elements(plain).some(el => el.type === 'svg'), false)
+  assert.equal(textOf(elements(plain).find(el => el.type === 'code')), 'graph TD\n  A --> B')
+
+  let seen = null
+  const custom = render(src, {
+    renderMermaid(code, key) {
+      seen = { code, key }
+      return createElement('div', { key, className: 'custom-mermaid' }, code)
+    },
+  })
+  assert.equal(seen?.code, 'graph TD\n  A --> B')
+  assert.ok(elements(custom).some(el => el.props.className === 'custom-mermaid'))
 })

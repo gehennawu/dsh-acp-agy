@@ -384,7 +384,7 @@ test('client converts the top session pill into a dropdown with new-session crea
 
   // History listing in the dropdown uses offline /history and never starts agy.
   // Native agent sessions are a separate, explicit request.
-  const reqStart = CLIENT_SOURCE.indexOf("const requestSessionHistory = (directory, query = '', keepRows = false) =>")
+  const reqStart = CLIENT_SOURCE.indexOf("const requestSessionHistory = (directory, query = '', keepRows = false")
   const reqEnd = CLIENT_SOURCE.indexOf('const toggleSessionMenu = (', reqStart)
   assert.ok(reqStart >= 0 && reqEnd > reqStart)
   const reqBlock = CLIENT_SOURCE.slice(reqStart, reqEnd)

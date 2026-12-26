@@ -216,14 +216,14 @@ test('saving never starts a session and never installs anything', () => {
 
 test('CLI updates are click-only and require the saved path and a newer version for installation', () => {
   assert.match(page, /settings\.command\?\.startsWith\('\/'\) === true && !pathChanged/)
-  assert.match(page, /const updateAvailable = canUpdate && cliUpdate\?\.updateAvailable === true/)
-  assert.match(page, /const canInstall = updateAvailable && settings\.writable/)
-  assert.match(page, /kind === 'install' && !canInstall/)
-  assert.match(page, /onClick: \(\) => void runCliUpdate\('check'\)/)
-  assert.match(page, /onClick: \(\) => void runCliUpdate\('install'\)/)
-  assert.match(page, /postAction\('\/cli-update\/install', \{\}\).*postAction\('\/cli-update\/check', \{\}\)/)
-  assert.match(page, /runCliUpdateWithPolling\(/)
-  assert.match(page, /h\(CliUpdateDetails, \{/)
+  assert.match(page, /h\(CliUpdateSection, \{/)
+  assert.match(page, /supportedOverride: canUpdate/)
+  assert.match(page, /canInstallOverride: settings\.writable \? undefined : false/)
+  assert.match(SOURCE, /const canInstall = supported && \(canInstallOverride !== undefined \? canInstallOverride : canUpgrade\)/)
+  assert.match(SOURCE, /if \(kind === 'install' && !canInstall\) return/)
+  assert.match(SOURCE, /onClick: \(\) => \{ void runAction\('check'\) \}/)
+  assert.match(SOURCE, /runCliUpdateWithPolling\(/)
+  assert.match(SOURCE, /h\(CliUpdateDetails, \{/)
   assert.doesNotMatch(page, /readDiagnostics\(|setInterval\(/)
 })
 
@@ -520,7 +520,7 @@ test('browser chat preferences round-trip, filter notifications, gate send short
   assert.deepEqual(sentCalls, [])
   runComposerKey({ key: 'Enter', ctrlKey: true, preventDefault() {}, stopPropagation() {} })
   assert.deepEqual(sentCalls, ['send'])
-  assert.match(SOURCE, /if \(rejection === 'attachment-too-large' && autoCompressImage\)/)
+  assert.match(SOURCE, /rejection === 'attachment-too-large'[\s\S]*?&& autoCompressImage\)/)
 })
 
 test('CLI auto-check store and inline release notes reader work without external navigation', async () => {
@@ -591,10 +591,14 @@ test('CLI auto-check store and inline release notes reader work without external
   const invalid = await ctx.readReleaseNotes('other')
   assert.equal(invalid.ok, false)
 
-  // Both PluginUpdateSection and CLI updates render inline ReleaseNotesPanel instead of external release links.
+  // Both PluginUpdateSection and CliUpdateSection render inline ReleaseNotesPanel instead of external release links.
   const pluginSection = region('function PluginUpdateSection(', 'function SettingsPanel(')
+  const cliSection = region('function CliUpdateSection(', 'function SettingsPage(')
   assert.match(pluginSection, /h\(ReleaseNotesPanel, \{\s*target: 'plugin'/)
   assert.doesNotMatch(pluginSection, /target: '_blank'/)
-  assert.match(page, /h\(ReleaseNotesPanel, \{\s*target: 'cli'/)
-  assert.match(page, /cliUpdateStore\.setAutoCheck/)
+  assert.match(cliSection, /h\(ReleaseNotesPanel, \{\s*target: 'cli'/)
+  assert.doesNotMatch(cliSection, /target: '_blank'/)
+  assert.match(cliSection, /cliUpdateStore\.setAutoCheck/)
+  assert.match(page, /h\(CliUpdateSection, \{[\s\S]*variant: 'settings'/)
+  assert.match(page, /h\(PluginUpdateSection, \{[\s\S]*variant: 'settings'/)
 })

@@ -14,6 +14,7 @@ async function sendFirst(continuableSession, overrides = {}, remembered = null) 
   const start = source.slice(source.indexOf('const acceptContinuedSession ='), source.indexOf('const resumeTarget = idleResumable'))
   const result = await runInNewContext(`${start}\n${dispatch}\ndispatchPrompt('hello', [], promptAttemptRef)`, {
     promptAttemptRef: { current: remembered }, sameSubmissionAttempt: attempt => !!attempt,
+    latestAgentTurnOrigin: () => null,
     submissionFingerprint: () => [], newSubmissionKey: () => 'key', t: key => key,
     connected: false, idleSession: null, canContinueFromDraft: true, hasSessionSlots: false,
     continuableSession, viewing: false, pending: false, resumeBusy: false, historyViewBusy: false,
@@ -64,7 +65,7 @@ test('approvals sit in the composer and submit the displayed request ID', () => 
 test('working turns allow drafting, and Enter queues instead of sending', () => {
   const keydown = source.slice(source.indexOf('const onComposerKeyDown'), source.indexOf('const composerHint'))
   assert.match(keydown, /if \(event\.key !== 'Enter' \|\| event\.shiftKey\) return/)
-  assert.match(keydown, /if \(working\) \{\s*queueDraft\(\)/)
+  assert.match(keydown, /if \(working\) \{\s*if \([\s\S]*?midTurnBehavior === 'steer'[\s\S]*?\) void steerDraft\(\)\s*else queueDraft\(\)/)
   assert.match(keydown, /if \(canSend\) void send\(\)/)
   assert.match(keydown, /canSend = [\s\S]*?phase === 'ready'[\s\S]*?hasDraft/)
   assert.match(source, /disabled: !connected \|\| viewing \|\| historyViewBusy,\s*placeholder:/)

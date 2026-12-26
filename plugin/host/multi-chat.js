@@ -46,7 +46,7 @@ export class MultiChat {
     const gate = processGate ?? (config.mode === 'real' ? hostAgentProcessGate() : new AgentProcessGate())
     this.#timeout = config.teardownTimeoutMs
     // Account quota and CLI version/update state belong to the Host binary, not a single tab.
-    this.#quota = new QuotaService({
+    this.#quota = options?.quota ?? new QuotaService({
       mode: config.mode, enabled: config.real.enabled, executable: config.real.command,
       env: { ...process.env, ...config.real.env },
       cwd: config.real.workingDirectory ?? config.sessionWorkingDirectory ?? process.cwd(),
@@ -200,6 +200,8 @@ export class MultiChat {
     return this.#current.getDiagnostics(running?.routerPid)
   }
   getUsage(refresh) { return this.#current.getUsage(refresh) }
+  clearUsage() { return this.#current.clearUsage() }
+  renameSession(title) { return this.#current.renameSession(title) }
   getCliUpdate() { return this.#current.getCliUpdate() }
   checkCliUpdate() { return this.#current.checkCliUpdate() }
   listHistory(...args) { return this.#current.listHistory(...args) }

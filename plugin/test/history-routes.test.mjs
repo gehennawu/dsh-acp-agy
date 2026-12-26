@@ -750,3 +750,32 @@ test('disconnecting an idle-suspended session preserves it as lastSession for co
   assert.equal(continued.ok, true, JSON.stringify(continued))
   assert.equal(continued.value.sessionId, liveSessionId)
 })
+
+test('cross-project history search (all=1 / allProjects) searches every stored project without spawning agy', async t => {
+  const root = fixtureRoot('dsh-acp-hist-global-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const a = projectDirectory(root, 'alpha')
+  const b = projectDirectory(root, 'beta')
+  const { config, trace } = offlineFixture(root)
+  const store = new ConversationStore({ table: new MemoryKvTable() })
+  await store.appendUser({ project: a, nativeSessionId: 's-a', text: 'needle in alpha' })
+  await store.appendUser({ project: b, nativeSessionId: 's-b', text: 'needle in beta' })
+  const chat = new AntigravityChat(config, () => [{ path: a }, { path: b }], store)
+  const app = await startApp(chat, config)
+  t.after(() => app.close())
+
+  const byGet = await app.get(`history?q=needle&all=1`)
+  assert.equal(byGet.ok, true)
+  assert.equal(byGet.value.allProjects, true)
+  assert.deepEqual(byGet.value.conversations.map(row => row.project).sort(), [a, b])
+
+  const byPost = await app.post('history', { directory: a, q: 'needle', allProjects: true })
+  assert.equal(byPost.ok, true)
+  assert.equal(byPost.value.allProjects, true)
+  assert.equal(byPost.value.conversations.length, 2)
+
+  const scoped = await app.post('history', { directory: a, q: 'needle', allProjects: false })
+  assert.equal(scoped.ok, true)
+  assert.equal(scoped.value.conversations.length, 1)
+  assert.equal(traced(trace).length, 0, 'cross-project history search never starts agy')
+})

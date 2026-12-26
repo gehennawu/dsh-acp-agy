@@ -359,7 +359,7 @@ test('the sidebar routes expose one ACP conversation over HTTP', async t => {
     },
   }
   const disposeRoutes = registerChatRoutes(ctx, chat, config)
-  assert.equal(routes.size, 29)
+  assert.equal(routes.size, 30)
   const server = await serveRoutes(routes)
   t.after(async () => {
     disposeRoutes()
@@ -788,4 +788,77 @@ test('release notes service fetches fixed public endpoints, caches results and f
   assert.equal(failed.ok, false)
   assert.equal(failed.error.code, 'release-notes-unavailable')
   notes.dispose()
+})
+
+test('POST /rename and POST /usage clear enforce owner checks and input validation', async t => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'dsh-acp-route-ux-')))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const project = realpathSync(mkdtempSync(join(root, 'proj-')))
+  const config = normalizeConfig({
+    mode: 'offline',
+    offline: { args: ['--session-title'] },
+    sessionWorkingDirectory: project,
+  })
+  let clearedCount = 0
+  const quota = {
+    async get() { return { ok: true, value: { groups: [], fetchedAt: '2026-01-01T00:00:00Z', stale: false } } },
+    clear() { clearedCount += 1 },
+    async dispose() {},
+  }
+  const chat = new AntigravityChat(config, () => [{ path: project, title: 'Proj' }], null, null, quota)
+  const routes = new Map()
+  const disposeRoutes = registerChatRoutes({
+    webServer: {
+      register(route) {
+        routes.set(route.path, route.handler)
+        return () => { routes.delete(route.path) }
+      },
+    },
+  }, chat, config)
+  const server = await serveRoutes(routes)
+  t.after(async () => {
+    disposeRoutes()
+    await server.close()
+    chat.dispose()
+  })
+
+  // POST /usage { action: 'clear' } clears cached quota; unknown action is rejected.
+  const badUsage = await fetch(`${server.base}/usage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'other' }),
+  })
+  assert.equal(badUsage.status, 400)
+
+  const cleared = await (await fetch(`${server.base}/usage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'clear' }),
+  })).json()
+  assert.equal(cleared.ok, true)
+  assert.equal(clearedCount, 1)
+
+  // POST /rename rejects missing/blank title with 400 and renames a live title-capable session.
+  const badRename = await fetch(`${server.base}/rename`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: '   ' }),
+  })
+  assert.equal(badRename.status, 400)
+
+  const connected = await (await fetch(`${server.base}/connect`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ directory: project }),
+  })).json()
+  assert.equal(connected.ok, true)
+  assert.equal(connected.value.sessionCapabilities?.title, true)
+
+  const renamed = await (await fetch(`${server.base}/rename`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Refactor ACP routes' }),
+  })).json()
+  assert.equal(renamed.ok, true, JSON.stringify(renamed))
+  assert.equal(renamed.value.sessionTitle, 'Refactor ACP routes')
 })

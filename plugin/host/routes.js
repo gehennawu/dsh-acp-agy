@@ -243,6 +243,13 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
   readRoute('/settings', (req, res) => respondJson(res, 200, settings.read()), saveSettings)
   route('/settings/discover', post(body => settings.discover(body), { bodyLimit: 32768, requireJson: true, sessionAction: false }))
 
+  const clearUsage = post(async body => {
+    if (body.action !== 'clear') {
+      throw new HttpError(400, 'invalid-request', 'usage action must be "clear"')
+    }
+    return typeof chat.clearUsage === 'function' ? chat.clearUsage() : { ok: true }
+  }, { bodyLimit: 1024, requireJson: true, sessionAction: false })
+
   readRoute('/usage', (req, res) => {
     void (async () => {
       try {
@@ -256,7 +263,7 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
         })
       }
     })()
-  })
+  }, clearUsage)
 
   route('/connect', post(async body => {
     const outcome = await chat.connect(body.directory, {
@@ -290,9 +297,24 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
     return { ok: true, value: chat.getSnapshot() }
   }))
 
+  route('/rename', post(async body => {
+    if (typeof body.title !== 'string' || body.title.trim() === '') {
+      throw new HttpError(400, 'invalid-request', 'a rename request needs a non-empty title')
+    }
+    if (typeof chat.renameSession !== 'function') {
+      return { ok: false, error: { code: 'rename-unsupported', message: 'This Host does not support renaming.' } }
+    }
+    const outcome = await chat.renameSession(body.title)
+    return outcome.ok === true ? { ok: true, value: chat.getSnapshot() } : outcome
+  }, { bodyLimit: 4096, requireJson: true }))
+
   route('/sessions', post(async body => chat.listSessions(body.directory)))
 
-  const listHistory = post(async body => chat.listHistory(body.directory ?? body.project, body.q))
+  const listHistory = post(async body => chat.listHistory(
+    body.directory ?? body.project,
+    body.q,
+    { allProjects: body.allProjects === true },
+  ))
 
   readRoute('/history', (req, res) => {
     void (async () => {
@@ -304,7 +326,8 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
           return
         }
         const query = url.searchParams.get('q') ?? undefined
-        respondJson(res, 200, await chat.listHistory(project, query))
+        const allProjects = url.searchParams.get('all') === '1'
+        respondJson(res, 200, await chat.listHistory(project, query, { allProjects }))
       } catch (error) {
         respondJson(res, 500, {
           ok: false,
@@ -382,11 +405,15 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
       || typeof body.expectDirectory !== 'string' || body.expectDirectory === '') {
       throw new HttpError(400, 'invalid-request', 'a send request needs its bound session and workspace')
     }
+    if (body.steer !== undefined && typeof body.steer !== 'boolean') {
+      throw new HttpError(400, 'invalid-request', 'a steer flag must be a boolean')
+    }
     const input = {
       text: body.text, attachments: body.attachments, requestKey: body.requestKey, sendFence: body.sendFence,
       expectSessionId: body.expectSessionId, expectDirectory: body.expectDirectory,
       expectTurnId: body.expectTurnId, expectTurnAt: body.expectTurnAt,
       resumeOptionsAck: body.resumeOptionsAck,
+      ...(body.steer === true ? { steer: true } : {}),
     }
     if (typeof body.targetSlot === 'string' && body.targetSlot !== '') {
       if (typeof chat.sendToSlot !== 'function') return SESSION_CHANGED_ERROR

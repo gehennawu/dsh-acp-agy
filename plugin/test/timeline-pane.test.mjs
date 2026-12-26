@@ -322,8 +322,7 @@ test('TimelinePane renders both Plan and Activity tabs, multi-plan pager, and ov
   prevBtn.props.onClick()
   assert.equal(switchedIndex, 0)
 
-  // Activity tab renders subagent cancel + tool timeline nodes, and overlay mode adds a backdrop.
-  let cancelledRow = null
+  // Activity tab renders tool timeline nodes, and overlay mode adds a backdrop.
   const activityView = TimelinePane({
     open: true,
     mode: 'overlay',
@@ -343,17 +342,53 @@ test('TimelinePane renders both Plan and Activity tabs, multi-plan pager, and ov
       count: 1,
       startedAt: 2000,
     }],
-    onCancelSubagent: row => { cancelledRow = row },
     now: 6000,
     t: translate,
   })
   assert.equal(activityView.type, 'Fragment')
   assert.ok(byClass(activityView, 'dsh-agchat-timeline-backdrop') !== null)
-  const cancelBtn = byClass(activityView, 'dsh-agchat-subagent-cancel')
+  assert.equal(allByClass(activityView, 'dsh-agchat-timeline-event').length, 2, 'activity tab shows the 2 tool events')
+
+  // Subagents tab renders subagent timeline nodes, cancel action, and inter-session messages.
+  let cancelledRow = null
+  const subagentsView = TimelinePane({
+    open: true,
+    mode: 'split',
+    tab: 'subagents',
+    plans,
+    activity,
+    subagents: [{
+      source: 'protocol',
+      sessionId: 'child-1',
+      title: 'Researcher',
+      role: 'Researcher',
+      state: 'running',
+      canCancel: true,
+      cancelRequested: false,
+      toolCalls: 3,
+      prompt: 'Check layout tokens',
+      count: 1,
+      startedAt: 2000,
+    }],
+    subagentMessages: [{
+      sessionId: 'child-1',
+      messageId: 'm1',
+      senderSessionId: 'root-1',
+      recipientSessionId: 'child-1',
+      text: 'Focus on header tokens',
+      truncated: false,
+    }],
+    rootSessionId: 'root-1',
+    onCancelSubagent: row => { cancelledRow = row },
+    now: 6000,
+    t: translate,
+  })
+  const cancelBtn = byClass(subagentsView, 'dsh-agchat-subagent-cancel')
   assert.ok(cancelBtn !== null)
   cancelBtn.props.onClick()
   assert.equal(cancelledRow.sessionId, 'child-1')
-  assert.equal(allByClass(activityView, 'dsh-agchat-timeline-event').length, 3, '1 subagent + 2 tool events')
+  assert.equal(allByClass(subagentsView, 'dsh-agchat-timeline-event').length, 1, 'subagents tab renders 1 subagent event')
+  assert.equal(allByClass(subagentsView, 'dsh-agchat-subagent-message').length, 1, 'subagents tab renders inter-session messages')
 
   // Clicking the failed chip switches filter to 'failed'; filtered view hides successful tools and expands error details.
   let nextFilter = null
@@ -370,14 +405,7 @@ test('TimelinePane renders both Plan and Activity tabs, multi-plan pager, and ov
     activity,
     activityFilter: 'failed',
     onActivityFilterChange: value => { nextFilter = value },
-    subagents: [{
-      source: 'protocol',
-      sessionId: 'child-1',
-      title: 'Researcher',
-      role: 'Researcher',
-      state: 'running',
-      count: 1,
-    }],
+    subagents: [],
     now: 6000,
     t: translate,
   })
@@ -411,8 +439,8 @@ test('normalizeToolCallPlan parses update_steps rawInput and feeds transition ti
       { content: 'Add host timing', priority: 'medium', status: 'completed' },
       { content: 'Build UI', priority: 'medium', status: 'in_progress' },
       { content: 'Run tests', priority: 'medium', status: 'pending' },
-      { content: 'Skipped step', priority: 'medium', status: 'pending' },
-      { content: 'Failed step', priority: 'medium', status: 'pending' },
+      { content: 'Skipped step', priority: 'medium', status: 'skipped' },
+      { content: 'Failed step', priority: 'medium', status: 'failed' },
     ],
   })
 
@@ -450,6 +478,7 @@ test('ChatPage defaults the timeline pane closed and translates all timeline key
     'timeline.tab.plan',
     'timeline.tab.activity',
     'timeline.tab.changes',
+    'timeline.tab.subagents',
     'timeline.changes.empty',
     'timeline.changes.files',
     'timeline.changes.filesOne',
@@ -536,7 +565,7 @@ test('collectTimelineChanges aggregates session diffs by path and TimelinePane r
     t: translate,
   })
   const tabs = allByClass(changesView, 'dsh-agchat-timeline-tab')
-  assert.equal(tabs.length, 3)
+  assert.equal(tabs.length, 4)
   assert.equal(tabs[2].props['aria-selected'], true)
   const fileCards = allByClass(changesView, 'dsh-agchat-timeline-change')
   assert.equal(fileCards.length, 2)
@@ -556,4 +585,87 @@ test('collectTimelineChanges aggregates session diffs by path and TimelinePane r
   assert.deepEqual(byClass(emptyView, 'dsh-agchat-timeline-empty').children[0].children, ['timeline.changes.empty'])
   assert.match(SOURCE, /'timeline\.changes\.empty': '本会话暂无已完成的文件修改。'/)
   assert.match(SOURCE, /'timeline\.changes\.files': '已完成 \{count\} 个文件的修改'/)
+})
+
+test('TimelinePane supports Activity kind filters, keyword search, and Jump-to-Turn callbacks', () => {
+  const { collectTimelineTools, collectTimelineChanges, TimelinePane } = createHarness()
+  const transcript = [
+    {
+      id: 'turn-a',
+      kind: 'agent',
+      tools: [
+        { toolCallId: 't1', kind: 'read', title: 'Read package.json', status: 'completed', locations: [{ path: '/work/package.json' }] },
+        { toolCallId: 't2', kind: 'execute', title: 'Run lint', status: 'completed', detail: 'eslint clean' },
+      ],
+    },
+    {
+      id: 'turn-b',
+      kind: 'agent',
+      tools: [
+        {
+          toolCallId: 't3',
+          kind: 'edit',
+          title: 'Edit routes.js',
+          status: 'completed',
+          diffs: [{ path: '/work/routes.js', oldText: 'a', newText: 'b' }],
+        },
+      ],
+    },
+  ]
+  const activity = collectTimelineTools(transcript)
+  const changes = collectTimelineChanges(transcript)
+
+  // Kind filter narrows visible tools and exposes kind chips when multiple kinds exist.
+  let pickedKind = null
+  let jumpedTo = null
+  const byKind = TimelinePane({
+    open: true,
+    mode: 'split',
+    tab: 'activity',
+    activity,
+    activityKindFilter: 'execute',
+    onActivityKindFilterChange: k => { pickedKind = k },
+    activityQuery: '',
+    onActivityQueryChange: () => {},
+    onJumpToTurn: id => { jumpedTo = id },
+    t: translate,
+  })
+  const kindEvents = allByClass(byKind, 'dsh-agchat-timeline-event')
+  assert.equal(kindEvents.length, 1)
+  assert.equal(byClass(kindEvents[0], 'dsh-agchat-timeline-event-title').children[0], 'Run lint')
+  const kindRow = byClass(byKind, 'dsh-agchat-timeline-kind-row')
+  assert.ok(kindRow !== null)
+  const jumpBtn = byClass(byKind, 'dsh-agchat-timeline-jump')
+  assert.ok(jumpBtn !== null)
+  jumpBtn.props.onClick()
+  assert.equal(jumpedTo, 'turn-a')
+  kindRow.children[0].props.onClick()
+  assert.equal(pickedKind, 'all')
+
+  // Keyword query matches path, title, or detail case-insensitively.
+  const byQuery = TimelinePane({
+    open: true,
+    mode: 'split',
+    tab: 'activity',
+    activity,
+    activityQuery: 'PACKAGE.JSON',
+    onActivityQueryChange: () => {},
+    t: translate,
+  })
+  assert.equal(allByClass(byQuery, 'dsh-agchat-timeline-event').length, 1)
+
+  // Changes tab exposes Jump-to-Turn using the recorded entryId.
+  let jumpedChange = null
+  const changeView = TimelinePane({
+    open: true,
+    mode: 'split',
+    tab: 'changes',
+    changes,
+    onJumpToTurn: id => { jumpedChange = id },
+    t: translate,
+  })
+  const changeJump = byClass(changeView, 'dsh-agchat-timeline-jump')
+  assert.ok(changeJump !== null)
+  changeJump.props.onClick()
+  assert.equal(jumpedChange, 'turn-b')
 })

@@ -44,6 +44,35 @@ const CLIENT_INFO = Object.freeze({
 const SETUP_TIMEOUT_MS = 30000
 
 /**
+ * Slightly wider deadline for `session/new` and `session/resume`, where
+ * upstream `agy acp` may synchronously block 10s per disabled unreachable MCP
+ * server before answering.
+ */
+const SESSION_SETUP_TIMEOUT_MS = 45000
+
+/** Quiet period before settling an autonomous post-`end_turn` daemon follow-up. */
+const DEFAULT_BACKGROUND_TURN_SETTLE_MS = 4000
+
+/**
+ * Image MIME types known to be accepted by Antigravity/Gemini model turns.
+ * Unsupported formats like `image/x-icon` or `image/svg+xml` trigger HTTP 400
+ * and can permanently brick the native conversation history.
+ */
+export const SUPPORTED_IMAGE_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+])
+
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+const PNG_IEND = Buffer.from('IEND')
+const JPEG_EOI = Buffer.from([0xff, 0xd9])
+
+/**
  * Deadline for the best-effort ACP `session/close` sent while a live child is
  * being retired.
  *
@@ -261,6 +290,20 @@ function clipDiffSide(text) {
  * @param {'path' | 'omit'} [diffMode] - how one `diff` item becomes text.
  * @returns {string} plain text within the caller's own cap.
  */
+/**
+ * Strip model-facing timestamp headers (`Created At:` / `Completed At:`) and
+ * NUL bytes (from Windows PowerShell UTF-16LE output mis-decoded as UTF-8) from
+ * displayed tool text without touching protocol requests or raw diffs.
+ * @param {string} text - agent-reported tool text block.
+ * @returns {string} cleaned text for display.
+ */
+export function sanitizeToolText(text) {
+  if (typeof text !== 'string' || text === '') return ''
+  let cleaned = text.includes('\u0000') ? text.replace(/\u0000+/gu, '') : text
+  cleaned = cleaned.replace(/^Created At: [^\r\n]+\r?\nCompleted At: [^\r\n]+\r?\n/u, '')
+  return cleaned
+}
+
 function toolContentText(content, diffMode = 'path') {
   if (!Array.isArray(content)) return ''
   const parts = []
@@ -268,7 +311,7 @@ function toolContentText(content, diffMode = 'path') {
     if (typeof item !== 'object' || item === null) continue
     if (item.type === 'content') {
       const block = item.content
-      if (block?.type === 'text' && typeof block.text === 'string') parts.push(block.text)
+      if (block?.type === 'text' && typeof block.text === 'string') parts.push(sanitizeToolText(block.text))
       else if (block?.type === 'image') parts.push('[image]')
       else if (block?.type === 'audio') parts.push('[audio]')
       else if (block?.type === 'resource_link' && typeof block.name === 'string') parts.push(block.name)
@@ -788,6 +831,25 @@ export function normalizeToolDiffs(content) {
  * @param {unknown} value - `entries` from a plan update.
  * @returns {Array<{content: string, priority: 'high' | 'medium' | 'low', status: 'pending' | 'in_progress' | 'completed'}> | null} entries, or null when the payload is not a list.
  */
+/**
+ * Normalize one plan step status, keeping `skipped` and `failed` distinct from
+ * `pending` so abandoned or failed checklist steps do not appear unstarted.
+ * @param {unknown} raw - agent-reported status.
+ * @returns {'pending' | 'in_progress' | 'completed' | 'skipped' | 'failed'} normalized status.
+ */
+function normalizePlanStatus(raw) {
+  const token = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+  if (token === 'done' || token === 'completed') return 'completed'
+  if (token === 'in_progress' || token === 'running') return 'in_progress'
+  if (token === 'skipped' || token === 'cancelled' || token === 'canceled') return 'skipped'
+  if (token === 'failed' || token === 'error') return 'failed'
+  return 'pending'
+}
+
+function isTerminalPlanStatus(status) {
+  return status === 'completed' || status === 'skipped' || status === 'failed'
+}
+
 export function normalizePlanEntries(value) {
   if (!Array.isArray(value)) return null
   const entries = []
@@ -799,7 +861,7 @@ export function normalizePlanEntries(value) {
     )
     if (content === null) continue
     const priority = item.priority === 'high' || item.priority === 'low' ? item.priority : 'medium'
-    const status = item.status === 'in_progress' || item.status === 'completed' ? item.status : 'pending'
+    const status = normalizePlanStatus(item.status)
     entries.push({ content, priority, status })
     if (entries.length >= MAX_PLAN_ENTRIES) break
   }
@@ -877,12 +939,7 @@ export function normalizeToolCallPlan(title, rawInput) {
       MAX_PLAN_ENTRY_CHARS,
     )
     if (content === null) continue
-    const rawStatus = typeof item.status === 'string' ? item.status.trim().toLowerCase() : ''
-    const status = rawStatus === 'done' || rawStatus === 'completed'
-      ? 'completed'
-      : rawStatus === 'in_progress' || rawStatus === 'running'
-        ? 'in_progress'
-        : 'pending'
+    const status = normalizePlanStatus(item.status)
     const priority = item.priority === 'high' || item.priority === 'low' ? item.priority : 'medium'
     entries.push({ content, priority, status })
     if (entries.length >= MAX_PLAN_ENTRIES) break
@@ -933,8 +990,8 @@ export function applyPlanUpdate(plans, plan, now = Date.now()) {
       if (entry.status === 'in_progress') {
         next.startedAt = Number.isSafeInteger(prior?.startedAt) ? prior.startedAt : at
         next.updatedAt = at
-      } else if (entry.status === 'completed') {
-        if (prior?.status === 'completed' && Number.isSafeInteger(prior.completedAt)) {
+      } else if (isTerminalPlanStatus(entry.status)) {
+        if (prior?.status === entry.status && Number.isSafeInteger(prior.completedAt)) {
           if (Number.isSafeInteger(prior.startedAt)) next.startedAt = prior.startedAt
           next.completedAt = prior.completedAt
           if (Number.isSafeInteger(prior.elapsedMs) && prior.elapsedMs >= 0) next.elapsedMs = prior.elapsedMs
@@ -949,7 +1006,7 @@ export function applyPlanUpdate(plans, plan, now = Date.now()) {
       }
       return next
     })
-    const allCompleted = entries.length > 0 && entries.every(entry => entry.status === 'completed')
+    const allCompleted = entries.length > 0 && entries.every(entry => isTerminalPlanStatus(entry.status))
     timed = {
       planId: plan.planId,
       type: 'items',
@@ -961,7 +1018,7 @@ export function applyPlanUpdate(plans, plan, now = Date.now()) {
       const prevAllCompleted = previous?.type === 'items'
         && Array.isArray(previous.entries)
         && previous.entries.length > 0
-        && previous.entries.every(entry => entry.status === 'completed')
+        && previous.entries.every(entry => isTerminalPlanStatus(entry.status))
       timed.completedAt = prevAllCompleted && Number.isSafeInteger(previous?.completedAt)
         ? previous.completedAt
         : at
@@ -1710,6 +1767,24 @@ export function buildPromptBlocks(text, attachments, capabilities, maxBytes) {
       if (!capabilities.image) {
         throw new AcpError('attachment-image-unsupported', 'the agent did not advertise image prompt support')
       }
+      const baseMime = mimeType.split(';', 1)[0].trim().toLowerCase()
+      if (!SUPPORTED_IMAGE_MIMES.has(baseMime)) {
+        throw new AcpError('attachment-image-type-unsupported', `${safeName} uses unsupported image format "${baseMime}"`)
+      }
+      // Catch real truncated PNG/JPEG payloads before they can brick a native
+      // conversation with persistent HTTP 400 errors, while keeping synthetic
+      // fixture payloads that lack binary image signatures untouched.
+      if (baseMime === 'image/png' && bytes.length >= 8 && bytes.subarray(0, 8).equals(PNG_MAGIC)) {
+        const iendAt = bytes.indexOf(PNG_IEND, 8)
+        if (iendAt < 0 || iendAt + 8 > bytes.length) {
+          throw new AcpError('attachment-image-corrupt', `${safeName} appears to be a truncated or corrupted PNG image`)
+        }
+      } else if ((baseMime === 'image/jpeg' || baseMime === 'image/jpg')
+        && bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+        if (bytes.indexOf(JPEG_EOI, 2) < 0) {
+          throw new AcpError('attachment-image-corrupt', `${safeName} appears to be a truncated or corrupted JPEG image`)
+        }
+      }
       blocks.push({ type: 'image', mimeType, data })
       continue
     }
@@ -1959,6 +2034,9 @@ export class AntigravityChat {
   #connection = null
   #state
   #agentTurn = null
+  /** Logical prompt turn; multiple agent segments share it after a mid-turn steer. */
+  #promptGroup = null
+  #renameRequest = null
   #protocolPlanTurn = null
   // Only the heads are published. RPC ids and originating turns stay private.
   #pendingCards = { permission: [], elicitation: [] }
@@ -1993,6 +2071,8 @@ export class AntigravityChat {
   #updatedAt = Date.now()
   #stateListeners = new Set()
   #idleTimer = null
+  #backgroundTurn = null
+  #backgroundTurnTimer = null
   // Bind the private option snapshot to the exact suspended-session marker
   // (idleSession, or the same record retained as lastSession after disconnect).
   // It isn't part of the public view or the stored conversation history.
@@ -2132,6 +2212,9 @@ export class AntigravityChat {
       // platform-specific affordances (the POSIX-only native handoff) from it;
       // it is never used as a launch decision by this process.
       platform: this.#platform,
+      // The page can refresh before the Host. Only this Host knows whether
+      // /send understands a steer with a logical-turn fence.
+      steeringSupported: supportsSteering(this.#state.agent),
       transcript,
       defaultDirectory,
       projects,
@@ -2164,6 +2247,8 @@ export class AntigravityChat {
         lastAgentTurn = {
           id: entry.id,
           at: entry.at,
+          originId: typeof entry.originId === 'string' && entry.originId !== '' ? entry.originId : entry.id,
+          originAt: typeof entry.originAt === 'number' ? entry.originAt : entry.at,
           streaming: entry.streaming === true,
           stopReason: entry.stopReason ?? null,
         }
@@ -2188,7 +2273,9 @@ export class AntigravityChat {
     }
     this.#settingsEdit = true
     try {
-      return await edit()
+      const outcome = await edit()
+      if (outcome?.ok === true) this.#quota.clear?.()
+      return outcome
     } finally {
       this.#settingsEdit = false
     }
@@ -2304,6 +2391,16 @@ export class AntigravityChat {
     } catch (error) {
       return failure('usage-failed', redactUsageMessage(error instanceof Error ? error.message : error))
     }
+  }
+
+  /**
+   * Discard the in-memory cached quota snapshot without starting a CLI query
+   * or bypassing the read cooldown.
+   * @returns {{ok: true}} acknowledgement.
+   */
+  clearUsage() {
+    this.#quota.clear?.()
+    return { ok: true }
   }
 
   /**
@@ -2779,6 +2876,8 @@ export class AntigravityChat {
         fork: advertised(sessions?.fork),
         additionalDirectories: advertised(sessions?.additionalDirectories),
         load: advertised(sessions?.load) || initialized.loadSession === true || initialized.agentCapabilities?.loadSession === true,
+        // `session/set_title` is capability-gated per ACP Session Titles.
+        title: advertised(sessions?.title),
         // `session/close` releases the agent-side session before the process
         // exits. It is only ever sent when the agent advertised it.
         close: advertised(sessions?.close),
@@ -2809,9 +2908,14 @@ export class AntigravityChat {
     }
     const detail = error instanceof AcpError ? error.message : String(error)
     const stderr = connection.stderrTail.trim()
-    const code = error instanceof AcpError && error.code !== 'agent-error' && error.code !== 'connection-closed'
-      ? error.code
-      : fallback
+    if (isBinaryReplacedError(detail, stderr)) {
+      return failure('router-binary-replaced', stderr === '' ? detail : `${detail} — ${stderr.slice(-400)}`)
+    }
+    const code = error instanceof AcpError && error.code === 'timeout' && fallback === 'resume-failed'
+      ? 'session-setup-timeout'
+      : error instanceof AcpError && error.code !== 'agent-error' && error.code !== 'connection-closed'
+        ? error.code
+        : fallback
     return failure(code, stderr === '' ? detail : `${detail} — ${stderr.slice(-400)}`)
   }
 
@@ -2968,9 +3072,11 @@ export class AntigravityChat {
     this.#connection = connection
     this.#optionRequest = null
     this.#forkRequest = null
+    this.#renameRequest = null
     this.#pendingCommands = null
     this.#pendingSessionTitle = null
     this.#agentTurn = null
+    this.#promptGroup = null
     this.#state.transcript = []
     this.#compactions.clear()
     this.#clearSubagents()
@@ -3163,7 +3269,7 @@ export class AntigravityChat {
         }
         const created = await connection.request('session/new', {
           cwd: launch.cwd, mcpServers: [], ...(roots.length === 0 ? {} : { additionalDirectories: roots }),
-        }, { timeoutMs: SETUP_TIMEOUT_MS })
+        }, { timeoutMs: SESSION_SETUP_TIMEOUT_MS })
         if (typeof created !== 'object' || created === null || typeof created.sessionId !== 'string' || created.sessionId === '') {
           throw new AcpError('session-invalid', 'the agent returned no session id')
         }
@@ -3198,6 +3304,7 @@ export class AntigravityChat {
         this.#pendingChildUpdates = []
         this.#openSendFence()
         this.#setPhase('ready')
+        this.#warnIfModelCatalogEmpty()
         return { ok: true }
       } catch (error) {
         if (!this.#connectCurrent(op, connection)) return failure('not-connected', 'the conversation has ended')
@@ -3220,7 +3327,11 @@ export class AntigravityChat {
         this.#state.agentCapabilities = null
         this.#state.agent = null
         if (auth !== null) return this.#failPhase(auth.error.code, auth.error.message, auth.error.authMethods)
-        const code = error instanceof AcpError ? error.code : 'connect-failed'
+        const code = isBinaryReplacedError(detail, stderr)
+          ? 'router-binary-replaced'
+          : error instanceof AcpError && error.code === 'timeout' && detail.startsWith('session/new ')
+            ? 'session-setup-timeout'
+            : error instanceof AcpError ? error.code : 'connect-failed'
         return this.#failPhase(code, stderr === '' ? detail : `${detail} — ${stderr.slice(-400)}`)
       }
     } finally {
@@ -3402,7 +3513,7 @@ export class AntigravityChat {
           cwd: launch.cwd,
           mcpServers: [],
           ...(roots.length === 0 ? {} : { additionalDirectories: roots }),
-        }, { timeoutMs: SETUP_TIMEOUT_MS })
+        }, { timeoutMs: SESSION_SETUP_TIMEOUT_MS })
         if (!this.#operationCurrent(op)) return failure('not-connected', 'the session operation was cancelled')
         if (blockedByHistory()) throw new AcpError('busy', 'close the history view before continuing a session')
         if (typeof result !== 'object' || result === null) {
@@ -3468,6 +3579,7 @@ export class AntigravityChat {
           nativeTitle: this.#state.sessionTitle,
           additionalDirectories: roots,
         }
+        this.#warnIfModelCatalogEmpty()
         return { ok: true }
       } catch (error) {
         if (!this.#operationCurrent(op)) return failure('not-connected', 'the session operation was cancelled')
@@ -3482,10 +3594,30 @@ export class AntigravityChat {
     }
   }
 
+  /**
+   * Warn when Antigravity CLI answered `session/new` or `session/resume` with
+   * an empty model catalog (upstream network timeout or 5-minute degraded cache
+   * that never pushes `config_option_update` after recovery).
+   */
+  #warnIfModelCatalogEmpty() {
+    if (this.#state.agent?.name !== 'Antigravity ACP Server') return
+    if (this.#state.options.some(option => option.kind === 'model')) return
+    this.#appendNotice('error', 'model-catalog-empty')
+  }
+
   /** Restore confirmed selections on the candidate, before making it sendable. */
   async #restoreIdleOptions(op, connection, sessionId, options, wanted) {
+    const wantedModel = wanted.find(item => item.kind === 'model') ?? null
     for (const { kind, id, currentValue: value } of wanted) {
       if (!this.#operationCurrent(op) || !connection.live) break
+      // Thinking levels are model-family-specific: only restore thought_level
+      // when the intended model is actually active on the resumed session.
+      if (kind === 'thought_level' && wantedModel !== null) {
+        const activeModel = options.find(item => item.kind === 'model')
+        if (!activeModel || activeModel.id !== wantedModel.id || activeModel.currentValue !== wantedModel.currentValue) {
+          continue
+        }
+      }
       const option = options.find(item => item.id === id && item.kind === kind)
       if (!option || option.currentValue === value || !option.choices.some(choice => choice.value === value)) continue
       const before = op.pendingOptions
@@ -3509,9 +3641,12 @@ export class AntigravityChat {
       return
     }
     const reported = kind => this.#state.options.find(item => item.kind === kind)
+    let modelChanged = false
     const changes = review.wanted.flatMap(({ kind, id, currentValue, label }) => {
+      if (kind === 'thought_level' && modelChanged) return []
       const option = reported(kind)
       if (option?.id === id && option.currentValue === currentValue) return []
+      if (kind === 'model') modelChanged = true
       const current = option?.choices.find(choice => choice.value === option.currentValue)?.name ?? option?.currentValue ?? null
       return [{ kind, previous: label, current }]
     })
@@ -3521,7 +3656,7 @@ export class AntigravityChat {
       return
     }
     const signature = JSON.stringify([
-      ...['model', 'mode'].map(kind => [reported(kind)?.id, reported(kind)?.currentValue]), changes,
+      ...['model', 'thought_level', 'mode'].map(kind => [reported(kind)?.id, reported(kind)?.currentValue]), changes,
     ])
     if (signature !== review.signature) {
       review.signature = signature
@@ -3617,7 +3752,7 @@ export class AntigravityChat {
     if (this.#historyViewActive()) return failure('busy', 'close the history view before changing a session option')
     const connection = this.#connection
     const sessionId = this.#state.sessionId
-    if (this.#state.phase === 'working' || this.#optionRequest !== null || this.#forkRequest !== null || this.#state.permission !== null || this.#state.elicitation !== null) return failure('busy', 'The session is busy.')
+    if (this.#state.phase === 'working' || this.#optionRequest !== null || this.#forkRequest !== null || this.#renameRequest !== null || this.#state.permission !== null || this.#state.elicitation !== null) return failure('busy', 'The session is busy.')
     if (this.#state.phase !== 'ready' || !connection || !sessionId) return failure('not-connected', 'Start a conversation first.')
     const option = this.#state.options.find(option => option.id === configId)
     if (!option?.choices.some(choice => choice.value === value)) return failure('option-invalid', 'The agent did not offer that option.')
@@ -3671,6 +3806,7 @@ export class AntigravityChat {
    */
   #disconnectSession() {
     this.#clearIdleTimer()
+    this.#settleBackgroundTurn({ persist: true, bump: false })
     this.#epoch += 1
     // An in-flight connect/resume child is reclaimed directly, before the
     // graceful path below. That covers the pre-`ready` window in which
@@ -3697,12 +3833,8 @@ export class AntigravityChat {
     this.#cancelCards('disconnected')
     this.#connection = null
     this.#retireGracefully(closing, closingSession, closingTurn)
-    if (this.#agentTurn !== null) {
-      this.#agentTurn.streaming = false
-      this.#agentTurn.stopReason = 'cancelled'
-      this.#agentTurn.durationMs = Math.max(0, Date.now() - this.#agentTurn.at)
-      this.#agentTurn = null
-    }
+    this.#abortPrompts('cancelled')
+    this.#renameRequest = null
     this.#state.sessionId = null
     this.#state.sessionTitle = null
     this.#state.idleSession = null
@@ -3837,6 +3969,7 @@ export class AntigravityChat {
     if (this.#state.phase === 'working') return failure('busy', 'the agent is still answering')
     if (this.#optionRequest !== null) return failure('busy', 'a session option change is still running')
     if (this.#forkRequest !== null) return failure('busy', 'a session fork is still running')
+    if (this.#renameRequest !== null) return failure('busy', 'a session rename is still running')
     if (this.#sessionOperation !== null) return failure('busy', 'another session operation is still running')
     if (this.#historyViewActive()) return failure('busy', 'close the history view before handing off')
     if (this.#connection === null || this.#state.phase !== 'ready'
@@ -3880,7 +4013,7 @@ export class AntigravityChat {
     if (this.#connection !== null || this.#state.phase !== 'idle') {
       return failure('busy', 'end the active session before handing off a suspended conversation')
     }
-    if (this.#optionRequest !== null || this.#forkRequest !== null || this.#sessionOperation !== null) {
+    if (this.#optionRequest !== null || this.#forkRequest !== null || this.#renameRequest !== null || this.#sessionOperation !== null) {
       return failure('busy', 'another session operation is still running')
     }
     if (this.#historyViewActive()) return failure('busy', 'close the history view before handing off')
@@ -3919,7 +4052,7 @@ export class AntigravityChat {
     if (this.#connection !== null || this.#state.phase !== 'idle') {
       return failure('busy', 'end the active session before continuing a saved conversation in a terminal')
     }
-    if (this.#optionRequest !== null || this.#forkRequest !== null || this.#sessionOperation !== null) {
+    if (this.#optionRequest !== null || this.#forkRequest !== null || this.#renameRequest !== null || this.#sessionOperation !== null) {
       return failure('busy', 'another session operation is still running')
     }
     const conversationId = normalizeHistoryId(id)
@@ -3983,6 +4116,7 @@ export class AntigravityChat {
     }
     if (this.#forkRequest !== null) return failure('busy', 'a session fork is already running')
     if (this.#optionRequest !== null) return failure('busy', 'a session option change is still running')
+    if (this.#renameRequest !== null) return failure('busy', 'a session rename is still running')
     if (this.#historyViewActive()) return failure('busy', 'close the history view before forking a session')
     if (this.#state.permission !== null) {
       return failure('busy', 'a permission request is still waiting')
@@ -4138,10 +4272,12 @@ export class AntigravityChat {
    */
   #adoptForkedSession(connection, directory, sessionId, options, pendingCommands, pendingTitle) {
     this.#optionRequest = null
+    this.#renameRequest = null
     this.#cancelCards('session-reset')
     this.#pendingCommands = null
     this.#pendingSessionTitle = null
     this.#agentTurn = null
+    this.#promptGroup = null
     this.#resumedHistory = []
     this.#conversationStats = { tokenUsage: null, sessionStats: emptySessionStats() }
     this.#state.transcript = []
@@ -4216,6 +4352,75 @@ export class AntigravityChat {
   }
 
   /**
+   * Rename the active ACP session natively via `session/set_title`.
+   *
+   * Strictly gated on the agent advertising `sessionCapabilities.title`. Uses
+   * the server-confirmed `result.title` (falling back to the trimmed request
+   * only when the server returns an empty object) and syncs DSH history.
+   * @param {unknown} title - requested non-empty session title.
+   * @returns {Promise<{ok: true, value: {title: string}} | {ok: false, error: {code: string, message: string}}>} outcome.
+   */
+  async renameSession(title) {
+    if (this.#disposed) return failure('disposed', 'this plugin instance has been disposed')
+    if (this.#historyViewActive()) return failure('busy', 'close the history view before renaming a session')
+    if (this.#state.permission !== null || this.#state.elicitation !== null) {
+      return failure('busy', 'Answer the pending request before renaming this session.')
+    }
+    if (this.#state.phase === 'working') return failure('busy', 'Wait for the running turn to finish before renaming.')
+    if (this.#optionRequest !== null || this.#forkRequest !== null || this.#sessionOperation !== null || this.#renameRequest !== null) {
+      return failure('busy', 'another session operation is still running')
+    }
+    const connection = this.#connection
+    const sessionId = this.#state.sessionId
+    if (connection === null || !connection.live || this.#state.phase !== 'ready' || sessionId === null) {
+      return failure('not-connected', 'start a conversation first')
+    }
+    if (this.#state.sessionCapabilities?.title !== true) {
+      return failure('rename-unsupported', 'This agent does not advertise native session renaming.')
+    }
+    const cleaned = boundedString(title, MAX_SESSION_TITLE)
+    if (cleaned === null) {
+      return failure('rename-invalid', 'Enter a non-empty session title.')
+    }
+    const request = { epoch: this.#epoch }
+    this.#renameRequest = request
+    this.#clearIdleTimer()
+    try {
+      const result = await connection.request('session/set_title', { sessionId, title: cleaned }, { timeoutMs: SETUP_TIMEOUT_MS })
+      if (this.#disposed) return failure('disposed', 'this plugin instance has been disposed')
+      if (this.#renameRequest !== request || this.#connection !== connection || !connection.live
+        || this.#epoch !== request.epoch || this.#state.sessionId !== sessionId) {
+        return failure('not-connected', 'the conversation has ended')
+      }
+      const confirmed = typeof result?.title === 'string' && boundedString(result.title, MAX_SESSION_TITLE) !== null
+        ? boundedString(result.title, MAX_SESSION_TITLE)
+        : cleaned
+      this.#setSessionTitle(confirmed)
+      return { ok: true, value: { title: confirmed } }
+    } catch (error) {
+      if (this.#disposed) return failure('disposed', 'this plugin instance has been disposed')
+      if (this.#renameRequest !== request || this.#connection !== connection || this.#epoch !== request.epoch) {
+        return failure('not-connected', 'the conversation has ended')
+      }
+      if (isSessionNotFoundError(error)) {
+        return failure('session-unavailable', 'This session is no longer available. Please reconnect.')
+      }
+      if (error instanceof AcpError && error.code === 'agent-error' && error.cause?.code === -32601) {
+        return failure('rename-unsupported', 'This agent does not support native session renaming.')
+      }
+      if (error instanceof AcpError && error.code === 'agent-error' && error.cause?.code === -32602) {
+        return failure('rename-invalid', error.message || 'The agent rejected that session title.')
+      }
+      return failure('rename-failed', error instanceof Error ? error.message : 'could not rename the session')
+    } finally {
+      if (this.#renameRequest === request) this.#renameRequest = null
+      if (this.#state.phase === 'ready' && this.#connection === connection && connection.live) {
+        this.#armIdleTimer()
+      }
+    }
+  }
+
+  /**
    * Send exactly one user message to the current ACP session.
    *
    * A submission from the page carries a stable request key, the opaque fence
@@ -4224,7 +4429,7 @@ export class AntigravityChat {
    * duplicate instead of prompting the agent again; the same key with other
    * content, or any key from a stale fence, is refused. A missing key is the
    * legacy trusted path used by internal callers.
-   * @param {{text?: unknown, attachments?: unknown, requestKey?: unknown, sendFence?: unknown, expectSessionId?: unknown, expectDirectory?: unknown, expectTurnId?: unknown, expectTurnAt?: unknown, resumeOptionsAck?: unknown}} input - user input and optional request/queue fence.
+   * @param {{text?: unknown, attachments?: unknown, requestKey?: unknown, sendFence?: unknown, expectSessionId?: unknown, expectDirectory?: unknown, expectTurnId?: unknown, expectTurnAt?: unknown, resumeOptionsAck?: unknown, steer?: unknown}} input - user input and optional request/queue fence; `steer` sends into the running turn.
    * @returns {{ok: true, duplicate?: boolean} | {ok: false, error: {code: string, message: string}}} outcome.
    */
   send(input) {
@@ -4233,6 +4438,7 @@ export class AntigravityChat {
       return failure('invalid-request', 'the prompt request key is not usable')
     }
     const { expectSessionId, expectDirectory, expectTurnId, expectTurnAt } = input ?? {}
+    const steer = input?.steer === true
     const sendFence = typeof input?.sendFence === 'string' && input.sendFence !== '' ? input.sendFence : null
     if (requestKey !== null && sendFence === null) {
       return failure('invalid-request', 'a keyed prompt needs its send fence')
@@ -4275,13 +4481,17 @@ export class AntigravityChat {
         return failure('send-limit', 'this session has reached its accepted-message limit; resume or reconnect to continue')
       }
     }
-    if (expectTurnId !== undefined || expectTurnAt !== undefined) {
+    if (!steer && (expectTurnId !== undefined || expectTurnAt !== undefined)) {
       // Check and send synchronously. Another tab cannot insert a turn or
       // replace the session between this fence and the prompt admission below.
       const latest = this.#state.transcript.findLast(entry => entry.kind === 'agent')
-      if (this.#state.phase !== 'ready' || this.#agentTurn !== null || this.#state.permission !== null || this.#state.elicitation !== null
-        || typeof expectTurnId !== 'string' || latest?.id !== expectTurnId || !Number.isSafeInteger(expectTurnAt)
-        || latest.at !== expectTurnAt || latest.streaming || latest.stopReason !== 'end_turn') {
+      const originId = latest?.originId ?? latest?.id
+      const originAt = latest?.originAt ?? latest?.at
+      if (this.#state.phase !== 'ready' || this.#agentTurn !== null || this.#backgroundTurn !== null
+        || this.#state.permission !== null || this.#state.elicitation !== null
+        || typeof expectTurnId !== 'string' || originId !== expectTurnId || !Number.isSafeInteger(expectTurnAt)
+        || originAt !== expectTurnAt || latest.streaming || latest.stopReason !== 'end_turn'
+        || isMaskedProviderErrorTurn(latest)) {
         return failure('turn-changed', 'the queued message no longer follows the expected completed reply')
       }
     }
@@ -4289,12 +4499,31 @@ export class AntigravityChat {
     if (this.#state.permission || this.#state.elicitation) return failure('busy', 'Answer the pending request before sending a message.')
     if (this.#optionRequest !== null) return failure('busy', 'Wait for the session option to finish changing.')
     if (this.#forkRequest !== null) return failure('busy', 'Wait for the session fork to finish.')
-    if (this.#state.phase === 'working') return failure('busy', 'the agent is still answering')
-    if (this.#state.phase !== 'ready' || this.#state.sessionId === null || this.#connection === null) {
-      return failure('not-connected', 'start a conversation first')
+    if (this.#renameRequest !== null) return failure('busy', 'Wait for the session rename to finish.')
+    if (steer) {
+      if (!supportsSteering(this.#state.agent)) {
+        return failure('unsupported', 'this agent does not advertise mid-turn steering')
+      }
+      if (this.#state.cancelRequested) return failure('busy', 'the turn is being cancelled')
+      if (this.#state.phase !== 'working' || this.#agentTurn === null || this.#promptGroup === null) {
+        return failure('turn-changed', 'the running turn already ended')
+      }
+      // The connection fence survives successive turns. Bind even delayed
+      // requests to the logical turn the user saw, not its newest segment.
+      if (expectTurnId !== this.#promptGroup.originId || expectTurnAt !== this.#promptGroup.originAt) {
+        return failure('turn-changed', 'the running turn changed before steering')
+      }
+      if (this.#state.sessionId === null || this.#connection === null || !this.#connection.live) {
+        return failure('not-connected', 'start a conversation first')
+      }
+    } else {
+      if (this.#state.phase === 'working') return failure('busy', 'the agent is still answering')
+      if (this.#state.phase !== 'ready' || this.#state.sessionId === null || this.#connection === null) {
+        return failure('not-connected', 'start a conversation first')
+      }
     }
     const warning = this.#state.resumeOptionsWarning
-    if (warning !== null && (input?.resumeOptionsAck !== warning.id || expectTurnId !== undefined || expectTurnAt !== undefined)) {
+    if (warning !== null && (steer || input?.resumeOptionsAck !== warning.id || expectTurnId !== undefined || expectTurnAt !== undefined)) {
       return failure('resume-options-changed', 'Review the current model and permission settings before sending.')
     }
     const text = typeof input?.text === 'string' ? input.text : ''
@@ -4326,10 +4555,27 @@ export class AntigravityChat {
         }
       }),
     }
+    if (!steer) this.#settleBackgroundTurn({ persist: true, bump: false })
+    const group = steer
+      ? this.#promptGroup
+      : { originId: null, originAt: null, records: [], pending: new Set(), failure: null, abnormalStop: null }
+    const previous = steer ? this.#agentTurn : null
+    let previousRecord = null
+    if (steer) {
+      if (group === null || previous === null) return failure('turn-changed', 'the running turn already ended')
+      previousRecord = group.records.find(record => record.segment === previous) ?? null
+      if (previousRecord === null) return failure('turn-changed', 'the running turn does not belong to this connection')
+    }
+    const now = Date.now()
     const turn = {
       id: `agent-${++this.#entrySeed}`,
       kind: 'agent',
-      at: Date.now(),
+      at: now,
+      lastActivityAt: now,
+      // Segments split by a mid-turn steer keep the original turn's fence so a
+      // queued follow-up still waits for the whole logical turn to finish.
+      originId: group?.originId ?? null,
+      originAt: group?.originAt ?? null,
       text: '',
       thought: '',
       tools: [],
@@ -4343,17 +4589,44 @@ export class AntigravityChat {
       streaming: true,
       error: null,
     }
+    if (group !== null && (group.originId === null || group.originAt === null)) {
+      group.originId = turn.id
+      group.originAt = turn.at
+      turn.originId = turn.id
+      turn.originAt = turn.at
+    }
+    const record = {
+      segment: turn,
+      hasAttachments,
+      splitAt: null,
+      settled: false,
+      finalized: false,
+      outcome: null,
+      userText,
+      userAttachments: attachments,
+      userPersisted: false,
+    }
+    if (steer) {
+      // A steer splits output at this boundary. Earlier segments in the same
+      // group stay in transcript order and are finalized in that order, even
+      // when their prompt already answered before an older prompt.
+      previous.streaming = false
+      if (previousRecord !== null && previousRecord.splitAt === null) previousRecord.splitAt = turn.at
+    }
+    group.records.push(record)
+    group.pending.add(record)
     this.#state.transcript.push(entry, turn)
     this.#trimTranscript()
-    this.#persistUser(userText, attachments)
+    if (!steer || previousRecord === null || previousRecord.finalized) this.#persistRecordUser(record)
+    this.#promptGroup = group
     this.#agentTurn = turn
     this.#resumeOptionsReview = null
     this.#setPhase('working')
     const sessionId = this.#state.sessionId
     if (requestKey !== null) this.#rememberSubmission(this.#state.directory, requestKey, signature)
     this.#connection.request('session/prompt', { sessionId, prompt: blocks })
-      .then(result => { if (this.#agentTurn === turn) this.#finishTurn(result) })
-      .catch(error => { if (this.#agentTurn === turn) this.#failTurn(error, { hasAttachments }) })
+      .then(result => { this.#settlePrompt(record, { ok: true, result }) })
+      .catch(error => { this.#settlePrompt(record, { ok: false, error }) })
     return { ok: true }
   }
 
@@ -4365,28 +4638,39 @@ export class AntigravityChat {
     if (this.#historyViewActive()) return failure('busy', 'close the history view before cancelling a turn')
     if (this.#state.sessionId === null || this.#connection === null) return failure('not-connected', 'there is no running conversation')
     if (this.#state.phase !== 'working') return failure('idle', 'the agent is not answering')
+    this.#requestTurnCancellation()
+    return { ok: true }
+  }
+
+  #requestTurnCancellation() {
     this.#connection.notify('session/cancel', { sessionId: this.#state.sessionId })
     this.#cancelSessionCards(this.#state.sessionId, 'turn-cancelled')
     this.#state.cancelRequested = true
-    // A cancel is a notification, not an acknowledged RPC. Only retire the
-    // original logical connection if its exact turn never completes.
-    if (this.#shared && this.#cancelTimer === null) {
-      const turn = this.#agentTurn
+    // A cancel is a notification, not an acknowledged RPC. Fall back to
+    // suspending the connection in both multi-session and single-session mode
+    // if the agent ignores `session/cancel` and never settles the running turn.
+    if (this.#cancelTimer === null) {
+      const group = this.#promptGroup
       this.#cancelTimer = setTimeout(() => {
         this.#cancelTimer = null
-        if (turn && this.#agentTurn === turn && this.#state.cancelRequested) this.#suspendCancelledTurn()
+        if (group !== null && this.#promptGroup === group && group.pending.size > 0 && this.#state.cancelRequested) {
+          this.#suspendCancelledTurn()
+        }
       }, this.#config.teardownTimeoutMs)
       this.#cancelTimer.unref?.()
     }
     this.#bump()
-    return { ok: true }
   }
 
   #suspendCancelledTurn() {
     const saved = resumableSessionOf(this.#state)
+    const failure = this.#promptGroup?.failure ?? null
     this.#disconnectSession()
     this.#state.idleSession = saved
     this.#state.lastSession = null
+    if (failure !== null) {
+      this.#appendNotice('error', classifyPromptFailure(failure.error, failure.hasAttachments).noticeKey)
+    }
     this.#bump()
   }
 
@@ -4519,6 +4803,9 @@ export class AntigravityChat {
    */
   dispose() {
     clearTimeout(this.#cancelTimer)
+    clearTimeout(this.#backgroundTurnTimer)
+    this.#backgroundTurnTimer = null
+    this.#backgroundTurn = null
     this.#disposed = true
     if (!this.#shared?.cli) this.#cli.dispose?.()
     const cliUpdateDisposal = this.#shared?.cliUpdate ? undefined : this.#cliUpdate.dispose?.()
@@ -4538,9 +4825,12 @@ export class AntigravityChat {
     this.#sessionOperation = null
     this.#optionRequest = null
     this.#forkRequest = null
+    this.#renameRequest = null
     this.#pendingCommands = null
     this.#pendingSessionTitle = null
     this.#historyTarget = null
+    this.#promptGroup = null
+    this.#agentTurn = null
     if (this.#historyOperation !== null) {
       this.#historyOperation.cancelled = true
       this.#historyOperation = null
@@ -4579,8 +4869,30 @@ export class AntigravityChat {
    * @param {unknown} [query] - optional search text (title and message body).
    * @returns {Promise<{ok: true, value: {project: string, conversations: Array<object>, truncated: boolean, total?: number, searchTruncated?: boolean}} | {ok: false, error: {code: string, message: string}}>} outcome.
    */
-  async listHistory(directory, query) {
+  async listHistory(directory, query, options = {}) {
     if (this.#history === null) return failure('history-unavailable', 'Stored conversation history is not available.')
+    const allProjects = options?.allProjects === true
+    const needle = typeof query === 'string' ? query.trim() : ''
+    if (allProjects && needle !== '') {
+      try {
+        const listed = typeof this.#history.searchAll === 'function'
+          ? await this.#history.searchAll(needle)
+          : { conversations: [], truncated: false, total: 0, searchTruncated: false }
+        return {
+          ok: true,
+          value: {
+            project: null,
+            allProjects: true,
+            conversations: listed.conversations,
+            truncated: listed.truncated,
+            total: listed.total,
+            searchTruncated: listed.searchTruncated === true,
+          },
+        }
+      } catch (error) {
+        return failure('history-failed', error instanceof Error ? error.message : 'could not read stored history')
+      }
+    }
     let project
     try {
       project = this.#resolveHistoryProject(directory)
@@ -4588,7 +4900,6 @@ export class AntigravityChat {
       return failure(error instanceof AcpError ? error.code : 'project-invalid', error instanceof Error ? error.message : 'invalid project')
     }
     try {
-      const needle = typeof query === 'string' ? query.trim() : ''
       if (needle === '') {
         const listed = await this.#history.list(project)
         return { ok: true, value: { project, conversations: listed.conversations, truncated: listed.truncated } }
@@ -4811,6 +5122,7 @@ export class AntigravityChat {
     if (this.#sessionOperation !== null) return 'another session operation is still running'
     if (this.#optionRequest !== null) return 'a session option change is still running'
     if (this.#forkRequest !== null) return 'a session fork is still running'
+    if (this.#renameRequest !== null) return 'a session rename is still running'
     if (this.#state.permission !== null) return 'a permission request is still waiting'
     if (this.#state.elicitation !== null) return 'a question prompt is still waiting'
     if (this.#state.phase === 'working' || this.#state.phase === 'connecting') return 'the agent is busy'
@@ -4853,10 +5165,14 @@ export class AntigravityChat {
     const tools = Array.isArray(turn.tools) ? turn.tools : []
     const plans = Array.isArray(turn.plans) ? turn.plans : []
     const resources = Array.isArray(turn.resources) ? turn.resources : []
-    // A turn that produced no text, image or displayable activity has nothing
-    // to store; a blank row would only inflate messageCount and the list.
+    const stopReason = typeof turn.stopReason === 'string' && STORED_STOP_REASONS.has(turn.stopReason)
+      ? turn.stopReason
+      : undefined
+    // A normal-ended turn that produced no text, image or displayable activity
+    // has nothing to store; interrupted turns still record their bounded stop
+    // reason so offline history shows why the reply stopped.
     if (text === '' && !hasImages && thought === '' && tools.length === 0
-      && plans.length === 0 && resources.length === 0) return
+      && plans.length === 0 && resources.length === 0 && stopReason === undefined) return
     if (hasImages) text = text === '' ? '[image]' : `${text}\n[image]`
     this.#recordHistory('assistant', text, {
       thought: thought === '' ? undefined : turn.thought,
@@ -4865,6 +5181,7 @@ export class AntigravityChat {
       resources: resources.length === 0 ? undefined : resources,
       usage: turn.usage ?? undefined,
       durationMs: typeof turn.durationMs === 'number' ? turn.durationMs : undefined,
+      stopReason,
     })
   }
 
@@ -4994,6 +5311,7 @@ export class AntigravityChat {
   }
 
   #answerPermission(optionId, reason) {
+    if (this.#agentTurn !== null) this.#agentTurn.lastActivityAt = Date.now()
     this.#resolvePermission(this.#pendingCards.permission.shift(), optionId, reason)
     this.#publishCard('permission')
   }
@@ -5053,6 +5371,7 @@ export class AntigravityChat {
    * @returns {void}
    */
   #answerElicitation(action, content, reason) {
+    if (this.#agentTurn !== null) this.#agentTurn.lastActivityAt = Date.now()
     this.#resolveElicitation(this.#pendingCards.elicitation.shift(), action, content, reason)
     this.#publishCard('elicitation')
   }
@@ -5362,6 +5681,103 @@ export class AntigravityChat {
    * @param {string} [override] - CLI auto-compaction override at launch.
    * @returns {void}
    */
+  /**
+   * Settle an autonomous post-`end_turn` background follow-up turn once updates
+   * quiet down or another lifecycle event takes over.
+   * @param {{persist?: boolean, bump?: boolean}} [options] - settlement behavior.
+   * @returns {void}
+   */
+  #settleBackgroundTurn({ persist = true, bump = true } = {}) {
+    clearTimeout(this.#backgroundTurnTimer)
+    this.#backgroundTurnTimer = null
+    const turn = this.#backgroundTurn
+    if (turn === null) return
+    this.#backgroundTurn = null
+    turn.streaming = false
+    turn.stopReason = 'end_turn'
+    turn.durationMs = Math.max(0, Date.now() - turn.at)
+    if (persist) this.#persistAssistantTurn(turn)
+    if (this.#state.phase === 'ready') this.#armIdleTimer()
+    if (bump) this.#bump()
+  }
+
+  /**
+   * Arm or refresh the quiet-period timer for an autonomous daemon follow-up
+   * turn, because `agy acp` emits no end-of-turn marker after `end_turn` (#2815).
+   * @returns {void}
+   */
+  #touchBackgroundTurn() {
+    if (this.#backgroundTurn === null) return
+    this.#backgroundTurn.lastActivityAt = Date.now()
+    this.#clearIdleTimer()
+    clearTimeout(this.#backgroundTurnTimer)
+    const settleMs = Number.isFinite(this.#config.backgroundTurnSettleMs) && this.#config.backgroundTurnSettleMs > 0
+      ? this.#config.backgroundTurnSettleMs
+      : DEFAULT_BACKGROUND_TURN_SETTLE_MS
+    this.#backgroundTurnTimer = setTimeout(() => {
+      this.#backgroundTurnTimer = null
+      this.#settleBackgroundTurn({ persist: true, bump: true })
+    }, settleMs)
+    this.#backgroundTurnTimer.unref?.()
+  }
+
+  /**
+   * Create or return the active autonomous background follow-up turn when
+   * `agy acp` streams updates after a daemon task finishes post-`end_turn`.
+   * @returns {object | null} target turn, or null when not ready.
+   */
+  #ensureBackgroundTurn() {
+    if (this.#state.phase !== 'ready' || this.#state.sessionId === null) return null
+    if (this.#backgroundTurn !== null) {
+      this.#touchBackgroundTurn()
+      return this.#backgroundTurn
+    }
+    const now = Date.now()
+    const turn = {
+      id: `agent-${++this.#entrySeed}`,
+      kind: 'agent',
+      background: true,
+      at: now,
+      lastActivityAt: now,
+      text: '',
+      thought: '',
+      tools: [],
+      plans: [],
+      resources: [],
+      images: [],
+      presentation: [],
+      approvals: [],
+      elicitations: [],
+      stopReason: null,
+      streaming: true,
+      error: null,
+    }
+    this.#backgroundTurn = turn
+    this.#appendLiveEntry(turn)
+    this.#touchBackgroundTurn()
+    return turn
+  }
+
+  /**
+   * Find a tool from the latest finished agent turn so a post-`end_turn`
+   * daemon completion update (`tool_call_update`) updates that tool in place.
+   * @param {string} toolCallId - tool call id from the update.
+   * @returns {{turn: object, tool: object} | null} matching turn and tool.
+   */
+  #findLatestTurnTool(toolCallId) {
+    const list = this.#state.viewingHistory !== null && this.#liveTranscript !== null
+      ? this.#liveTranscript
+      : this.#state.transcript
+    for (let index = list.length - 1; index >= 0; index -= 1) {
+      const entry = list[index]
+      if (entry?.kind !== 'agent') continue
+      const tool = Array.isArray(entry.tools) ? entry.tools.find(candidate => candidate.toolCallId === toolCallId) : undefined
+      if (tool !== undefined) return { turn: entry, tool }
+      break
+    }
+    return null
+  }
+
   #onNotification(method, params, override) {
     if (method === '$/cancel_request') {
       this.#cancelCards('superseded', item => item.rpcId === params?.requestId)
@@ -5469,11 +5885,40 @@ export class AntigravityChat {
       const usage = normalizeUsageUpdate(update, new Date().toISOString(), override)
       if (usage === null) return
       this.#state.usage = usage
+      if (this.#agentTurn !== null) this.#agentTurn.lastActivityAt = Date.now()
+      else if (this.#backgroundTurn !== null) this.#touchBackgroundTurn()
       this.#bump()
       return
     }
-    const turn = this.#agentTurn
-    if (turn === null) return
+    let turn = this.#agentTurn
+    if (turn === null) {
+      if (this.#state.phase !== 'ready') return
+      if (update.sessionUpdate === 'tool_call_update') {
+        const id = typeof update.toolCallId === 'string' ? update.toolCallId : ''
+        const existing = id === '' ? null : (this.#backgroundTurn?.tools.find(candidate => candidate.toolCallId === id)
+          ? { turn: this.#backgroundTurn, tool: this.#backgroundTurn.tools.find(candidate => candidate.toolCallId === id) }
+          : this.#findLatestTurnTool(id))
+        if (existing !== null) {
+          turn = existing.turn
+          if (turn === this.#backgroundTurn) this.#touchBackgroundTurn()
+          else this.#armIdleTimer()
+        } else {
+          return
+        }
+      } else if (update.sessionUpdate === 'agent_message_chunk'
+        || update.sessionUpdate === 'agent_thought_chunk'
+        || update.sessionUpdate === 'tool_call'
+        || update.sessionUpdate === 'plan'
+        || update.sessionUpdate === 'plan_update'
+        || update.sessionUpdate === 'plan_removed') {
+        turn = this.#ensureBackgroundTurn()
+        if (turn === null) return
+      } else {
+        return
+      }
+    } else {
+      turn.lastActivityAt = Date.now()
+    }
     switch (update.sessionUpdate) {
       case 'agent_message_chunk': {
         const messageId = typeof update.messageId === 'string' && update.messageId.trim() !== '' && update.messageId.length <= 512
@@ -5945,6 +6390,7 @@ export class AntigravityChat {
         this.#connection?.respondError(id, -32602, 'unsupported or invalid elicitation request')
         return DEFERRED
       }
+      if (this.#agentTurn !== null) this.#agentTurn.lastActivityAt = Date.now()
       this.#enqueueCard('elicitation', id, child, {
         id: `elicitation-${randomUUID()}`,
         turnId: this.#agentTurn?.id ?? null,
@@ -5980,6 +6426,7 @@ export class AntigravityChat {
     const known = !child && turn !== null && requestedId !== ''
       ? turn.tools.find(tool => tool.toolCallId === requestedId) ?? null
       : null
+    if (this.#agentTurn !== null) this.#agentTurn.lastActivityAt = Date.now()
     this.#enqueueCard('permission', id, child, {
       // Opaque per request, not a local counter: when the plugin instance is
       // replaced its counter restarts, and an old page's card can still be
@@ -6000,18 +6447,13 @@ export class AntigravityChat {
   #onExit(exit) {
     if (this.#state.phase === 'idle') return
     this.#clearIdleTimer()
-    const turn = this.#agentTurn
-    this.#agentTurn = null
-    if (turn !== null) {
-      turn.streaming = false
-      turn.error = 'agent-exited'
-      turn.durationMs = Math.max(0, Date.now() - turn.at)
-    }
-    this.#persistAssistantTurn(turn)
+    this.#settleBackgroundTurn({ persist: true, bump: false })
+    this.#abortPrompts('exit')
     this.#connection = null
     this.#cancelCards('agent-exited')
     this.#optionRequest = null
     this.#forkRequest = null
+    this.#renameRequest = null
     this.#pendingCommands = null
     this.#pendingSessionTitle = null
     this.#historyTarget = null
@@ -6031,82 +6473,198 @@ export class AntigravityChat {
     this.#state.usage = null
     this.#closeOpenCompactions('agent-exited')
     this.#clearSubagents()
+    const heapCorruption = isWindowsHeapCorruptionExit(exit)
     const detail = `agent process exited (${exit.signal ?? `code ${exit.code}`})`
-    this.#state.error = { code: 'agent-exited', message: redact(exit.stderr.trim() === '' ? detail : `${detail} — ${exit.stderr.trim().slice(-400)}`) }
+    this.#state.error = {
+      code: heapCorruption ? 'agent-heap-corruption' : 'agent-exited',
+      message: redact(exit.stderr.trim() === '' ? detail : `${detail} — ${exit.stderr.trim().slice(-400)}`),
+    }
     this.#setPhase('error')
   }
 
   /**
-   * Complete the running turn from the prompt response.
-   * @param {unknown} result - `session/prompt` result.
+   * Record one prompt's accepted user message in transcript history order.
+   * A steered message waits until the preceding segment is finalized so stored
+   * history keeps the same user/assistant interleaving the page shows.
+   * @param {object} record - prompt group record.
    * @returns {void}
    */
-  #finishTurn(result) {
-    const turn = this.#agentTurn
-    this.#agentTurn = null
-    if (turn !== null) {
-      turn.streaming = false
-      turn.stopReason = this.#state.cancelRequested ? 'cancelled'
-        : (typeof result?.stopReason === 'string' ? result.stopReason : 'unknown')
-      turn.durationMs = Math.max(0, Date.now() - turn.at)
-      const turnUsage = normalizePromptUsage(result?.usage)
-      if (turnUsage !== null && hasNonZeroUsage(turnUsage)) {
-        turn.usage = turnUsage
-        this.#state.tokenUsage = accumulateTokenUsage(this.#state.tokenUsage, turnUsage)
-      }
-      this.#state.sessionStats = accumulateSessionStats(this.#state.sessionStats, turn)
-      this.#conversationStats = { tokenUsage: this.#state.tokenUsage, sessionStats: this.#state.sessionStats }
-    }
-    this.#persistAssistantTurn(turn)
-    this.#cancelSessionCards(this.#state.sessionId, 'turn-ended')
-    this.#state.cancelRequested = false
-    this.#setPhase('ready')
+  #persistRecordUser(record) {
+    if (record.userPersisted === true) return
+    record.userPersisted = true
+    this.#persistUser(record.userText, record.userAttachments)
   }
 
   /**
-   * Complete the running turn after a protocol failure.
-   * @param {unknown} error - rejection from the prompt request.
-   * @param {{hasAttachments?: boolean}} [options] - prompt submission context.
+   * Finalize one agent segment of the running logical turn.
+   *
+   * The segment may cover a steered prompt that resolved before another one.
+   * History is still written in group order: finalizing a record stores the
+   * next record's user row only after this segment's assistant row.
+   * @param {object} record - settled prompt group record.
    * @returns {void}
    */
-  #failTurn(error, options = {}) {
-    const turn = this.#agentTurn
-    this.#agentTurn = null
-    const sessionUnavailable = isSessionNotFoundError(error)
-    const mediaRejected = options.hasAttachments === true
-      && error instanceof AcpError
-      && error.code === 'agent-error'
-      && error.cause?.code === -32602
-    const message = error instanceof Error ? error.message : 'the agent request failed'
-    if (turn !== null) {
-      turn.streaming = false
-      turn.stopReason = 'error'
-      turn.error = sessionUnavailable
-        ? 'session-unavailable'
-        : mediaRejected
-          ? 'media-rejected'
-          : redact(message, MAX_TURN_ERROR)
-      turn.durationMs = Math.max(0, Date.now() - turn.at)
+  #finalizePromptRecord(record) {
+    if (record.finalized === true) return
+    record.finalized = true
+    const segment = record.segment
+    const outcome = record.outcome ?? { ok: false, error: new Error('the agent request failed') }
+    segment.streaming = false
+    const now = Date.now()
+    const endAt = record.splitAt !== null ? Math.min(now, record.splitAt) : now
+    segment.durationMs = Math.max(0, endAt - segment.at)
+    if (outcome.exited === true) {
+      segment.error = 'agent-exited'
+    } else if (outcome.ok === true) {
+      segment.stopReason = this.#state.cancelRequested ? 'cancelled'
+        : (typeof outcome.result?.stopReason === 'string' ? outcome.result.stopReason : 'unknown')
+      const turnUsage = normalizePromptUsage(outcome.result?.usage)
+      if (turnUsage !== null && hasNonZeroUsage(turnUsage)) {
+        segment.usage = turnUsage
+        this.#state.tokenUsage = accumulateTokenUsage(this.#state.tokenUsage, turnUsage)
+      }
+      this.#state.sessionStats = accumulateSessionStats(this.#state.sessionStats, segment)
+      this.#conversationStats = { tokenUsage: this.#state.tokenUsage, sessionStats: this.#state.sessionStats }
+    } else {
+      const detail = classifyPromptFailure(outcome.error, record.hasAttachments)
+      segment.stopReason = 'error'
+      segment.error = detail.errorText
     }
-    this.#persistAssistantTurn(turn)
-    this.#cancelSessionCards(this.#state.sessionId, 'turn-failed')
+    const group = this.#promptGroup
+    // Both the queue and background slot summaries consult the last segment.
+    // A successful steer cannot override an earlier abnormal termination.
+    if (group !== null && !outcome.exited) {
+      if (segment.stopReason !== 'end_turn') group.abnormalStop ??= segment.stopReason
+      if (segment === this.#agentTurn) {
+        if (group.failure !== null) segment.stopReason = 'error'
+        else if (segment.stopReason === 'end_turn') segment.stopReason = group.abnormalStop ?? 'end_turn'
+      }
+    }
+    this.#persistAssistantTurn(segment)
+    if (group !== null) {
+      const index = group.records.indexOf(record)
+      const next = index >= 0 ? group.records[index + 1] : undefined
+      if (next !== undefined) this.#persistRecordUser(next)
+    }
+  }
+
+  /**
+   * Finalize every ready segment in transcript order, then close the group.
+   * The newest segment waits for every overlapping prompt to settle so late
+   * updates from an earlier prompt cannot land in a finalized segment.
+   * @param {object} group - prompt group being drained.
+   * @returns {void}
+   */
+  #drainPromptRecords(group) {
+    if (this.#promptGroup !== group) return
+    for (const record of group.records) {
+      if (record.finalized === true) continue
+      if (record.settled !== true) break
+      if (record.segment === this.#agentTurn && group.pending.size > 0) break
+      this.#finalizePromptRecord(record)
+    }
+    if (group.pending.size === 0 && group.records.every(record => record.finalized === true)) {
+      this.#finishPromptGroup(group.failure)
+    }
+  }
+
+  /**
+   * Apply one `session/prompt` outcome to its segment and group.
+   * @param {object} record - record created by `send`.
+   * @param {{ok: true, result: unknown} | {ok: false, error: unknown}} outcome - prompt response or rejection.
+   * @returns {void}
+   */
+  #settlePrompt(record, outcome) {
+    const group = this.#promptGroup
+    if (group === null || record.settled === true || !group.records.includes(record)) return
+    record.settled = true
+    record.outcome = outcome
+    group.pending.delete(record)
+    if (!outcome.ok && group.failure === null) {
+      group.failure = { error: outcome.error, hasAttachments: record.hasAttachments }
+      // Keep overlapping RPCs pending until they really settle. If the agent
+      // ignores cancellation the teardown watchdog retires this connection.
+      if (group.pending.size > 0 && this.#connection?.live && this.#state.sessionId !== null) {
+        this.#requestTurnCancellation()
+      }
+    }
+    this.#drainPromptRecords(group)
+  }
+
+  /**
+   * Clear the logical turn and publish its terminal state.
+   * @param {{error: unknown, hasAttachments?: boolean} | null} [failure] - protocol failure, or null for a normal end.
+   * @returns {void}
+   */
+  #finishPromptGroup(failure = null) {
+    const group = this.#promptGroup
+    if (group === null) return
+    this.#promptGroup = null
+    this.#agentTurn = null
+    if (this.#cancelTimer !== null) {
+      clearTimeout(this.#cancelTimer)
+      this.#cancelTimer = null
+    }
     this.#state.cancelRequested = false
+    if (failure === null) {
+      this.#cancelSessionCards(this.#state.sessionId, 'turn-ended')
+      this.#setPhase('ready')
+      return
+    }
+    const detail = classifyPromptFailure(failure.error, failure.hasAttachments)
+    this.#cancelSessionCards(this.#state.sessionId, 'turn-failed')
     if (this.#connection === null || !this.#connection.live) {
       this.#pendingCommands = null
       this.#pendingSessionTitle = null
       this.#state.commands = []
       this.#closeOpenCompactions('agent-exited')
-      this.#state.error = { code: 'agent-exited', message: redact(message, MAX_TURN_ERROR) }
+      this.#state.error = { code: 'agent-exited', message: redact(detail.message, MAX_TURN_ERROR) }
       this.#setPhase('error')
       return
     }
-    const noticeKey = sessionUnavailable
-      ? 'session-unavailable'
-      : mediaRejected
-        ? 'media-rejected'
-        : 'prompt-failed'
-    this.#appendNotice('error', noticeKey)
+    this.#appendNotice('error', detail.noticeKey)
     this.#setPhase('ready')
+  }
+
+  /**
+   * Drop the live prompt group when its connection is going away.
+   * `exit` keeps the agent's own error marker and persists each segment; a
+   * deliberate disconnect marks them cancelled without writing partial turns.
+   * @param {'exit' | 'cancelled'} mode - terminal reason.
+   * @returns {void}
+   */
+  #abortPrompts(mode) {
+    const group = this.#promptGroup
+    if (group !== null) {
+      if (mode === 'exit') {
+        for (const record of group.records) {
+          if (record.finalized === true) continue
+          record.settled = true
+          record.outcome = { exited: true }
+          group.pending.delete(record)
+        }
+        for (const record of group.records) this.#finalizePromptRecord(record)
+      } else {
+        const now = Date.now()
+        for (const record of group.records) {
+          if (record.finalized === true) continue
+          record.finalized = true
+          const segment = record.segment
+          segment.streaming = false
+          const endAt = record.splitAt !== null ? Math.min(now, record.splitAt) : now
+          segment.durationMs = Math.max(0, endAt - segment.at)
+          if (record.settled === true && record.outcome && record.outcome.ok === false) {
+            const detail = classifyPromptFailure(record.outcome.error, record.hasAttachments)
+            segment.stopReason = 'error'
+            segment.error = detail.errorText
+          } else {
+            segment.stopReason = 'cancelled'
+          }
+        }
+      }
+    }
+    this.#promptGroup = null
+    this.#agentTurn = null
   }
 
   /**
@@ -6162,9 +6720,17 @@ export class AntigravityChat {
   #canIdleDisconnect() {
     if (this.#disposed || this.#state.phase !== 'ready') return false
     if (this.#connection === null || this.#state.sessionId === null || this.#state.directory === null) return false
-    if (this.#agentTurn !== null || this.#optionRequest !== null || this.#forkRequest !== null || this.#sessionOperation !== null) return false
+    if (this.#agentTurn !== null || this.#backgroundTurn !== null || this.#optionRequest !== null || this.#forkRequest !== null || this.#renameRequest !== null || this.#sessionOperation !== null) return false
     if (this.#state.permission !== null || this.#state.elicitation !== null) return false
     if ([...this.#subagents.values()].some(child => child.state && child.state !== 'idle')) return false
+    // Do not send `session/close` while a daemon/background tool from the
+    // latest turn is still reported active; upstream kills background tasks
+    // with a misleading user-cancellation notice (#2018).
+    const latestAgent = this.#state.transcript.findLast(entry => entry.kind === 'agent')
+    if (Array.isArray(latestAgent?.tools) && latestAgent.tools.some(tool => {
+      const status = typeof tool?.status === 'string' ? tool.status.trim().toLowerCase() : ''
+      return status === 'in_progress' || status === 'running' || status === 'pending'
+    })) return false
     if (this.#historyViewActive()) return false
     return true
   }
@@ -6177,7 +6743,7 @@ export class AntigravityChat {
   #suspendIdleSession() {
     const pausedSession = resumableSessionOf(this.#state)
     if (pausedSession === null) return false
-    const options = ['model', 'mode'].flatMap(kind => {
+    const options = ['model', 'thought_level', 'mode'].flatMap(kind => {
       const previous = this.#resumeOptionsReview?.wanted.find(item => item.kind === kind)
       if (previous) return [previous]
       const option = this.#state.options.find(item => item.kind === kind)
@@ -6445,7 +7011,7 @@ function historyTranscriptEntry(conversationId, message, index) {
       images: [],
       approvals: [],
       elicitations: [],
-      stopReason: 'end_turn',
+      stopReason: typeof message.stopReason === 'string' && STORED_STOP_REASONS.has(message.stopReason) ? message.stopReason : 'end_turn',
       streaming: false,
       error: null,
     }
@@ -6501,6 +7067,15 @@ function supportsAntigravityVersion(agent, minimum) {
   return comparison !== null && comparison >= 0
 }
 
+/** Non-normal stop reasons stored alongside assistant rows in DSH history. */
+const STORED_STOP_REASONS = new Set(['cancelled', 'max_tokens', 'max_turn_requests', 'refusal', 'error'])
+
+// ACP steering landed with the official ACP server. The protocol has no
+// steering capability, so keep the version floor fail-closed.
+function supportsSteering(agent) {
+  return supportsAntigravityVersion(agent, '1.5.0')
+}
+
 // Ordinary fork support does not guarantee that the agent honors the anchor.
 // https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.28
 function supportsTurnFork({ agent, sessionCapabilities }) {
@@ -6517,6 +7092,82 @@ function supportsNoServerHandoff(agent) {
 /** Whether an ACP JSON-RPC error specifically reports an unknown or missing session (`-32002`). */
 function isSessionNotFoundError(error) {
   return error instanceof AcpError && error.code === 'agent-error' && error.cause?.code === -32002
+}
+
+/**
+ * Classify one `session/prompt` failure into its notice key and bounded segment error.
+ * @param {unknown} error - rejection from the prompt request.
+ * @param {boolean} [hasAttachments] - whether the rejected prompt carried attachments.
+ * @returns {{noticeKey: string, errorText: string, message: string}} classified detail.
+ */
+function classifyPromptFailure(error, hasAttachments = false) {
+  const sessionUnavailable = isSessionNotFoundError(error)
+  const mediaRejected = hasAttachments === true
+    && error instanceof AcpError
+    && error.code === 'agent-error'
+    && error.cause?.code === -32602
+  const message = error instanceof Error ? error.message : 'the agent request failed'
+  const modelCatalogStale = !sessionUnavailable && !mediaRejected && isModelCatalogStaleError(message)
+  const noticeKey = sessionUnavailable
+    ? 'session-unavailable'
+    : mediaRejected
+      ? 'media-rejected'
+      : modelCatalogStale
+        ? 'model-catalog-stale'
+        : 'prompt-failed'
+  const errorText = sessionUnavailable
+    ? 'session-unavailable'
+    : mediaRejected
+      ? 'media-rejected'
+      : modelCatalogStale
+        ? 'model-catalog-stale'
+        : redact(message, MAX_TURN_ERROR)
+  return { noticeKey, errorText, message }
+}
+
+/**
+ * Whether a session launch failed because background auto-update renamed and
+ * unlinked the running `--process-per-session` binary (#2121).
+ * @param {string} detail - error message.
+ * @param {string} stderr - retained stderr tail.
+ * @returns {boolean} true when the error matches the replaced-binary failure.
+ */
+export function isBinaryReplacedError(detail, stderr = '') {
+  const combined = `${detail ?? ''}\n${stderr ?? ''}`
+  return /fork\/exec\b[^\n]*\.old\b[^\n]*no such file or directory/iu.test(combined)
+}
+
+/**
+ * Whether a turn failed because upstream's periodic model cache refresh lost
+ * or poisoned the active model key (#2092, #2059).
+ * @param {unknown} message - error message.
+ * @returns {boolean} true when the error matches the stale model key failure.
+ */
+export function isModelCatalogStaleError(message) {
+  return typeof message === 'string' && /unknown model key\b[^\n]*model not found/iu.test(message)
+}
+
+/**
+ * Whether a child exited with Windows native `STATUS_HEAP_CORRUPTION`
+ * (`0xC0000374` = unsigned `3221226356` / signed `-1073740940`) (#2810).
+ * @param {{code?: number | null} | null} exit - exit status object.
+ * @returns {boolean} true when exit code is `0xC0000374`.
+ */
+export function isWindowsHeapCorruptionExit(exit) {
+  return exit?.code === 3221226356 || exit?.code === -1073740940
+}
+
+/**
+ * Whether a finished `end_turn` reply actually carries only an upstream masked
+ * provider failure (`⚠ Agent execution terminated due to error.` etc., #1485/#1570).
+ * @param {unknown} turn - transcript entry.
+ * @returns {boolean} true when the turn should not auto-trigger queued sends.
+ */
+export function isMaskedProviderErrorTurn(turn) {
+  if (typeof turn !== 'object' || turn === null || turn.kind !== 'agent') return false
+  if (turn.stopReason !== 'end_turn' || turn.streaming === true || turn.error) return false
+  if (typeof turn.text !== 'string') return false
+  return /^\s*⚠\s*(?:Agent execution terminated due to error|agent executor error|There was a network issue|API error)/iu.test(turn.text)
 }
 
 /**

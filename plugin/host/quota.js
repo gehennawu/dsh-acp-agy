@@ -580,6 +580,17 @@ export class QuotaService {
   }
 
   /**
+   * Discard the in-memory cached snapshot and failure state (for example when
+   * switching accounts or authentication profiles). Keeps `#lastReadAt` intact
+   * so clearing the cache never bypasses the CLI read cooldown.
+   * @returns {void}
+   */
+  clear() {
+    this.#cache = null
+    this.#failure = null
+  }
+
+  /**
    * Cancel an in-flight query and wait for the child to exit.
    *
    * Idempotent. The returned promise resolves after the child has exited

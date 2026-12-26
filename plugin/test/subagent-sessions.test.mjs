@@ -331,7 +331,7 @@ test('the page renders announced children, messages and one bounded cancel contr
   assert.match(CHAT, /subagents: \{\},/)
   assert.match(CLIENT, /function collectProtocolSubagentRows\(/)
   assert.match(CLIENT, /function mergeSubagentRows\(/)
-  assert.match(CLIENT, /const rows = mergeSubagentRows\(transcript, snapshot\?\.subagents, now\)/)
+  assert.match(CLIENT, /mergeSubagentRows\(transcript, viewing \|\| offlinePreview \? null : snapshot\?\.subagents, timelineNow\)/)
   assert.match(CLIENT, /postAction\('\/cancel', \{ sessionId: row\.sessionId \}\)/)
   assert.match(CLIENT, /className: 'dsh-agchat-subagent-cancel'/)
   assert.match(CLIENT, /className: 'dsh-agchat-subagent-message'/)

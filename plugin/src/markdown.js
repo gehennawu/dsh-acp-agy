@@ -124,6 +124,202 @@ export function safeHref(value) {
   return href
 }
 
+/** Maximum code block length to syntax-highlight (keeps streaming fast). */
+const MAX_HIGHLIGHT_CHARS = 32768
+
+const LANG_ALIASES = {
+  js: 'cstyle', javascript: 'cstyle', jsx: 'cstyle', mjs: 'cstyle', cjs: 'cstyle',
+  ts: 'cstyle', typescript: 'cstyle', tsx: 'cstyle',
+  go: 'cstyle', golang: 'cstyle', rs: 'cstyle', rust: 'cstyle',
+  c: 'cstyle', cpp: 'cstyle', cc: 'cstyle', cxx: 'cstyle', h: 'cstyle', hpp: 'cstyle',
+  java: 'cstyle', kt: 'cstyle', kotlin: 'cstyle', swift: 'cstyle', cs: 'cstyle', csharp: 'cstyle',
+  py: 'python', python: 'python',
+  json: 'json', jsonc: 'json',
+  sh: 'shell', bash: 'shell', zsh: 'shell', shell: 'shell', ps1: 'shell', powershell: 'shell',
+  css: 'css', scss: 'css', less: 'css',
+  html: 'markup', xml: 'markup', svg: 'markup',
+  sql: 'sql',
+  yaml: 'yaml', yml: 'yaml', toml: 'yaml',
+  diff: 'diff', patch: 'diff',
+}
+
+const CSTYLE_KEYWORDS = new Set([
+  'async', 'await', 'break', 'case', 'catch', 'class', 'const', 'continue', 'default', 'defer',
+  'delete', 'do', 'else', 'enum', 'export', 'extends', 'false', 'finally', 'fn', 'for', 'from',
+  'func', 'function', 'if', 'impl', 'import', 'in', 'instanceof', 'interface', 'let', 'loop',
+  'match', 'mod', 'mut', 'new', 'nil', 'null', 'of', 'package', 'private', 'protected', 'pub',
+  'public', 'return', 'select', 'self', 'Self', 'static', 'struct', 'super', 'switch', 'this',
+  'throw', 'trait', 'true', 'try', 'type', 'typeof', 'undefined', 'use', 'var', 'void', 'while',
+  'yield',
+])
+
+const PYTHON_KEYWORDS = new Set([
+  'and', 'as', 'assert', 'async', 'await', 'break', 'class', 'continue', 'def', 'del', 'elif',
+  'else', 'except', 'False', 'finally', 'for', 'from', 'global', 'if', 'import', 'in', 'is',
+  'lambda', 'None', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'True', 'try', 'while',
+  'with', 'yield',
+])
+
+const SHELL_KEYWORDS = new Set([
+  'case', 'do', 'done', 'elif', 'else', 'esac', 'export', 'fi', 'for', 'function', 'if', 'in',
+  'local', 'readonly', 'return', 'set', 'then', 'unset', 'until', 'while',
+])
+
+const SQL_KEYWORDS = new Set([
+  'all', 'alter', 'and', 'as', 'asc', 'between', 'by', 'case', 'create', 'delete', 'desc',
+  'distinct', 'drop', 'else', 'end', 'exists', 'false', 'from', 'group', 'having', 'in', 'index',
+  'inner', 'insert', 'into', 'is', 'join', 'left', 'like', 'limit', 'not', 'null', 'offset',
+  'on', 'or', 'order', 'outer', 'primary', 'right', 'select', 'set', 'table', 'then', 'true',
+  'union', 'update', 'values', 'when', 'where',
+])
+
+/**
+ * Parse a `conversation://<id>` reference into a compact non-navigable pill.
+ * Never widens the navigable URL scheme whitelist; matches CLI 8-char short IDs.
+ * @param {unknown} value - raw `href` from the lexer.
+ * @returns {{id: string, shortId: string} | null} parsed conversation reference.
+ */
+export function parseConversationRef(value) {
+  if (typeof value !== 'string') return null
+  const href = decodeEntities(value).trim()
+  if (href === '' || /[\u0000-\u0020\u007f]/.test(href)) return null
+  if (!/^conversation:\/\//i.test(href)) return null
+  const rest = href.slice('conversation://'.length).replace(/^\/+/, '')
+  const cut = rest.search(/[/?#]/)
+  const id = cut >= 0 ? rest.slice(0, cut) : rest
+  if (id === '' || id.length > 256) return null
+  return { id, shortId: id.slice(0, 8) }
+}
+
+/**
+ * Lightweight zero-dependency syntax tokenizer that preserves the exact source
+ * string verbatim (concatenating emitted tokens always equals `code`).
+ * @param {string} code - raw code fence text.
+ * @param {string} lang - normalized fence language name.
+ * @returns {Array<{kind: string | null, text: string}> | null} token runs, or null when unhighlighted.
+ */
+export function tokenizeCode(code, lang) {
+  if (typeof code !== 'string' || code === '' || code.length > MAX_HIGHLIGHT_CHARS) return null
+  const family = LANG_ALIASES[typeof lang === 'string' ? lang.toLowerCase() : '']
+  if (family === undefined) return null
+  const tokens = []
+  const push = (kind, text) => {
+    if (text === '') return
+    const prev = tokens.at(-1)
+    if (prev !== undefined && prev.kind === kind) prev.text += text
+    else tokens.push({ kind, text })
+  }
+
+  if (family === 'diff') {
+    const lines = code.split(/(\r?\n)/)
+    for (let i = 0; i < lines.length; i += 1) {
+      const part = lines[i]
+      if (i % 2 === 1) { push(null, part); continue }
+      if (part.startsWith('+++') || part.startsWith('---') || part.startsWith('@@') || part.startsWith('diff ')) {
+        push('meta', part)
+      } else if (part.startsWith('+')) {
+        push('add', part)
+      } else if (part.startsWith('-')) {
+        push('del', part)
+      } else {
+        push(null, part)
+      }
+    }
+    return tokens
+  }
+
+  if (family === 'markup') {
+    const re = /<!--[\s\S]*?-->|<\/?[A-Za-z][\w:-]*|\/?>|"[^"]*"|'[^']*'|([A-Za-z_:][\w:.-]*)(?=\s*=)/g
+    let last = 0
+    for (let m = re.exec(code); m !== null; m = re.exec(code)) {
+      if (m.index > last) push(null, code.slice(last, m.index))
+      const text = m[0]
+      if (text.startsWith('<!--')) push('comment', text)
+      else if (text.startsWith('<') || text === '>' || text === '/>') push('keyword', text)
+      else if (text.startsWith('"') || text.startsWith("'")) push('string', text)
+      else push('attr', text)
+      last = re.lastIndex
+    }
+    if (last < code.length) push(null, code.slice(last))
+    return tokens
+  }
+
+  if (family === 'yaml') {
+    const lines = code.split(/(\r?\n)/)
+    for (let i = 0; i < lines.length; i += 1) {
+      const part = lines[i]
+      if (i % 2 === 1) { push(null, part); continue }
+      const commentOnly = /^\s*#/.test(part)
+      if (commentOnly) { push('comment', part); continue }
+      const kv = /^(\s*(?:-\s+)?)([A-Za-z0-9_.-]+)(\s*:\s*)(.*)$/.exec(part)
+      if (kv !== null) {
+        push(null, kv[1])
+        push('attr', kv[2])
+        push(null, kv[3])
+        const val = kv[4]
+        if (/^(?:true|false|null|~)\b/i.test(val)) push('keyword', val)
+        else if (/^-?\d+(?:\.\d+)?$/.test(val.trim())) push('number', val)
+        else if (/^["']/.test(val.trim())) push('string', val)
+        else push(null, val)
+      } else {
+        push(null, part)
+      }
+    }
+    return tokens
+  }
+
+  let re
+  let keywords = null
+  if (family === 'json') {
+    re = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/g
+  } else if (family === 'python') {
+    re = /#[^\n]*|"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\b0x[0-9a-fA-F_]+\b|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b|\b[A-Za-z_]\w*\b/g
+    keywords = PYTHON_KEYWORDS
+  } else if (family === 'shell') {
+    re = /#[^\n]*|"(?:\\.|[^"\\])*"|'[^']*'|\$\{?[A-Za-z_]\w*\}?|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*\b/g
+    keywords = SHELL_KEYWORDS
+  } else if (family === 'sql') {
+    re = /--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*\b/g
+    keywords = SQL_KEYWORDS
+  } else if (family === 'css') {
+    re = /\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|--[A-Za-z0-9_-]+|@[A-Za-z-]+|\b\d+(?:\.\d+)?(?:px|rem|em|vh|vw|%|s|ms)?\b|([A-Za-z-]+)(?=\s*:)/g
+  } else {
+    re = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\b0[xXbBoO][0-9a-fA-F_]+\b|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?n?\b|\b[A-Za-z_$][\w$]*\b/g
+    keywords = CSTYLE_KEYWORDS
+  }
+
+  let last = 0
+  for (let m = re.exec(code); m !== null; m = re.exec(code)) {
+    if (m.index > last) push(null, code.slice(last, m.index))
+    const text = m[0]
+    let kind = null
+    if (text.startsWith('//') || text.startsWith('/*') || text.startsWith('--') && family === 'sql' || text.startsWith('#') && (family === 'python' || family === 'shell')) {
+      kind = 'comment'
+    } else if (text.startsWith('"') || text.startsWith("'") || text.startsWith('`')) {
+      if (family === 'json' && code.slice(re.lastIndex).trimStart().startsWith(':')) kind = 'attr'
+      else kind = 'string'
+    } else if (family === 'shell' && text.startsWith('$')) {
+      kind = 'attr'
+    } else if (family === 'css') {
+      if (text.startsWith('--') || text.startsWith('@')) kind = 'keyword'
+      else if (m[1] !== undefined) kind = 'attr'
+      else kind = 'number'
+    } else if (/^-?\d/.test(text)) {
+      kind = 'number'
+    } else if (family === 'json') {
+      kind = 'keyword'
+    } else if (keywords !== null) {
+      const check = family === 'sql' ? text.toLowerCase() : text
+      if (keywords.has(check)) kind = 'keyword'
+      else if (family === 'cstyle' && /^[A-Z][A-Za-z0-9_]*$/.test(text)) kind = 'type'
+    }
+    push(kind, text)
+    last = re.lastIndex
+  }
+  if (last < code.length) push(null, code.slice(last))
+  return tokens
+}
+
 /**
  * Parse a local `file:///` (or `file://localhost/`) link target into a compact
  * display name, optional line/range and copyable path string.
@@ -372,6 +568,21 @@ export function createMarkdownRenderer(createElement) {
         h('span', { className: 'dsh-agchat-md-file-label' }, displayLabel),
         showLine ? h('span', { className: 'dsh-agchat-md-file-line' }, `:${fileRef.line}`) : null)
       }
+      const convRef = parseConversationRef(token.href)
+      if (convRef !== null) {
+        const plainLabel = textOf(Array.isArray(token.tokens) && token.tokens.length > 0
+          ? token.tokens
+          : [{ type: 'text', text: token.text === undefined ? '' : token.text }]).trim()
+        const useFallback = plainLabel === '' || /^conversation:\/\//i.test(plainLabel)
+        const displayLabel = useFallback ? ['conversation'] : rawLabel
+        return h('span', {
+          key: context.nextKey(),
+          className: 'dsh-agchat-md-conv',
+          title: convRef.id,
+        },
+        h('span', { className: 'dsh-agchat-md-conv-label' }, displayLabel),
+        h('span', { className: 'dsh-agchat-md-conv-id' }, convRef.shortId))
+      }
       const shown = decodeEntities(token.href === undefined ? '' : token.href)
       return h('span', { key: context.nextKey(), className: 'dsh-agchat-md-link-literal' },
         rawLabel,
@@ -397,6 +608,20 @@ export function createMarkdownRenderer(createElement) {
     const code = String(token.text === undefined ? '' : token.text)
     const rawLang = typeof token.lang === 'string' ? token.lang.trim().split(/\s+/)[0] : ''
     const lang = rawLang.slice(0, MAX_LANG)
+    if (lang.toLowerCase() === 'mermaid' && typeof context.renderMermaid === 'function') {
+      const rendered = context.renderMermaid(code, {
+        key: context.nextKey(),
+        copyLabel: context.labels.copy,
+        copyCode,
+      })
+      if (rendered !== null && rendered !== undefined) return rendered
+    }
+    const tokens = tokenizeCode(code, lang)
+    const codeChildren = tokens === null
+      ? code
+      : tokens.map((part, index) => (part.kind === null
+        ? part.text
+        : h('span', { key: `hl${index}`, className: `dsh-agchat-hl-${part.kind}` }, part.text)))
     return h('div', { key: context.nextKey(), className: 'dsh-agchat-md-code' },
       h('div', { className: 'dsh-agchat-md-code-head' },
         h('span', { className: 'dsh-agchat-md-code-lang' }, lang),
@@ -407,7 +632,7 @@ export function createMarkdownRenderer(createElement) {
           'aria-label': context.labels.copy,
           onClick: (event) => copyCode(code, event?.currentTarget),
         }, context.labels.copy)),
-      h('pre', null, h('code', null, code)))
+      h('pre', null, h('code', null, codeChildren)))
   }
 
   /**
@@ -593,11 +818,14 @@ export function createMarkdownRenderer(createElement) {
     const settings = options !== null && typeof options === 'object' ? options : {}
     const copyLabel = typeof settings.copyLabel === 'string' && settings.copyLabel !== '' ? settings.copyLabel : 'Copy code'
     const copyPathLabel = typeof settings.copyPathLabel === 'string' && settings.copyPathLabel !== '' ? settings.copyPathLabel : 'Click to copy path'
+    const renderMermaid = typeof settings.renderMermaid === 'function' ? settings.renderMermaid : null
+    const cacheable = renderMermaid === null || !/mermaid/i.test(source)
     const key = `${copyLabel}\u0000${copyPathLabel}\u0000${source}`
-    const cached = cache.get(key)
+    const cached = cacheable ? cache.get(key) : undefined
     if (cached !== undefined) return cached.children
     const context = {
       labels: { copy: copyLabel, copyPath: copyPathLabel },
+      renderMermaid,
       nextKey: (() => {
         let next = 0
         return () => {
@@ -614,7 +842,7 @@ export function createMarkdownRenderer(createElement) {
     }
     // A single reply larger than the whole budget is still rendered, just not
     // retained; the next render of it re-parses instead of growing the cache.
-    if (source.length <= MAX_CACHED_CHARS) {
+    if (cacheable && source.length <= MAX_CACHED_CHARS) {
       cachedChars += source.length
       while (cache.size > 0 && (cache.size >= MAX_CACHED || cachedChars > MAX_CACHED_CHARS)) {
         const oldest = cache.keys().next()

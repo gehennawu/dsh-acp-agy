@@ -17,7 +17,7 @@ const regionStart = SOURCE.indexOf('// #region composer-queue')
 const regionEnd = SOURCE.indexOf('// #endregion composer-queue')
 assert.ok(regionStart >= 0 && regionEnd > regionStart, 'client.js must expose the composer-queue region')
 const queue = new Function(
-  `${SOURCE.slice(regionStart, regionEnd)}; return { queueAutoDecision, mergeQueuedText, mergeQueuedAttachments, queuePreviewText, normalizeQueueEdit, queueReasonKey, queueFailureReason, newSubmissionKey, sameSubmissionAttempt, submissionFingerprint, isAmbiguousSendFailure, isUncertainQueueReason }`,
+  `${SOURCE.slice(regionStart, regionEnd)}; return { queueAutoDecision, mergeQueuedText, mergeQueuedAttachments, queuePreviewText, normalizeQueueEdit, queueReasonKey, queueFailureReason, newSubmissionKey, sameSubmissionAttempt, submissionFingerprint, isAmbiguousSendFailure, isUncertainQueueReason, agentTurnOrigin, latestAgentTurnOrigin, reorderQueueItem }`,
 )()
 
 const styleMarker = 'const STYLE = `'
@@ -77,6 +77,27 @@ test('only the exact newest end_turn auto-sends', () => {
   assert.deepEqual(decide({ transcript: [{ ...finishedTurn, stopReason: 'error' }] }), { action: 'hold', reason: 'error' })
   assert.deepEqual(decide({ transcript: [{ ...finishedTurn, stopReason: 'max_tokens' }] }), { action: 'hold', reason: 'turn-changed' })
   assert.deepEqual(decide({ transcript: [{ ...finishedTurn, stopReason: null }] }), { action: 'hold', reason: 'turn-changed' })
+})
+
+test('steered segments keep a queued follow-up bound to the original turn origin', () => {
+  const steered = { kind: 'agent', id: 'agent-2', at: 200, originId: 'agent-1', originAt: 100, streaming: false, stopReason: 'end_turn' }
+  assert.deepEqual(decide({ transcript: [finishedTurn, steered] }), { action: 'send' })
+  assert.deepEqual(decide({ transcript: [finishedTurn, { ...steered, streaming: true }] }), { action: 'wait' })
+  assert.deepEqual(decide({ transcript: [finishedTurn, { ...steered, stopReason: 'cancelled' }] }), { action: 'hold', reason: 'cancelled' })
+  const other = { kind: 'agent', id: 'agent-3', at: 300, originId: 'agent-3', originAt: 300, streaming: false, stopReason: 'end_turn' }
+  assert.deepEqual(decide({ transcript: [finishedTurn, steered, other] }), { action: 'hold', reason: 'turn-changed' })
+})
+
+test('reorderQueueItem moves non-sending queued items up and down without touching sending items', () => {
+  const items = [
+    { id: 'q1', status: 'sending' },
+    { id: 'q2', status: 'queued' },
+    { id: 'q3', status: 'queued' },
+  ]
+  assert.deepEqual(queue.reorderQueueItem(items, 'q3', -1).map(i => i.id), ['q1', 'q3', 'q2'])
+  assert.deepEqual(queue.reorderQueueItem(items, 'q2', 1).map(i => i.id), ['q1', 'q3', 'q2'])
+  assert.deepEqual(queue.reorderQueueItem(items, 'q2', -1).map(i => i.id), ['q1', 'q2', 'q3'], 'never swaps over a sending item')
+  assert.deepEqual(queue.reorderQueueItem(items, 'q1', 1).map(i => i.id), ['q1', 'q2', 'q3'], 'never moves a sending item')
 })
 
 test('a newer turn or a replayed transcript never auto-sends an old draft', () => {
@@ -400,8 +421,9 @@ test('the queue is an ordered FIFO list bound to the session, workspace and curr
   assert.match(draft, /queue\.fullLimit/)
   assert.match(draft, /sessionId: snapshot\.sessionId/)
   assert.match(draft, /directory: connectedDirectory/)
-  assert.match(draft, /turnId: turn\.id/)
-  assert.match(draft, /turnAt: turn\.at/)
+  assert.match(draft, /const turnOrigin = turn === undefined \? null : agentTurnOrigin\(turn\)/)
+  assert.match(draft, /turnId: turnOrigin\.id/)
+  assert.match(draft, /turnAt: turnOrigin\.at/)
   assert.match(draft, /status: 'queued'/)
   assert.match(draft, /setQueue\(current => \[\.\.\.current, item\]\)/)
   assert.match(draft, /setText\(''\)/)
@@ -468,7 +490,7 @@ test('queueDraft and undoQueued confirm cross-project draft transfers before mut
   let cleared = false
   let confirmArgs = null
   const runQueue = new Function('deps', `
-    const { queue, MAX_QUEUED_MESSAGES, connected, viewing, historyViewBusy, phase, pending, readingFiles, pollError, snapshot, text, attachments, limits, transcript, connectedDirectory, allowDraftTransfer, draftStore, queueAutoRef, setQueue, setText, setAttachments, setMenu, setFailure, t, newSubmissionKey } = deps
+    const { queue, MAX_QUEUED_MESSAGES, connected, viewing, historyViewBusy, phase, pending, readingFiles, pollError, snapshot, text, attachments, limits, transcript, connectedDirectory, allowDraftTransfer, draftStore, queueAutoRef, setQueue, setText, setAttachments, setMenu, setFailure, t, newSubmissionKey, agentTurnOrigin } = deps
     ${queueDraftSrc}
     queueDraft()
   `)
@@ -488,6 +510,7 @@ test('queueDraft and undoQueued confirm cross-project draft transfers before mut
     setFailure: () => {},
     t: k => k,
     newSubmissionKey: () => 'key-1',
+    agentTurnOrigin: queue.agentTurnOrigin,
   })
   assert.deepEqual(confirmArgs, { to: '/proj/b', sending: true })
   assert.deepEqual(queueItems, [])
@@ -674,7 +697,7 @@ test('the composer exposes queue actions while a turn runs', () => {
   assert.match(SOURCE, /t\('queue\.wait\.cancelling'\)/)
   assert.match(SOURCE, /t\('queue\.wait\.approval'\)/, 'a pending approval says the queued message sends after it')
   assert.match(SOURCE, /t\('queue\.wait\.limit', \{ max: limits\.maxAttachments \}\)/)
-  assert.match(SOURCE, /if \(working\) \{\s*queueDraft\(\)/)
+  assert.match(SOURCE, /if \(working\) \{\s*if \([\s\S]*?midTurnBehavior === 'steer'[\s\S]*?\) void steerDraft\(\)\s*else queueDraft\(\)/)
   assert.match(SOURCE, /enterKeyHint: working \? 'enter' : 'send'/)
   assert.match(SOURCE, /t\('draft\.waiting'\)/)
   assert.match(SOURCE, /const queueHint = readingFiles > 0/)
@@ -1043,7 +1066,10 @@ test('sent user image attachments wire into AttachmentChip, lightbox preview, an
 test('multi-item FIFO queue restores legacy/array storage and advances turn fences after send', () => {
   const start = SOURCE.indexOf('const QUEUED_STORAGE_KEY = ')
   const end = SOURCE.indexOf('const CONFIG_KIND_ORDER = ')
+  const helperStart = SOURCE.indexOf('function agentTurnOrigin(')
+  const helperEnd = SOURCE.indexOf('// #endregion composer-queue')
   const fifo = new Function(`
+    ${SOURCE.slice(helperStart, helperEnd)}
     ${SOURCE.slice(start, end)}
     return { MAX_QUEUED_MESSAGES, sanitizePersistedQueue, advanceQueueAfterSend, queueSeedFloor, writePersistedQueue }
   `)()
@@ -1081,6 +1107,30 @@ test('multi-item FIFO queue restores legacy/array storage and advances turn fenc
   assert.equal(advanced[0].turnAt, 20)
   assert.equal(advanced[1].turnId, 't1', 'held item keeps its original turn fence')
   assert.equal(advanced[2].turnId, 't9', 'different session item is untouched')
+
+  // A duplicate reply may already contain a steered segment of the sent turn.
+  // Its segment id is not a new logical turn, so remaining items keep t1.
+  const sameOrigin = fifo.advanceQueueAfterSend([q1, q2], q1, {
+    sendFence: 'f1',
+    transcript: [
+      { kind: 'agent', id: 't1', at: 10, streaming: false },
+      { kind: 'agent', id: 't1-steer', at: 15, originId: 't1', originAt: 10, streaming: true },
+    ],
+  })
+  assert.equal(sameOrigin[0].turnId, 't1')
+  assert.equal(sameOrigin[0].turnAt, 10)
+
+  // A newer logical turn behind a steered segment still rebinds the rest of
+  // the FIFO to the newest turn's origin rather than to the segment id.
+  const rebased = fifo.advanceQueueAfterSend([q1, q2], q1, {
+    sendFence: 'f2',
+    transcript: [
+      { kind: 'agent', id: 't2-steer', at: 20, originId: 't2', originAt: 20, streaming: false, stopReason: 'end_turn' },
+    ],
+  })
+  assert.equal(rebased[0].turnId, 't2')
+  assert.equal(rebased[0].turnAt, 20)
+  assert.equal(rebased[0].sendFence, 'f2')
 
   // Without a newer turn in the response, remaining items keep their previous fence so they hold safely.
   const noNewTurn = fifo.advanceQueueAfterSend([q1, q2], q1, {

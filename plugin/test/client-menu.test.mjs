@@ -246,6 +246,7 @@ test('both dictionaries stay complete, including the command menu and session hi
 test('the client uses only the routes the Host mounts', () => {
   const used = new Set([
     ...[...SOURCE.matchAll(/\bpost(?:Action(?:Root)?)?\('([^']+)'/g)].map(match => match[1]),
+    ...[...SOURCE.matchAll(/'(\/(?:cli-update|plugin-update)\/(?:check|install))'/g)].map(match => match[1]),
     ...[...SOURCE.matchAll(/\$\{API\}(\/[a-z/-]+)/g)].map(match => match[1]),
   ])
   assert.deepEqual([...used].sort(), [
@@ -269,6 +270,7 @@ test('the client uses only the routes the Host mounts', () => {
     '/plugin-update/check',
     '/plugin-update/install',
     '/release-notes',
+    '/rename',
     '/resume',
     '/select-slot',
     '/select-workspace',
@@ -293,7 +295,7 @@ test('the client uses only the routes the Host mounts', () => {
   assert.match(SOURCE, /const forkMultiRoot = Array\.isArray\(snapshot\?\.additionalDirectories\) && snapshot\.additionalDirectories\.length > 0/)
   assert.match(SOURCE, /postAction\('\/fork', \{\s*sendFence,\s*expectSessionId: currentSessionId,\s*expectDirectory: currentDirectory,\s*\.\.\.\(targetMessageId !== null \? \{ messageId: targetMessageId \} : \{\}\),\s*\}\)/)
   assert.match(SOURCE, /'error\.auth-required': '[^']*agy login --no-browser/)
-  assert.match(SOURCE, /suppressError: \(entry\.error === 'session-unavailable' \|\| entry\.error === 'media-rejected'\)/)
+  assert.match(SOURCE, /suppressError: \(entry\.error === 'session-unavailable' \|\| entry\.error === 'media-rejected' \|\| entry\.error === 'model-catalog-stale'\)/)
 })
 
 test('opening the slash menu from the composer does not transfer focus to the popup', () => {
@@ -424,7 +426,7 @@ test('initial loading, connecting, error and connected-empty copy stay truthful'
   assert.match(SOURCE, /const agentError = snapshot !== null && phase === 'error'/)
   assert.match(SOURCE, /snapshot !== null && phase === 'error' && snapshot\.error/)
   assert.match(SOURCE, /phase === 'ready' && !permissionWaiting && pollError === null/, 'Send is disabled while the view is stale')
-  assert.match(SOURCE, /if \(working\) \{\s*queueDraft\(\)/, 'Enter queues a message while a turn is running')
+  assert.match(SOURCE, /if \(working\) \{\s*if \([\s\S]*?midTurnBehavior === 'steer'[\s\S]*?\) void steerDraft\(\)\s*else queueDraft\(\)/, 'Enter queues a message while a turn is running')
   assert.match(SOURCE, /if \(canSend\) void send\(\)/, 'Enter cannot send while the view is stale')
   assert.match(SOURCE, /resumed === null\s*\n\s*\? h\('div', \{ className: 'dsh-agchat-empty' \}/, 'resumed sessions do not repeat the connected empty copy')
 })
@@ -501,7 +503,7 @@ test('the popover opens with the attachment row first and reuses the hidden file
   assert.match(attachRow, /name: t\('action\.attach'\)/)
   assert.match(attachRow, /searchDetail: 'attach attachment file 附件 添加'/, 'typeahead keywords cover both dictionaries')
   assert.doesNotMatch(attachRow, /kind: 'command'/, 'the row is not an agent command')
-  assert.match(SOURCE, /\[\.\.\.shownAttach, \.\.\.shownCommands, \.\.\.shownOptions\]/, 'the row heads the list')
+  assert.match(SOURCE, /\[\.\.\.shownAttach, \.\.\.shownCommands, \.\.\.shownSnippets, \.\.\.shownOptions\]/, 'the row heads the list')
   assert.match(SOURCE, /const attachItems = shownAttach\.map/)
   assert.ok(SOURCE.indexOf('const attachItems') < SOURCE.indexOf('const commandItems'), 'the row renders first')
   assert.match(SOURCE, /h\(AttachIcon, \{ size: 14 \}\)/, 'the row is icon + label')

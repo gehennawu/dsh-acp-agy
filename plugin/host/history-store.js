@@ -241,6 +241,8 @@ const turnUsageSchema = z.object({
  * every fidelity field is optional, so both generations validate. Attachments
  * remain reduced to a text marker, and approvals are never a stored field.
  */
+const storedStopReasonSchema = z.enum(['cancelled', 'max_tokens', 'max_turn_requests', 'refusal', 'error'])
+
 const messageSchema = z.object({
   role: z.enum(['user', 'assistant', 'notice']),
   text: z.string().max(MAX_HISTORY_MESSAGE_CHARS),
@@ -251,6 +253,7 @@ const messageSchema = z.object({
   resources: z.array(resourceSchema).max(MAX_HISTORY_RESOURCES).optional(),
   usage: turnUsageSchema.optional(),
   durationMs: z.number().int().min(0).max(86400000).optional(),
+  stopReason: storedStopReasonSchema.optional(),
 }).strict()
 
 /** Explicit summary, kept in sync with the array length by the schema. */
@@ -749,6 +752,9 @@ function messageExtraSize(message) {
   }).length
 }
 
+/** Non-normal stop reasons worth keeping in offline history. */
+const STORED_STOP_REASONS = new Set(['cancelled', 'max_tokens', 'max_turn_requests', 'refusal', 'error'])
+
 /**
  * Enforce the per-conversation budget for fidelity extras.
  *
@@ -797,6 +803,9 @@ function boundAssistantExtras(input) {
   if (usage !== undefined) extras.usage = usage
   const durationMs = normalizeStoredDuration(input.durationMs)
   if (durationMs !== undefined) extras.durationMs = durationMs
+  if (typeof input.stopReason === 'string' && STORED_STOP_REASONS.has(input.stopReason)) {
+    extras.stopReason = input.stopReason
+  }
   const size = () => JSON.stringify(extras).length
   if (size() <= MAX_HISTORY_EXTRA_CHARS) return extras
   const stripEvery = (field) => {
@@ -981,6 +990,81 @@ export class ConversationStore {
       total,
       searchTruncated,
     }
+  }
+
+  /**
+   * Search stored conversations across every project by title and message text.
+   *
+   * Applies the same {@link MAX_SEARCH_SCAN_CHARS} scan budget as single-project
+   * search, never starts an agent, and attaches `project` to each returned row
+   * so callers can badge cross-project results cleanly.
+   * @param {unknown} query - user search text.
+   * @param {number} [limit] - maximum rows, bounded by {@link MAX_LISTED_HISTORY}.
+   * @returns {Promise<{conversations: Array<object>, truncated: boolean, total: number, searchTruncated: boolean}>} bounded matches and coverage.
+   */
+  async searchAll(query, limit = MAX_LISTED_HISTORY) {
+    const needle = typeof query === 'string'
+      ? query.trim().slice(0, MAX_SEARCH_QUERY_CHARS).toLocaleLowerCase()
+      : ''
+    if (needle === '') return { conversations: [], truncated: false, total: 0, searchTruncated: false }
+    await this.#drained()
+    const records = this.#sortedAllRecords()
+    const total = records.length
+    const matched = []
+    let scanned = 0
+    let searchTruncated = false
+    for (const record of records) {
+      const title = typeof record.title === 'string' ? record.title : ''
+      let hit = title.toLocaleLowerCase().includes(needle)
+      let match = null
+      if (!hit && !searchTruncated && Array.isArray(record.messages)) {
+        for (const message of record.messages) {
+          const text = typeof message?.text === 'string' ? message.text : ''
+          if (text === '') continue
+          if (scanned + text.length > MAX_SEARCH_SCAN_CHARS) {
+            searchTruncated = true
+            break
+          }
+          scanned += text.length
+          const at = text.toLocaleLowerCase().indexOf(needle)
+          if (at >= 0) {
+            hit = true
+            match = searchMatch(message, at, needle.length)
+            break
+          }
+        }
+      }
+      if (hit) matched.push({ record, match })
+    }
+    const cap = listCap(limit)
+    return {
+      conversations: matched.slice(0, cap).map(entry => {
+        const row = { ...historyRow(entry.record), project: entry.record.project }
+        return entry.match === null ? row : { ...row, match: entry.match }
+      }),
+      truncated: matched.length > cap,
+      total,
+      searchTruncated,
+    }
+  }
+
+  /**
+   * Every stored record across all projects, newest update first.
+   * @returns {Array<object>} records in listing order.
+   */
+  #sortedAllRecords() {
+    const records = []
+    for (const [, record] of this.#table.entries()) {
+      if (typeof record !== 'object' || record === null) continue
+      if (!isProject(record.project) || typeof record.id !== 'string') continue
+      records.push(record)
+    }
+    records.sort((left, right) => {
+      const byUpdate = instantEpoch(right.updatedAt) - instantEpoch(left.updatedAt)
+      if (byUpdate !== 0) return byUpdate
+      return String(left.id).localeCompare(String(right.id))
+    })
+    return records
   }
 
   /**

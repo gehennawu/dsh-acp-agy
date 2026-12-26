@@ -13,7 +13,7 @@ window.__ModuleLoader__.load({
     /** POST routes that act on the selected ACP session or its local history. */
     const SESSION_ACTION_PATHS = new Set([
       '/connect', '/select-slot', '/select-workspace', '/disconnect', '/resume', '/sessions', '/send', '/cancel',
-      '/permission', '/elicitation', '/config-option', '/fork', '/handoff', '/history', '/history/open',
+      '/permission', '/elicitation', '/config-option', '/fork', '/handoff', '/rename', '/history', '/history/open',
       '/history/close', '/history/delete',
     ])
     let latestChatSnapshot = null
@@ -46,6 +46,12 @@ window.__ModuleLoader__.load({
             ? {
               id: row.lastAgentTurn.id,
               at: row.lastAgentTurn.at,
+              originId: typeof row.lastAgentTurn.originId === 'string' && row.lastAgentTurn.originId !== ''
+                ? row.lastAgentTurn.originId
+                : row.lastAgentTurn.id,
+              originAt: typeof row.lastAgentTurn.originAt === 'number' && Number.isFinite(row.lastAgentTurn.originAt)
+                ? row.lastAgentTurn.originAt
+                : row.lastAgentTurn.at,
               streaming: row.lastAgentTurn.streaming === true,
               stopReason: typeof row.lastAgentTurn.stopReason === 'string' ? row.lastAgentTurn.stopReason : null,
             }
@@ -167,8 +173,6 @@ window.__ModuleLoader__.load({
 
     /** Host route base declared by host/routes.js. */
     const API = '/dsh-antigravity-chat'
-    /** Official Antigravity CLI GitHub repository linked from the CLI version row. */
-    const AGY_GITHUB_URL = 'https://github.com/google-antigravity/antigravity-cli'
     /** Official Antigravity install guide linked from the settings page. */
     const AGY_DOCS_URL = 'https://antigravity.google/docs/getting-started/#download-and-install'
     /** Key this bundle registers under on the Plugins page's bundle-configuration slot. */
@@ -1353,6 +1357,85 @@ window.__ModuleLoader__.load({
       TOOL_LINE_DIFFS.set(diff, result)
       return result
     }
+
+    /** Maximum character length per side for intraline (word/char) highlight. */
+    const MAX_INTRALINE_CHARS = 500
+
+    /**
+     * Highlight the changed inner substring between a deleted line and its
+     * paired added line without running quadratic DP on long minified lines.
+     * @param {string} oldText - deleted line text.
+     * @param {string} newText - added line text.
+     * @returns {{oldParts: Array<{changed: boolean, text: string}>, newParts: Array<{changed: boolean, text: string}>} | null} highlight runs.
+     */
+    function computeIntralineDiff(oldText, newText) {
+      if (typeof oldText !== 'string' || typeof newText !== 'string') return null
+      if (oldText === newText || oldText.length > MAX_INTRALINE_CHARS || newText.length > MAX_INTRALINE_CHARS) return null
+      let prefix = 0
+      const minLen = Math.min(oldText.length, newText.length)
+      while (prefix < minLen && oldText.charCodeAt(prefix) === newText.charCodeAt(prefix)) prefix += 1
+      let oldEnd = oldText.length
+      let newEnd = newText.length
+      while (oldEnd > prefix && newEnd > prefix && oldText.charCodeAt(oldEnd - 1) === newText.charCodeAt(newEnd - 1)) {
+        oldEnd -= 1
+        newEnd -= 1
+      }
+      if (prefix === 0 && oldEnd === oldText.length && newEnd === newText.length) return null
+      const splitSide = (text, end) => {
+        const parts = []
+        if (prefix > 0) parts.push({ changed: false, text: text.slice(0, prefix) })
+        if (end > prefix) parts.push({ changed: true, text: text.slice(prefix, end) })
+        if (end < text.length) parts.push({ changed: false, text: text.slice(end) })
+        return parts
+      }
+      return {
+        oldParts: splitSide(oldText, oldEnd),
+        newParts: splitSide(newText, newEnd),
+      }
+    }
+
+    /**
+     * Pair adjacent deletion/addition runs for side-by-side split view and
+     * intraline highlighting while preserving unchanged rows and fold markers.
+     * @param {Array<object>} rows - folded diff rows.
+     * @returns {{intraline: Map<object, Array<{changed: boolean, text: string}>>, splitRows: Array<object>}} paired metadata.
+     */
+    function buildSplitDiffRows(rows) {
+      const intraline = new Map()
+      const splitRows = []
+      let index = 0
+      while (index < rows.length) {
+        const row = rows[index]
+        if (row.kind === 'fold') {
+          splitRows.push(row)
+          index += 1
+          continue
+        }
+        if (row.kind === 'same') {
+          splitRows.push({ kind: 'pair', left: row, right: row })
+          index += 1
+          continue
+        }
+        const dels = []
+        const adds = []
+        while (index < rows.length && rows[index].kind === 'del') { dels.push(rows[index]); index += 1 }
+        while (index < rows.length && rows[index].kind === 'add') { adds.push(rows[index]); index += 1 }
+        const count = Math.max(dels.length, adds.length)
+        for (let i = 0; i < count; i += 1) {
+          const left = dels[i] ?? null
+          const right = adds[i] ?? null
+          if (left !== null && right !== null) {
+            const intra = computeIntralineDiff(left.text, right.text)
+            if (intra !== null) {
+              intraline.set(left, intra.oldParts)
+              intraline.set(right, intra.newParts)
+            }
+          }
+          splitRows.push({ kind: 'pair', left, right })
+        }
+      }
+      return { intraline, splitRows }
+    }
     // #endregion diff-lines
 
     /**
@@ -1536,6 +1619,10 @@ window.__ModuleLoader__.load({
     function writePersistedUsage(storage, data) {
       if (storage === null) return
       try {
+        if (data === null || data === undefined) {
+          storage.removeItem(USAGE_STORAGE_KEY)
+          return
+        }
         storage.setItem(USAGE_STORAGE_KEY, JSON.stringify({ data, savedAt: Date.now() }))
       } catch {
         // Best-effort: an unwritable cache only costs one manual refresh.
@@ -1945,6 +2032,10 @@ window.__ModuleLoader__.load({
       'diag.processes': 'Processes & CLI',
       'diag.processes.windows': 'Detailed process metrics are unavailable on Windows.',
       'diag.session': 'Current session',
+      'diag.auth': 'Sign-in',
+      'diag.auth.account': 'Account sign-in',
+      'diag.auth.api': 'API key',
+      'diag.auth.apiGateway': 'API gateway',
       'diag.connection': 'Connection',
       'diag.turn': 'Response',
       'diag.context': 'Context',
@@ -2122,6 +2213,8 @@ window.__ModuleLoader__.load({
       'plan.status.pending': 'Pending',
       'plan.status.in_progress': 'In progress',
       'plan.status.completed': 'Completed',
+      'plan.status.skipped': 'Skipped',
+      'plan.status.failed': 'Failed',
       'plan.priority.high': 'High',
       'plan.dock.progress': 'Plan progress: {done} of {total} steps ({percent}%)',
       'plan.dock.expand': 'Show the full plan',
@@ -2138,24 +2231,25 @@ window.__ModuleLoader__.load({
       'timeline.tab.plan': 'Plan',
       'timeline.tab.activity': 'Activity',
       'timeline.tab.changes': 'Changes',
+      'timeline.tab.subagents': 'Subagents',
       'timeline.changes.empty': 'No completed file edits in this conversation yet.',
       'timeline.changes.files': '{count} completed file changes',
       'timeline.changes.filesOne': '1 completed file change',
       'timeline.changes.edits': '{count} completed edits',
       'timeline.changes.editsOne': '1 completed edit',
-      'timeline.changes.viewActivity': 'View tools & subagents',
+      'timeline.changes.viewActivity': 'View execution trace',
       'timeline.plan.progress': 'Progress',
       'timeline.plan.completedCount': '{done}/{total} steps completed',
       'timeline.plan.elapsed': 'Elapsed: {time}',
       'timeline.plan.prev': 'Previous plan',
       'timeline.plan.next': 'Next plan',
       'timeline.plan.empty': 'No plan reported in this conversation yet.',
-      'timeline.plan.viewActivity': 'View tools & subagents',
+      'timeline.plan.viewActivity': 'View execution trace',
       'timeline.plan.status.active': 'In progress',
       'timeline.plan.status.complete': 'Completed',
       'timeline.plan.status.pending': 'Pending',
       'timeline.plan.status.markdown': 'Document',
-      'timeline.activity.empty': 'No tool calls or subagents recorded yet.',
+      'timeline.activity.empty': 'No tool calls recorded yet.',
       'timeline.activity.tools': 'Tool calls',
       'timeline.activity.turn': 'Turn {index}',
       'timeline.activity.summary': '{tools} tools',
@@ -2210,7 +2304,7 @@ window.__ModuleLoader__.load({
       'subagents.empty': 'No subagents recorded in this session.',
       'subagents.unnamed': 'Subagent',
       'subagents.badge': 'Subagents {count}',
-      'subagents.badge.title': 'Open runtime panel',
+      'subagents.badge.title': 'Open subagents in timeline',
       'subagents.state.running': 'Running',
       'subagents.state.dispatched': 'Dispatched',
       'subagents.state.stuck': 'Possibly stuck',
@@ -2272,6 +2366,8 @@ window.__ModuleLoader__.load({
       'activity.preparingTools': 'Preparing tool calls ({count})',
       'activity.waiting': 'Waiting for confirmation: {title}',
       'activity.waitingResponse': 'Waiting for a response…',
+      'activity.backgroundFollowUp': 'Background follow-up…',
+      'activity.silent': 'Still waiting on agent ({minutes}m silent — may be retrying or waiting on a background task)',
       'activity.openTool': 'Show tool details: {title}',
       'activity.done': 'Turn finished',
       'stopReason.maxTokens': 'Stopped at output token limit',
@@ -2325,6 +2421,8 @@ window.__ModuleLoader__.load({
       'notice.forked': 'Inherited conversation context; prior messages are not replayed in this branch.',
       'notice.prompt-failed': 'The agent request failed.',
       'notice.media-rejected': 'The agent rejected the attached media or file (invalid format or too large). For large files, reference the path with @ instead.',
+      'notice.model-catalog-empty': 'Antigravity did not return any available models for this session (possibly due to a network timeout or upstream cache). Disconnect and reconnect to refresh.',
+      'notice.model-catalog-stale': 'The active model key is no longer recognized after an upstream model-list refresh. Disconnect and reconnect to refresh available models.',
       'notice.session-unavailable': 'This session is no longer available. Please reconnect.',
       'notice.permission-options-missing': 'The agent offered no permission option, so the request was cancelled.',
       'acpNotice.title': 'Agent notice',
@@ -2371,6 +2469,8 @@ window.__ModuleLoader__.load({
       'error.attachment-invalid': 'That attachment could not be read.',
       'error.attachment-too-large': 'That attachment is larger than the configured limit.',
       'error.attachment-image-unsupported': 'The agent does not accept image attachments.',
+      'error.attachment-image-type-unsupported': 'This image format is not supported (use PNG, JPEG, WebP, or GIF).',
+      'error.attachment-image-corrupt': 'This image file appears truncated or corrupted and was not attached.',
       'error.attachment-audio-unsupported': 'The agent does not accept audio attachments.',
       'error.attachment-embed-unsupported': 'The agent does not accept embedded file attachments.',
       'error.attachment-count': 'Too many attachments for one message.',
@@ -2380,6 +2480,9 @@ window.__ModuleLoader__.load({
       'error.permission-stale': 'That request is no longer waiting. Review the current card before answering.',
       'error.permission-unknown': 'That option was not offered by the agent.',
       'error.agent-exited': 'The agent process stopped.',
+      'error.agent-heap-corruption': 'Antigravity CLI crashed on Windows (0xC0000374 native heap corruption, known in CLI 1.6.2–1.6.3 during parallel commands). Reconnect or check your CLI version.',
+      'error.router-binary-replaced': 'The Antigravity CLI binary was replaced while the session router was running. End all active sessions to restart the router.',
+      'error.session-setup-timeout': 'Session setup timed out. Check for unreachable or disabled MCP servers in Antigravity CLI settings and try again.',
       'error.connect-failed': 'The agent could not be reached.',
       'error.auth-required': 'ACP could not authenticate this session. Check `agy login --status` on the DSH host. If already signed in, check that the sidebar uses the same CLI and OS user. Otherwise run `agy login` (headless: `agy login --no-browser`).',
       'error.auth-methods': '{hint} Methods reported by the agent: {methods}',
@@ -2432,6 +2535,7 @@ window.__ModuleLoader__.load({
       'error.option-failed': 'The agent could not apply that option.',
       'error.resume-options-changed': 'Some settings could not be restored. Check the current settings before sending.',
       'resumeOptions.model': 'Model',
+      'resumeOptions.thought_level': 'Thinking level',
       'resumeOptions.mode': 'Permission mode',
       'resumeOptions.unreported': 'Not reported',
       'resumeOptions.send': 'Send with current settings',
@@ -2602,7 +2706,7 @@ window.__ModuleLoader__.load({
       'settings.customApi.flashLiteSummary': 'Utility: {model}',
       'settings.customApi.gateway': 'Gateway',
       'settings.customApi.gatewayBadge': 'Gateway',
-      'settings.customApi.gatewayHint': 'Experimental GenAI gateway. No fallback on failure.',
+      'settings.customApi.gatewayHint': 'Experimental GenAI gateway. No fallback on failure. Note: upstream CLI enforces a 60s response-header timeout on gateway turns.',
       'settings.customApi.protocol': 'Protocol',
       'settings.customApi.direct': 'Direct API',
       'settings.customApi.directHint': 'Uses a Gemini API key.',
@@ -2774,6 +2878,86 @@ window.__ModuleLoader__.load({
       'settings.error.custom-api-key-invalid': 'API key must use printable ASCII characters without spaces.',
       'settings.error.custom-api-model-invalid': 'Model must be 1 to 160 characters without control characters. Gateway profiles require a main model ID matching the required format.',
       'settings.error.custom-api-too-many': 'At most 20 third-party API profiles can be saved.',
+      'steer.action': 'Send into the running turn',
+      'steer.reload': 'Steering needs a Host update. Close active agy sessions, then press F5.',
+      'steer.wait': 'Available while this turn is running.',
+      'steer.wait.approval': 'Finish the pending approval or answer first.',
+      'steer.fromQueue': 'Steer now',
+      'steer.fromQueueTitle': 'Send this queued message into the running turn now',
+      'queue.moveUp': 'Move up',
+      'queue.moveDown': 'Move down',
+      'draft.waiting.steer': 'Enter steers this turn · Ctrl/⌘+Enter queues it',
+      'draft.waiting.steerModEnter': 'Ctrl/⌘+Enter steers this turn · Shift+Alt+Enter queues it',
+      'settings.prefs.midTurn': 'While agent is working',
+      'settings.prefs.midTurnQueue': 'Queue',
+      'settings.prefs.midTurnSteer': 'Steer',
+      'settings.prefs.midTurnHintQueue': 'Enter queues for after the turn · Ctrl/⌘+Enter steers now (when supported)',
+      'settings.prefs.midTurnHintSteer': 'Enter steers the running turn (when supported) · Ctrl/⌘+Enter queues instead',
+      'settings.prefs.soundTitle': 'Play notification sound',
+      'settings.prefs.soundHint': 'Synthesize a gentle chime for approvals and completed turns',
+      'usage.clear': 'Clear cache',
+      'usage.clearTitle': 'Clear cached quota snapshot',
+      'rename.action': 'Rename session',
+      'rename.title': 'Rename session',
+      'rename.placeholder': 'Enter a session title…',
+      'rename.save': 'Save',
+      'rename.cancel': 'Cancel',
+      'rename.saving': 'Renaming…',
+      'error.rename-unsupported': 'This agent does not support native session renaming.',
+      'error.rename-invalid': 'Enter a valid non-empty session title.',
+      'error.rename-failed': 'Could not rename this session.',
+      'export.copy': 'Copy conversation as Markdown',
+      'export.download': 'Export conversation (.md)',
+      'export.copied': 'Copied conversation as Markdown',
+      'export.failed': 'Could not copy conversation',
+      'search.live.open': 'Find in conversation (Alt+F)',
+      'search.live.placeholder': 'Find in this conversation…',
+      'search.live.prev': 'Previous match (Alt+↑)',
+      'search.live.next': 'Next match (Alt+↓)',
+      'search.live.close': 'Close search',
+      'search.live.none': 'No matches',
+      'search.live.count': '{current} / {total}',
+      'history.scope.project': 'This project',
+      'history.scope.all': 'All projects',
+      'history.scope.aria': 'Search scope',
+      'slots.attentionNext': 'Next needing attention (Alt+N)',
+      'slots.attentionBadge': '{count} waiting',
+      'slots.queuedBadge': '{count} queued',
+      'slots.recentlyClosed': 'Recently closed',
+      'slots.reopenClosed': 'Reopen {title}',
+      'slots.reopenShortcut': 'Reopen recently closed session (Ctrl/⌘+Shift+T)',
+      'tools.diff.unified': 'Unified',
+      'tools.diff.split': 'Split',
+      'tools.diff.copy': 'Copy diff',
+      'tools.diff.copied': 'Copied',
+      'tools.diff.annotateLine': 'Comment on line {line}',
+      'tools.diff.annotatePrompt': 'Review note for {path}:{range}',
+      'tools.diff.annotatePlaceholder': 'Add a review comment for this line… (Shift+click another line for a range)',
+      'tools.diff.annotateAdd': 'Add note',
+      'tools.diff.annotateCancel': 'Cancel',
+      'diffReview.title': 'Diff review notes ({count})',
+      'diffReview.insert': 'Insert into draft',
+      'diffReview.send': 'Send review',
+      'diffReview.clear': 'Clear all',
+      'diffReview.remove': 'Remove note',
+      'mermaid.diagram': 'Diagram',
+      'mermaid.source': 'Source',
+      'mermaid.zoomIn': 'Zoom in',
+      'mermaid.zoomOut': 'Zoom out',
+      'mermaid.zoomReset': 'Reset zoom',
+      'mermaid.fallback': 'Showing source (diagram syntax incomplete or unsupported)',
+      'snippets.group': 'Saved snippets',
+      'snippets.saveCurrent': 'Save current draft as snippet',
+      'snippets.add': 'New snippet',
+      'snippets.titlePlaceholder': 'Snippet title…',
+      'snippets.bodyPlaceholder': 'Prompt text to insert…',
+      'snippets.save': 'Save snippet',
+      'snippets.cancel': 'Cancel',
+      'snippets.delete': 'Delete snippet',
+      'snippets.empty': 'No saved snippets yet.',
+      'timeline.activity.searchPlaceholder': 'Filter commands or outputs…',
+      'timeline.activity.kindAll': 'All types',
+      'timeline.jumpToTurn': 'Jump to turn',
     }
     const ZH = {
       panel: 'Antigravity',
@@ -2993,6 +3177,10 @@ window.__ModuleLoader__.load({
       'diag.processes': '进程与 CLI',
       'diag.processes.windows': 'Windows 暂不支持详细进程监控。',
       'diag.session': '当前会话',
+      'diag.auth': '登录方式',
+      'diag.auth.account': '账号登录',
+      'diag.auth.api': 'API 登录',
+      'diag.auth.apiGateway': 'API 网关',
       'diag.connection': '连接方式',
       'diag.turn': '回复状态',
       'diag.context': '上下文占用',
@@ -3170,6 +3358,8 @@ window.__ModuleLoader__.load({
       'plan.status.pending': '待处理',
       'plan.status.in_progress': '进行中',
       'plan.status.completed': '已完成',
+      'plan.status.skipped': '已跳过',
+      'plan.status.failed': '失败',
       'plan.priority.high': '高优',
       'plan.dock.progress': '计划进度：{done}/{total} 步（{percent}%）',
       'plan.dock.expand': '展开完整计划',
@@ -3186,24 +3376,25 @@ window.__ModuleLoader__.load({
       'timeline.tab.plan': '计划',
       'timeline.tab.activity': '执行',
       'timeline.tab.changes': '变更',
+      'timeline.tab.subagents': '子代理',
       'timeline.changes.empty': '本会话暂无已完成的文件修改。',
       'timeline.changes.files': '已完成 {count} 个文件的修改',
       'timeline.changes.filesOne': '已完成 1 个文件的修改',
       'timeline.changes.edits': '{count} 次已完成的修改',
       'timeline.changes.editsOne': '1 次已完成的修改',
-      'timeline.changes.viewActivity': '查看工具与子代理',
+      'timeline.changes.viewActivity': '查看执行记录',
       'timeline.plan.progress': '进度',
       'timeline.plan.completedCount': '{done}/{total} 项已完成',
       'timeline.plan.elapsed': '已用时间：{time}',
       'timeline.plan.prev': '上一份计划',
       'timeline.plan.next': '下一份计划',
       'timeline.plan.empty': '本次对话还没有计划记录。',
-      'timeline.plan.viewActivity': '查看工具与子代理',
+      'timeline.plan.viewActivity': '查看执行记录',
       'timeline.plan.status.active': '进行中',
       'timeline.plan.status.complete': '已完成',
       'timeline.plan.status.pending': '待处理',
       'timeline.plan.status.markdown': '计划文档',
-      'timeline.activity.empty': '还没有工具调用或子代理记录。',
+      'timeline.activity.empty': '还没有工具调用记录。',
       'timeline.activity.tools': '工具调用',
       'timeline.activity.turn': '第 {index} 轮',
       'timeline.activity.summary': '{tools} 次工具调用',
@@ -3258,7 +3449,7 @@ window.__ModuleLoader__.load({
       'subagents.empty': '当前会话暂无子代理记录。',
       'subagents.unnamed': '子代理',
       'subagents.badge': '子代理 {count}',
-      'subagents.badge.title': '打开运行面板',
+      'subagents.badge.title': '在时间线中查看子代理',
       'subagents.state.running': '进行中',
       'subagents.state.dispatched': '已派出',
       'subagents.state.stuck': '可能卡住',
@@ -3320,6 +3511,8 @@ window.__ModuleLoader__.load({
       'activity.preparingTools': '正在准备工具调用 ({count})',
       'activity.waiting': '等待确认：{title}',
       'activity.waitingResponse': '等待回应…',
+      'activity.backgroundFollowUp': '后台跟进中…',
+      'activity.silent': '等待 agent 响应中（已静默 {minutes} 分钟，可能处于重试退避或等待后台任务）',
       'activity.openTool': '查看工具详情：{title}',
       'activity.done': '本轮已结束',
       'stopReason.maxTokens': '已达到输出长度上限',
@@ -3373,6 +3566,8 @@ window.__ModuleLoader__.load({
       'notice.forked': '已继承上下文，旧消息不在分支中重放',
       'notice.prompt-failed': 'agent 请求失败。',
       'notice.media-rejected': 'agent 拒绝了所附带的多媒体或文件（格式不受支持或体积过大）。大文件请改用 @文件路径 引用。',
+      'notice.model-catalog-empty': 'Antigravity 未返回本会话的可用模型列表（可能因网络超时或上游 5 分钟缓存所致），请断开后重新连接。',
+      'notice.model-catalog-stale': '上游刷新模型列表后当前模型标识已失效，请断开并重新连接会话以刷新模型目录。',
       'notice.session-unavailable': '该会话已不可用，请重新连接',
       'notice.permission-options-missing': 'agent 没有提供任何权限选项，已按取消处理。',
       'acpNotice.title': 'agent 通知',
@@ -3419,6 +3614,8 @@ window.__ModuleLoader__.load({
       'error.attachment-invalid': '该附件无法读取。',
       'error.attachment-too-large': '该附件超过配置的大小上限。',
       'error.attachment-image-unsupported': '该 agent 不接受图片附件。',
+      'error.attachment-image-type-unsupported': '不支持此图片格式（请使用 PNG、JPEG、WebP 或 GIF）。',
+      'error.attachment-image-corrupt': '该图片文件疑似截断或损坏，未添加为附件。',
       'error.attachment-audio-unsupported': '该 agent 不接受音频附件。',
       'error.attachment-embed-unsupported': '该 agent 不接受内嵌文件附件。',
       'error.attachment-count': '单条消息的附件过多。',
@@ -3428,6 +3625,9 @@ window.__ModuleLoader__.load({
       'error.permission-stale': '这项请求已不再等待答复，请查看当前卡片后再选择。',
       'error.permission-unknown': 'agent 没有提供该选项。',
       'error.agent-exited': 'agent 进程已停止。',
+      'error.agent-heap-corruption': 'Antigravity CLI 在 Windows 上发生原生堆损坏崩溃（0xC0000374，多见于 CLI 1.6.2–1.6.3 并行命令场景），请重连或检查 CLI 版本。',
+      'error.router-binary-replaced': 'Antigravity CLI 二进制文件在多会话路由运行期间被替换，请先结束全部活跃会话以重启路由。',
+      'error.session-setup-timeout': '会话启动超时，请检查 Antigravity CLI 中是否配置了已禁用但不可达的 MCP 服务器后重试。',
       'error.connect-failed': '无法连接到 agent。',
       'error.auth-required': 'ACP 会话认证失败，不代表终端已退出登录。请在 DSH 宿主运行 `agy login --status`。如已登录，请核对侧栏与终端的 CLI 路径和系统用户是否一致；未登录时再运行 `agy login`（无浏览器时用 `agy login --no-browser`）。',
       'error.auth-methods': '{hint}Agent 报告的认证方式：{methods}',
@@ -3480,6 +3680,7 @@ window.__ModuleLoader__.load({
       'error.option-failed': 'agent 无法应用该选项。',
       'error.resume-options-changed': '部分设置未能恢复，请核对当前设置后再发送。',
       'resumeOptions.model': '模型',
+      'resumeOptions.thought_level': '思考等级',
       'resumeOptions.mode': '权限档位',
       'resumeOptions.unreported': '未报告',
       'resumeOptions.send': '按当前设置发送',
@@ -3650,7 +3851,7 @@ window.__ModuleLoader__.load({
       'settings.customApi.flashLiteSummary': '辅助：{model}',
       'settings.customApi.gateway': 'Gateway',
       'settings.customApi.gatewayBadge': 'Gateway',
-      'settings.customApi.gatewayHint': '实验性 GenAI 网关，失败不回退。',
+      'settings.customApi.gatewayHint': '实验性 GenAI 网关，失败不回退。注意：上游 CLI 对网关回合存在固定 60 秒响应头超时。',
       'settings.customApi.protocol': '接入协议',
       'settings.customApi.direct': 'API 直连',
       'settings.customApi.directHint': '使用 Gemini API Key。',
@@ -3822,6 +4023,86 @@ window.__ModuleLoader__.load({
       'settings.error.custom-api-key-invalid': 'API Key 仅支持不含空格的可打印 ASCII 字符。',
       'settings.error.custom-api-model-invalid': '模型长度需在 1 到 160 个字符以内且不能包含控制字符；Gateway 需填写符合格式要求的主模型 ID。',
       'settings.error.custom-api-too-many': '最多支持保存 20 组第三方 API 配置。',
+      'steer.action': '插话发送到当前回合',
+      'steer.reload': '插话需要更新插件后端。请在关闭所有活跃 agy 会话后按 F5。',
+      'steer.wait': '仅本轮运行时可插话。',
+      'steer.wait.approval': '请先处理待处理的授权或问题。',
+      'steer.fromQueue': '立即插话',
+      'steer.fromQueueTitle': '将该排队消息直接插话发送到当前运行中的回合',
+      'queue.moveUp': '上移',
+      'queue.moveDown': '下移',
+      'draft.waiting.steer': '按 Enter 插话当前回合 · 按 Ctrl/⌘+Enter 改为排队',
+      'draft.waiting.steerModEnter': '按 Ctrl/⌘+Enter 插话当前回合 · 按 Shift+Alt+Enter 改为排队',
+      'settings.prefs.midTurn': '回复运行中发送行为',
+      'settings.prefs.midTurnQueue': '排队',
+      'settings.prefs.midTurnSteer': '插话',
+      'settings.prefs.midTurnHintQueue': '按 Enter 排队到本轮结束后发送 · 支持插话时按 Ctrl/⌘+Enter 立即插话',
+      'settings.prefs.midTurnHintSteer': '支持插话时按 Enter 直接插话当前回合 · 按 Ctrl/⌘+Enter 改为排队',
+      'settings.prefs.soundTitle': '启用声音提醒',
+      'settings.prefs.soundHint': '待确认审批/提问或后台回合完成时播放轻柔提示音',
+      'usage.clear': '清除缓存',
+      'usage.clearTitle': '清除当前缓存的额度快照',
+      'rename.action': '重命名会话',
+      'rename.title': '重命名会话',
+      'rename.placeholder': '输入新的会话标题…',
+      'rename.save': '保存',
+      'rename.cancel': '取消',
+      'rename.saving': '正在重命名…',
+      'error.rename-unsupported': '当前 Agent 未声明原生会话改名能力。',
+      'error.rename-invalid': '请输入有效的非空会话标题。',
+      'error.rename-failed': '重命名会话失败。',
+      'export.copy': '复制整段对话 (Markdown)',
+      'export.download': '导出对话 (.md)',
+      'export.copied': '已复制 Markdown 对话',
+      'export.failed': '复制对话失败',
+      'search.live.open': '在当前对话中查找 (Alt+F)',
+      'search.live.placeholder': '在当前对话中查找…',
+      'search.live.prev': '上一个匹配 (Alt+↑)',
+      'search.live.next': '下一个匹配 (Alt+↓)',
+      'search.live.close': '关闭查找',
+      'search.live.none': '无匹配',
+      'search.live.count': '{current} / {total}',
+      'history.scope.project': '当前项目',
+      'history.scope.all': '全部项目',
+      'history.scope.aria': '搜索范围',
+      'slots.attentionNext': '跳到下一个待处理会话 (Alt+N)',
+      'slots.attentionBadge': '{count} 待处理',
+      'slots.queuedBadge': '{count} 排队',
+      'slots.recentlyClosed': '最近关闭',
+      'slots.reopenClosed': '重新打开 {title}',
+      'slots.reopenShortcut': '重新打开最近关闭的会话 (Ctrl/⌘+Shift+T)',
+      'tools.diff.unified': '合并',
+      'tools.diff.split': '分栏',
+      'tools.diff.copy': '复制差异',
+      'tools.diff.copied': '已复制',
+      'tools.diff.annotateLine': '批注第 {line} 行',
+      'tools.diff.annotatePrompt': '评审批注 {path}:{range}',
+      'tools.diff.annotatePlaceholder': '输入该行修改意见…（按住 Shift 点另一行可选范围）',
+      'tools.diff.annotateAdd': '加入评审',
+      'tools.diff.annotateCancel': '取消',
+      'diffReview.title': '代码评审批注（{count} 条）',
+      'diffReview.insert': '填入输入框',
+      'diffReview.send': '打包发送',
+      'diffReview.clear': '清空',
+      'diffReview.remove': '移除批注',
+      'mermaid.diagram': '图表',
+      'mermaid.source': '源码',
+      'mermaid.zoomIn': '放大',
+      'mermaid.zoomOut': '缩小',
+      'mermaid.zoomReset': '重置缩放',
+      'mermaid.fallback': '当前显示源码（图表语法未完成或暂不支持渲染）',
+      'snippets.group': '常用片段',
+      'snippets.saveCurrent': '将当前草稿存为片段',
+      'snippets.add': '新建片段',
+      'snippets.titlePlaceholder': '片段名称…',
+      'snippets.bodyPlaceholder': '要插入的提示词内容…',
+      'snippets.save': '保存片段',
+      'snippets.cancel': '取消',
+      'snippets.delete': '删除片段',
+      'snippets.empty': '暂无保存的片段。',
+      'timeline.activity.searchPlaceholder': '筛选命令或输出…',
+      'timeline.activity.kindAll': '全部类型',
+      'timeline.jumpToTurn': '定位到对话回合',
     }
 
     /**
@@ -4799,6 +5080,9 @@ window.__ModuleLoader__.load({
     function createCliUpdateStore(options = {}) {
       const storage = options.storage === undefined ? resolvePluginUpdateStorage() : options.storage
       const read = typeof options.read === 'function' ? options.read : readCliUpdateView
+      const pollRunner = typeof options.runWithPolling === 'function'
+        ? options.runWithPolling
+        : (typeof runCliUpdateWithPolling === 'function' ? runCliUpdateWithPolling : null)
       let snapshot = {
         value: null,
         error: null,
@@ -4825,7 +5109,7 @@ window.__ModuleLoader__.load({
         loadPromise = (async () => {
           const result = await read()
           loaded = true
-          if (result?.ok === true && result.value !== null && typeof result.value === 'object') {
+          if (result?.ok === true && result.value !== null && typeof result.value === 'object' && snapshot.pending === null) {
             update({ value: normalizeCliUpdate(result.value), error: null })
           }
           return snapshot
@@ -4847,6 +5131,88 @@ window.__ModuleLoader__.load({
           error,
           pending: null,
         })
+      }
+
+      function syncFromDiagnostics(raw) {
+        if (raw === null || typeof raw !== 'object' || snapshot.pending !== null) return
+        loaded = true
+        const next = normalizeCliUpdate(raw)
+        const prev = snapshot.value
+        const same = prev !== null
+          && prev.supported === next.supported
+          && prev.checking === next.checking
+          && prev.installing === next.installing
+          && prev.checkedAt === next.checkedAt
+          && prev.installedVersion === next.installedVersion
+          && prev.latestVersion === next.latestVersion
+          && prev.updateAvailable === next.updateAvailable
+          && prev.updatedAt === next.updatedAt
+          && prev.updatedToVersion === next.updatedToVersion
+          && prev.stage === next.stage
+          && prev.downloadedBytes === next.downloadedBytes
+          && prev.totalBytes === next.totalBytes
+          && prev.logs.length === next.logs.length
+          && prev.error?.code === next.error?.code
+          && prev.error?.message === next.error?.message
+        if (same) return
+        const newerCheck = next.checkedAt !== null && (prev?.checkedAt === null || prev?.checkedAt === undefined || next.checkedAt > prev.checkedAt)
+        const nextError = next.error !== null ? next.error : (newerCheck ? null : snapshot.error)
+        update({ value: next, error: nextError })
+      }
+
+      async function run(kind, postAction) {
+        if ((kind !== 'check' && kind !== 'install') || snapshot.pending !== null) {
+          return { ok: false, value: snapshot.value, error: { code: 'update-in-progress', message: '' } }
+        }
+        const post = typeof postAction === 'function'
+          ? postAction
+          : (typeof postActionRoot === 'function' ? postActionRoot : null)
+        if (post === null) {
+          return { ok: false, value: snapshot.value, error: { code: 'update-failed', message: '' } }
+        }
+        update({
+          pending: kind,
+          error: null,
+          value: normalizeCliUpdate({
+            ...(snapshot.value ?? {}),
+            checking: kind === 'check',
+            installing: kind === 'install',
+            stage: kind === 'install' ? 'checking-target' : 'fetching-manifest',
+            downloadedBytes: null,
+            totalBytes: null,
+            error: null,
+            logs: [],
+          }),
+        })
+        try {
+          const runPost = () => post(kind === 'install' ? '/cli-update/install' : '/cli-update/check', {})
+          const result = pollRunner !== null
+            ? await pollRunner(runPost, next => { setProgress(next) }, () => false)
+            : await runPost()
+          const settledValue = result?.value === undefined || result?.value === null
+            ? null
+            : normalizeCliUpdate({ ...result.value, checking: false, installing: false })
+          const settledError = result?.ok === true ? null : (result?.error ?? { code: 'update-failed', message: '' })
+          update({
+            value: settledValue !== null
+              ? settledValue
+              : (snapshot.value === null ? null : { ...snapshot.value, checking: false, installing: false }),
+            error: settledError,
+            pending: null,
+          })
+          return { ok: result?.ok === true, value: snapshot.value, error: settledError }
+        } catch (error) {
+          const settledError = {
+            code: 'update-failed',
+            message: String(error && error.message ? error.message : error),
+          }
+          update({
+            value: snapshot.value === null ? null : { ...snapshot.value, checking: false, installing: false },
+            error: settledError,
+            pending: null,
+          })
+          return { ok: false, value: snapshot.value, error: settledError }
+        }
       }
 
       function setAutoCheck(enabled) {
@@ -4884,6 +5250,8 @@ window.__ModuleLoader__.load({
         setPending,
         setProgress,
         setResult,
+        syncFromDiagnostics,
+        run,
         setAutoCheck,
         maybeAutoCheck,
       }
@@ -4892,6 +5260,47 @@ window.__ModuleLoader__.load({
     const cliUpdateStore = createCliUpdateStore()
     const releaseNotesMemoryCache = new Map()
     // #endregion cli-update-store
+
+    /**
+     * Resolve CLI update availability, falling back to semver comparison when
+     * the Host skipped on-disk probing while `agy` was active.
+     * @param {object | null | undefined} update - normalized CLI update view.
+     * @param {object | null | undefined} [cli] - optional runtime CLI info from `/diagnostics`.
+     * @returns {{effectiveVersion: string | null, updateAvailable: boolean | null, canUpgrade: boolean}} derived flags.
+     */
+    function cliUpdateResolveAvailability(update, cli = null) {
+      const effectiveVersion = cli?.installedVersion ?? update?.installedVersion ?? cli?.runningVersion ?? null
+      if (update === null || update === undefined) {
+        return { effectiveVersion, updateAvailable: null, canUpgrade: false }
+      }
+      const compared = update.updateAvailable === null && effectiveVersion !== null && update.latestVersion !== null
+        ? compareSemverStrings(effectiveVersion, update.latestVersion)
+        : null
+      const updateAvailable = update.updateAvailable !== null
+        ? update.updateAvailable
+        : (compared === null ? null : compared < 0)
+      const canUpgrade = update.supported === true
+        && update.latestVersion !== null
+        && (
+          updateAvailable === true
+          || (
+            updateAvailable === null
+            && update.updatedToVersion !== update.latestVersion
+          )
+        )
+      return { effectiveVersion, updateAvailable, canUpgrade }
+    }
+
+    /**
+     * Whether the shared CLI update state currently reports a newer release.
+     * @param {object | null | undefined} update - normalized CLI update view.
+     * @param {object | null | undefined} [cli] - optional runtime CLI info.
+     * @returns {boolean} true when a newer CLI release is confirmed.
+     */
+    function cliUpdateHasAvailable(update, cli = null) {
+      const { updateAvailable } = cliUpdateResolveAvailability(update, cli)
+      return update?.supported !== false && updateAvailable === true && update?.latestVersion !== null
+    }
 
     function useCliUpdateStore() {
       const view = React.useSyncExternalStore(
@@ -5385,9 +5794,11 @@ window.__ModuleLoader__.load({
       ].filter(Boolean).join(' · ')
       // Reuse the browser tag for queue growth. Polls and withdrawals must
       // not re-alert the user about an unchanged head.
+      const activeSlotId = typeof next.activeSlot === 'string' && next.activeSlot !== '' ? next.activeSlot : null
       if (permissionKey !== null && (permissionKey !== prev.permissionKey || permissionQueue > (prev.permissionQueue ?? 0))) {
         event = {
           kind: 'waiting',
+          slot: activeSlotId,
           tag: permissionKey,
           title: t('notify.permissionTitle'),
           body: describeRequest(next.permission, (typeof next.permission.toolCall?.title === 'string' && next.permission.toolCall.title.trim() !== '')
@@ -5397,6 +5808,7 @@ window.__ModuleLoader__.load({
       } else if (elicitationKey !== null && (elicitationKey !== prev.elicitationKey || questionQueue > (prev.questionQueue ?? 0))) {
         event = {
           kind: 'waiting',
+          slot: activeSlotId,
           tag: elicitationKey,
           title: t('notify.questionTitle'),
           body: describeRequest(next.elicitation, (typeof next.elicitation.message === 'string' && next.elicitation.message.trim() !== '')
@@ -5420,6 +5832,7 @@ window.__ModuleLoader__.load({
         finishedEntryId = next.lastEntry.id
         event = {
           kind: 'done',
+          slot: activeSlotId,
           tag: `done:${next.lastEntry.id}`,
           title: t('notify.doneTitle'),
           body: t('notify.doneBody'),
@@ -5442,6 +5855,7 @@ window.__ModuleLoader__.load({
           if (event === null && waitingKey !== null && waitingKey !== prevRow?.waitingKey) {
             event = {
               kind: 'waiting',
+              slot: row.slot,
               tag: `bg-wait:${waitingKey}`,
               title: t(waitingKind === 'permission' ? 'notify.permissionTitle' : 'notify.questionTitle'),
               body: label !== '' ? label : t(waitingKind === 'permission' ? 'notify.permissionBody' : 'notify.questionBody'),
@@ -5449,6 +5863,7 @@ window.__ModuleLoader__.load({
           } else if (event === null && prevRow?.working === true && !rowWorking && row.phase === 'ready' && waitingKey === null) {
             event = {
               kind: 'done',
+              slot: row.slot,
               tag: `bg-done:${row.slot}:${row.sessionId ?? ''}`,
               title: t('notify.doneTitle'),
               body: label !== '' ? label : t('notify.doneBody'),
@@ -5474,11 +5889,76 @@ window.__ModuleLoader__.load({
 
     // #region client-preferences
     const SEND_KEY_STORAGE_KEY = 'dsh-acp-agy:send-key:v1'
+    const MID_TURN_STORAGE_KEY = 'dsh-acp-agy:mid-turn:v1'
+    const SOUND_STORAGE_KEY = 'dsh-acp-agy:sound:v1'
     const AUTO_COMPRESS_IMAGE_STORAGE_KEY = 'dsh-acp-agy:auto-compress-image:v1'
     const ACTIVITY_EXPAND_STORAGE_KEY = 'dsh-acp-agy:activity-expand:v1'
     const RECENT_MODES_STORAGE_KEY = 'dsh-acp-agy:recent-modes:v1'
     const MAX_RECENT_MODES = 16
     const DEFAULT_ACTIVITY_EXPAND = Object.freeze({ thought: false, tools: false })
+
+    /** Read preferred mid-turn submit behavior (`queue` or `steer`). */
+    function readMidTurnBehavior(storage) {
+      try {
+        return storage?.getItem?.(MID_TURN_STORAGE_KEY) === 'steer' ? 'steer' : 'queue'
+      } catch {
+        return 'queue'
+      }
+    }
+
+    /** Persist preferred mid-turn submit behavior best-effort. */
+    function writeMidTurnBehavior(storage, value) {
+      const normalized = value === 'steer' ? 'steer' : 'queue'
+      try {
+        if (normalized === 'queue') storage?.removeItem?.(MID_TURN_STORAGE_KEY)
+        else storage?.setItem?.(MID_TURN_STORAGE_KEY, normalized)
+      } catch {}
+      return normalized
+    }
+
+    /** Read whether gentle synthesized sound alerts are enabled (default false). */
+    function readSoundPreference(storage) {
+      try {
+        return storage?.getItem?.(SOUND_STORAGE_KEY) === '1'
+      } catch {
+        return false
+      }
+    }
+
+    /** Persist sound alert preference best-effort. */
+    function writeSoundPreference(storage, enabled) {
+      const normalized = enabled === true
+      try {
+        if (!normalized) storage?.removeItem?.(SOUND_STORAGE_KEY)
+        else storage?.setItem?.(SOUND_STORAGE_KEY, '1')
+      } catch {}
+      return normalized
+    }
+
+    /** Play a soft, zero-asset Web Audio chime for waiting/completed events. */
+    function playNotificationChime(kind) {
+      try {
+        const AudioCtx = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)
+        if (typeof AudioCtx !== 'function') return
+        const ctx = new AudioCtx()
+        const now = ctx.currentTime
+        const notes = kind === 'waiting' ? [587.33, 880] : [523.25, 659.25]
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator()
+          const gain = ctx.createGain()
+          osc.type = 'sine'
+          osc.frequency.setValueAtTime(freq, now + idx * 0.11)
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.11)
+          gain.gain.exponentialRampToValueAtTime(0.07, now + idx * 0.11 + 0.02)
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.22)
+          osc.connect(gain)
+          gain.connect(ctx.destination)
+          osc.start(now + idx * 0.11)
+          osc.stop(now + idx * 0.11 + 0.24)
+        })
+        setTimeout(() => { try { void ctx.close?.() } catch {} }, 600)
+      } catch {}
+    }
 
     /** Read preferred composer send shortcut (`enter` or `mod-enter`). */
     function readSendKeyPreference(storage) {
@@ -5616,6 +6096,8 @@ window.__ModuleLoader__.load({
       NOTIFY_STORAGE_KEY,
       NOTIFY_CHANNELS_STORAGE_KEY,
       SEND_KEY_STORAGE_KEY,
+      MID_TURN_STORAGE_KEY,
+      SOUND_STORAGE_KEY,
       AUTO_COMPRESS_IMAGE_STORAGE_KEY,
       ACTIVITY_EXPAND_STORAGE_KEY,
       RECENT_MODES_STORAGE_KEY,
@@ -5629,6 +6111,8 @@ window.__ModuleLoader__.load({
           notifyEnabled: readNotifyPreference(storage),
           notifyChannels: readNotifyChannels(storage),
           sendKey: readSendKeyPreference(storage),
+          midTurnBehavior: readMidTurnBehavior(storage),
+          soundEnabled: readSoundPreference(storage),
           autoCompressImage: readAutoCompressImagePreference(storage),
           activityExpand: readActivityExpandPreference(storage),
           recentModes: readRecentModes(storage),
@@ -5649,6 +6133,8 @@ window.__ModuleLoader__.load({
           && next.notifyChannels.waiting === snapshot.notifyChannels.waiting
           && next.notifyChannels.done === snapshot.notifyChannels.done
           && next.sendKey === snapshot.sendKey
+          && next.midTurnBehavior === snapshot.midTurnBehavior
+          && next.soundEnabled === snapshot.soundEnabled
           && next.autoCompressImage === snapshot.autoCompressImage
           && next.activityExpand.thought === snapshot.activityExpand.thought
           && next.activityExpand.tools === snapshot.activityExpand.tools
@@ -5689,6 +6175,14 @@ window.__ModuleLoader__.load({
           const nextSendKey = writeSendKeyPreference(getStorage(), value)
           return commit({ ...snapshot, sendKey: nextSendKey })
         },
+        setMidTurnBehavior(value) {
+          const nextBehavior = writeMidTurnBehavior(getStorage(), value)
+          return commit({ ...snapshot, midTurnBehavior: nextBehavior })
+        },
+        setSoundEnabled(enabled) {
+          const nextSound = writeSoundPreference(getStorage(), enabled)
+          return commit({ ...snapshot, soundEnabled: nextSound })
+        },
         setAutoCompressImage(enabled) {
           const nextCompress = writeAutoCompressImagePreference(getStorage(), enabled)
           return commit({ ...snapshot, autoCompressImage: nextCompress })
@@ -5716,12 +6210,15 @@ window.__ModuleLoader__.load({
       return prefs
     }
 
-    /** Emit deduplicated browser notifications using the persisted settings preference. */
-    function useBrowserNotifications({ connected, viewing, working, permission, elicitation, transcript, activeSlot, liveSessions, t }) {
+    /** Emit deduplicated browser notifications and optional sound chimes using persisted settings. */
+    function useBrowserNotifications({ connected, viewing, working, permission, elicitation, transcript, activeSlot, liveSessions, onSelectSlot, onJumpToWaiting, t }) {
       const prefs = useClientPreferences()
       const notifyEnabled = prefs.notifyEnabled
       const notifyChannels = prefs.notifyChannels
+      const soundEnabled = prefs.soundEnabled
       const tracker = useRef({ working: false, permissionKey: null, elicitationKey: null, finishedEntryId: null, bgSlots: {} })
+      const handlersRef = useRef({ onSelectSlot, onJumpToWaiting })
+      handlersRef.current = { onSelectSlot, onJumpToWaiting }
       const lastEntry = transcript.at(-1) ?? null
       useEffect(() => {
         const { state, event } = nextNotificationEvent(tracker.current, {
@@ -5729,16 +6226,27 @@ window.__ModuleLoader__.load({
           hidden: typeof document !== 'undefined' && document.hidden === true,
         }, t)
         tracker.current = state
+        if (event === null) return
+        if (soundEnabled === true && shouldEmitNotificationEvent(true, notifyChannels, event)) {
+          playNotificationChime(event.kind)
+        }
         if (!shouldEmitNotificationEvent(notifyEnabled, notifyChannels, event)
           || typeof Notification !== 'function' || Notification.permission !== 'granted') return
         try {
           const notification = new Notification(event.title, { body: event.body, tag: event.tag })
           notification.onclick = () => {
             try { window.focus() } catch {}
+            try {
+              if (typeof event.slot === 'string' && event.slot !== '' && event.slot !== activeSlot) {
+                handlersRef.current.onSelectSlot?.(event.slot)
+              } else if (event.kind === 'waiting') {
+                handlersRef.current.onJumpToWaiting?.()
+              }
+            } catch {}
             notification.close?.()
           }
         } catch {}
-      }, [notifyEnabled, notifyChannels.waiting, notifyChannels.done, connected, viewing, working, permission, elicitation, lastEntry, activeSlot, liveSessions, t])
+      }, [notifyEnabled, soundEnabled, notifyChannels.waiting, notifyChannels.done, connected, viewing, working, permission, elicitation, lastEntry, activeSlot, liveSessions, t])
     }
 
     // #region image-compress
@@ -5891,9 +6399,11 @@ window.__ModuleLoader__.load({
           ? entry.nativeSessionId
           : null
         const lastMessage = typeof entry.lastMessage === 'string' ? entry.lastMessage.trim() : ''
+        const project = typeof entry.project === 'string' && entry.project.trim() !== '' ? entry.project.trim() : undefined
         conversations.push({
           id: entry.id,
           title,
+          ...(project !== undefined ? { project } : {}),
           updatedAt: entry.updatedAt === undefined ? null : entry.updatedAt,
           messageCount,
           nativeSessionId,
@@ -6322,28 +6832,22 @@ window.__ModuleLoader__.load({
         return { action: 'hold', reason: 'turn-changed' }
       }
       const transcript = Array.isArray(input.transcript) ? input.transcript : []
-      const turn = transcript.find(entry => entry !== null && typeof entry === 'object'
-        && entry.kind === 'agent' && entry.id === queued.turnId)
-      if (turn === undefined) return { action: 'hold', reason: 'turn-changed' }
+      // Segments split by a mid-turn steer share the original turn's origin.
+      // Only the newest segment may release the queue, so trailing output of
+      // an earlier steered prompt cannot send the follow-up too early.
+      const lastAgent = latestAgentTurnOrigin(transcript)
+      if (lastAgent === null) return { action: 'hold', reason: 'turn-changed' }
       // The id alone is not enough: a Host reload may regenerate entry seeds,
       // so the exact turn start time must still match.
-      if (turn.at !== queued.turnAt) return { action: 'hold', reason: 'turn-changed' }
-      if (turn.streaming === true) return { action: 'wait' }
-      if (turn.stopReason === 'cancelled') return { action: 'hold', reason: 'cancelled' }
-      if (turn.stopReason === 'error') return { action: 'hold', reason: 'error' }
-      if (turn.stopReason !== 'end_turn') return { action: 'hold', reason: 'turn-changed' }
-      // The queued turn must still be the newest agent turn: a newer turn means
-      // this page (or another tab) already sent something after it.
-      let lastAgent = null
-      for (let index = transcript.length - 1; index >= 0; index -= 1) {
-        const entry = transcript[index]
-        if (entry !== null && typeof entry === 'object' && entry.kind === 'agent') {
-          lastAgent = entry
-          break
-        }
-      }
-      if (lastAgent === null || lastAgent.id !== queued.turnId) {
+      if (lastAgent.id !== queued.turnId || lastAgent.at !== queued.turnAt) {
         return { action: 'hold', reason: 'turn-changed' }
+      }
+      if (lastAgent.entry.streaming === true) return { action: 'wait' }
+      if (lastAgent.entry.stopReason === 'cancelled') return { action: 'hold', reason: 'cancelled' }
+      if (lastAgent.entry.stopReason === 'error') return { action: 'hold', reason: 'error' }
+      if (lastAgent.entry.stopReason !== 'end_turn') return { action: 'hold', reason: 'turn-changed' }
+      if (typeof lastAgent.entry.text === 'string' && /^\s*⚠\s*(?:Agent execution terminated due to error|agent executor error|There was a network issue|API error)/iu.test(lastAgent.entry.text)) {
+        return { action: 'hold', reason: 'error' }
       }
       if (phase !== 'ready') return { action: 'wait' }
       if (input.pending === true || input.permission === true || input.elicitation === true || input.pollError === true
@@ -6552,6 +7056,58 @@ window.__ModuleLoader__.load({
     function isUncertainQueueReason(reason) {
       return !DEFINITIVE_QUEUE_REASONS.has(reason)
     }
+
+    /**
+     * Resolve one agent segment's logical turn origin.
+     *
+     * Segments split by a mid-turn steer carry the original turn's id and
+     * start time. Older snapshots without those fields fall back to the
+     * segment's own id and time.
+     * @param {unknown} entry - transcript entry.
+     * @returns {{id: string, at: number, entry: object} | null} logical origin, or null.
+     */
+    function agentTurnOrigin(entry) {
+      if (entry === null || typeof entry !== 'object' || entry.kind !== 'agent') return null
+      const id = typeof entry.originId === 'string' && entry.originId !== '' ? entry.originId : entry.id
+      const at = typeof entry.originAt === 'number' && Number.isFinite(entry.originAt) ? entry.originAt : entry.at
+      if (typeof id !== 'string' || id === '' || typeof at !== 'number' || !Number.isFinite(at)) return null
+      return { id, at, entry }
+    }
+
+    /**
+     * Find the newest agent segment's logical turn origin.
+     * @param {unknown} transcript - snapshot transcript.
+     * @returns {{id: string, at: number, entry: object} | null} logical origin, or null.
+     */
+    function latestAgentTurnOrigin(transcript) {
+      if (!Array.isArray(transcript)) return null
+      for (let index = transcript.length - 1; index >= 0; index -= 1) {
+        const entry = transcript[index]
+        if (entry === null || typeof entry !== 'object' || entry.kind !== 'agent') continue
+        return agentTurnOrigin(entry)
+      }
+      return null
+    }
+
+    /**
+     * Move one non-sending queued item up or down by `delta` (`-1` or `1`).
+     * Never moves an item past an actively sending head item.
+     * @param {Array<object>} queue - current ordered queue.
+     * @param {string} id - target item id.
+     * @param {number} delta - `-1` for up, `1` for down.
+     * @returns {Array<object>} updated queue.
+     */
+    function reorderQueueItem(queue, id, delta) {
+      if (!Array.isArray(queue) || queue.length < 2 || (delta !== -1 && delta !== 1)) return queue
+      const index = queue.findIndex(item => item !== null && typeof item === 'object' && item.id === id)
+      const target = index + delta
+      if (index < 0 || target < 0 || target >= queue.length) return queue
+      if (queue[index]?.status === 'sending' || queue[target]?.status === 'sending') return queue
+      const next = queue.slice()
+      const [moved] = next.splice(index, 1)
+      next.splice(target, 0, moved)
+      return next
+    }
     // #endregion composer-queue
 
     // #region draft-store
@@ -6731,17 +7287,8 @@ window.__ModuleLoader__.load({
       const transcript = nextSnapshot !== null && typeof nextSnapshot === 'object' && Array.isArray(nextSnapshot.transcript)
         ? nextSnapshot.transcript
         : []
-      let nextTurn = null
-      for (let index = transcript.length - 1; index >= 0; index -= 1) {
-        const entry = transcript[index]
-        if (entry !== null && typeof entry === 'object' && entry.kind === 'agent') {
-          nextTurn = entry
-          break
-        }
-      }
+      const nextTurn = latestAgentTurnOrigin(transcript)
       const hasNewTurn = nextTurn !== null
-        && typeof nextTurn.id === 'string' && nextTurn.id !== ''
-        && typeof nextTurn.at === 'number' && Number.isFinite(nextTurn.at)
         && (nextTurn.id !== sentItem.turnId || nextTurn.at !== sentItem.turnAt)
       if (!hasNewTurn) return remaining
       const nextFence = typeof nextSnapshot.sendFence === 'string' && nextSnapshot.sendFence !== ''
@@ -7328,6 +7875,329 @@ window.__ModuleLoader__.load({
 
     /** Durable browser storage for the locally pinned saved conversations. */
     const historyPinStore = resolveHistoryStorage()
+
+    // #region ux-helpers
+    const SNIPPETS_STORAGE_KEY = 'dsh-acp-agy:snippets:v1'
+    const RECENT_CLOSED_STORAGE_KEY = 'dsh-acp-agy:recent-closed:v1'
+    const MAX_SNIPPETS = 32
+    const MAX_RECENT_CLOSED = 8
+
+    function sanitizePromptSnippets(raw) {
+      if (!Array.isArray(raw)) return []
+      const out = []
+      const seen = new Set()
+      for (const item of raw) {
+        if (out.length >= MAX_SNIPPETS) break
+        if (item === null || typeof item !== 'object') continue
+        const id = typeof item.id === 'string' && item.id.trim() !== '' ? item.id.trim().slice(0, 64) : ''
+        const title = typeof item.title === 'string' ? item.title.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 80) : ''
+        const body = typeof item.body === 'string' ? item.body.slice(0, 4000) : ''
+        if (id === '' || title === '' || body.trim() === '' || seen.has(id)) continue
+        seen.add(id)
+        out.push({ id, title, body })
+      }
+      return out
+    }
+
+    function readPromptSnippets(storage = historyPinStore) {
+      try {
+        const raw = storage?.getItem?.(SNIPPETS_STORAGE_KEY)
+        if (typeof raw !== 'string' || raw === '') return []
+        return sanitizePromptSnippets(JSON.parse(raw))
+      } catch {
+        return []
+      }
+    }
+
+    function writePromptSnippets(snippets, storage = historyPinStore) {
+      const next = sanitizePromptSnippets(snippets)
+      try {
+        if (next.length === 0) storage?.removeItem?.(SNIPPETS_STORAGE_KEY)
+        else storage?.setItem?.(SNIPPETS_STORAGE_KEY, JSON.stringify(next))
+      } catch {}
+      return next
+    }
+
+    function sanitizeRecentlyClosed(raw) {
+      if (!Array.isArray(raw)) return []
+      const out = []
+      const seen = new Set()
+      for (const item of raw) {
+        if (out.length >= MAX_RECENT_CLOSED) break
+        if (item === null || typeof item !== 'object') continue
+        const sessionId = typeof item.sessionId === 'string' ? item.sessionId.trim() : ''
+        const directory = typeof item.directory === 'string' ? item.directory.trim() : ''
+        if (sessionId === '' || directory === '' || seen.has(sessionId)) continue
+        seen.add(sessionId)
+        const title = typeof item.title === 'string' ? item.title.trim().slice(0, 120) : ''
+        const closedAt = typeof item.closedAt === 'number' && Number.isFinite(item.closedAt) ? item.closedAt : Date.now()
+        out.push({ sessionId, directory, title, closedAt })
+      }
+      return out
+    }
+
+    function readRecentlyClosed(storage = historyPinStore) {
+      try {
+        const raw = storage?.getItem?.(RECENT_CLOSED_STORAGE_KEY)
+        if (typeof raw !== 'string' || raw === '') return []
+        return sanitizeRecentlyClosed(JSON.parse(raw))
+      } catch {
+        return []
+      }
+    }
+
+    function recordRecentlyClosed(entry, storage = historyPinStore) {
+      if (!entry || typeof entry.sessionId !== 'string' || !entry.sessionId.trim()
+        || typeof entry.directory !== 'string' || !entry.directory.trim()) {
+        return readRecentlyClosed(storage)
+      }
+      const existing = readRecentlyClosed(storage).filter(item => item.sessionId !== entry.sessionId)
+      const next = sanitizeRecentlyClosed([{
+        sessionId: entry.sessionId.trim(),
+        directory: entry.directory.trim(),
+        title: typeof entry.title === 'string' ? entry.title.trim() : '',
+        closedAt: Date.now(),
+      }, ...existing])
+      try {
+        storage?.setItem?.(RECENT_CLOSED_STORAGE_KEY, JSON.stringify(next))
+      } catch {}
+      return next
+    }
+
+    function removeRecentlyClosed(sessionId, storage = historyPinStore) {
+      const next = readRecentlyClosed(storage).filter(item => item.sessionId !== sessionId)
+      try {
+        if (next.length === 0) storage?.removeItem?.(RECENT_CLOSED_STORAGE_KEY)
+        else storage?.setItem?.(RECENT_CLOSED_STORAGE_KEY, JSON.stringify(next))
+      } catch {}
+      return next
+    }
+
+    /**
+     * Compile line-anchored diff review annotations into one structured user prompt.
+     * Purely formats already-reported ACP diff snippets; never reads host files.
+     * @param {Array<{path: string, startLine: number | null, endLine: number | null, side: 'new' | 'old', snippet: string, comment: string}>} notes - collected review notes.
+     * @returns {string} formatted Markdown review batch.
+     */
+    function formatDiffReviewPrompt(notes) {
+      if (!Array.isArray(notes) || notes.length === 0) return ''
+      const grouped = new Map()
+      for (const note of notes) {
+        if (!note || typeof note.path !== 'string' || typeof note.comment !== 'string' || note.comment.trim() === '') continue
+        const list = grouped.get(note.path) ?? []
+        list.push(note)
+        grouped.set(note.path, list)
+      }
+      if (grouped.size === 0) return ''
+      const sections = ['Please review and address the following code diff comments:']
+      for (const [path, list] of grouped) {
+        sections.push(`\n### \`${path}\``)
+        for (const item of list) {
+          const linePart = Number.isInteger(item.startLine)
+            ? (Number.isInteger(item.endLine) && item.endLine !== item.startLine
+              ? `L${item.startLine}-${item.endLine}`
+              : `L${item.startLine}`)
+            : ''
+          const sidePart = item.side === 'old' ? ' (removed)' : ''
+          const header = linePart !== '' ? `- **${linePart}${sidePart}**: ${item.comment.trim()}` : `- ${item.comment.trim()}`
+          sections.push(header)
+          if (typeof item.snippet === 'string' && item.snippet.trim() !== '') {
+            const clipped = item.snippet.length > 600 ? `${item.snippet.slice(0, 600)}…` : item.snippet
+            sections.push('```\n' + clipped + '\n```')
+          }
+        }
+      }
+      return sections.join('\n')
+    }
+
+    /**
+     * Format a live or offline conversation transcript into portable Markdown.
+     * @param {{title?: string, directory?: string, transcript?: Array<object>}} input - conversation fields.
+     * @returns {string} Markdown export.
+     */
+    function formatTranscriptAsMarkdown({ title = '', directory = '', transcript = [] }) {
+      const lines = []
+      lines.push(`# ${title.trim() || 'Antigravity Conversation'}`)
+      if (typeof directory === 'string' && directory.trim() !== '') {
+        lines.push(`> Workspace: \`${directory.trim()}\``)
+      }
+      lines.push('')
+      for (const entry of Array.isArray(transcript) ? transcript : []) {
+        if (!entry || typeof entry !== 'object') continue
+        const stamp = formatEntryTime(entry.at)?.text ?? ''
+        const suffix = stamp !== '' ? ` (${stamp})` : ''
+        if (entry.kind === 'user') {
+          lines.push(`## User${suffix}`)
+          if (Array.isArray(entry.attachments) && entry.attachments.length > 0) {
+            lines.push(`*Attachments: ${entry.attachments.map(a => a.name).filter(Boolean).join(', ')}*`)
+          }
+          if (typeof entry.text === 'string' && entry.text.trim() !== '') lines.push(entry.text.trim())
+          lines.push('')
+        } else if (entry.kind === 'agent') {
+          lines.push(`## Assistant${suffix}`)
+          if (Array.isArray(entry.tools) && entry.tools.length > 0) {
+            lines.push(`*Tools (${entry.tools.length}): ${entry.tools.map(item => item.title || item.toolCallId).filter(Boolean).slice(0, 12).join(', ')}*`)
+          }
+          if (typeof entry.text === 'string' && entry.text.trim() !== '') lines.push(entry.text.trim())
+          if (entry.stopReason && entry.stopReason !== 'end_turn') {
+            lines.push(`*[Stopped: ${entry.stopReason}]*`)
+          }
+          lines.push('')
+        }
+      }
+      return lines.join('\n').trimEnd() + '\n'
+    }
+
+    /** Trigger a browser-only Markdown file download via an ephemeral Blob URL. */
+    function downloadMarkdownFile(filename, content) {
+      if (typeof document === 'undefined' || typeof Blob !== 'function' || typeof URL?.createObjectURL !== 'function') return false
+      try {
+        const safe = (typeof filename === 'string' && filename.trim() !== '' ? filename.trim() : 'conversation')
+          .replace(/[^\w\u4e00-\u9fa5.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'conversation'
+        const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const anchor = document.createElement('a')
+        anchor.href = url
+        anchor.download = safe.endsWith('.md') ? safe : `${safe}.md`
+        document.body.appendChild(anchor)
+        anchor.click()
+        anchor.remove()
+        setTimeout(() => { try { URL.revokeObjectURL(url) } catch {} }, 1000)
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    /**
+     * Parse common Mermaid diagram types (flowchart/graph, sequenceDiagram,
+     * stateDiagram, pie) into a pure data structure for safe React SVG rendering.
+     * Never uses innerHTML or eval; returns null when syntax is incomplete or unsupported.
+     * @param {string} source - raw mermaid fence content.
+     * @returns {object | null} parsed diagram descriptor, or null.
+     */
+    function parseMermaidDiagram(source) {
+      if (typeof source !== 'string' || source.length > 16384) return null
+      const rawLines = source.split(/\r?\n/)
+        .map(line => line.replace(/%%.*$/, '').trim())
+        .filter(line => line !== '')
+      if (rawLines.length < 2) return null
+      const head = rawLines[0]
+
+      const flowMatch = /^(?:flowchart|graph)\s+(TD|TB|LR|RL|BT)\b/i.exec(head)
+      if (flowMatch !== null) {
+        const dir = flowMatch[1].toUpperCase()
+        const nodes = new Map()
+        const edges = []
+        const parseNodeToken = (token) => {
+          const t = token.trim()
+          if (t === '') return null
+          const m = /^([A-Za-z0-9_.-]+)(?:\(\(\s*"?([^")]*?)"?\s*\)\)|\(\[\s*"?([^"\]]*?)"?\s*\]\)|\[\(\s*"?([^")]*?)"?\s*\)\]|\[(?:"([^"]*)"|([^\]]*))\]|\((?:"([^"]*)"|([^)]*))\)|\{(?:"([^"]*)"|([^}]*))\}|)$/.exec(t)
+          if (m === null) return null
+          const id = m[1]
+          const label = (m[2] ?? m[3] ?? m[4] ?? m[5] ?? m[6] ?? m[7] ?? m[8] ?? m[9] ?? m[10] ?? '').trim()
+          const shape = m[2] !== undefined ? 'circle'
+            : (m[3] !== undefined || m[7] !== undefined || m[8] !== undefined) ? 'round'
+              : (m[9] !== undefined || m[10] !== undefined) ? 'diamond' : 'rect'
+          const existing = nodes.get(id)
+          if (existing === undefined) nodes.set(id, { id, label: label || id, shape })
+          else if (label !== '' && existing.label === existing.id) { existing.label = label; existing.shape = shape }
+          return id
+        }
+        const edgeRe = /^(.+?)\s*(-->|-\.->|==>|---|-\.-)\s*(?:\|([^|]*)\|\s*)?(.+)$/
+        const labelEdgeRe = /^(.+?)\s*--\s+([^-][^>\n]*?)\s+-->\s*(.+)$/
+        for (let i = 1; i < rawLines.length; i += 1) {
+          const line = rawLines[i]
+          if (/^(?:subgraph|end|classDef|class|style|linkStyle|click)\b/i.test(line)) continue
+          let m = labelEdgeRe.exec(line)
+          let fromRaw, toRaw, edgeLabel = '', style = 'solid'
+          if (m !== null) {
+            fromRaw = m[1]; edgeLabel = m[2].trim(); toRaw = m[3]
+          } else {
+            m = edgeRe.exec(line)
+            if (m !== null) {
+              fromRaw = m[1]; style = m[2].includes('.') ? 'dashed' : m[2].includes('=') ? 'thick' : 'solid'
+              edgeLabel = (m[3] ?? '').trim(); toRaw = m[4]
+            } else {
+              parseNodeToken(line)
+              continue
+            }
+          }
+          const from = parseNodeToken(fromRaw)
+          const to = parseNodeToken(toRaw)
+          if (from !== null && to !== null) edges.push({ from, to, label: edgeLabel, style })
+        }
+        if (nodes.size === 0 || nodes.size > 48 || edges.length > 80) return null
+        return { kind: 'flowchart', dir, nodes: [...nodes.values()], edges }
+      }
+
+      if (/^sequenceDiagram\b/i.test(head)) {
+        const actors = []
+        const ensureActor = (id, label = id) => {
+          const key = id.trim()
+          if (key === '') return null
+          let found = actors.find(a => a.id === key)
+          if (!found) { found = { id: key, label: label.trim() || key }; actors.push(found) }
+          else if (label.trim() !== '' && found.label === found.id) found.label = label.trim()
+          return key
+        }
+        const messages = []
+        for (let i = 1; i < rawLines.length; i += 1) {
+          const line = rawLines[i]
+          const part = /^(?:participant|actor)\s+([A-Za-z0-9_.-]+)(?:\s+as\s+(.+))?$/i.exec(line)
+          if (part !== null) { ensureActor(part[1], part[2] ?? part[1]); continue }
+          const msg = /^([A-Za-z0-9_.-]+?)\s*(-->>|->>|-->|->)\s*([A-Za-z0-9_.-]+)\s*:\s*(.*)$/.exec(line)
+          if (msg !== null) {
+            const from = ensureActor(msg[1])
+            const to = ensureActor(msg[3])
+            if (from && to) messages.push({ from, to, dashed: msg[2].startsWith('--'), text: msg[4].trim() })
+          }
+        }
+        if (actors.length < 2 || actors.length > 16 || messages.length === 0 || messages.length > 48) return null
+        return { kind: 'sequence', actors, messages }
+      }
+
+      if (/^stateDiagram(?:-v2)?\b/i.test(head)) {
+        const nodes = new Map()
+        const edges = []
+        const ensure = (raw) => {
+          const id = raw.trim() === '[*]' ? '__start__' : raw.trim()
+          if (id === '') return null
+          if (!nodes.has(id)) nodes.set(id, { id, label: id === '__start__' ? '●' : id, shape: id === '__start__' ? 'circle' : 'round' })
+          return id
+        }
+        for (let i = 1; i < rawLines.length; i += 1) {
+          const line = rawLines[i]
+          const m = /^(\[\*\]|[A-Za-z0-9_.-]+?)\s*-->\s*(\[\*\]|[A-Za-z0-9_.-]+)(?:\s*:\s*(.*))?$/.exec(line)
+          if (m !== null) {
+            const from = ensure(m[1])
+            const to = m[2].trim() === '[*]' ? (nodes.has('__end__') ? '__end__' : (nodes.set('__end__', { id: '__end__', label: '◉', shape: 'circle' }), '__end__')) : ensure(m[2])
+            if (from && to) edges.push({ from, to, label: (m[3] ?? '').trim(), style: 'solid' })
+          }
+        }
+        if (nodes.size === 0 || edges.length === 0 || nodes.size > 40) return null
+        return { kind: 'flowchart', dir: 'TD', nodes: [...nodes.values()], edges }
+      }
+
+      if (/^pie\b/i.test(head)) {
+        const titleMatch = /title\s+(.+)$/i.exec(head)
+        let title = titleMatch ? titleMatch[1].trim() : ''
+        const slices = []
+        for (let i = 1; i < rawLines.length; i += 1) {
+          const tm = /^title\s+(.+)$/i.exec(rawLines[i])
+          if (tm !== null) { title = tm[1].trim(); continue }
+          const sm = /^"([^"]+)"\s*:\s*(\d+(?:\.\d+)?)$/.exec(rawLines[i])
+          if (sm !== null) {
+            const value = Number(sm[2])
+            if (Number.isFinite(value) && value > 0) slices.push({ label: sm[1], value })
+          }
+        }
+        if (slices.length === 0 || slices.length > 20) return null
+        return { kind: 'pie', title, slices }
+      }
+      return null
+    }
+    // #endregion ux-helpers
 
     // #region sent-image-cache
     const SENT_IMAGE_CACHE_MAX_ENTRIES = 40
@@ -8015,8 +8885,12 @@ window.__ModuleLoader__.load({
 .dsh-agchat-plugin-update-badge[data-tone="warn"] { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 13%, transparent); color:var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-plugin-update-dot { flex:none; width:6px; height:6px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-plugin-update-dot[data-tone="warn"] { background:var(--dsw-alias-state-warn-primary); }
-.dsh-agchat-plugin-update-bar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; min-width:0; }
-.dsh-agchat-plugin-update-meta { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; min-width:0; flex:1 1 180px; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-plugin-update-bar { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:6px 8px; min-width:0; }
+.dsh-agchat-plugin-update-meta { display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px 8px; min-width:0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-plugin-update-foot { display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px; flex:1 1 auto; min-width:0; }
+.dsh-agchat-plugin-update[data-variant="popup"] .dsh-agchat-plugin-update-bar { flex-direction:column; align-items:stretch; gap:6px; }
+.dsh-agchat-plugin-update[data-variant="popup"] .dsh-agchat-plugin-update-foot { justify-content:space-between; width:100%; }
+.dsh-agchat-plugin-update[data-variant="popup"] .dsh-agchat-plugin-update-sep-foot { display:none; }
 .dsh-agchat-plugin-update-sep { opacity:.5; user-select:none; }
 .dsh-agchat-plugin-update-text { min-width:0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 .dsh-agchat-plugin-update-text[data-tone="available"] { color:var(--dsw-alias-state-business-primary); font-weight:550; }
@@ -8039,8 +8913,23 @@ window.__ModuleLoader__.load({
 .dsh-agchat-plugin-update-link-btn { padding:0; border:none; background:transparent; color:var(--dsw-alias-brand-text); font:inherit; font-size:12px; line-height:18px; cursor:pointer; }
 .dsh-agchat-plugin-update-link-btn:hover { text-decoration:underline; text-underline-offset:2px; }
 .dsh-agchat-plugin-update-link-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); border-radius:2px; }
-.dsh-agchat-plugin-update-auto { display:inline-flex; align-items:center; gap:7px; flex:none; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-plugin-update-auto { display:inline-flex; align-items:center; gap:7px; flex:none; margin-inline-start:auto; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-plugin-update-auto label { cursor:pointer; user-select:none; }
+.dsh-agchat-cli-update-callout { display:flex; align-items:flex-start; gap:7px; padding:7px 9px; border:0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 34%, transparent); border-radius:var(--dsw-radius-sm, 8px); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 8%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); font-size:11.5px; line-height:16px; overflow-wrap:anywhere; }
+.dsh-agchat-cli-update-callout > svg { flex:none; margin-top:1px; color:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-cli-update-details { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.dsh-agchat-cli-update-progress { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.dsh-agchat-cli-update-progress-meta { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
+.dsh-agchat-cli-update-progress-track { position:relative; height:3px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-border-l2); overflow:hidden; }
+.dsh-agchat-cli-update-progress-fill { height:100%; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-primary); transition:width .18s ease; }
+.dsh-agchat-cli-update-progress-fill[data-indeterminate="true"] { width:38%; animation:dsh-agchat-cli-progress 1.2s ease-in-out infinite; }
+@keyframes dsh-agchat-cli-progress { 0% { transform:translateX(-110%); } 100% { transform:translateX(270%); } }
+.dsh-agchat-cli-update-logs { max-height:112px; overflow-y:auto; display:flex; flex-direction:column; gap:2px; padding:6px 8px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 6px); background:var(--dsw-alias-bg-layer-1); font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:var(--dsh-code-font-size, 11px); line-height:16px; }
+.dsh-agchat-cli-update-log-row { display:flex; align-items:baseline; gap:6px; min-width:0; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-cli-update-log-row[data-level="success"] { color:var(--dsw-alias-state-success-primary); }
+.dsh-agchat-cli-update-log-row[data-level="error"] { color:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-cli-update-log-time { flex:none; color:var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
+.dsh-agchat-cli-update-log-msg { min-width:0; overflow-wrap:anywhere; }
 .dsh-agchat-release-notes { display:flex; flex-direction:column; gap:10px; padding:12px 14px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); min-width:0; }
 .dsh-agchat-release-notes-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; min-width:0; }
 .dsh-agchat-release-notes-title { margin:0; font-size:12.5px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); }
@@ -8072,6 +8961,7 @@ window.__ModuleLoader__.load({
 @media (prefers-reduced-motion: reduce) {
   .dsh-agchat-switch, .dsh-agchat-switch-thumb { transition:none; }
   .dsh-agchat-plugin-update-progress > span { animation:none; width:100%; opacity:.55; transform:none; }
+  .dsh-agchat-cli-update-progress-fill[data-indeterminate="true"] { animation:none; width:100%; opacity:.55; transform:none; }
 }
 `
 
@@ -8527,13 +9417,18 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-plan-mark svg { display:block; flex:none; }
 .dsh-agchat-plan-list li[data-status="in_progress"] .dsh-agchat-plan-mark { color: var(--dsw-alias-state-business-primary); }
 .dsh-agchat-plan-list li[data-status="completed"] .dsh-agchat-plan-mark { background: var(--dsw-alias-bg-base); box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--dsw-alias-state-success-primary) 55%, transparent); color: var(--dsw-alias-state-success-primary); }
-.dsh-agchat-plan-list li[data-status="completed"] .dsh-agchat-plan-entry { color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-plan-list li[data-status="skipped"] .dsh-agchat-plan-mark { background: var(--dsw-alias-bg-base); box-shadow: inset 0 0 0 1.25px var(--dsw-alias-border-l2); color: var(--dsw-alias-label-tertiary); }
+.dsh-agchat-plan-list li[data-status="failed"] .dsh-agchat-plan-mark { background: var(--dsw-alias-bg-base); box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--dsw-alias-state-error-primary) 55%, transparent); color: var(--dsw-alias-state-error-primary); }
+.dsh-agchat-plan-list li[data-status="completed"] .dsh-agchat-plan-entry,
+.dsh-agchat-plan-list li[data-status="skipped"] .dsh-agchat-plan-entry { color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-plan-list li[data-status="skipped"] .dsh-agchat-plan-entry { text-decoration: line-through; }
 .dsh-agchat-plan-body { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:3px; }
 .dsh-agchat-plan-entry { min-width:0; overflow-wrap:anywhere; color: var(--dsw-alias-label-primary); }
 .dsh-agchat-plan-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:10.5px; line-height:1.35; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-plan-pill { display:inline-flex; align-items:center; padding:1px 6px; border-radius:999px; corner-shape:round; border:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-tertiary); font-size:10px; line-height:14px; }
 .dsh-agchat-plan-list li[data-status="in_progress"] .dsh-agchat-plan-pill { border-color: transparent; background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 13%, transparent); color: var(--dsw-alias-state-business-primary); font-weight:550; }
 .dsh-agchat-plan-list li[data-status="completed"] .dsh-agchat-plan-pill { padding:0; border-color: transparent; background: transparent; color: var(--dsw-alias-state-success-primary); font-weight:500; }
+.dsh-agchat-plan-list li[data-status="failed"] .dsh-agchat-plan-pill { border-color: transparent; background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 13%, transparent); color: var(--dsw-alias-state-error-primary); font-weight:550; }
 .dsh-agchat-plan-priority { padding:1px 5px; border-radius:4px; border:1px solid var(--dsw-alias-state-warn-primary); color: var(--dsw-alias-state-warn-primary); font-size:10px; line-height:14px; }
 .dsh-agchat-plan-time { font-variant-numeric:tabular-nums; }
 .dsh-agchat-plan-document { margin:4px 0 0; padding:6px 8px; max-height:240px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-family: var(--ds-font-family-code, monospace); font-size: calc(10.5px + var(--dsh-code-font-delta, 0px)); line-height:1.5; border:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-markdown-code-block); border-radius:6px; }
@@ -8607,8 +9502,9 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-timeline-pane { display:flex; flex-direction:column; flex:0 0 344px; width:344px; max-width:44%; min-width:0; min-height:0; border-inline-start:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); }
 .dsh-agchat-timeline-pane[data-mode="overlay"] { position:absolute; inset:0 0 0 auto; z-index:30; flex:none; width:min(360px, 100%); max-width:100%; box-shadow: var(--dsw-shadow-lv2); }
 .dsh-agchat-timeline-topbar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 10px 0 14px; padding-top:var(--dsh-agchat-top-chrome); border-bottom:1px solid var(--dsw-alias-border-l2); }
-.dsh-agchat-timeline-tabs { display:flex; align-items:center; gap:18px; min-width:0; }
-.dsh-agchat-timeline-tab { position:relative; display:inline-flex; align-items:center; gap:6px; padding:10px 2px; border:0; background:transparent; color: var(--dsw-alias-label-secondary); font:inherit; font-size:13px; font-weight:500; line-height:18px; cursor:pointer; }
+.dsh-agchat-timeline-tabs { display:flex; align-items:center; gap:14px; min-width:0; overflow-x:auto; scrollbar-width:none; }
+.dsh-agchat-timeline-tabs::-webkit-scrollbar { display:none; }
+.dsh-agchat-timeline-tab { flex:none; position:relative; display:inline-flex; align-items:center; gap:5px; padding:10px 2px; border:0; background:transparent; color: var(--dsw-alias-label-secondary); font:inherit; font-size:13px; font-weight:500; line-height:18px; white-space:nowrap; cursor:pointer; }
 .dsh-agchat-timeline-tab:hover { color: var(--dsw-alias-label-primary); }
 .dsh-agchat-timeline-tab[aria-selected="true"] { color: var(--dsw-alias-label-primary); font-weight:600; }
 .dsh-agchat-timeline-tab[aria-selected="true"]::after { content:''; position:absolute; inset:auto 0 0; height:2px; border-radius:999px; corner-shape:round; background: var(--dsw-alias-state-business-primary); }
@@ -8648,6 +9544,8 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-timeline-step-mark { position:relative; z-index:1; flex:none; display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; margin-top:1px; border-radius:50%; corner-shape:round; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-timeline-step-mark svg { display:block; flex:none; }
 .dsh-agchat-timeline-step[data-status="completed"] .dsh-agchat-timeline-step-mark { background: var(--dsw-alias-bg-base); box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--dsw-alias-state-success-primary) 55%, transparent); color: var(--dsw-alias-state-success-primary); animation: dsh-agchat-timeline-pop .24s cubic-bezier(.2, .9, .3, 1.15); }
+.dsh-agchat-timeline-step[data-status="skipped"] .dsh-agchat-timeline-step-mark { background: var(--dsw-alias-bg-base); box-shadow: inset 0 0 0 1.25px var(--dsw-alias-border-l2); color: var(--dsw-alias-label-tertiary); }
+.dsh-agchat-timeline-step[data-status="failed"] .dsh-agchat-timeline-step-mark { background: var(--dsw-alias-bg-base); box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--dsw-alias-state-error-primary) 55%, transparent); color: var(--dsw-alias-state-error-primary); }
 .dsh-agchat-timeline-step[data-status="in_progress"] .dsh-agchat-timeline-step-mark { background: transparent; color: var(--dsw-alias-state-business-primary); }
 .dsh-agchat-spinner-tick { animation: dsh-agchat-spinner-fade .96s linear infinite; }
 @keyframes dsh-agchat-spinner-fade { 0% { opacity:1; } 100% { opacity:.15; } }
@@ -8656,15 +9554,19 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 @keyframes dsh-agchat-timeline-pop { 0% { transform:scale(.76); opacity:.5; } 100% { transform:scale(1); opacity:1; } }
 .dsh-agchat-timeline-step-main { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:5px; }
 .dsh-agchat-timeline-step-title { min-width:0; font-size:13px; font-weight:550; line-height:1.4; color: var(--dsw-alias-label-primary); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
-.dsh-agchat-timeline-step[data-status="pending"] .dsh-agchat-timeline-step-title { font-weight:450; color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-timeline-step[data-status="pending"] .dsh-agchat-timeline-step-title,
+.dsh-agchat-timeline-step[data-status="skipped"] .dsh-agchat-timeline-step-title { font-weight:450; color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-timeline-step[data-status="skipped"] .dsh-agchat-timeline-step-title { text-decoration: line-through; }
 .dsh-agchat-timeline-step-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:11px; line-height:1.35; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-timeline-step-pill { display:inline-flex; align-items:center; padding:1px 7px; border-radius:999px; corner-shape:round; background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-tertiary); font-size:10.5px; font-weight:500; line-height:16px; }
 .dsh-agchat-timeline-step[data-status="completed"] .dsh-agchat-timeline-step-pill { padding:0; background: transparent; color: var(--dsw-alias-state-success-primary); }
+.dsh-agchat-timeline-step[data-status="failed"] .dsh-agchat-timeline-step-pill { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 13%, transparent); color: var(--dsw-alias-state-error-primary); font-weight:550; }
 .dsh-agchat-timeline-step[data-status="in_progress"] .dsh-agchat-timeline-step-pill { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 13%, transparent); color: var(--dsw-alias-state-business-primary); font-weight:550; }
 .dsh-agchat-timeline-step-meter { flex:none; display:inline-flex; align-items:center; gap:7px; margin-top:4px; }
 .dsh-agchat-timeline-step-bar { position:relative; display:block; width:40px; height:4px; border-radius:999px; corner-shape:round; background: color-mix(in srgb, var(--dsw-alias-border-l2) 75%, transparent); overflow:hidden; }
 .dsh-agchat-timeline-step-fill { display:block; height:100%; border-radius:999px; corner-shape:round; background: var(--dsw-alias-label-tertiary); transition: width .3s cubic-bezier(.2, .8, .2, 1); }
 .dsh-agchat-timeline-step[data-status="completed"] .dsh-agchat-timeline-step-fill { background: var(--dsw-alias-state-success-primary); }
+.dsh-agchat-timeline-step[data-status="failed"] .dsh-agchat-timeline-step-fill { background: var(--dsw-alias-state-error-primary); }
 .dsh-agchat-timeline-step[data-status="in_progress"] .dsh-agchat-timeline-step-fill { width:48%; background: linear-gradient(90deg, color-mix(in srgb, var(--dsw-alias-state-business-primary) 40%, transparent), var(--dsw-alias-state-business-primary), color-mix(in srgb, var(--dsw-alias-state-business-primary) 40%, transparent)); animation: dsh-agchat-timeline-sweep 1.35s ease-in-out infinite; }
 .dsh-agchat-timeline-step-pct { min-width:30px; text-align:right; font-size:11px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
 .dsh-agchat-timeline-step[data-status="completed"] .dsh-agchat-timeline-step-pct { color: var(--dsw-alias-label-secondary); }
@@ -8689,7 +9591,10 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-timeline-event[data-tone="running"] .dsh-agchat-timeline-node { background: var(--dsw-alias-bg-base); color: var(--dsw-alias-state-business-primary); }
 .dsh-agchat-timeline-event[data-tone="done"] .dsh-agchat-timeline-node { background: var(--dsw-alias-bg-base); box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--dsw-alias-state-success-primary) 55%, transparent); color: var(--dsw-alias-state-success-primary); }
 .dsh-agchat-timeline-event[data-tone="error"] .dsh-agchat-timeline-node { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 14%, var(--dsw-alias-bg-base)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-error-primary) 32%, transparent); color: var(--dsw-alias-state-error-primary); }
+.dsh-agchat-timeline-event[data-tone="warn"] .dsh-agchat-timeline-node { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, var(--dsw-alias-bg-base)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-warn-primary) 34%, transparent); color: var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-timeline-event-card { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px; padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background: var(--dsw-alias-bg-layer-2); }
+.dsh-agchat-timeline-event[data-state="stuck"] .dsh-agchat-timeline-event-card, .dsh-agchat-timeline-event[data-state="requires_action"] .dsh-agchat-timeline-event-card { border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 45%, var(--dsw-alias-border-l2)); }
+.dsh-agchat-timeline-event[data-state="failed"] .dsh-agchat-timeline-event-card { border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 45%, var(--dsw-alias-border-l2)); }
 .dsh-agchat-timeline-event-head { display:flex; align-items:baseline; gap:6px; min-width:0; font-size:12px; line-height:1.4; }
 .dsh-agchat-timeline-event-kind { flex:none; padding:1px 5px; border-radius:4px; background: var(--dsw-alias-markdown-tag); color: var(--dsw-alias-label-secondary); font-size:10px; line-height:14px; }
 .dsh-agchat-timeline-event-title { flex:1 1 auto; min-width:0; color: var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -9057,74 +9962,20 @@ body[data-ds-dark-theme] .dsh-agchat-more { --dsw-elevation-stroke-color: var(--
 .dsh-agchat-diag-row[data-wide='true'] { grid-column:1 / -1; padding-bottom:8px; border-bottom:1px solid var(--dsw-alias-border-l1); }
 .dsh-agchat-diag-label { font-size:10.5px; line-height:14px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 .dsh-agchat-diag-value { margin:0; font-size:12px; line-height:17px; font-weight:550; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
-.dsh-agchat-diag-link { color: var(--dsw-alias-state-business-primary); text-decoration:underline; text-underline-offset:2px; border-radius:3px; }
-.dsh-agchat-diag-link:hover { opacity:.85; }
-.dsh-agchat-diag-link:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
 .dsh-agchat-diag-status { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 10px; border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-card-fill); font-size:12px; line-height:1.5; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-diag-error { color: var(--dsw-alias-state-error-primary); }
-.dsh-agchat-cli-update { display:flex; flex-direction:column; gap:8px; margin-top:9px; padding-top:9px; border-top:1px solid var(--dsw-alias-border-l2); }
-.dsh-agchat-cli-update-bar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; min-width:0; }
-.dsh-agchat-cli-update-text { flex:1 1 140px; min-width:0; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
-.dsh-agchat-cli-update-text[data-tone="available"] { color:var(--dsw-alias-state-business-primary); font-weight:600; }
-.dsh-agchat-cli-update-text[data-tone="updated"] { color:var(--dsw-alias-state-success-primary); font-weight:600; }
-.dsh-agchat-cli-update-text[data-tone="error"] { color:var(--dsw-alias-state-error-primary); }
-.dsh-agchat-cli-update-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; flex:none; }
-.dsh-agchat-cli-update-btn { flex:none; display:inline-flex; align-items:center; gap:5px; min-height:26px; padding:2px 9px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 6px); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:11px; line-height:16px; font-weight:500; cursor:pointer; }
-.dsh-agchat-cli-update-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
-.dsh-agchat-cli-update-btn:disabled { opacity:.5; cursor:default; }
-.dsh-agchat-cli-update-btn:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
-.dsh-agchat-cli-update-btn[data-variant="primary"] { border-color:transparent; background:var(--dsw-alias-button-primary-fill); color:var(--dsw-alias-label-primary-foreground); font-weight:550; }
-.dsh-agchat-cli-update-btn[data-variant="primary"]:hover:not(:disabled) { opacity:.9; }
-.dsh-agchat-cli-update-callout { display:flex; align-items:flex-start; gap:7px; padding:7px 9px; border:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 34%, transparent); border-radius:var(--dsw-radius-sm, 7px); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 9%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); font-size:11px; line-height:15.5px; overflow-wrap:anywhere; }
-.dsh-agchat-cli-update-callout > svg { flex:none; margin-top:1px; color:var(--dsw-alias-state-warn-primary); }
-.dsh-agchat-cli-update-note { font-size:11px; line-height:15px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
-.dsh-agchat-cli-update-details { display:flex; flex-direction:column; gap:6px; min-width:0; }
-.dsh-agchat-cli-update-progress { display:flex; flex-direction:column; gap:4px; min-width:0; }
-.dsh-agchat-cli-update-progress-meta { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:11px; line-height:15px; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
-.dsh-agchat-cli-update-progress-track { position:relative; height:4px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-border-l2); overflow:hidden; }
-.dsh-agchat-cli-update-progress-fill { height:100%; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-primary); transition:width .18s ease; }
-.dsh-agchat-cli-update-progress-fill[data-indeterminate="true"] { width:38%; animation:dsh-agchat-cli-progress 1.2s ease-in-out infinite; }
-@keyframes dsh-agchat-cli-progress { 0% { transform:translateX(-110%); } 100% { transform:translateX(270%); } }
-.dsh-agchat-cli-update-logs { max-height:112px; overflow-y:auto; display:flex; flex-direction:column; gap:2px; padding:6px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-xs, 6px); background:var(--dsw-alias-bg-layer-1); font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size: var(--dsh-code-font-size, 11px); line-height:15px; }
-.dsh-agchat-cli-update-log-row { display:flex; align-items:baseline; gap:6px; min-width:0; color:var(--dsw-alias-label-secondary); }
-.dsh-agchat-cli-update-log-row[data-level="success"] { color:var(--dsw-alias-state-success-primary); }
-.dsh-agchat-cli-update-log-row[data-level="error"] { color:var(--dsw-alias-state-error-primary); }
-.dsh-agchat-cli-update-log-time { flex:none; color:var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
-.dsh-agchat-cli-update-log-msg { min-width:0; overflow-wrap:anywhere; }
 ${PLUGIN_UPDATE_STYLE}
-.dsh-agchat-subagents-count { font-size:11px; line-height:15px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
-.dsh-agchat-subagents-empty { padding:9px 11px; border:1px dashed var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill); font-size:11.5px; line-height:16px; color: var(--dsw-alias-label-tertiary); }
-.dsh-agchat-subagents-list { display:flex; flex-direction:column; gap:6px; min-width:0; }
-.dsh-agchat-subagent { display:flex; flex-direction:column; gap:3px; min-width:0; padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm, 8px); background:var(--dsw-alias-card-fill); }
-.dsh-agchat-subagent[data-state="running"] { border-color: var(--dsw-alias-state-business-primary); }
-.dsh-agchat-subagent[data-state="stuck"] { border-color: var(--dsw-alias-state-warn-primary); }
-.dsh-agchat-subagent[data-state="failed"] { border-color: var(--dsw-alias-state-error-primary); }
-.dsh-agchat-subagent-head { display:flex; align-items:baseline; gap:6px; min-width:0; }
-.dsh-agchat-subagent-role { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-weight:600; line-height:16px; color: var(--dsw-alias-label-primary); }
-.dsh-agchat-subagent-count { flex:none; font-size:11px; line-height:16px; color: var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
-.dsh-agchat-subagent-state { flex:none; font-size:11px; line-height:16px; color: var(--dsw-alias-label-secondary); }
-.dsh-agchat-subagent[data-state="running"] .dsh-agchat-subagent-state { color: var(--dsw-alias-state-business-primary); }
-.dsh-agchat-subagent[data-state="stuck"] .dsh-agchat-subagent-state { color: var(--dsw-alias-state-warn-primary); }
-.dsh-agchat-subagent[data-state="failed"] .dsh-agchat-subagent-state { color: var(--dsw-alias-state-error-primary); }
-.dsh-agchat-subagent-prompt { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; line-height:15px; color: var(--dsw-alias-label-tertiary); }
-.dsh-agchat-subagent-meta { display:flex; gap:8px; flex-wrap:wrap; font-size:10.5px; line-height:14px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
-.dsh-agchat-subagent[data-state="requires_action"] { border-color: var(--dsw-alias-state-warn-primary); }
-.dsh-agchat-subagent[data-state="requires_action"] .dsh-agchat-subagent-state { color: var(--dsw-alias-state-warn-primary); }
-.dsh-agchat-subagent[data-state="cancelling"] { border-color: var(--dsw-alias-state-warn-primary); }
-.dsh-agchat-subagent[data-state="cancelled"] .dsh-agchat-subagent-state { color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-subagent-cancel { align-self:flex-start; flex:none; min-height:20px; padding:1px 7px; border:1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-xs); background:transparent; color: var(--dsw-alias-state-error-primary); font:inherit; font-size:11px; line-height:16px; cursor:pointer; }
 .dsh-agchat-subagent-cancel:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-subagent-cancel:disabled { opacity:.55; cursor:default; }
 .dsh-agchat-subagent-cancel:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
-.dsh-agchat-subagent-messages { display:flex; flex-direction:column; gap:3px; min-width:0; margin-top:2px; padding-top:5px; border-top:1px solid var(--dsw-alias-border-l2); }
-.dsh-agchat-subagent-messages-title { font-size:10.5px; line-height:14px; color: var(--dsw-alias-label-tertiary); }
-.dsh-agchat-subagent-message { display:flex; flex-direction:column; gap:1px; min-width:0; }
-.dsh-agchat-subagent-message-route { font-size:10.5px; line-height:14px; color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-subagent-messages { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.dsh-agchat-subagent-message { display:flex; flex-direction:column; gap:2px; min-width:0; padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background: var(--dsw-alias-bg-layer-2); }
+.dsh-agchat-subagent-message-route { font-size:11px; line-height:15px; font-weight:550; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-subagent-message[data-direction="outgoing"] .dsh-agchat-subagent-message-route { color: var(--dsw-alias-state-business-primary); }
-.dsh-agchat-subagent-message-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; line-height:15px; color: var(--dsw-alias-label-primary); }
+.dsh-agchat-subagent-message-text { font-size:11.5px; line-height:1.45; color: var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
 .dsh-agchat-subagent-message-more { font-size:10.5px; line-height:14px; color: var(--dsw-alias-label-tertiary); }
-.dsh-agchat-subagents-more { font-size:10.5px; line-height:14px; color: var(--dsw-alias-label-tertiary); }
-.dsh-agchat-subagents-note { font-size:10.5px; line-height:14px; color: var(--dsw-alias-label-tertiary); }
+.dsh-agchat-subagents-note { font-size:11px; line-height:15px; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-usage-refresh { flex:none; display:inline-flex; align-items:center; gap:5px; min-height:26px; padding:2px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 6px); background:var(--dsw-alias-card-fill); color:var(--dsw-alias-label-primary); font:inherit; font-size:11px; line-height:16px; cursor:pointer; }
 .dsh-agchat-usage-refresh:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-usage-refresh:disabled { opacity:.5; cursor:default; }
@@ -9308,6 +10159,8 @@ ${PLUGIN_UPDATE_STYLE}
 .dsh-agchat-stopping { display:inline-block; box-sizing:border-box; width:15px; height:15px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; corner-shape:round; animation:dsh-agchat-spin .85s linear infinite; }
 .dsh-agchat-queue { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); }
 .dsh-agchat-queue:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-steer { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); }
+.dsh-agchat-steer:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-queue-list { display:flex; flex-direction:column; gap:5px; min-width:0; max-width:100%; max-height:220px; overflow-y:auto; overscroll-behavior:contain; }
 .dsh-agchat-queue-head { display:flex; align-items:center; gap:6px; padding:0 4px; font-size:11px; line-height:1.4; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
 .dsh-agchat-queued { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; min-width:0; max-width:100%; padding:5px 8px 5px 10px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background: var(--dsw-alias-card-fill); font-size:11.5px; line-height:1.4; color: var(--dsw-alias-label-secondary); }
@@ -9548,7 +10401,6 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-start-project, .dsh-agchat-start-button { height:44px; }
   .dsh-agchat-session-new, .dsh-agchat-session-item { min-height:44px; }
   .dsh-agchat-usage-refresh { min-height:44px; padding:10px 12px; }
-  .dsh-agchat-cli-update-btn { min-height:44px; padding:10px 12px; }
   .dsh-agchat-send { position:relative; }
   .dsh-agchat-input { font-size: max(16px, var(--dsh-content-font-size, 14px)); }
   .dsh-agchat-menu-search { font-size:16px; min-height:44px; padding:8px 10px; }
@@ -9742,6 +10594,70 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat[data-surface='right'] .dsh-agchat-launch-card .dsh-agchat-start-button { flex:1 0 100%; }
 }
 }
+.dsh-agchat-md-conv { display:inline-flex; align-items:center; gap:5px; padding:1px 7px; border-radius:999px; corner-shape:round; background: var(--dsw-alias-markdown-inline-code); border:1px solid var(--dsw-alias-border-l2); font-size:0.9em; color: var(--dsw-alias-label-secondary); vertical-align:baseline; }
+.dsh-agchat-md-conv-id { font-family: var(--ds-font-family-code, monospace); font-size:0.88em; color: var(--dsw-alias-label-tertiary); }
+.dsh-agchat-hl-comment { color: var(--dsw-alias-label-tertiary); font-style:italic; }
+.dsh-agchat-hl-keyword { color: var(--dsw-alias-state-business-primary); font-weight:600; }
+.dsh-agchat-hl-string { color: var(--dsw-alias-state-success-primary); }
+.dsh-agchat-hl-number { color: var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-hl-type { color: var(--dsw-alias-label-primary); text-decoration:underline dotted var(--dsw-alias-border-l3); text-underline-offset:2px; }
+.dsh-agchat-hl-attr { color: var(--dsw-alias-state-business-primary); opacity:0.88; }
+.dsh-agchat-hl-add { color: var(--dsw-alias-state-success-primary); }
+.dsh-agchat-hl-del { color: var(--dsw-alias-state-error-primary); }
+.dsh-agchat-hl-meta { color: var(--dsw-alias-label-tertiary); font-weight:600; }
+.dsh-agchat-mermaid { margin:8px 0; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background: var(--dsw-alias-markdown-code-block); overflow:hidden; }
+.dsh-agchat-mermaid-head { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:5px 8px; background: var(--dsw-alias-markdown-code-block-banner); border-bottom:1px solid var(--dsw-alias-border-l1); font-size:11px; color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-mermaid-actions { display:inline-flex; align-items:center; gap:4px; margin-left:auto; }
+.dsh-agchat-mermaid-btn { padding:2px 7px; border:1px solid var(--dsw-alias-border-l2); border-radius:6px; background:transparent; color: var(--dsw-alias-label-secondary); font-size:11px; cursor:pointer; }
+.dsh-agchat-mermaid-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-agchat-mermaid-btn[aria-pressed="true"] { background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); border-color:transparent; }
+.dsh-agchat-mermaid-stage { padding:12px; overflow:auto; max-height:420px; text-align:center; }
+.dsh-agchat-mermaid-svg { display:inline-block; max-width:none; height:auto; color: var(--dsw-alias-label-primary); }
+.dsh-agchat-mermaid-note { padding:4px 10px; font-size:11px; color: var(--dsw-alias-label-tertiary); border-top:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-diff-head-actions { display:inline-flex; align-items:center; gap:4px; margin-left:auto; flex-shrink:0; }
+.dsh-agchat-diff-toolbtn { padding:1px 6px; border:1px solid var(--dsw-alias-border-l2); border-radius:6px; background:transparent; color: var(--dsw-alias-label-secondary); font-size:10.5px; line-height:1.5; cursor:pointer; }
+.dsh-agchat-diff-toolbtn:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-agchat-diff-toolbtn[aria-pressed="true"] { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); border-color: var(--dsw-alias-border-l3); }
+.dsh-agchat-diff-ln { display:inline-block; min-width:30px; padding:0 4px 0 2px; text-align:right; color: var(--dsw-alias-label-tertiary); user-select:none; opacity:0.75; flex:none; font-variant-numeric:tabular-nums; }
+.dsh-agchat-diff-ann-btn { flex:none; width:16px; height:16px; padding:0; margin-right:2px; border:0; border-radius:4px; background:transparent; color: var(--dsw-alias-state-business-primary); font-size:12px; line-height:1; cursor:pointer; opacity:0; }
+.dsh-agchat-diff-line:hover .dsh-agchat-diff-ann-btn, .dsh-agchat-diff-ann-btn:focus-visible, .dsh-agchat-diff-line[data-selected="true"] .dsh-agchat-diff-ann-btn { opacity:1; }
+.dsh-agchat-diff-line[data-selected="true"] { outline:1px solid var(--dsw-alias-state-business-primary); outline-offset:-1px; }
+.dsh-agchat-diff-intra { font-weight:700; text-decoration:underline; text-underline-offset:2px; }
+.dsh-agchat-diff-split { display:grid; grid-template-columns:1fr 1fr; font-family: var(--ds-font-family-code, monospace); font-size: var(--dsh-code-font-size, 11px); line-height:1.45; }
+.dsh-agchat-diff-split-cell { display:flex; align-items:flex-start; min-width:0; padding:0 6px; white-space:pre-wrap; word-break:break-word; border-right:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-diff-split-cell:nth-child(2n) { border-right:none; }
+.dsh-agchat-diff-split-cell[data-kind="add"] { background: var(--dsw-alias-code-diff-added); }
+.dsh-agchat-diff-split-cell[data-kind="del"] { background: var(--dsw-alias-code-diff-deleted); }
+.dsh-agchat-diff-split-fold { grid-column:1 / -1; }
+.dsh-agchat-diff-ann-editor { display:flex; flex-direction:column; gap:6px; padding:8px; margin:4px 0; border:1px solid var(--dsw-alias-border-l3); border-radius:8px; background: var(--dsw-alias-card-fill); }
+.dsh-agchat-diff-ann-label { font-size:11px; color: var(--dsw-alias-label-secondary); font-family: var(--ds-font-family-code, monospace); }
+.dsh-agchat-diff-ann-input { width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:6px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font:inherit; font-size:12px; resize:vertical; }
+.dsh-agchat-diff-ann-actions { display:flex; justify-content:flex-end; gap:6px; }
+.dsh-agchat-diff-review-tray { display:flex; flex-direction:column; gap:6px; padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background: var(--dsw-alias-card-fill); font-size:12px; }
+.dsh-agchat-diff-review-head { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.dsh-agchat-diff-review-title { font-weight:600; color: var(--dsw-alias-label-primary); margin-right:auto; }
+.dsh-agchat-diff-review-list { display:flex; flex-direction:column; gap:4px; max-height:140px; overflow-y:auto; }
+.dsh-agchat-diff-review-item { display:flex; align-items:flex-start; gap:6px; padding:4px 6px; border-radius:6px; background: var(--dsw-alias-markdown-code-block); font-size:11.5px; }
+.dsh-agchat-diff-review-loc { font-family: var(--ds-font-family-code, monospace); color: var(--dsw-alias-state-business-primary); flex:none; }
+.dsh-agchat-diff-review-text { flex:1; min-width:0; color: var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dsh-agchat-live-find { display:flex; align-items:center; gap:6px; padding:6px 12px; border-bottom:1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-card-fill); }
+.dsh-agchat-live-find-input { flex:1; min-width:0; padding:4px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:7px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size:12.5px; }
+.dsh-agchat-live-find-count { font-size:11.5px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.dsh-agchat-rename-bar { display:flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background: var(--dsw-alias-card-fill); }
+.dsh-agchat-rename-input { flex:1; min-width:0; padding:4px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:7px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size:12.5px; }
+.dsh-agchat-history-scope { display:inline-flex; gap:4px; padding:0 10px 6px; }
+.dsh-agchat-history-project-pill { display:inline-block; padding:0 5px; border-radius:5px; background: var(--dsw-alias-markdown-inline-code); color: var(--dsw-alias-label-tertiary); font-size:10.5px; max-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:middle; }
+.dsh-agchat-live-tab-queued { padding:0 5px; border-radius:999px; corner-shape:round; background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); font-size:10px; font-variant-numeric:tabular-nums; line-height:1.5; flex:none; }
+.dsh-agchat-usage-actions { display:inline-flex; align-items:center; gap:6px; }
+.dsh-agchat-timeline-filters { display:flex; flex-direction:column; gap:6px; margin-bottom:8px; }
+.dsh-agchat-timeline-search { width:100%; box-sizing:border-box; padding:5px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:7px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size:12px; }
+.dsh-agchat-timeline-kind-row { display:flex; flex-wrap:wrap; gap:4px; }
+.dsh-agchat-timeline-jump { margin-left:auto; padding:1px 6px; border:1px solid var(--dsw-alias-border-l2); border-radius:6px; background:transparent; color: var(--dsw-alias-label-secondary); font-size:10.5px; cursor:pointer; }
+.dsh-agchat-timeline-jump:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-agchat-snippet-editor { display:flex; flex-direction:column; gap:6px; padding:8px; border-top:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-snippet-input { width:100%; box-sizing:border-box; padding:5px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:6px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font:inherit; font-size:12px; }
+.dsh-agchat-snippet-del { margin-left:6px; border:0; background:transparent; color: var(--dsw-alias-label-tertiary); cursor:pointer; font-size:13px; padding:0 4px; }
+.dsh-agchat-snippet-del:hover { color: var(--dsw-alias-state-error-primary); }
 @container dsh-agchat-pane (max-height: 460px) {
   .dsh-agchat[data-surface='right'] .dsh-agchat-statusbar { padding-block:4px; }
   .dsh-agchat[data-surface='right'] :is(.dsh-agchat-composer-dock, .dsh-agchat-composer-context) { display:none; }
@@ -9856,19 +10772,6 @@ label.dsh-agchat-settings-label { cursor:pointer; }
 .dsh-agchat-settings-chip[aria-pressed='true'] .dsh-agchat-settings-chip-dot { background:var(--dsw-alias-brand-primary); }
 .dsh-agchat-settings-chip-sub { font-size:11px; font-weight:400; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-settings-substrip { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
-.dsh-agchat-cli-update-details { display:flex; flex-direction:column; gap:6px; min-width:0; }
-.dsh-agchat-cli-update-progress { display:flex; flex-direction:column; gap:4px; min-width:0; }
-.dsh-agchat-cli-update-progress-meta { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
-.dsh-agchat-cli-update-progress-track { position:relative; height:3px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-border-l2); overflow:hidden; }
-.dsh-agchat-cli-update-progress-fill { height:100%; border-radius:999px; corner-shape:round; background:var(--dsw-alias-state-business-primary); transition:width .18s ease; }
-.dsh-agchat-cli-update-progress-fill[data-indeterminate="true"] { width:38%; animation:dsh-agchat-cli-progress 1.2s ease-in-out infinite; }
-@keyframes dsh-agchat-cli-progress { 0% { transform:translateX(-110%); } 100% { transform:translateX(270%); } }
-.dsh-agchat-cli-update-logs { max-height:112px; overflow-y:auto; display:flex; flex-direction:column; gap:2px; padding:6px 8px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 6px); background:var(--dsw-alias-bg-layer-1); font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:var(--dsh-code-font-size, 11px); line-height:16px; }
-.dsh-agchat-cli-update-log-row { display:flex; align-items:baseline; gap:6px; min-width:0; color:var(--dsw-alias-label-secondary); }
-.dsh-agchat-cli-update-log-row[data-level="success"] { color:var(--dsw-alias-state-success-primary); }
-.dsh-agchat-cli-update-log-row[data-level="error"] { color:var(--dsw-alias-state-error-primary); }
-.dsh-agchat-cli-update-log-time { flex:none; color:var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
-.dsh-agchat-cli-update-log-msg { min-width:0; overflow-wrap:anywhere; }
 ${PLUGIN_UPDATE_STYLE}
 @media (max-width: 560px) {
   .dsh-agchat-settings-line { flex-wrap:wrap; }
@@ -10116,6 +11019,21 @@ ${PLUGIN_UPDATE_STYLE}
       h('circle', { cx: 11.5, cy: 5.25, r: 1.55, vectorEffect: 'non-scaling-stroke' }),
       h('circle', { cx: 4.5, cy: 12.25, r: 1.55, vectorEffect: 'non-scaling-stroke' }),
       h('path', { d: 'M4.5 5.3V10.7M11.5 6.8V7.75A2.25 2.25 0 0 1 9.25 10H4.5', vectorEffect: 'non-scaling-stroke' }))
+    }
+
+    /** Pencil glyph for renaming the active session. */
+    function RenameIcon({ size = 16 }) {
+      return OutlineIcon(size, [
+        h('path', { d: 'M11 3l2 2-7 7H4v-2l7-7z' }),
+      ])
+    }
+
+    /** Magnifying-glass glyph for in-conversation live search. */
+    function SearchIcon({ size = 16 }) {
+      return OutlineIcon(size, [
+        h('circle', { cx: 7, cy: 7, r: 4.5 }),
+        h('path', { d: 'M10.5 10.5L14 14' }),
+      ])
     }
 
     /** Power glyph for ending the session. */
@@ -10619,6 +11537,273 @@ ${PLUGIN_UPDATE_STYLE}
     }
 
     /**
+     * Pure-React interactive SVG renderer for common Mermaid diagrams
+     * (flowchart/graph, sequenceDiagram, stateDiagram, pie). Zero innerHTML;
+     * falls back cleanly to code source while streaming or for unsupported kinds.
+     * @param {{code: string, copyLabel: string, copyCode: Function, t: Function}} props - diagram props.
+     * @returns {object} React element.
+     */
+    function MermaidDiagram({ code, copyLabel, copyCode, t }) {
+      const parsed = parseMermaidDiagram(code)
+      const [mode, setMode] = useState('diagram')
+      const [zoom, setZoom] = useState(1)
+      const showDiagram = parsed !== null && mode === 'diagram'
+
+      const renderSvg = () => {
+        if (parsed === null) return null
+        if (parsed.kind === 'pie') {
+          const total = parsed.slices.reduce((sum, s) => sum + s.value, 0) || 1
+          const cx = 110
+          const cy = 110
+          const r = 82
+          let angle = -Math.PI / 2
+          const tones = [
+            'var(--dsw-alias-state-business-primary)',
+            'var(--dsw-alias-state-success-primary)',
+            'var(--dsw-alias-state-warn-primary)',
+            'var(--dsw-alias-state-error-primary)',
+            'var(--dsw-alias-label-secondary)',
+          ]
+          const paths = parsed.slices.map((slice, index) => {
+            const sweep = (slice.value / total) * Math.PI * 2
+            const end = angle + sweep
+            const x1 = cx + r * Math.cos(angle)
+            const y1 = cy + r * Math.sin(angle)
+            const x2 = cx + r * Math.cos(end)
+            const y2 = cy + r * Math.sin(end)
+            const large = sweep > Math.PI ? 1 : 0
+            const d = parsed.slices.length === 1
+              ? `M ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx - 0.01} ${cy - r} Z`
+              : `M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`
+            angle = end
+            return h('path', {
+              key: index,
+              d,
+              fill: tones[index % tones.length],
+              fillOpacity: String(Math.max(0.35, 0.9 - Math.floor(index / tones.length) * 0.2)),
+              stroke: 'var(--dsw-alias-bg-base)',
+              strokeWidth: '1.5',
+            })
+          })
+          const legend = parsed.slices.map((slice, index) => {
+            const pct = Math.round((slice.value / total) * 100)
+            const y = 36 + index * 22
+            return h('g', { key: `leg-${index}` },
+              h('rect', { x: 215, y: y - 9, width: 10, height: 10, rx: 2, fill: tones[index % tones.length] }),
+              h('text', { x: 231, y, fontSize: 11, fill: 'currentColor' }, `${slice.label} (${pct}%)`))
+          })
+          const hPx = Math.max(220, 48 + parsed.slices.length * 22)
+          return h('svg', {
+            className: 'dsh-agchat-mermaid-svg',
+            width: Math.round(420 * zoom),
+            height: Math.round(hPx * zoom),
+            viewBox: `0 0 420 ${hPx}`,
+            role: 'img',
+            'aria-label': parsed.title || 'Mermaid pie chart',
+          },
+          parsed.title ? h('text', { x: 210, y: 18, textAnchor: 'middle', fontSize: 12, fontWeight: 600, fill: 'currentColor' }, parsed.title) : null,
+          ...paths,
+          ...legend)
+        }
+
+        if (parsed.kind === 'sequence') {
+          const colW = 140
+          const padX = 40
+          const topY = 48
+          const rowH = 42
+          const w = Math.max(320, padX * 2 + (parsed.actors.length - 1) * colW + 100)
+          const hPx = topY + parsed.messages.length * rowH + 56
+          const xOf = new Map(parsed.actors.map((a, i) => [a.id, padX + 50 + i * colW]))
+          return h('svg', {
+            className: 'dsh-agchat-mermaid-svg',
+            width: Math.round(w * zoom),
+            height: Math.round(hPx * zoom),
+            viewBox: `0 0 ${w} ${hPx}`,
+            role: 'img',
+            'aria-label': 'Mermaid sequence diagram',
+          },
+          ...parsed.actors.map(actor => {
+            const x = xOf.get(actor.id)
+            return h('g', { key: `a-${actor.id}` },
+              h('line', { x1: x, y1: 38, x2: x, y2: hPx - 20, stroke: 'var(--dsw-alias-border-l3)', strokeDasharray: '4 4' }),
+              h('rect', { x: x - 54, y: 10, width: 108, height: 28, rx: 6, fill: 'var(--dsw-alias-card-fill)', stroke: 'var(--dsw-alias-border-l3)' }),
+              h('text', { x, y: 28, textAnchor: 'middle', fontSize: 11, fontWeight: 600, fill: 'currentColor' }, actor.label.slice(0, 16)))
+          }),
+          ...parsed.messages.map((msg, idx) => {
+            const y = topY + 22 + idx * rowH
+            const x1 = xOf.get(msg.from)
+            const x2 = xOf.get(msg.to)
+            const dir = x2 >= x1 ? 1 : -1
+            const mid = (x1 + x2) / 2
+            return h('g', { key: `m-${idx}` },
+              x1 === x2
+                ? h('path', { d: `M ${x1} ${y - 6} H ${x1 + 36} V ${y + 10} H ${x1 + 4}`, fill: 'none', stroke: 'var(--dsw-alias-state-business-primary)', strokeWidth: 1.5, strokeDasharray: msg.dashed ? '4 3' : undefined })
+                : h('line', { x1, y1: y, x2: x2 - dir * 6, y2: y, stroke: 'var(--dsw-alias-state-business-primary)', strokeWidth: 1.5, strokeDasharray: msg.dashed ? '4 3' : undefined }),
+              h('polygon', {
+                points: `${x2},${y} ${x2 - dir * 7},${y - 4} ${x2 - dir * 7},${y + 4}`,
+                fill: 'var(--dsw-alias-state-business-primary)',
+              }),
+              msg.text ? h('text', { x: x1 === x2 ? x1 + 42 : mid, y: y - 6, textAnchor: x1 === x2 ? 'start' : 'middle', fontSize: 10.5, fill: 'var(--dsw-alias-label-secondary)' }, msg.text.slice(0, 36)) : null)
+          }))
+        }
+
+        // Flowchart / stateDiagram layered layout
+        const horizontal = parsed.dir === 'LR' || parsed.dir === 'RL'
+        const reversed = parsed.dir === 'RL' || parsed.dir === 'BT'
+        const level = new Map(parsed.nodes.map(n => [n.id, 0]))
+        const indeg = new Map(parsed.nodes.map(n => [n.id, 0]))
+        const out = new Map(parsed.nodes.map(n => [n.id, []]))
+        for (const e of parsed.edges) {
+          if (e.from === e.to) continue
+          out.get(e.from)?.push(e.to)
+          indeg.set(e.to, (indeg.get(e.to) ?? 0) + 1)
+        }
+        const queue = parsed.nodes.filter(n => (indeg.get(n.id) ?? 0) === 0).map(n => n.id)
+        if (queue.length === 0 && parsed.nodes.length > 0) queue.push(parsed.nodes[0].id)
+        const visited = new Set()
+        while (queue.length > 0) {
+          const u = queue.shift()
+          if (visited.has(u)) continue
+          visited.add(u)
+          const lu = level.get(u) ?? 0
+          for (const v of out.get(u) ?? []) {
+            if ((level.get(v) ?? 0) < lu + 1) level.set(v, Math.min(lu + 1, parsed.nodes.length))
+            queue.push(v)
+          }
+        }
+        const layers = new Map()
+        for (const n of parsed.nodes) {
+          const lv = level.get(n.id) ?? 0
+          const arr = layers.get(lv) ?? []
+          arr.push(n)
+          layers.set(lv, arr)
+        }
+        const maxLayer = Math.max(0, ...layers.keys())
+        const nodeW = 132
+        const nodeH = 38
+        const gapX = 48
+        const gapY = 44
+        const pos = new Map()
+        let maxX = 240
+        let maxY = 120
+        for (const [rawLv, group] of layers) {
+          const lv = reversed ? maxLayer - rawLv : rawLv
+          group.forEach((node, idx) => {
+            const x = horizontal ? 24 + lv * (nodeW + gapX) : 24 + idx * (nodeW + gapX)
+            const y = horizontal ? 24 + idx * (nodeH + gapY) : 24 + lv * (nodeH + gapY)
+            pos.set(node.id, { x, y, cx: x + nodeW / 2, cy: y + nodeH / 2 })
+            if (x + nodeW + 24 > maxX) maxX = x + nodeW + 24
+            if (y + nodeH + 24 > maxY) maxY = y + nodeH + 24
+          })
+        }
+        return h('svg', {
+          className: 'dsh-agchat-mermaid-svg',
+          width: Math.round(maxX * zoom),
+          height: Math.round(maxY * zoom),
+          viewBox: `0 0 ${maxX} ${maxY}`,
+          role: 'img',
+          'aria-label': 'Mermaid flowchart',
+        },
+        ...parsed.edges.map((edge, idx) => {
+          const a = pos.get(edge.from)
+          const b = pos.get(edge.to)
+          if (!a || !b) return null
+          const dx = b.cx - a.cx
+          const dy = b.cy - a.cy
+          const len = Math.hypot(dx, dy) || 1
+          const ux = dx / len
+          const uy = dy / len
+          const x1 = a.cx + ux * (horizontal ? nodeW / 2 : nodeH / 2)
+          const y1 = a.cy + uy * (horizontal ? nodeW / 2 : nodeH / 2)
+          const x2 = b.cx - ux * (horizontal ? nodeW / 2 + 4 : nodeH / 2 + 4)
+          const y2 = b.cy - uy * (horizontal ? nodeW / 2 + 4 : nodeH / 2 + 4)
+          const mx = (x1 + x2) / 2
+          const my = (y1 + y2) / 2
+          const ax = x2 - ux * 7
+          const ay = y2 - uy * 7
+          const px = -uy * 4
+          const py = ux * 4
+          return h('g', { key: `e-${idx}` },
+            h('line', {
+              x1: x1.toFixed(1), y1: y1.toFixed(1), x2: x2.toFixed(1), y2: y2.toFixed(1),
+              stroke: 'var(--dsw-alias-state-business-primary)',
+              strokeWidth: edge.style === 'thick' ? 2.4 : 1.5,
+              strokeDasharray: edge.style === 'dashed' ? '4 3' : undefined,
+            }),
+            h('polygon', {
+              points: `${x2.toFixed(1)},${y2.toFixed(1)} ${(ax + px).toFixed(1)},${(ay + py).toFixed(1)} ${(ax - px).toFixed(1)},${(ay - py).toFixed(1)}`,
+              fill: 'var(--dsw-alias-state-business-primary)',
+            }),
+            edge.label ? h('text', { x: mx.toFixed(1), y: (my - 4).toFixed(1), textAnchor: 'middle', fontSize: 10, fill: 'var(--dsw-alias-label-secondary)' }, edge.label.slice(0, 22)) : null)
+        }),
+        ...parsed.nodes.map(node => {
+          const p = pos.get(node.id)
+          if (!p) return null
+          const label = node.label.length > 18 ? `${node.label.slice(0, 17)}…` : node.label
+          const shapeEl = node.shape === 'diamond'
+            ? h('polygon', {
+              points: `${p.cx},${p.y} ${p.x + nodeW},${p.cy} ${p.cx},${p.y + nodeH} ${p.x},${p.cy}`,
+              fill: 'var(--dsw-alias-card-fill)', stroke: 'var(--dsw-alias-border-l3)', strokeWidth: 1.4,
+            })
+            : node.shape === 'circle'
+              ? h('circle', { cx: p.cx, cy: p.cy, r: 16, fill: 'var(--dsw-alias-card-fill)', stroke: 'var(--dsw-alias-border-l3)', strokeWidth: 1.4 })
+              : h('rect', {
+                x: p.x, y: p.y, width: nodeW, height: nodeH,
+                rx: node.shape === 'round' ? 18 : 7,
+                fill: 'var(--dsw-alias-card-fill)', stroke: 'var(--dsw-alias-border-l3)', strokeWidth: 1.4,
+              })
+          return h('g', { key: `n-${node.id}` },
+            shapeEl,
+            h('text', { x: p.cx, y: p.cy + 4, textAnchor: 'middle', fontSize: 11, fill: 'currentColor' }, label))
+        }))
+      }
+
+      return h('div', { className: 'dsh-agchat-mermaid' },
+        h('div', { className: 'dsh-agchat-mermaid-head' },
+          h('span', { className: 'dsh-agchat-md-code-lang' }, 'mermaid'),
+          h('div', { className: 'dsh-agchat-mermaid-actions' },
+            parsed !== null ? h('button', {
+              type: 'button', className: 'dsh-agchat-mermaid-btn',
+              'aria-pressed': showDiagram ? 'true' : 'false',
+              onClick: () => setMode('diagram'),
+            }, t('mermaid.diagram')) : null,
+            parsed !== null ? h('button', {
+              type: 'button', className: 'dsh-agchat-mermaid-btn',
+              'aria-pressed': !showDiagram ? 'true' : 'false',
+              onClick: () => setMode('source'),
+            }, t('mermaid.source')) : null,
+            showDiagram ? h('button', {
+              type: 'button', className: 'dsh-agchat-mermaid-btn',
+              title: t('mermaid.zoomOut'), 'aria-label': t('mermaid.zoomOut'),
+              disabled: zoom <= 0.6,
+              onClick: () => setZoom(z => Math.max(0.6, Math.round((z - 0.2) * 10) / 10)),
+            }, '−') : null,
+            showDiagram && zoom !== 1 ? h('button', {
+              type: 'button', className: 'dsh-agchat-mermaid-btn',
+              title: t('mermaid.zoomReset'), 'aria-label': t('mermaid.zoomReset'),
+              onClick: () => setZoom(1),
+            }, `${Math.round(zoom * 100)}%`) : null,
+            showDiagram ? h('button', {
+              type: 'button', className: 'dsh-agchat-mermaid-btn',
+              title: t('mermaid.zoomIn'), 'aria-label': t('mermaid.zoomIn'),
+              disabled: zoom >= 2.2,
+              onClick: () => setZoom(z => Math.min(2.2, Math.round((z + 0.2) * 10) / 10)),
+            }, '+') : null,
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-md-copy',
+              title: copyLabel,
+              'aria-label': copyLabel,
+              onClick: (event) => copyCode?.(code, event?.currentTarget),
+            }, copyLabel))),
+        showDiagram
+          ? h('div', { className: 'dsh-agchat-mermaid-stage' }, renderSvg())
+          : h(React.Fragment, null,
+            h('pre', null, h('code', null, code)),
+            parsed === null ? h('div', { className: 'dsh-agchat-mermaid-note' }, t('mermaid.fallback')) : null))
+    }
+
+    /**
      * Assistant text: Markdown once the chunk is ready, literal text otherwise.
      * @param {{text: string, streaming?: boolean, markdown: ((text: string, options?: object) => Array<object | string>) | null, t: (key: string, params?: object) => string}} props - text props.
      * @returns {object} body element.
@@ -10635,6 +11820,13 @@ ${PLUGIN_UPDATE_STYLE}
         children = render(props.text, {
           copyLabel: props.t('markdown.copy'),
           copyPathLabel: props.t('markdown.copyPath'),
+          renderMermaid: (code, meta) => h(MermaidDiagram, {
+            key: meta.key,
+            code,
+            copyLabel: meta.copyLabel,
+            copyCode: meta.copyCode,
+            t: props.t,
+          }),
         })
       } catch {
         return h('div', attributes, props.text)
@@ -10855,7 +12047,7 @@ ${PLUGIN_UPDATE_STYLE}
         if (plan?.type === 'markdown') continue
         const entries = Array.isArray(plan?.entries) ? plan.entries : []
         total += entries.length
-        done += entries.filter(entry => entry?.status === 'completed').length
+        done += entries.filter(entry => entry?.status === 'completed' || entry?.status === 'skipped' || entry?.status === 'failed').length
       }
       return { done, total }
     }
@@ -10945,10 +12137,14 @@ ${PLUGIN_UPDATE_STYLE}
             style: { animationDelay: `${(-0.96 + index * 0.12).toFixed(2)}s` },
           })))
       }
-      if (kind === 'error') {
+      if (kind === 'error' || kind === 'failed') {
         return h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', focusable: 'false', 'data-mark': 'error' },
           h('path', { d: 'M8 4.4V8.8', stroke: 'currentColor', strokeWidth: 2.1, strokeLinecap: 'round' }),
           h('circle', { cx: 8, cy: 11.7, r: 1.15, fill: 'currentColor' }))
+      }
+      if (kind === 'skipped') {
+        return h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', focusable: 'false', 'data-mark': 'skipped' },
+          h('path', { d: 'M4.2 8H11.8', stroke: 'currentColor', strokeWidth: 2.1, strokeLinecap: 'round' }))
       }
       return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', focusable: 'false', 'data-mark': 'pending' },
         h('circle', { cx: 8, cy: 8, r: 5.25, stroke: 'currentColor', strokeWidth: 1.5, opacity: 0.6 }))
@@ -10964,19 +12160,20 @@ ${PLUGIN_UPDATE_STYLE}
       const now = Number.isFinite(options?.now) ? options.now : Date.now()
       const showMeta = options?.showMeta === true
       const timeline = options?.variant === 'timeline'
+      const normalizeStepStatus = raw => (raw === 'in_progress' || raw === 'completed' || raw === 'skipped' || raw === 'failed' ? raw : 'pending')
       if (timeline) {
         return h('ul', { className: 'dsh-agchat-timeline-steps' },
           entries.map((entry, entryIndex) => {
-            const status = entry.status === 'in_progress' || entry.status === 'completed' ? entry.status : 'pending'
+            const status = normalizeStepStatus(entry.status)
             const statusLabel = t(`plan.status.${status}`)
             const duration = formatPlanDuration(stepElapsedMs(entry, streaming, now))
             const highPriority = entry.priority === 'high'
-            const fillStyle = status === 'completed'
+            const fillStyle = status === 'completed' || status === 'failed'
               ? { width: '100%' }
               : status === 'in_progress'
                 ? undefined
                 : { width: '0%' }
-            const pctText = status === 'completed' ? '100%' : status === 'in_progress' ? '…' : '0%'
+            const pctText = status === 'completed' ? '100%' : status === 'in_progress' ? '…' : status === 'skipped' ? '—' : status === 'failed' ? '!' : '0%'
             return h('li', {
               key: `${key}-${entryIndex}`,
               className: 'dsh-agchat-timeline-step',
@@ -11002,13 +12199,13 @@ ${PLUGIN_UPDATE_STYLE}
       }
       return h('ul', { className: 'dsh-agchat-plan-list' },
         entries.map((entry, entryIndex) => {
-          const status = entry.status === 'in_progress' || entry.status === 'completed' ? entry.status : 'pending'
+          const status = normalizeStepStatus(entry.status)
           const statusLabel = t(`plan.status.${status}`)
           const duration = formatPlanDuration(stepElapsedMs(entry, streaming, now))
           const highPriority = entry.priority === 'high'
           return h('li', {
             key: `${key}-${entryIndex}`,
-            'data-status': entry.status,
+            'data-status': status,
             'data-priority': entry.priority,
           },
           h('span', { className: 'dsh-agchat-plan-mark', 'aria-hidden': 'true' },
@@ -11217,9 +12414,13 @@ ${PLUGIN_UPDATE_STYLE}
      * @returns {object} React element.
      */
     function ToolDiff(props) {
-      const { diff, t, detailsRef, initiallyOpen, position } = props
+      const { diff, t, detailsRef, initiallyOpen, position, onAnnotate } = props
       const [openFolds, setOpenFolds] = useState(() => new Set())
+      const [viewMode, setViewMode] = useState('unified')
+      const [copied, setCopied] = useState(false)
+      const [annotating, setAnnotating] = useState(null)
       const result = getToolLineDiff(diff)
+      const paired = result === null ? null : buildSplitDiffRows(result.rows)
       const toggleFold = (key) => {
         setOpenFolds(current => {
           const next = new Set(current)
@@ -11228,12 +12429,105 @@ ${PLUGIN_UPDATE_STYLE}
           return next
         })
       }
+      const copyDiffText = (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        if (result === null) return
+        const unified = result.rows
+          .flatMap(row => (row.kind === 'fold' ? row.hidden : [row]))
+          .map(row => `${row.kind === 'add' ? '+' : row.kind === 'del' ? '-' : ' '}${row.text ?? ''}`)
+          .join('\n')
+        try {
+          navigator?.clipboard?.writeText?.(unified)
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1400)
+        } catch {}
+      }
+      const toggleViewMode = (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        setViewMode(current => (current === 'split' ? 'unified' : 'split'))
+      }
+      const canAnnotate = typeof onAnnotate === 'function'
+      const lineNumberOf = (row) => (row.kind === 'del' ? row.oldLine : (row.newLine ?? row.oldLine))
+      const pickAnnotateLine = (row, event) => {
+        if (!canAnnotate) return
+        const line = lineNumberOf(row)
+        const side = row.kind === 'del' ? 'old' : 'new'
+        setAnnotating(current => {
+          if (event?.shiftKey === true && current !== null && current.side === side
+            && Number.isInteger(current.startLine) && Number.isInteger(line)) {
+            const start = Math.min(current.startLine, line)
+            const end = Math.max(current.startLine, line)
+            const snippetRows = result.rows
+              .flatMap(item => (item.kind === 'fold' ? item.hidden : [item]))
+              .filter(item => {
+                const n = side === 'old' ? item.oldLine : item.newLine
+                return Number.isInteger(n) && n >= start && n <= end && (side === 'old' ? item.kind !== 'add' : item.kind !== 'del')
+              })
+            const snippet = snippetRows.map(item => item.text ?? '').join('\n')
+            return { ...current, startLine: start, endLine: end, snippet }
+          }
+          return {
+            startLine: line,
+            endLine: line,
+            side,
+            snippet: row.text ?? '',
+            comment: current?.comment ?? '',
+          }
+        })
+      }
+      const submitAnnotation = () => {
+        if (!canAnnotate || annotating === null || annotating.comment.trim() === '') return
+        onAnnotate({
+          path: diff.path,
+          startLine: annotating.startLine,
+          endLine: annotating.endLine,
+          side: annotating.side,
+          snippet: annotating.snippet,
+          comment: annotating.comment.trim(),
+        })
+        setAnnotating(null)
+      }
+      const renderLineText = (row) => {
+        const parts = paired?.intraline?.get(row)
+        if (!Array.isArray(parts)) return row.text === '' ? ' ' : row.text
+        return parts.map((part, idx) => (part.changed
+          ? h('span', { key: idx, className: 'dsh-agchat-diff-intra' }, part.text)
+          : part.text))
+      }
+      const isLineSelected = (row) => {
+        if (annotating === null) return false
+        const side = row.kind === 'del' ? 'old' : 'new'
+        if (annotating.side !== side) return false
+        const n = lineNumberOf(row)
+        return Number.isInteger(n) && Number.isInteger(annotating.startLine)
+          && n >= annotating.startLine && n <= (annotating.endLine ?? annotating.startLine)
+      }
       const renderRow = (row, key) => {
         if (row.kind !== 'fold') {
-          return h('div', { key, className: 'dsh-agchat-diff-line', 'data-kind': row.kind },
-            h('span', { className: 'dsh-agchat-diff-mark', 'aria-hidden': 'true' },
-              row.kind === 'add' ? '+' : row.kind === 'del' ? '−' : ' '),
-            h('span', { className: 'dsh-agchat-diff-text' }, row.text === '' ? ' ' : row.text))
+          const lineNum = lineNumberOf(row)
+          const selected = isLineSelected(row)
+          return h('div', {
+            key,
+            className: 'dsh-agchat-diff-line',
+            'data-kind': row.kind,
+            'data-selected': selected ? 'true' : undefined,
+          },
+          canAnnotate
+            ? h('button', {
+              type: 'button',
+              className: 'dsh-agchat-diff-ann-btn',
+              title: t('tools.diff.annotateLine', { line: lineNum ?? '' }),
+              'aria-label': t('tools.diff.annotateLine', { line: lineNum ?? '' }),
+              onClick: (event) => pickAnnotateLine(row, event),
+            }, '+')
+            : null,
+          h('span', { className: 'dsh-agchat-diff-ln', 'aria-hidden': 'true' }, row.oldLine ?? ''),
+          h('span', { className: 'dsh-agchat-diff-ln', 'aria-hidden': 'true' }, row.newLine ?? ''),
+          h('span', { className: 'dsh-agchat-diff-mark', 'aria-hidden': 'true' },
+            row.kind === 'add' ? '+' : row.kind === 'del' ? '−' : ' '),
+          h('span', { className: 'dsh-agchat-diff-text' }, renderLineText(row)))
         }
         const expanded = openFolds.has(key)
         const range = { count: row.count, from: row.newStart, to: row.newEnd }
@@ -11248,14 +12542,74 @@ ${PLUGIN_UPDATE_STYLE}
           }, t(expanded ? 'tools.diff.foldHide' : row.count === 1 ? 'tools.diff.foldOne' : 'tools.diff.fold', range)),
           expanded ? row.hidden.map((line, offset) => renderRow(line, `${key}:${offset}`)) : null)
       }
+      const renderSplitCell = (row, side, key) => {
+        if (row === null) return h('div', { key, className: 'dsh-agchat-diff-split-cell', 'data-kind': 'empty' })
+        const num = side === 'old' ? row.oldLine : row.newLine
+        return h('div', {
+          key,
+          className: 'dsh-agchat-diff-split-cell',
+          'data-kind': row.kind,
+        },
+        canAnnotate
+          ? h('button', {
+            type: 'button',
+            className: 'dsh-agchat-diff-ann-btn',
+            title: t('tools.diff.annotateLine', { line: num ?? '' }),
+            'aria-label': t('tools.diff.annotateLine', { line: num ?? '' }),
+            onClick: (event) => pickAnnotateLine(row, event),
+          }, '+')
+          : null,
+        h('span', { className: 'dsh-agchat-diff-ln', 'aria-hidden': 'true' }, num ?? ''),
+        h('span', { className: 'dsh-agchat-diff-text' }, renderLineText(row)))
+      }
+      const renderSplitRow = (entry, key) => {
+        if (entry.kind === 'fold') {
+          const expanded = openFolds.has(key)
+          const range = { count: entry.count, from: entry.newStart, to: entry.newEnd }
+          return h(React.Fragment, { key },
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-diff-fold dsh-agchat-diff-split-fold',
+              'data-expanded': String(expanded),
+              'aria-expanded': expanded,
+              title: t(expanded ? 'tools.diff.foldHide' : 'tools.diff.foldShow', range),
+              onClick: () => toggleFold(key),
+            }, t(expanded ? 'tools.diff.foldHide' : entry.count === 1 ? 'tools.diff.foldOne' : 'tools.diff.fold', range)),
+            expanded ? entry.hidden.map((line, offset) => h(React.Fragment, { key: `${key}:${offset}` },
+              renderSplitCell(line, 'old', `${key}:${offset}:l`),
+              renderSplitCell(line, 'new', `${key}:${offset}:r`))) : null)
+        }
+        return h(React.Fragment, { key },
+          renderSplitCell(entry.left, 'old', `${key}:l`),
+          renderSplitCell(entry.right, 'new', `${key}:r`))
+      }
       const shownText = result === null
         ? ''
         : result.rows.map(row => (typeof row.text === 'string' ? row.text : '')).join('\n')
+      const annRangeText = annotating === null
+        ? ''
+        : (Number.isInteger(annotating.startLine)
+          ? (Number.isInteger(annotating.endLine) && annotating.endLine !== annotating.startLine
+            ? `L${annotating.startLine}-${annotating.endLine}`
+            : `L${annotating.startLine}`)
+          : '?')
       return h('details', { className: 'dsh-agchat-tool-diff', ref: detailsRef, open: initiallyOpen ? true : undefined },
         h('summary', { className: 'dsh-agchat-diff-path' }, h('code', null, diff.path),
           position === undefined ? null : ` · ${position}`,
           diff.truncated === true ? ` · ${t('tools.diff.truncated')}` : null,
-          h(DiffStats, { result, t })),
+          h(DiffStats, { result, t }),
+          result === null ? null : h('span', { className: 'dsh-agchat-diff-head-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-diff-toolbtn',
+              'aria-pressed': viewMode === 'split' ? 'true' : 'false',
+              onClick: toggleViewMode,
+            }, t(viewMode === 'split' ? 'tools.diff.unified' : 'tools.diff.split')),
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-diff-toolbtn',
+              onClick: copyDiffText,
+            }, t(copied ? 'tools.diff.copied' : 'tools.diff.copy')))),
         h('div', { className: 'dsh-agchat-diff-body' },
           result === null
             ? [
@@ -11268,9 +12622,37 @@ ${PLUGIN_UPDATE_STYLE}
               h('pre', { key: 'new', ...scrollRegionAttributes('dsh-agchat-diff-new', t('tools.diff.after'), diff.newText, 320, 7) },
                 diff.newText),
             ]
-            : h('div', {
-              ...scrollRegionAttributes('dsh-agchat-diff-lines', t('tools.diff.changes'), shownText, 320, 13),
-            }, result.rows.map((row, index) => renderRow(row, index)))))
+            : h(React.Fragment, null,
+              viewMode === 'split'
+                ? h('div', {
+                  ...scrollRegionAttributes('dsh-agchat-diff-lines dsh-agchat-diff-split', t('tools.diff.changes'), shownText, 320, 13),
+                }, paired.splitRows.map((entry, index) => renderSplitRow(entry, index)))
+                : h('div', {
+                  ...scrollRegionAttributes('dsh-agchat-diff-lines', t('tools.diff.changes'), shownText, 320, 13),
+                }, result.rows.map((row, index) => renderRow(row, index))),
+              annotating === null ? null : h('div', { className: 'dsh-agchat-diff-ann-editor' },
+                h('div', { className: 'dsh-agchat-diff-ann-label' },
+                  t('tools.diff.annotatePrompt', { path: diff.path, range: annRangeText })),
+                h('textarea', {
+                  className: 'dsh-agchat-diff-ann-input',
+                  rows: 2,
+                  value: annotating.comment,
+                  placeholder: t('tools.diff.annotatePlaceholder'),
+                  onChange: (event) => setAnnotating(current => current === null ? null : { ...current, comment: event.target.value }),
+                  onKeyDown: (event) => {
+                    if (event.key === 'Escape') { event.stopPropagation(); setAnnotating(null) }
+                    else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submitAnnotation() }
+                  },
+                }),
+                h('div', { className: 'dsh-agchat-diff-ann-actions' },
+                  h('button', { type: 'button', className: 'dsh-agchat-button', onClick: () => setAnnotating(null) }, t('tools.diff.annotateCancel')),
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-button',
+                    'data-variant': 'primary',
+                    disabled: annotating.comment.trim() === '',
+                    onClick: submitAnnotation,
+                  }, t('tools.diff.annotateAdd')))))))
     }
 
     /**
@@ -11280,7 +12662,7 @@ ${PLUGIN_UPDATE_STYLE}
      */
     function ToolCallList(props) {
       const { tools, thought, streaming, status, command, waiting, elapsed, stopReason, approvalReceipts, t, onOpenRuntime,
-        open, setOpen, activityJump, onActivityJump, onRevealActivity, activityExpand } = props
+        open, setOpen, activityJump, onActivityJump, onRevealActivity, activityExpand, onAnnotateDiff } = props
       const diffNodes = useRef(new Map())
       const toolNodes = useRef(new Map())
       const toolsSubfoldRef = useRef(null)
@@ -11446,7 +12828,7 @@ ${PLUGIN_UPDATE_STYLE}
             ? h('div', { className: 'dsh-agchat-tool-diffs' },
               tool.diffs.map((diff, diffIndex) => {
                 const target = toolDiffTarget(tool.toolCallId, diffIndex)
-                return h(ToolDiff, { key: target, diff, t, position: diffPositions.get(target), detailsRef: node => {
+                return h(ToolDiff, { key: target, diff, t, onAnnotate: onAnnotateDiff, position: diffPositions.get(target), detailsRef: node => {
                   if (node === null) diffNodes.current.delete(target)
                   else diffNodes.current.set(target, node)
                 } })
@@ -12831,7 +14213,7 @@ ${PLUGIN_UPDATE_STYLE}
               group = { path: diff.path, name, edits: [], added: 0, removed: 0, hasCounts: false, exact: true }
               byPath.set(diff.path, group)
             }
-            group.edits.push({ key: `${toolCallId}:${diffIndex}`, turnIndex, toolCallId, title, diff })
+            group.edits.push({ key: `${toolCallId}:${diffIndex}`, turnIndex, entryId: entry.id, toolCallId, title, diff })
             totalEdits += 1
             const computed = typeof getToolLineDiff === 'function' ? getToolLineDiff(diff) : null
             if (computed !== null) {
@@ -12881,8 +14263,16 @@ ${PLUGIN_UPDATE_STYLE}
         activity = { turns: [], totalTools: 0, failedTools: 0 },
         activityFilter = 'all',
         onActivityFilterChange = null,
+        activityKindFilter = 'all',
+        onActivityKindFilterChange = null,
+        activityQuery = '',
+        onActivityQueryChange = null,
+        onJumpToTurn = null,
+        onAnnotateDiff = null,
         changes = { files: [], totalEdits: 0, totalAdded: 0, totalRemoved: 0, hasCounts: false, exact: true },
         subagents = [],
+        subagentMessages = [],
+        rootSessionId = null,
         onCancelSubagent = null,
         cancelDisabled = false,
         now = Date.now(),
@@ -12890,16 +14280,24 @@ ${PLUGIN_UPDATE_STYLE}
         paneRef,
       } = props
       if (!open) return null
-      const activeTab = tab === 'activity' ? 'activity' : tab === 'changes' ? 'changes' : 'plan'
+      const activeTab = tab === 'activity'
+        ? 'activity'
+        : tab === 'changes'
+          ? 'changes'
+          : tab === 'subagents'
+            ? 'subagents'
+            : 'plan'
       const changeFiles = Array.isArray(changes?.files) ? changes.files : []
       const subagentTotal = subagents.reduce((sum, row) => sum + (Number.isInteger(row?.count) && row.count > 0 ? row.count : 1), 0)
-      const activityCount = activity.totalTools + subagentTotal
+      const activityCount = activity.totalTools
       const selectedIndex = plans.length === 0
         ? -1
         : planIndex === null || planIndex < 0 || planIndex >= plans.length
           ? plans.length - 1
           : planIndex
       const selectedPlan = selectedIndex >= 0 ? plans[selectedIndex] : null
+
+      const nodeGlyph = (tone) => renderTimelineStatusSvg(tone === 'warn' ? 'error' : tone)
 
       const renderPlanTab = () => {
         if (selectedPlan === null) {
@@ -12981,58 +14379,53 @@ ${PLUGIN_UPDATE_STYLE}
       }
 
       const renderActivityTab = () => {
-        if (activity.totalTools === 0 && subagents.length === 0) {
+        if (activity.totalTools === 0) {
           return h('div', { className: 'dsh-agchat-timeline-empty' },
             h('p', null, t('timeline.activity.empty')))
         }
-        const subagentTone = (state) => {
-          if (state === 'running' || state === 'requires_action' || state === 'cancelling') return 'running'
-          if (state === 'failed' || state === 'stuck') return 'error'
-          if (state === 'idle' || state === 'dispatched') return 'done'
-          return 'neutral'
-        }
-        const nodeGlyph = (tone) => renderTimelineStatusSvg(tone)
-        const failedSubagents = subagents.filter(row => row.state === 'failed' || row.state === 'stuck')
-        const failedTotal = activity.failedTools + failedSubagents.length
-        const activeFilter = (activityFilter === 'failed' && failedTotal > 0)
-          ? 'failed'
-          : (activityFilter === 'subagents' && subagentTotal > 0)
-            ? 'subagents'
-            : 'all'
+        const failedTotal = activity.failedTools
+        const activeFilter = (activityFilter === 'failed' && failedTotal > 0) ? 'failed' : 'all'
         const setFilter = (next) => {
           if (typeof onActivityFilterChange === 'function') onActivityFilterChange(next)
         }
-        const visibleSubagents = activeFilter === 'failed' ? failedSubagents : subagents
-        const visibleTurns = activeFilter === 'subagents'
-          ? []
-          : [...activity.turns]
-            .reverse()
-            .map(turn => (activeFilter === 'failed'
-              ? { ...turn, tools: turn.tools.filter(tool => toolStatusTone(tool.status) === 'error') }
-              : turn))
-            .filter(turn => turn.tools.length > 0)
+        const reportedKinds = []
+        for (const turn of activity.turns) {
+          for (const tool of turn.tools) {
+            const k = typeof tool?.kind === 'string' ? tool.kind.trim() : ''
+            if (k !== '' && !reportedKinds.includes(k)) reportedKinds.push(k)
+          }
+        }
+        const activeKind = reportedKinds.includes(activityKindFilter) ? activityKindFilter : 'all'
+        const needle = typeof activityQuery === 'string' ? activityQuery.trim().toLowerCase() : ''
+        const visibleTurns = [...activity.turns]
+          .reverse()
+          .map(turn => {
+            let list = turn.tools
+            if (activeFilter === 'failed') list = list.filter(tool => toolStatusTone(tool.status) === 'error')
+            if (activeKind !== 'all') list = list.filter(tool => (typeof tool?.kind === 'string' ? tool.kind.trim() : '') === activeKind)
+            if (needle !== '') {
+              list = list.filter(tool => {
+                const hay = [
+                  tool.title, tool.toolCallId, tool.detail,
+                  ...(Array.isArray(tool.locations) ? tool.locations.map(loc => loc?.path) : []),
+                ].filter(Boolean).join('\n').toLowerCase()
+                return hay.includes(needle)
+              })
+            }
+            return { ...turn, tools: list }
+          })
+          .filter(turn => turn.tools.length > 0)
         const visibleToolCount = visibleTurns.reduce((sum, turn) => sum + turn.tools.length, 0)
         const showErrorExpanded = activeFilter === 'failed'
         return h(React.Fragment, null,
           h('div', { className: 'dsh-agchat-timeline-overview' },
-            activity.totalTools > 0
-              ? h('button', {
-                type: 'button',
-                className: 'dsh-agchat-timeline-chip',
-                'aria-pressed': activeFilter === 'all',
-                title: t('timeline.activity.filterAll'),
-                onClick: () => setFilter('all'),
-              }, t('timeline.activity.summary', { tools: activity.totalTools }))
-              : null,
-            subagentTotal > 0
-              ? h('button', {
-                type: 'button',
-                className: 'dsh-agchat-timeline-chip',
-                'aria-pressed': activeFilter === 'subagents',
-                title: t('timeline.activity.filterSubagents'),
-                onClick: () => setFilter(activeFilter === 'subagents' ? 'all' : 'subagents'),
-              }, t('timeline.activity.subagentSummary', { count: subagentTotal }))
-              : null,
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-timeline-chip',
+              'aria-pressed': activeFilter === 'all',
+              title: t('timeline.activity.filterAll'),
+              onClick: () => setFilter('all'),
+            }, t('timeline.activity.summary', { tools: activity.totalTools })),
             failedTotal > 0
               ? h('button', {
                 type: 'button',
@@ -13043,53 +14436,35 @@ ${PLUGIN_UPDATE_STYLE}
                 onClick: () => setFilter(activeFilter === 'failed' ? 'all' : 'failed'),
               }, t('timeline.activity.failedSummary', { count: failedTotal }))
               : null),
-          visibleSubagents.length === 0
-            ? null
-            : h('section', { className: 'dsh-agchat-timeline-section' },
-              h('div', { className: 'dsh-agchat-timeline-section-head' },
-                h('span', null, t('subagents.title')),
-                h('span', null, String(activeFilter === 'failed' ? visibleSubagents.length : subagentTotal))),
-              h('ul', { className: 'dsh-agchat-timeline-events' },
-                visibleSubagents.map((row, index) => {
-                  const tone = subagentTone(row.state)
-                  const role = row.role !== undefined && row.role !== ''
-                    ? row.role
-                    : row.title !== '' ? row.title : t('subagents.unnamed')
-                  const detail = row.prompt !== '' ? row.prompt
-                    : typeof row.description === 'string' && row.description !== '' ? row.description
-                      : typeof row.activity === 'string' ? row.activity : ''
-                  const elapsed = Number.isFinite(row.startedAt) ? formatPlanDuration(Math.max(0, now - row.startedAt)) : null
-                  return h('li', {
-                    key: `sub-${row.toolCallId || row.sessionId || index}-${index}`,
-                    className: 'dsh-agchat-timeline-event',
-                    'data-tone': tone,
-                  },
-                  h('span', { className: 'dsh-agchat-timeline-node', 'aria-hidden': 'true' }, nodeGlyph(tone)),
-                  h('div', { className: 'dsh-agchat-timeline-event-card' },
-                    h('div', { className: 'dsh-agchat-timeline-event-head' },
-                      h('span', { className: 'dsh-agchat-timeline-event-title', title: role },
-                        row.count > 1 ? `${role} ×${row.count}` : role),
-                      elapsed === null ? null : h('span', { className: 'dsh-agchat-timeline-event-time' }, elapsed)),
-                    h('div', { className: 'dsh-agchat-timeline-event-sub' },
-                      h('span', null, t(`subagents.state.${row.state}`)),
-                      row.source === 'protocol' && row.toolCalls > 0
-                        ? h('span', null, t('subagents.tools', { count: row.toolCalls }))
-                        : null,
-                      row.canCancel && typeof onCancelSubagent === 'function'
-                        ? h('button', {
-                          type: 'button',
-                          className: 'dsh-agchat-subagent-cancel',
-                          title: t('subagents.cancel.title'),
-                          disabled: cancelDisabled || row.cancelRequested === true,
-                          onClick: () => onCancelSubagent(row),
-                        }, row.cancelRequested === true ? t('subagents.state.cancelling') : t('subagents.cancel'))
-                        : null),
-                    detail === '' ? null : h('p', {
-                      className: 'dsh-agchat-timeline-event-detail',
-                      'data-expanded': showErrorExpanded ? 'true' : undefined,
-                      title: detail,
-                    }, detail)))
-                }))),
+          typeof onActivityQueryChange === 'function' || (typeof onActivityKindFilterChange === 'function' && reportedKinds.length > 1)
+            ? h('div', { className: 'dsh-agchat-timeline-filters' },
+              typeof onActivityQueryChange === 'function'
+                ? h('input', {
+                  type: 'search',
+                  className: 'dsh-agchat-timeline-search',
+                  value: activityQuery,
+                  placeholder: t('timeline.activity.searchPlaceholder'),
+                  'aria-label': t('timeline.activity.searchPlaceholder'),
+                  onChange: (event) => onActivityQueryChange(event.currentTarget.value),
+                })
+                : null,
+              typeof onActivityKindFilterChange === 'function' && reportedKinds.length > 1
+                ? h('div', { className: 'dsh-agchat-timeline-kind-row' },
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-timeline-chip',
+                    'aria-pressed': activeKind === 'all',
+                    onClick: () => onActivityKindFilterChange('all'),
+                  }, t('timeline.activity.kindAll')),
+                  reportedKinds.map(kind => h('button', {
+                    key: kind,
+                    type: 'button',
+                    className: 'dsh-agchat-timeline-chip',
+                    'aria-pressed': activeKind === kind,
+                    onClick: () => onActivityKindFilterChange(activeKind === kind ? 'all' : kind),
+                  }, TOOL_KIND_MARKS.has(kind) ? t(`tools.kind.${kind}`) : kind)))
+                : null)
+            : null,
           visibleTurns.length === 0
             ? null
             : h('section', { className: 'dsh-agchat-timeline-section' },
@@ -13097,9 +14472,17 @@ ${PLUGIN_UPDATE_STYLE}
                 h('span', null, t('timeline.activity.tools')),
                 h('span', null, String(visibleToolCount))),
               visibleTurns.map(turn => h(React.Fragment, { key: turn.key },
-                visibleTurns.length > 1 || activeFilter === 'failed'
+                visibleTurns.length > 1 || activeFilter === 'failed' || typeof onJumpToTurn === 'function'
                   ? h('div', { className: 'dsh-agchat-timeline-turn-label' },
-                    t('timeline.activity.turn', { index: turn.turnIndex }))
+                    h('span', null, t('timeline.activity.turn', { index: turn.turnIndex })),
+                    typeof onJumpToTurn === 'function'
+                      ? h('button', {
+                        type: 'button',
+                        className: 'dsh-agchat-timeline-jump',
+                        title: t('timeline.jumpToTurn'),
+                        onClick: () => onJumpToTurn(turn.key),
+                      }, '↗')
+                      : null)
                   : null,
                 h('ul', { className: 'dsh-agchat-timeline-events' },
                   turn.tools.map((tool, index) => {
@@ -13148,6 +14531,124 @@ ${PLUGIN_UPDATE_STYLE}
                   }))))))
       }
 
+      const renderSubagentsTab = () => {
+        const messages = Array.isArray(subagentMessages) ? subagentMessages : []
+        if (subagents.length === 0 && messages.length === 0) {
+          return h('div', { className: 'dsh-agchat-timeline-empty' },
+            h('p', null, t('subagents.empty')))
+        }
+        const protocol = subagents.filter(row => row.source === 'protocol')
+        const active = subagents.reduce((sum, row) => (
+          row.state === 'running' || row.state === 'stuck' || row.state === 'requires_action' || row.state === 'cancelling'
+            ? sum + (Number.isInteger(row?.count) && row.count > 0 ? row.count : 1)
+            : sum
+        ), 0)
+        const subagentTone = (state) => {
+          if (state === 'running' || state === 'cancelling') return 'running'
+          if (state === 'stuck' || state === 'requires_action') return 'warn'
+          if (state === 'failed') return 'error'
+          if (state === 'idle' || state === 'dispatched') return 'done'
+          return 'neutral'
+        }
+        const sessionTitle = (sessionId) => {
+          if (sessionId === null || sessionId === undefined || sessionId === '') return t('subagents.unknownParticipant')
+          if (rootSessionId !== null && sessionId === rootSessionId) return t('subagents.root')
+          const row = protocol.find(candidate => candidate.sessionId === sessionId)
+          if (row === undefined || (row.title === '' && row.description === '')) return t('subagents.other')
+          return row.title !== '' ? row.title : row.description
+        }
+        return h(React.Fragment, null,
+          subagentTotal > 0
+            ? h('div', { className: 'dsh-agchat-timeline-summary', 'data-state': active > 0 ? 'active' : 'complete' },
+              h('div', { className: 'dsh-agchat-timeline-summary-top' },
+                h('span', null, t('subagents.total', { count: subagentTotal })),
+                active > 0
+                  ? h('span', { className: 'dsh-agchat-timeline-status', 'data-state': 'active' },
+                    t('subagents.active', { count: active }))
+                  : null))
+            : null,
+          subagents.length === 0
+            ? null
+            : h('section', { className: 'dsh-agchat-timeline-section' },
+              h('ul', { className: 'dsh-agchat-timeline-events' },
+                subagents.map((row, index) => {
+                  const tone = subagentTone(row.state)
+                  const role = row.role !== undefined && row.role !== ''
+                    ? row.role
+                    : row.title !== '' ? row.title : t('subagents.unnamed')
+                  const detail = row.prompt !== '' ? row.prompt
+                    : typeof row.description === 'string' && row.description !== '' ? row.description
+                      : typeof row.activity === 'string' ? row.activity : ''
+                  const elapsed = Number.isFinite(row.startedAt) ? formatPlanDuration(Math.max(0, now - row.startedAt)) : null
+                  const idle = Number.isFinite(row.idleMs) ? formatPlanDuration(row.idleMs) : null
+                  const age = Number.isFinite(row.updatedAt) ? formatPlanDuration(Math.max(0, now - row.updatedAt)) : null
+                  const showIdle = (row.state === 'running' || row.state === 'stuck' || row.state === 'requires_action') && idle !== null
+                  const showAge = row.source === 'protocol' && age !== null
+                    && row.state !== 'idle' && row.state !== 'cancelled' && row.state !== 'failed'
+                  return h('li', {
+                    key: `sub-${row.toolCallId || row.sessionId || index}-${index}`,
+                    className: 'dsh-agchat-timeline-event',
+                    'data-tone': tone,
+                    'data-state': row.state,
+                  },
+                  h('span', { className: 'dsh-agchat-timeline-node', 'aria-hidden': 'true' }, nodeGlyph(tone)),
+                  h('div', { className: 'dsh-agchat-timeline-event-card' },
+                    h('div', { className: 'dsh-agchat-timeline-event-head' },
+                      h('span', { className: 'dsh-agchat-timeline-event-title', title: role },
+                        row.count > 1 ? `${role} ×${row.count}` : role),
+                      elapsed === null ? null : h('span', { className: 'dsh-agchat-timeline-event-time' }, elapsed)),
+                    h('div', { className: 'dsh-agchat-timeline-event-sub' },
+                      h('span', null, t(`subagents.state.${row.state}`)),
+                      row.source === 'protocol' && row.toolCalls > 0
+                        ? h('span', null, t('subagents.tools', { count: row.toolCalls }))
+                        : null,
+                      showIdle ? h('span', null, t('subagents.idle', { time: idle })) : null,
+                      showAge ? h('span', null, t('subagents.idle', { time: age })) : null,
+                      row.canCancel && typeof onCancelSubagent === 'function'
+                        ? h('button', {
+                          type: 'button',
+                          className: 'dsh-agchat-subagent-cancel',
+                          title: t('subagents.cancel.title'),
+                          disabled: cancelDisabled || row.cancelRequested === true,
+                          onClick: () => onCancelSubagent(row),
+                        }, row.cancelRequested === true ? t('subagents.state.cancelling') : t('subagents.cancel'))
+                        : null),
+                    detail === '' ? null : h('p', {
+                      className: 'dsh-agchat-timeline-event-detail',
+                      title: detail,
+                    }, detail)))
+                }))),
+          messages.length === 0
+            ? null
+            : h('section', { className: 'dsh-agchat-timeline-section' },
+              h('div', { className: 'dsh-agchat-timeline-section-head' },
+                h('span', null, t('subagents.messages')),
+                h('span', null, String(messages.length))),
+              h('div', { className: 'dsh-agchat-subagent-messages' },
+                messages.map((message, index) => {
+                  const direction = rootSessionId !== null && message.senderSessionId === rootSessionId
+                    ? 'outgoing'
+                    : rootSessionId !== null && message.recipientSessionId === rootSessionId ? 'incoming' : 'peer'
+                  return h('div', {
+                    key: `${message.sessionId}-${message.messageId}-${index}`,
+                    className: 'dsh-agchat-subagent-message',
+                    'data-direction': direction,
+                  },
+                  h('div', { className: 'dsh-agchat-subagent-message-route' },
+                    `${sessionTitle(message.senderSessionId)} → ${sessionTitle(message.recipientSessionId)}`),
+                  message.text === ''
+                    ? null
+                    : h('div', { className: 'dsh-agchat-subagent-message-text', title: message.text }, message.text),
+                  message.truncated === true
+                    ? h('div', { className: 'dsh-agchat-subagent-message-more' }, t('subagents.truncated'))
+                    : null)
+                }))),
+          subagents.length === 0
+            ? null
+            : h('div', { className: 'dsh-agchat-subagents-note' },
+              protocol.length > 0 ? t('subagents.protocol.note') : t('subagents.note')))
+      }
+
       const renderChangesTab = () => {
         if (changeFiles.length === 0) {
           return h('div', { className: 'dsh-agchat-timeline-empty' },
@@ -13192,9 +14693,17 @@ ${PLUGIN_UPDATE_STYLE}
               file.edits.map(edit => h('div', { key: edit.key, className: 'dsh-agchat-timeline-change-item' },
                 h('div', { className: 'dsh-agchat-timeline-change-meta' },
                   h('span', null, t('timeline.activity.turn', { index: edit.turnIndex })),
-                  h('span', null, edit.title)),
+                  h('span', null, edit.title),
+                  typeof onJumpToTurn === 'function' && typeof edit.entryId === 'string' && edit.entryId !== ''
+                    ? h('button', {
+                      type: 'button',
+                      className: 'dsh-agchat-timeline-jump',
+                      title: t('timeline.jumpToTurn'),
+                      onClick: () => onJumpToTurn(edit.entryId),
+                    }, '↗')
+                    : null),
                 typeof ToolDiff === 'function'
-                  ? h(ToolDiff, { diff: edit.diff, t })
+                  ? h(ToolDiff, { diff: edit.diff, t, onAnnotate: onAnnotateDiff })
                   : h('code', null, edit.diff.path))))))))
       }
 
@@ -13241,7 +14750,16 @@ ${PLUGIN_UPDATE_STYLE}
             onClick: () => typeof onTabChange === 'function' && onTabChange('changes'),
           },
           t('timeline.tab.changes'),
-          changeFiles.length > 0 ? h('span', { className: 'dsh-agchat-timeline-tab-badge' }, String(changeFiles.length)) : null)),
+          changeFiles.length > 0 ? h('span', { className: 'dsh-agchat-timeline-tab-badge' }, String(changeFiles.length)) : null),
+          h('button', {
+            type: 'button',
+            role: 'tab',
+            className: 'dsh-agchat-timeline-tab',
+            'aria-selected': activeTab === 'subagents',
+            onClick: () => typeof onTabChange === 'function' && onTabChange('subagents'),
+          },
+          t('timeline.tab.subagents'),
+          subagentTotal > 0 ? h('span', { className: 'dsh-agchat-timeline-tab-badge' }, String(subagentTotal)) : null)),
         h('button', {
           type: 'button',
           className: 'dsh-agchat-iconbtn',
@@ -13250,7 +14768,13 @@ ${PLUGIN_UPDATE_STYLE}
           onClick: onClose,
         }, h(CloseIcon, { size: 15 }))),
       h('div', { key: activeTab, className: 'dsh-agchat-timeline-scroll', role: 'tabpanel' },
-        activeTab === 'plan' ? renderPlanTab() : activeTab === 'changes' ? renderChangesTab() : renderActivityTab()))
+        activeTab === 'plan'
+          ? renderPlanTab()
+          : activeTab === 'changes'
+            ? renderChangesTab()
+            : activeTab === 'subagents'
+              ? renderSubagentsTab()
+              : renderActivityTab()))
 
       if (mode === 'overlay') {
         return h(React.Fragment, null,
@@ -14087,10 +15611,18 @@ ${PLUGIN_UPDATE_STYLE}
       return counts
     }
 
-    function runningStatus(entry, tools, waiting, approvalTool, t) {
+    function runningStatus(entry, tools, waiting, approvalTool, t, elapsed) {
       if (waiting) {
         const title = approvalTool?.title || approvalTool?.toolCallId
         return title ? t('activity.waiting', { title }) : t('activity.waitingResponse')
+      }
+      if (entry?.background === true) return t('activity.backgroundFollowUp')
+      const baseNow = Number.isFinite(entry?.at) && Number.isFinite(elapsed) ? entry.at + elapsed : null
+      const silentMs = baseNow !== null && Number.isFinite(entry?.lastActivityAt)
+        ? Math.max(0, baseNow - entry.lastActivityAt)
+        : (Number.isFinite(elapsed) ? elapsed : 0)
+      if (silentMs >= 90000) {
+        return t('activity.silent', { minutes: Math.max(1, Math.floor(silentMs / 60000)) })
       }
       return t(!entry.text && (tools.length > 0 || entry.thought) ? 'thinking.streaming' : 'status.working')
     }
@@ -14166,7 +15698,7 @@ ${PLUGIN_UPDATE_STYLE}
 
     function TranscriptEntry(props) {
       const {
-        entry, anchorId, latest, t, markdown, waiting, approvalTool, elapsed, sentImages, onPreviewAttachment, onPreviewImage, onOpenRuntime, onOpenTimelineActivity, onRevealActivity,
+        entry, anchorId, latest, t, markdown, waiting, approvalTool, elapsed, sentImages, onPreviewAttachment, onPreviewImage, onOpenRuntime, onOpenTimelineActivity, onRevealActivity, onAnnotateDiff,
         questionOptions, questionDisabled, onAnswerQuestion, onDismissQuestion, suppressError, suspendedNotice, hideSuspendedNotice, disconnectedUnavailable,
         onForkMessage, forkDisabled, verificationHandoff, onHandoff, handoffDisabled, quotaSwitchModel, onSwitchModel, switchModelDisabled, onReuse, onResend, isUsageReply, activityExpand,
       } = props
@@ -14299,7 +15831,7 @@ ${PLUGIN_UPDATE_STYLE}
       })
       const hasActivity = entry.streaming === true || tools.length > 0 || plans.length > 0
         || approvals.length > 0 || Boolean(entry.thought) || Number.isFinite(entry.durationMs)
-      const status = entry.streaming === true ? runningStatus(entry, tools, waiting, approvalTool, t) : ''
+      const status = entry.streaming === true ? runningStatus(entry, tools, waiting, approvalTool, t, elapsed) : ''
       const stopLabel = entry.streaming !== true ? ACP_STOP_LABELS.get(entry.stopReason) : undefined
       const stopNote = stopLabel === undefined ? null : t(stopLabel)
       const renderAnswerImage = (image, index) => {
@@ -14342,12 +15874,12 @@ ${PLUGIN_UPDATE_STYLE}
           turnUsage.cacheHitPercent === null ? null : t('stats.cacheHit', { percent: turnUsage.cacheHitPercent }),
         ].filter(Boolean).join(' · ')
       const effectiveOpen = userToggled ? open : (open || shouldAutoExpandActivity({ thought: entry.thought, tools }, activityExpand))
-      return h('div', { className: 'dsh-agchat-row', 'data-kind': 'agent', 'data-latest': latestAttr },
+      return h('div', { className: 'dsh-agchat-row', 'data-kind': 'agent', 'data-latest': latestAttr, id: anchorId, tabIndex: anchorId ? -1 : undefined },
         hasActivity ? h(ToolCallList, {
           tools, plans, thought: entry.thought, streaming: entry.streaming, status, waiting,
           elapsed: entry.streaming ? elapsed : entry.durationMs, stopReason: entry.stopReason,
           command: entry.streaming && !waiting ? runningCommand(tools, t) : '',
-          approvalReceipts, t, onOpenRuntime, open: effectiveOpen, setOpen: handleActivityToggle, activityJump, onActivityJump: jumpToActivity, onRevealActivity, activityExpand,
+          approvalReceipts, t, onOpenRuntime, open: effectiveOpen, setOpen: handleActivityToggle, activityJump, onActivityJump: jumpToActivity, onRevealActivity, activityExpand, onAnnotateDiff,
         }) : null,
         h(TurnSubagentCard, { entry, entryTime, onOpenTimelineActivity, t }),
         Array.isArray(entry.elicitations) ? entry.elicitations.map(receipt => {
@@ -14602,6 +16134,7 @@ ${PLUGIN_UPDATE_STYLE}
         previewAttachment: dispatch('previewAttachment'),
         previewImage: dispatch('previewImage'),
         revealActivity: dispatch('revealActivity'),
+        annotateDiff: dispatch('annotateDiff'),
       }
     }
 
@@ -14748,10 +16281,11 @@ ${PLUGIN_UPDATE_STYLE}
             openPreviewImage({ ...previews[activeIndex], images: previews, index: activeIndex })
           },
           revealActivity: revealTranscriptNode,
+          annotateDiff: addDiffAnnotation,
         })
       })
       const openRuntime = useCallback(() => transcriptHandlersRef.current?.openRuntime(), [])
-      const stableOpenTimelineActivity = useCallback(() => transcriptHandlersRef.current?.toggleTimeline('activity'), [])
+      const stableOpenTimelineActivity = useCallback(() => transcriptHandlersRef.current?.toggleTimeline('subagents'), [])
       const stableInsertIntoComposer = useCallback((...args) => transcriptHandlersRef.current?.insertIntoComposer(...args), [])
       const stableSendQuestionReply = useCallback((...args) => transcriptHandlersRef.current?.sendQuestionReply(...args), [])
       const stableOpenQuotaModelPicker = useCallback(() => transcriptHandlersRef.current?.openQuotaModelPicker(), [])
@@ -14817,10 +16351,27 @@ ${PLUGIN_UPDATE_STYLE}
       const [historyPins, setHistoryPins] = useState(() => readHistoryPins(historyPinStore))
       const clientPrefs = useClientPreferences()
       const sendKeyPreference = clientPrefs.sendKey
+      const midTurnBehavior = clientPrefs.midTurnBehavior
       const autoCompressImage = clientPrefs.autoCompressImage
       const activityExpand = clientPrefs.activityExpand
       const [historyViewQuery, setHistoryViewQuery] = useState('')
       const [historyHitState, setHistoryHitState] = useState({ index: 0, count: 0 })
+      const [historyAllProjects, setHistoryAllProjects] = useState(false)
+      const [diffNotes, setDiffNotes] = useState([])
+      const [liveFindOpen, setLiveFindOpen] = useState(false)
+      const [liveFindQuery, setLiveFindQuery] = useState('')
+      const [liveFindState, setLiveFindState] = useState({ index: 0, count: 0 })
+      const liveFindInputRef = useRef(null)
+      const liveFindRangesRef = useRef([])
+      const [renameOpen, setRenameOpen] = useState(false)
+      const [renameDraft, setRenameDraft] = useState('')
+      const [renameBusy, setRenameBusy] = useState(false)
+      const [exportNotice, setExportNotice] = useState('')
+      const [snippets, setSnippets] = useState(() => readPromptSnippets(historyPinStore))
+      const [snippetEditor, setSnippetEditor] = useState(null)
+      const [recentlyClosed, setRecentlyClosed] = useState(() => readRecentlyClosed(historyPinStore))
+      const promptHistoryRef = useRef({ index: -1, savedDraft: '' })
+      const lastAuthProfileKeyRef = useRef(null)
       const [diagExpanded, setDiagOpen] = useState(false)
       const diagOpen = visible && diagExpanded
       const [timelineExpanded, setTimelineOpen] = useState(false)
@@ -14828,6 +16379,8 @@ ${PLUGIN_UPDATE_STYLE}
       const [timelineTab, setTimelineTab] = useState('plan')
       const [timelinePlanIndex, setTimelinePlanIndex] = useState(null)
       const [timelineActivityFilter, setTimelineActivityFilter] = useState('all')
+      const [timelineActivityKind, setTimelineActivityKind] = useState('all')
+      const [timelineActivityQuery, setTimelineActivityQuery] = useState('')
       const [canSplitTimeline, setCanSplitTimeline] = useState(false)
       const [chatWidth, setChatWidth] = useState(() => readPersistedChatWidth(historyPinStore))
       const [mainWidth, setMainWidth] = useState(0)
@@ -14850,25 +16403,21 @@ ${PLUGIN_UPDATE_STYLE}
       const projectCreateInFlightRef = useRef(false)
       const [diagView, setDiagView] = useState(null)
       const [diagNonce, setDiagNonce] = useState(0)
-      const [cliUpdateOverride, setCliUpdateOverride] = useState(null)
-      const [cliUpdatePending, setCliUpdatePending] = useState(null)
-      const [cliUpdateLocalError, setCliUpdateLocalError] = useState(null)
-      // Shared with settings; this subscription also drives the closed-popup
-      // red dot and allows the opt-in check without opening the popup.
+      // Shared with settings; both subscriptions drive the closed-popup
+      // red dot and allow opt-in checks without opening the popup.
       const pluginUpdateView = usePluginUpdate((path, body) => postAction(path, body))
       const pluginUpdateAvailable = pluginUpdateHasAvailable(pluginUpdateView)
       const cliUpdateView = useCliUpdateStore()
+      const cliUpdateAvailable = snapshot?.platform !== 'win32'
+        && cliUpdateHasAvailable(cliUpdateView.value, diagView?.data?.cli)
+      const anyUpdateAvailable = pluginUpdateAvailable || cliUpdateAvailable
       const canAutoCheckCli = snapshot?.mode === 'real' && snapshot?.platform === 'linux'
       useEffect(() => {
         if (!cliUpdateView.autoCheck || !canAutoCheckCli) return undefined
         let active = true
         void cliUpdateStore.maybeAutoCheck(async () => {
           if (!active) return
-          cliUpdateStore.setPending('check')
-          const result = await postAction('/cli-update/check', {})
-          if (!active) return
-          if (result.ok === true && result.value !== undefined) cliUpdateStore.setResult(result.value, null)
-          else cliUpdateStore.setResult(result.value ?? null, result.error ?? { code: 'update-failed', message: '' })
+          await cliUpdateStore.run('check', postAction)
         }, canAutoCheckCli)
         return () => { active = false }
       }, [cliUpdateView.autoCheck, canAutoCheckCli])
@@ -14940,8 +16489,6 @@ ${PLUGIN_UPDATE_STYLE}
       const sessionHistoryRowRef = useRef(null)
       const diagSampleRef = useRef(null)
       const diagBusyRef = useRef(false)
-      const cliUpdatePendingRef = useRef(null)
-      const cliUpdateEpochRef = useRef(0)
       const handoffActionRef = useRef(null)
       const handoffConfirmRef = useRef(null)
       const handoffPanelRef = useRef(null)
@@ -15257,9 +16804,12 @@ ${PLUGIN_UPDATE_STYLE}
         setHandoffConfirm(false)
         setForkConfirm(false)
         setForkMessageId(null)
+        setRenameOpen(false)
+        setDiffNotes([])
         setMenu(null)
         setSlotSwitcherOpen(false)
         setSessionRowActionsId(null)
+        promptHistoryRef.current = { index: -1, savedDraft: '' }
         promptAttemptRef.current = null
         questionAttemptRef.current = null
       }, [draftSlot])
@@ -15810,11 +17360,115 @@ ${PLUGIN_UPDATE_STYLE}
         region.scrollTop = Math.max(0, top)
       }
       const jumpToTurn = (id) => {
-        const target = document.getElementById(turnAnchorId(id))
+        const target = document.getElementById(turnAnchorId(id)) ?? document.getElementById(`${viewId}-agent-${id}`)
         if (target === null) return
         revealTranscriptNode(target)
         target.focus({ preventScroll: true })
         syncActiveTurn()
+      }
+      const addDiffAnnotation = (note) => {
+        if (!note || typeof note.path !== 'string' || typeof note.comment !== 'string' || note.comment.trim() === '') return
+        setDiffNotes(current => [...current.slice(-23), { ...note, id: `ann-${Date.now()}-${Math.random().toString(36).slice(2, 7)}` }])
+      }
+      const removeDiffAnnotation = (id) => {
+        setDiffNotes(current => current.filter(item => item.id !== id))
+      }
+      const clearDiffAnnotations = () => setDiffNotes([])
+      const insertDiffReview = () => {
+        const compiled = formatDiffReviewPrompt(diffNotes)
+        if (compiled === '') return
+        insertIntoComposer(compiled, false)
+        setDiffNotes([])
+      }
+      const sendDiffReview = async () => {
+        const compiled = formatDiffReviewPrompt(diffNotes)
+        if (compiled === '') return
+        if (working) {
+          const turn = transcript.find(entry => entry.kind === 'agent' && entry.streaming === true)
+          const turnOrigin = turn === undefined ? null : agentTurnOrigin(turn)
+          if (turnOrigin !== null && typeof snapshot?.sessionId === 'string' && snapshot.sessionId !== '' && connectedDirectory !== null && queue.length < MAX_QUEUED_MESSAGES) {
+            setQueue(current => [...current, {
+              id: draftStore.nextQueueId(),
+              text: compiled,
+              attachments: [],
+              sessionId: snapshot.sessionId,
+              directory: connectedDirectory,
+              turnId: turnOrigin.id,
+              turnAt: turnOrigin.at,
+              requestKey: newSubmissionKey(),
+              sendFence: typeof snapshot.sendFence === 'string' ? snapshot.sendFence : '',
+              status: 'queued',
+              reason: null,
+            }])
+            setDiffNotes([])
+            return
+          }
+          insertIntoComposer(compiled, false)
+          setDiffNotes([])
+          return
+        }
+        const ok = await sendQuestionReply(compiled)
+        if (ok === true) setDiffNotes([])
+      }
+      const savePromptSnippet = (title, body) => {
+        const cleanedTitle = typeof title === 'string' ? title.trim() : ''
+        const cleanedBody = typeof body === 'string' ? body : ''
+        if (cleanedTitle === '' || cleanedBody.trim() === '') return false
+        const next = writePromptSnippets([
+          { id: `snip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, title: cleanedTitle, body: cleanedBody },
+          ...snippets,
+        ], historyPinStore)
+        setSnippets(next)
+        setSnippetEditor(null)
+        return true
+      }
+      const deletePromptSnippet = (id) => {
+        setSnippets(writePromptSnippets(snippets.filter(item => item.id !== id), historyPinStore))
+      }
+      const copyTranscriptMarkdown = async () => {
+        const content = formatTranscriptAsMarkdown({
+          title: viewing ? (viewingHistory?.title || '') : (sessionTitle || ''),
+          directory: viewing ? (viewingHistory?.project || '') : (connectedDirectory || ''),
+          transcript,
+        })
+        let ok = false
+        try {
+          if (typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function') {
+            await navigator.clipboard.writeText(content)
+            ok = true
+          }
+        } catch {}
+        setExportNotice(t(ok ? 'export.copied' : 'export.failed'))
+        setTimeout(() => { if (!revokedRef.current) setExportNotice('') }, 2000)
+      }
+      const exportTranscriptMarkdown = () => {
+        const title = viewing ? (viewingHistory?.title || '') : (sessionTitle || '')
+        const content = formatTranscriptAsMarkdown({
+          title,
+          directory: viewing ? (viewingHistory?.project || '') : (connectedDirectory || ''),
+          transcript,
+        })
+        downloadMarkdownFile(title || 'antigravity-chat', content)
+      }
+      const submitRenameSession = async () => {
+        const nextTitle = renameDraft.trim()
+        if (nextTitle === '' || renameBusy || pending || !connected) return
+        setRenameBusy(true)
+        setFailure(null)
+        try {
+          const result = await postAction('/rename', { title: nextTitle })
+          if (revokedRef.current) return
+          if (result.ok === true && isChatView(result.value)) {
+            advanceStateEpoch()
+            setSnapshot(result.value)
+            setRenameOpen(false)
+            setRenameDraft('')
+          } else if (result.ok !== true) {
+            setFailure(result.error)
+          }
+        } finally {
+          if (!revokedRef.current) setRenameBusy(false)
+        }
       }
       // The Host exposes the saved conversation currently on screen as
       // `viewingHistory`; the page then renders that snapshot read-only and
@@ -15888,6 +17542,45 @@ ${PLUGIN_UPDATE_STYLE}
         clearHistoryHitHighlight()
         setHistoryHitState(current => current.index === 0 && current.count === 0 ? current : { index: 0, count: 0 })
       }
+
+      const refreshLiveFindHits = (query = liveFindQuery, mode = 'keep') => {
+        const container = scrollRef.current
+        const needle = typeof query === 'string' ? query.trim() : ''
+        const ranges = !liveFindOpen || container === null || needle === ''
+          ? []
+          : collectHistoryHitRanges(container, needle)
+        liveFindRangesRef.current = ranges
+        if (ranges.length === 0) clearHistoryHitHighlight()
+        else paintHistoryHitHighlight(ranges)
+        setLiveFindState(current => {
+          const index = ranges.length === 0 ? 0
+            : mode === 'keep' ? Math.min(Math.max(current.index, 1), ranges.length) : 1
+          if (index > 0 && mode === 'first') scrollHistoryRangeIntoView(container, ranges[index - 1])
+          return { index, count: ranges.length }
+        })
+      }
+      const goLiveFindHit = (delta) => {
+        const ranges = liveFindRangesRef.current
+        const container = scrollRef.current
+        if (ranges.length === 0 || container === null) return
+        setLiveFindState(current => {
+          const next = ((Math.max(current.index, 1) - 1 + delta) % ranges.length + ranges.length) % ranges.length + 1
+          scrollHistoryRangeIntoView(container, ranges[next - 1])
+          return { index: next, count: ranges.length }
+        })
+      }
+      const closeLiveFind = () => {
+        setLiveFindOpen(false)
+        setLiveFindQuery('')
+        setLiveFindState({ index: 0, count: 0 })
+        liveFindRangesRef.current = []
+        clearHistoryHitHighlight()
+      }
+      useLayoutEffect(() => {
+        if (!liveFindOpen || viewing) return undefined
+        refreshLiveFindHits(liveFindQuery, 'first')
+        return () => clearHistoryHitHighlight()
+      }, [liveFindOpen, liveFindQuery, viewing, transcript, markdown])
 
       // The scroll control reports live state only. While the reader is away
       // from the live edge, remember the last published agent reply and the
@@ -16252,6 +17945,8 @@ ${PLUGIN_UPDATE_STYLE}
       )
       const timelineStreaming = timelinePlans.some(item => item.streaming)
         || timelineActivity.turns.some(turn => turn.streaming)
+        || (!viewing && !offlinePreview && Array.isArray(snapshot?.subagents?.items)
+          && snapshot.subagents.items.some(item => item?.state === 'running' || item?.state === 'requires_action' || item?.state === 'cancelling'))
       useEffect(() => {
         if (inRightSidebar) {
           setCanSplitTimeline(false)
@@ -16640,8 +18335,39 @@ ${PLUGIN_UPDATE_STYLE}
         searchName: t('action.attach'),
         searchDetail: 'attach attachment file 附件 添加',
       }
+      const snippetRows = menuOrigin === 'button' && menuLevel === 'root'
+        ? [
+          ...snippets.map(item => ({
+            kind: 'snippet',
+            id: `snippet:${item.id}`,
+            snippetId: item.id,
+            name: item.title,
+            body: item.body,
+            disabled: false,
+            searchName: item.title,
+            searchDetail: item.body.slice(0, 120),
+          })),
+          ...(text.trim() !== '' ? [{
+            kind: 'snippet-save',
+            id: 'snippet:save-current',
+            name: t('snippets.saveCurrent'),
+            disabled: false,
+            searchName: t('snippets.saveCurrent'),
+            searchDetail: 'snippet template save 片段 模板',
+          }] : []),
+          {
+            kind: 'snippet-new',
+            id: 'snippet:new',
+            name: t('snippets.add'),
+            disabled: false,
+            searchName: t('snippets.add'),
+            searchDetail: 'snippet template new 片段 新建',
+          },
+        ]
+        : []
       const shownAttach = menuLevel === 'root' ? filterMenuRows([attachRow], menuQuery) : []
       const shownCommands = menuLevel === 'root' ? filterMenuRows(commandRows, menuQuery) : []
+      const shownSnippets = menuLevel === 'root' ? filterMenuRows(snippetRows, menuQuery) : []
       const shownOptions = menuLevel === 'root' ? filterMenuRows(optionRows, menuQuery) : []
       const choiceRows = activeOption === null ? [] : filterMenuRows(activeOption.choices.map(choice => {
         const current = choice.value === configValue(activeOption, effectiveEdits)
@@ -16690,7 +18416,7 @@ ${PLUGIN_UPDATE_STYLE}
           ? choiceRows
           : menuLevel === 'session'
             ? pickerRows
-            : [...shownAttach, ...shownCommands, ...shownOptions]
+            : [...shownAttach, ...shownCommands, ...shownSnippets, ...shownOptions]
       const menuActiveIndex = menuRows.length === 0 ? -1 : Math.min(menu === null ? 0 : menu.active, menuRows.length - 1)
       /** DOM id of one highlighted menu row, for aria-activedescendant. */
       const menuRowId = (index) => `${MENU_ROW_ID_PREFIX}${index}`
@@ -16789,7 +18515,6 @@ ${PLUGIN_UPDATE_STYLE}
           if (diagBusyRef.current) return
           diagBusyRef.current = true
           try {
-            const epoch = cliUpdateEpochRef.current
             const result = await readDiagnostics()
             if (stopped || revokedRef.current) return
             if (result.ok !== true) {
@@ -16817,9 +18542,7 @@ ${PLUGIN_UPDATE_STYLE}
               ? null
               : { cpuSeconds: view.child.cpuSeconds, at }
             setDiagView({ status: 'ready', data: view, cpu })
-            if (cliUpdatePendingRef.current === null && cliUpdateEpochRef.current === epoch) {
-              setCliUpdateOverride(null)
-            }
+            cliUpdateStore.syncFromDiagnostics(view.cliUpdate)
           } finally {
             diagBusyRef.current = false
           }
@@ -17031,7 +18754,15 @@ ${PLUGIN_UPDATE_STYLE}
         }
         setTimelineOpen(current => {
           if (current) return false
-          setTimelineTab(timelinePlans.length > 0 ? 'plan' : 'activity')
+          setTimelineTab(
+            timelinePlans.length > 0
+              ? 'plan'
+              : timelineActivity.totalTools > 0
+                ? 'activity'
+                : timelineSubagents.length > 0
+                  ? 'subagents'
+                  : 'activity',
+          )
           setTimelinePlanIndex(null)
           return true
         })
@@ -17071,10 +18802,17 @@ ${PLUGIN_UPDATE_STYLE}
         () => mergeSubagentRows(transcript, viewing || offlinePreview ? null : snapshot?.subagents, timelineNow),
         [transcript, viewing, offlinePreview, snapshot?.subagents, timelineNow],
       )
+      const timelineSubagentMessages = useMemo(
+        () => (viewing || offlinePreview || !Array.isArray(snapshot?.subagents?.messages)
+          ? []
+          : snapshot.subagents.messages.slice(-6)),
+        [viewing, offlinePreview, snapshot?.subagents],
+      )
       const hasTimelineData = timelinePlans.length > 0
         || timelineActivity.totalTools > 0
         || timelineChanges.files.length > 0
         || timelineSubagents.length > 0
+        || timelineSubagentMessages.length > 0
 
       const renderedTimelinePane = useMemo(() => {
         if (!timelineOpen) return null
@@ -17090,8 +18828,16 @@ ${PLUGIN_UPDATE_STYLE}
           activity: timelineActivity,
           activityFilter: timelineActivityFilter,
           onActivityFilterChange: setTimelineActivityFilter,
+          activityKindFilter: timelineActivityKind,
+          onActivityKindFilterChange: setTimelineActivityKind,
+          activityQuery: timelineActivityQuery,
+          onActivityQueryChange: setTimelineActivityQuery,
+          onJumpToTurn: viewing ? null : jumpToTurn,
+          onAnnotateDiff: !viewing && connected ? addDiffAnnotation : null,
           changes: timelineChanges,
           subagents: timelineSubagents,
+          subagentMessages: timelineSubagentMessages,
+          rootSessionId: snapshot?.sessionId ?? null,
           onCancelSubagent: viewing ? null : cancelSubagentSession,
           cancelDisabled: pending || stale,
           now: timelineNow,
@@ -17101,7 +18847,9 @@ ${PLUGIN_UPDATE_STYLE}
       }, [
         timelineOpen, canSplitTimeline, inRightSidebar, timelineTab,
         timelinePlans, timelinePlanIndex, timelineActivity, timelineActivityFilter,
-        timelineChanges, timelineSubagents, viewing, pending, stale, timelineNow, activeSlot, t,
+        timelineActivityKind, timelineActivityQuery, connected, viewing,
+        timelineChanges, timelineSubagents, timelineSubagentMessages, snapshot?.sessionId,
+        viewing, pending, stale, timelineNow, activeSlot, t,
       ])
       const renderTimelinePane = () => renderedTimelinePane
 
@@ -17302,7 +19050,7 @@ ${PLUGIN_UPDATE_STYLE}
             className: 'dsh-agchat-composer-subagents',
             title: t('subagents.dock.open'),
             'aria-label': `${t('subagents.dock.label')} ${subSummary} · ${t('subagents.dock.open')}`,
-            onClick: () => toggleTimeline('activity'),
+            onClick: () => toggleTimeline('subagents'),
           },
           h(SubagentIcon, { size: 12 }),
           h('span', { className: 'dsh-agchat-composer-subagents-text' }, `${t('subagents.dock.label')} ${subSummary}`)))
@@ -17792,6 +19540,7 @@ ${PLUGIN_UPDATE_STYLE}
         const origin = menu === null ? 'composer' : menu.origin
         const caret = returnCaretRef.current
         setMenu(null)
+        setSnippetEditor(null)
         returnCaretRef.current = null
         if (restoreFocus !== true) return
         if (origin === 'model' || origin === 'effort') {
@@ -17901,6 +19650,20 @@ ${PLUGIN_UPDATE_STYLE}
         }
         if (row.kind === 'command') {
           insertCommand(row.name)
+          return
+        }
+        if (row.kind === 'snippet') {
+          closeMenu(true)
+          insertIntoComposer(row.body, false)
+          return
+        }
+        if (row.kind === 'snippet-save') {
+          const suggested = text.trim().split(/\r?\n/)[0].slice(0, 40)
+          setSnippetEditor({ title: suggested, body: text })
+          return
+        }
+        if (row.kind === 'snippet-new') {
+          setSnippetEditor({ title: '', body: '' })
           return
         }
         if (row.kind === 'option') {
@@ -18461,17 +20224,19 @@ ${PLUGIN_UPDATE_STYLE}
        * @param {boolean} [keepRows] - keep the current rows while a search runs.
        * @returns {void}
        */
-      const requestSessionHistory = (directory, query = '', keepRows = false) => {
+      const requestSessionHistory = (directory, query = '', keepRows = false, allProjectsOverride = null) => {
         const token = sessionMenuTokenRef.current + 1
         sessionMenuTokenRef.current = token
         const needle = typeof query === 'string' ? query.trim() : ''
+        const useAll = (allProjectsOverride ?? historyAllProjects) === true && needle !== ''
         setSessionRowActionsId(null)
         setSessionMenu(current => {
           if (keepRows && current !== null && current.directory === directory) {
-            return { ...current, searching: true, error: null, confirmId: null, notice: null }
+            return { ...current, searching: true, allProjects: useAll, error: null, confirmId: null, notice: null }
           }
           return {
             directory,
+            allProjects: useAll,
             status: 'loading',
             conversations: [],
             truncated: false,
@@ -18488,6 +20253,7 @@ ${PLUGIN_UPDATE_STYLE}
         void (async () => {
           const payload = directory === '' ? {} : { directory, project: directory }
           if (needle !== '') payload.q = needle
+          if (useAll) payload.allProjects = true
           const result = await postAction('/history', payload)
           if (revokedRef.current || sessionMenuTokenRef.current !== token) return
           if (result.ok !== true) {
@@ -18550,9 +20316,19 @@ ${PLUGIN_UPDATE_STYLE}
         }, LOCAL_HISTORY_SEARCH_MS)
       }
 
+      const toggleHistorySearchScope = (all) => {
+        const nextAll = all === true
+        setHistoryAllProjects(nextAll)
+        const directory = sessionMenu?.directory ?? ''
+        const query = sessionMenuQueryRef.current ?? sessionMenuQuery
+        if (query.trim() !== '') {
+          clearSessionSearch()
+          requestSessionHistory(directory, query, true, nextAll)
+        }
+      }
+
       /**
-       * Open the project picker directly on the current workspace's saved-history
-       * search, with focus in its filter.
+       * Open the project-scoped saved conversation search in the header picker.
        *
        * This is the entry point a shortcut such as Ctrl+K can call; it never
        * starts, resumes or stops `agy`, and it does nothing while a read-only
@@ -18892,6 +20668,9 @@ ${PLUGIN_UPDATE_STYLE}
                     'aria-hidden': 'true',
                   }),
                 h('span', { className: 'dsh-agchat-session-item-title' }, historyHighlighted(name, historyQuery)),
+                sessionMenu.allProjects === true && typeof entry.project === 'string' && entry.project !== ''
+                  ? h('span', { className: 'dsh-agchat-history-project-pill', title: entry.project }, baseName(entry.project))
+                  : null,
                 activity === null
                   ? null
                   : h('span', { className: 'dsh-agchat-sr' }, t(activity === 'active' ? 'history.local.active' : 'history.local.recent')),
@@ -19198,6 +20977,19 @@ ${PLUGIN_UPDATE_STYLE}
                   sessionSearchRef.current?.focus()
                 },
               }, '×')),
+          h('div', { className: 'dsh-agchat-history-scope', role: 'group', 'aria-label': t('history.scope.aria') },
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-timeline-chip',
+              'aria-pressed': !historyAllProjects,
+              onClick: () => toggleHistorySearchScope(false),
+            }, t('history.scope.project')),
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-timeline-chip',
+              'aria-pressed': historyAllProjects,
+              onClick: () => toggleHistorySearchScope(true),
+            }, t('history.scope.all'))),
           h('div', { className: 'dsh-agchat-session-body', ref: sessionBodyRef, key: sessionMenu.directory, 'aria-busy': sessionMenu.searching },
             hasLiveSession ? h('button', {
               type: 'button',
@@ -19248,12 +21040,13 @@ ${PLUGIN_UPDATE_STYLE}
       }
 
       /**
-       * Open the runtime panel from a subagent badge without closing one that
-       * is already open. The panel moves focus into itself on open.
+       * Open the right timeline panel on the subagents tab from an inline
+       * subagent badge without closing one that is already open.
        * @returns {void}
        */
       const openRuntimeImpl = () => {
-        if (!diagOpen) toggleDiagnostics()
+        setTimelineTab('subagents')
+        setTimelineOpen(true)
       }
 
       /**
@@ -19301,6 +21094,24 @@ ${PLUGIN_UPDATE_STYLE}
         usageRefreshRef.current = true
         setUsageNonce(value => value + 1)
       }
+
+      const clearUsageCache = () => {
+        if (usageBusy) return
+        writePersistedUsage(sessionStore, null)
+        setUsageView(null)
+        void postActionRoot('/usage', { action: 'clear' })
+      }
+
+      // Invalidate browser-cached quota when switching auth mode or custom API profile.
+      useEffect(() => {
+        if (snapshot === null) return
+        const authKey = `${snapshot.mode ?? ''}:${snapshot.customApi?.id ?? ''}:${snapshot.customApi?.gateway === true ? 'gw' : 'std'}`
+        if (lastAuthProfileKeyRef.current !== null && lastAuthProfileKeyRef.current !== authKey) {
+          writePersistedUsage(sessionStore, null)
+          setUsageView(null)
+        }
+        lastAuthProfileKeyRef.current = authKey
+      }, [snapshot?.mode, snapshot?.customApi?.id, snapshot?.customApi?.gateway])
 
       /**
        * Draw one quota ring.
@@ -19408,64 +21219,6 @@ ${PLUGIN_UPDATE_STYLE}
       }
 
       /**
-       * Explain a CLI update failure by its stable Host code.
-       * @param {string} code - `error.code` from the Host.
-       * @returns {string} localized explanation.
-       */
-      const cliUpdateErrorMessage = code => settingsCliUpdateText(t, null, null, { code })
-
-      /**
-       * Check for or install an official Antigravity CLI update.
-       * @param {'check' | 'install'} kind - update operation.
-       * @returns {Promise<void>} completion promise.
-       */
-      const runCliUpdateAction = async (kind) => {
-        if (cliUpdatePendingRef.current !== null) return
-        cliUpdatePendingRef.current = kind
-        cliUpdateEpochRef.current += 1
-        setCliUpdatePending(kind)
-        setCliUpdateLocalError(null)
-        setCliUpdateOverride(prev => normalizeCliUpdate({
-          ...(prev ?? diagView?.data?.cliUpdate ?? {}),
-          checking: kind === 'check',
-          installing: kind === 'install',
-          stage: kind === 'install' ? 'checking-target' : 'fetching-manifest',
-          downloadedBytes: null,
-          totalBytes: null,
-          error: null,
-          logs: [],
-        }))
-        try {
-          const result = await runCliUpdateWithPolling(
-            () => (kind === 'install'
-              ? postAction('/cli-update/install', {})
-              : postAction('/cli-update/check', {})),
-            next => {
-              if (!revokedRef.current) setCliUpdateOverride(next)
-            },
-            () => revokedRef.current,
-          )
-          if (revokedRef.current) return
-          cliUpdateEpochRef.current += 1
-          if (result.value !== undefined) {
-            setCliUpdateOverride(normalizeCliUpdate({ ...result.value, checking: false, installing: false }))
-          } else {
-            setCliUpdateOverride(prev => (prev === null ? prev : { ...prev, checking: false, installing: false }))
-          }
-          if (result.ok !== true) {
-            setCliUpdateLocalError(result.error ?? { code: 'update-failed', message: '' })
-          } else {
-            setDiagNonce(value => value + 1)
-          }
-        } finally {
-          if (!revokedRef.current) {
-            cliUpdatePendingRef.current = null
-            setCliUpdatePending(null)
-          }
-        }
-      }
-
-      /**
        * Render the plan-quota section inside the runtime popover.
        * @returns {object} React element.
        */
@@ -19535,144 +21288,56 @@ ${PLUGIN_UPDATE_STYLE}
         return h('section', { className: 'dsh-agchat-diag-section' },
           h('div', { className: 'dsh-agchat-diag-section-head' },
             h('h3', { className: 'dsh-agchat-diag-section-title' }, t('usage.title')),
-            h('button', {
-              type: 'button',
-              className: 'dsh-agchat-usage-refresh',
-              disabled: usageBusy,
-              'data-busy': usageBusy ? 'true' : undefined,
-              'aria-busy': usageBusy ? 'true' : undefined,
-              onClick: refreshUsage,
-            }, h(RefreshIcon, { size: 12 }), t('usage.refresh'))),
+            h('div', { className: 'dsh-agchat-usage-actions' },
+              view !== null
+                ? h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-diff-toolbtn',
+                  disabled: usageBusy,
+                  title: t('usage.clearTitle'),
+                  onClick: clearUsageCache,
+                }, t('usage.clear'))
+                : null,
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-usage-refresh',
+                disabled: usageBusy,
+                'data-busy': usageBusy ? 'true' : undefined,
+                'aria-busy': usageBusy ? 'true' : undefined,
+                onClick: refreshUsage,
+              }, h(RefreshIcon, { size: 12 }), t('usage.refresh')))),
           parts)
       }
 
       /**
-       * Render the subagent launch ledger inside the runtime panel.
-       *
-       * Every row comes from an ACP tool call the Host bounded; the state is a
-       * display inference from the launch call's status and silence, never an
-       * agent-reported health value. A finished launch means the spawn returned,
-       * not that the child finished, so the label stays "dispatched".
-       * @returns {object} the bounded section.
+       * Render the unified Antigravity CLI and ACP plugin update controls inside the runtime popup.
+       * @param {object | null} view - normalized diagnostics snapshot when ready.
+       * @returns {object} updates section.
        */
-      const renderSubagents = () => {
-        const now = Date.now()
-        const rows = mergeSubagentRows(transcript, snapshot?.subagents, now)
-        const protocol = rows.filter(row => row.source === 'protocol')
-        const messages = snapshot?.subagents !== null && typeof snapshot?.subagents === 'object'
-          && Array.isArray(snapshot.subagents.messages) ? snapshot.subagents.messages.slice(-6) : []
-        const total = rows.reduce((sum, row) => sum + row.count, 0)
-        const active = rows.reduce((sum, row) => (
-          row.state === 'running' || row.state === 'stuck' || row.state === 'requires_action' || row.state === 'cancelling'
-            ? sum + row.count
-            : sum
-        ), 0)
-        const shown = rows.slice(0, 8)
-        const summary = active > 0
-          ? `${t('subagents.total', { count: total })} · ${t('subagents.active', { count: active })}`
-          : t('subagents.total', { count: total })
-        const sessionTitle = (sessionId) => {
-          if (sessionId === null || sessionId === undefined || sessionId === '') return t('subagents.unknownParticipant')
-          if (snapshot !== null && sessionId === snapshot.sessionId) return t('subagents.root')
-          const row = protocol.find(candidate => candidate.sessionId === sessionId)
-          if (row === undefined || (row.title === '' && row.description === '')) return t('subagents.other')
-          return row.title !== '' ? row.title : row.description
-        }
+      const renderUpdates = (view) => {
+        const cliHasActiveProcess = view !== null && (
+          view.child.alive
+          || (view.agy.processCount ?? 0) > 0
+          || view.session.phase === 'working'
+          || view.session.phase === 'connecting'
+          || otherLiveSessions.length > 0
+          || (view.agy.foreignCount ?? 0) > 0
+        )
+        const cliWindows = snapshot?.platform === 'win32'
         return h('section', { className: 'dsh-agchat-diag-section' },
-          h('div', { className: 'dsh-agchat-diag-section-head' },
-            h('h3', { className: 'dsh-agchat-diag-section-title' }, t('subagents.title')),
-            total === 0 ? null : h('span', { className: 'dsh-agchat-subagents-count' }, summary)),
-          rows.length === 0
-            ? h('div', { className: 'dsh-agchat-subagents-empty' }, t('subagents.empty'))
-            : h('div', { className: 'dsh-agchat-subagents-list' },
-              shown.map((row, index) => {
-                const role = row.role !== undefined && row.role !== ''
-                  ? row.role
-                  : row.title !== '' ? row.title : t('subagents.unnamed')
-                const elapsed = row.startedAt === null || row.startedAt === undefined
-                  ? null
-                  : formatDurationMs(Math.max(0, now - row.startedAt))
-                const idle = row.idleMs === null || row.idleMs === undefined ? null : formatDurationMs(row.idleMs)
-                const age = row.updatedAt === null || row.updatedAt === undefined
-                  ? null
-                  : formatDurationMs(Math.max(0, now - row.updatedAt))
-                const prompt = typeof row.prompt === 'string' ? row.prompt : ''
-                const description = typeof row.description === 'string' ? row.description : ''
-                const activity = typeof row.activity === 'string' ? row.activity : ''
-                const detail = prompt !== '' ? prompt : description !== '' ? description : activity
-                return h('div', {
-                  key: `${row.toolCallId !== '' ? row.toolCallId : row.sessionId}-${index}`,
-                  className: 'dsh-agchat-subagent',
-                  'data-state': row.state,
-                  'data-source': row.source === 'protocol' ? 'protocol' : 'inferred',
-                },
-                h('div', { className: 'dsh-agchat-subagent-head' },
-                  h('span', { className: 'dsh-agchat-subagent-role', title: role }, role),
-                  row.count > 1 ? h('span', { className: 'dsh-agchat-subagent-count' }, `×${row.count}`) : null,
-                  h('span', { className: 'dsh-agchat-subagent-state' }, t(`subagents.state.${row.state}`))),
-                detail === ''
-                  ? null
-                  : h('div', { className: 'dsh-agchat-subagent-prompt', title: detail }, detail),
-                row.source === 'protocol' && row.toolCalls > 0
-                  ? h('div', { className: 'dsh-agchat-subagent-meta' },
-                    h('span', null, t('subagents.tools', { count: row.toolCalls })))
-                  : null,
-                elapsed === null && idle === null && age === null
-                  ? null
-                  : h('div', { className: 'dsh-agchat-subagent-meta' },
-                    elapsed === null ? null : h('span', null, t('subagents.elapsed', { time: elapsed })),
-                    (row.state === 'running' || row.state === 'stuck' || row.state === 'requires_action') && idle !== null
-                      ? h('span', null, t('subagents.idle', { time: idle }))
-                      : null,
-                    row.source === 'protocol' && age !== null
-                      && row.state !== 'idle' && row.state !== 'cancelled' && row.state !== 'failed'
-                      ? h('span', null, t('subagents.idle', { time: age }))
-                      : null),
-                row.canCancel
-                  ? h('button', {
-                    type: 'button',
-                    className: 'dsh-agchat-subagent-cancel',
-                    title: t('subagents.cancel.title'),
-                    disabled: pending || row.cancelRequested === true,
-                    onClick: () => cancelSubagentSession(row),
-                  }, row.cancelRequested === true ? t('subagents.state.cancelling') : t('subagents.cancel'))
-                  : null)
-              }),
-              rows.length > shown.length
-                ? h('div', { className: 'dsh-agchat-subagents-more' }, t('subagents.more', { count: rows.length - shown.length }))
-                : null),
-          messages.length === 0
-            ? null
-            : h('div', { className: 'dsh-agchat-subagent-messages' },
-              h('div', { className: 'dsh-agchat-subagent-messages-title' }, t('subagents.messages')),
-              messages.map((message, index) => {
-                const direction = snapshot !== null && message.senderSessionId === snapshot.sessionId
-                  ? 'outgoing'
-                  : snapshot !== null && message.recipientSessionId === snapshot.sessionId ? 'incoming' : 'peer'
-                return h('div', {
-                  key: `${message.sessionId}-${message.messageId}-${index}`,
-                  className: 'dsh-agchat-subagent-message',
-                  'data-direction': direction,
-                },
-                h('div', { className: 'dsh-agchat-subagent-message-route' },
-                  `${sessionTitle(message.senderSessionId)} → ${sessionTitle(message.recipientSessionId)}`),
-                message.text === ''
-                  ? null
-                  : h('div', { className: 'dsh-agchat-subagent-message-text', title: message.text }, message.text),
-                message.truncated === true
-                  ? h('div', { className: 'dsh-agchat-subagent-message-more' }, t('subagents.truncated'))
-                  : null)
-              })),
-          rows.length === 0 ? null : h('div', { className: 'dsh-agchat-subagents-note' },
-            protocol.length > 0 ? t('subagents.protocol.note') : t('subagents.note')))
+          h('h3', { className: 'dsh-agchat-diag-section-title' }, t('settings.section.updatesTitle')),
+          h(CliUpdateSection, {
+            t,
+            variant: 'popup',
+            postAction,
+            cli: view?.cli ?? null,
+            hasActiveProcess: cliHasActiveProcess,
+            supportedOverride: cliWindows ? false : undefined,
+            unavailableText: cliWindows ? t('diag.cli.updatePlatformUnsupported') : null,
+            onUpdated: () => setDiagNonce(value => value + 1),
+          }),
+          h(PluginUpdateSection, { t, variant: 'popup', postAction }))
       }
-
-      /**
-       * Render the shared ACP plugin update controls inside the runtime popup.
-       * @returns {object} plugin update section.
-       */
-      const renderPluginUpdate = () => h('section', { className: 'dsh-agchat-diag-section' },
-        h(PluginUpdateSection, { t, variant: 'popup', postAction }))
 
       /**
        * Render the runtime diagnostics panel, or null while it is closed.
@@ -19683,14 +21348,24 @@ ${PLUGIN_UPDATE_STYLE}
        */
       const renderDiagnostics = () => {
         if (!diagOpen) return null
-        const connectionParts = []
-        if (snapshot !== null) {
-          connectionParts.push(snapshot.mode === 'real' ? t('mode.real') : t('mode.offline'))
-          if (snapshot.protocolVersion !== null && snapshot.protocolVersion !== undefined) {
-            connectionParts.push(t('meta.protocol', { version: snapshot.protocolVersion }))
-          }
-        }
-        const connectionValue = connectionParts.length === 0 ? '—' : connectionParts.join(' · ')
+        const hasThirdPartyApi = Boolean(snapshot?.customApi || snapshot?.anyRouter)
+        const authMeta = snapshot?.customApi ?? null
+        const authStatus = hasThirdPartyApi && ['accepted', 'failed'].includes(snapshot?.relayAuth)
+          ? snapshot.relayAuth
+          : 'configured'
+        const authProfileName = authMeta?.name || (snapshot?.anyRouter ? 'AnyRouter' : '')
+        const authValue = snapshot === null
+          ? '—'
+          : snapshot.mode !== 'real'
+            ? t('mode.offline')
+            : hasThirdPartyApi
+              ? [authMeta?.gateway === true ? t('diag.auth.apiGateway') : t('diag.auth.api'), authProfileName]
+                .filter(Boolean)
+                .join(' · ')
+              : t('diag.auth.account')
+        const authTitle = hasThirdPartyApi
+          ? [authMeta?.host, t(`diag.relay.${authStatus}`)].filter(Boolean).join(' · ') || undefined
+          : undefined
         let details = null
         let view = null
         if (diagView === null || diagView.status === 'loading') {
@@ -19708,15 +21383,12 @@ ${PLUGIN_UPDATE_STYLE}
         } else {
           view = diagView.data
         }
-        const overview = [diagRow(t('diag.connection'), connectionValue)]
-        if (snapshot?.customApi || snapshot?.anyRouter) {
-          const auth = ['accepted', 'failed'].includes(snapshot.relayAuth) ? snapshot.relayAuth : 'configured'
-          const meta = snapshot.customApi
+        const overview = [diagRow(t('diag.auth'), authValue, authTitle)]
+        if (hasThirdPartyApi) {
           const parts = []
-          if (meta?.name) parts.push(meta.name)
-          else if (snapshot.anyRouter) parts.push('AnyRouter')
-          if (meta?.host) parts.push(meta.host)
-          parts.push(t(`diag.relay.${auth}`))
+          if (authProfileName) parts.push(authProfileName)
+          if (authMeta?.host) parts.push(authMeta.host)
+          parts.push(t(`diag.relay.${authStatus}`))
           overview.push(diagRow(t('diag.relay'), parts.join(' · ')))
         }
         let processes = null
@@ -19746,26 +21418,6 @@ ${PLUGIN_UPDATE_STYLE}
           const turnValue = elapsed === null ? turnLabel : `${turnLabel} · ${elapsed}`
           const child = view.child
           const agy = view.agy
-          const cli = view.cli
-          // Prefer installed on-disk version; call out running session version when it differs,
-          // or show it cleanly when on-disk probing was skipped while agy is active.
-          const cliVersionValue = cli.installedVersion !== null && cli.runningVersion !== null && cli.runningVersion !== cli.installedVersion
-            ? `${cli.installedVersion} · ${t('diag.cli.running', { version: cli.runningVersion })}`
-            : cli.installedVersion !== null
-              ? cli.installedVersion
-              : cli.runningVersion !== null
-                ? t('diag.cli.running', { version: cli.runningVersion })
-                : '—'
-          const cliVersionNode = cli.installedVersion !== null || cli.runningVersion !== null
-            ? h('a', {
-              className: 'dsh-agchat-diag-link',
-              href: AGY_GITHUB_URL,
-              target: '_blank',
-              rel: 'noopener noreferrer',
-              title: AGY_GITHUB_URL,
-            }, cliVersionValue)
-            : cliVersionValue
-          const installed = formatSessionTime(cli.installedAt)
           overview.unshift(diagRow(t('diag.session'), sessionValue, diagDirectory ?? undefined, true))
           overview.push(
             diagRow(t('diag.turn'), turnValue),
@@ -19782,40 +21434,6 @@ ${PLUGIN_UPDATE_STYLE}
           const agyProcessNote = !hasSessionSlots
             ? null
             : (ownWorkers !== null ? t('diag.agy.breakdown', { workers: ownWorkers }) : t('diag.agy.note'))
-          const cliUpdate = cliUpdateOverride ?? view.cliUpdate
-          const cliTerminalStage = cliUpdate.stage === 'done' || cliUpdate.stage === 'error'
-          const cliAction = cliUpdatePending
-            ?? (!cliTerminalStage && cliUpdate.installing ? 'install' : !cliTerminalStage && cliUpdate.checking ? 'check' : null)
-          const cliBusy = cliAction !== null
-          const cliActiveError = cliUpdateLocalError ?? (cliBusy ? null : cliUpdate.error)
-          const cliCheckedTime = formatSessionTime(cliUpdate.checkedAt)
-          const cliEffectiveVersion = cli.installedVersion ?? cli.runningVersion
-          const cliCompared = cliUpdate.updateAvailable === null && cliEffectiveVersion !== null && cliUpdate.latestVersion !== null
-            ? compareSemverStrings(cliEffectiveVersion, cliUpdate.latestVersion)
-            : null
-          const cliUpdateAvailable = cliUpdate.updateAvailable !== null
-            ? cliUpdate.updateAvailable
-            : (cliCompared === null ? null : cliCompared < 0)
-          const cliCanUpgrade = cliUpdate.supported
-            && cliUpdate.latestVersion !== null
-            && (
-              cliUpdateAvailable === true
-              || (
-                cliUpdateAvailable === null
-                && cliUpdate.updatedToVersion !== cliUpdate.latestVersion
-              )
-            )
-          const cliHasActiveProcess = child.alive
-            || (agy.processCount ?? 0) > 0
-            || view.session.phase === 'working'
-            || view.session.phase === 'connecting'
-            || otherLiveSessions.length > 0
-            || (agy.foreignCount ?? 0) > 0
-          const cliHeadBadge = snapshot?.platform === 'win32'
-            ? null
-            : cliCanUpgrade
-              ? h('span', { className: 'dsh-agchat-diag-badge', 'data-tone': 'available' }, `v${cliUpdate.latestVersion}`)
-              : null
           processes = h('section', { className: 'dsh-agchat-diag-section' },
             h('h3', { className: 'dsh-agchat-diag-section-title' }, t('diag.processes')),
             snapshot?.platform === 'win32'
@@ -19835,82 +21453,7 @@ ${PLUGIN_UPDATE_STYLE}
                 diagRow(t('diag.foreign'), dashValue(agy.foreignCount)),
               ], (agy.foreignCount ?? 0) > 0
                 ? h('span', { className: 'dsh-agchat-diag-badge', 'data-tone': 'warn' }, `${t('diag.foreign')} ${agy.foreignCount}`)
-                : null, agyProcessNote),
-            h('div', { className: 'dsh-agchat-diag-card' },
-              h('h4', { className: 'dsh-agchat-diag-card-head' },
-                h('span', { className: 'dsh-agchat-diag-card-title' }, h(TerminalIcon, { size: 13 }), t('diag.cli.title')),
-                cliHeadBadge),
-              h('dl', { className: 'dsh-agchat-diag-grid', 'data-columns': '2' },
-                diagRow(t('diag.cli'), cliVersionNode),
-                diagRow(t('diag.cli.installedAt'), installed === null ? '—' : installed.text, cli.path ?? undefined)),
-              snapshot?.platform === 'win32' ? null : (() => {
-                const action = cliAction
-                const busy = cliBusy
-                const activeError = cliActiveError
-                const checkedTime = cliCheckedTime
-                let statusText = t('diag.cli.updateIdle')
-                let statusTone
-                if (action === 'install') {
-                  statusText = t('diag.cli.updating')
-                } else if (action === 'check') {
-                  statusText = t('diag.cli.checking')
-                } else if (!cliUpdate.supported) {
-                  statusText = t('diag.cli.updateUnavailable')
-                } else if (activeError !== null) {
-                  statusText = cliUpdateErrorMessage(activeError.code)
-                  statusTone = 'error'
-                } else if (cliUpdateAvailable === true && cliUpdate.latestVersion !== null) {
-                  statusText = t('diag.cli.updateAvailable', { version: cliUpdate.latestVersion })
-                  statusTone = 'available'
-                } else if (cliUpdate.updatedAt !== null && cliUpdate.updatedToVersion !== null
-                  && (cli.installedVersion === null || cli.installedVersion === cliUpdate.updatedToVersion)) {
-                  statusText = t('diag.cli.updated', { version: cliUpdate.updatedToVersion })
-                  statusTone = 'updated'
-                } else if (cliUpdateAvailable === false && cliUpdate.latestVersion !== null) {
-                  statusText = t('diag.cli.upToDate', { version: cliUpdate.latestVersion })
-                } else if (cliUpdate.latestVersion !== null) {
-                  statusText = t('diag.cli.latestKnown', { version: cliUpdate.latestVersion })
-                }
-                const stopHint = cliCanUpgrade && !busy && cliHasActiveProcess
-                return h('div', { className: 'dsh-agchat-cli-update' },
-                  h('div', { className: 'dsh-agchat-cli-update-bar' },
-                    h('span', {
-                      className: 'dsh-agchat-cli-update-text',
-                      role: 'status',
-                      'aria-live': 'polite',
-                      'data-tone': statusTone,
-                      title: activeError?.message || undefined,
-                    }, statusText),
-                    h('div', { className: 'dsh-agchat-cli-update-actions' },
-                      h('button', {
-                        type: 'button',
-                        className: 'dsh-agchat-cli-update-btn',
-                        disabled: busy || !cliUpdate.supported,
-                        'aria-busy': action === 'check' ? 'true' : undefined,
-                        onClick: () => { void runCliUpdateAction('check') },
-                      }, h(RefreshIcon, { size: 12 }), t('diag.cli.checkUpdate')),
-                      cliCanUpgrade
-                        ? h('button', {
-                          type: 'button',
-                          className: 'dsh-agchat-cli-update-btn',
-                          'data-variant': 'primary',
-                          disabled: busy,
-                          'aria-busy': action === 'install' ? 'true' : undefined,
-                          onClick: () => { void runCliUpdateAction('install') },
-                        }, t('diag.cli.installUpdate', { version: cliUpdate.latestVersion }))
-                        : null)),
-                  h(CliUpdateDetails, { t, update: cliUpdate, busyAction: action }),
-                  stopHint
-                    ? h('div', { className: 'dsh-agchat-cli-update-callout', role: 'note' },
-                      h(ShieldWarnIcon, { size: 13 }),
-                      h('span', null, t('diag.cli.waitNoProcess')))
-                    : cliCanUpgrade && !busy
-                      ? h('div', { className: 'dsh-agchat-cli-update-note' }, t('diag.cli.stopBeforeUpdate'))
-                      : null,
-                  checkedTime !== null && cliUpdate.supported && !busy && activeError === null
-                    ? h('div', { className: 'dsh-agchat-cli-update-note' }, t('diag.cli.checkedAt', { time: checkedTime.text }))
-                    : null)
-              })()))
+                : null, agyProcessNote))
         }
 
         return h('div', {
@@ -19939,7 +21482,7 @@ ${PLUGIN_UPDATE_STYLE}
             h('h3', { className: 'dsh-agchat-diag-section-title' }, t('diag.overview')),
             h('dl', { className: 'dsh-agchat-diag-card dsh-agchat-diag-grid' }, ...overview),
             details),
-          renderUsage(), processes, renderSubagents(), renderPluginUpdate()))
+          renderUsage(), processes, renderUpdates(view)))
       }
 
       /**
@@ -20372,6 +21915,16 @@ ${PLUGIN_UPDATE_STYLE}
             : row.kind === 'option'
               ? h('span', { className: 'dsh-agchat-menu-chevron', 'aria-hidden': 'true' }, '›')
               : null,
+          row.kind === 'snippet'
+            ? h('button', {
+              type: 'button',
+              className: 'dsh-agchat-snippet-del',
+              title: t('snippets.delete'),
+              'aria-label': t('snippets.delete'),
+              onMouseDown: (event) => { event.preventDefault(); event.stopPropagation() },
+              onClick: (event) => { event.stopPropagation(); deletePromptSnippet(row.snippetId) },
+            }, '×')
+            : null,
           row.kind === 'option' && disabled
             ? h('span', { className: 'dsh-agchat-sr' }, t('menu.busy'))
             : null)
@@ -20380,6 +21933,7 @@ ${PLUGIN_UPDATE_STYLE}
         let cursor = 0
         const attachItems = shownAttach.map(row => ({ row, index: cursor++ }))
         const commandItems = shownCommands.map(row => ({ row, index: cursor++ }))
+        const snippetItems = shownSnippets.map(row => ({ row, index: cursor++ }))
         const optionItems = shownOptions.map(row => ({ row, index: cursor++ }))
         const choiceItems = choiceRows.map((row, index) => ({ row, index }))
         const groups = []
@@ -20403,6 +21957,16 @@ ${PLUGIN_UPDATE_STYLE}
             h('div', { className: 'dsh-agchat-menu-group-label', 'aria-hidden': 'true' }, t('menu.groupCommands')),
             commandItems.map(item => renderRow(item.row, item.index))))
           }
+          if (snippetItems.length > 0) {
+            groups.push(h('div', {
+              key: 'snippets',
+              role: 'group',
+              'aria-label': t('snippets.group'),
+              className: 'dsh-agchat-menu-group',
+            },
+            h('div', { className: 'dsh-agchat-menu-group-label', 'aria-hidden': 'true' }, t('snippets.group')),
+            snippetItems.map(item => renderRow(item.row, item.index))))
+          }
           if (optionItems.length > 0) {
             groups.push(h('div', {
               key: 'options',
@@ -20414,6 +21978,35 @@ ${PLUGIN_UPDATE_STYLE}
             optionItems.map(item => renderRow(item.row, item.index))))
           }
         }
+
+        const snippetEditorPanel = snippetEditor === null
+          ? null
+          : h('div', { className: 'dsh-agchat-snippet-editor' },
+            h('input', {
+              type: 'text',
+              className: 'dsh-agchat-snippet-input',
+              maxLength: 80,
+              value: snippetEditor.title,
+              placeholder: t('snippets.titlePlaceholder'),
+              onChange: (event) => setSnippetEditor(curr => curr === null ? null : { ...curr, title: event.currentTarget.value }),
+            }),
+            h('textarea', {
+              className: 'dsh-agchat-snippet-input',
+              rows: 3,
+              maxLength: 4000,
+              value: snippetEditor.body,
+              placeholder: t('snippets.bodyPlaceholder'),
+              onChange: (event) => setSnippetEditor(curr => curr === null ? null : { ...curr, body: event.currentTarget.value }),
+            }),
+            h('div', { className: 'dsh-agchat-diff-ann-actions' },
+              h('button', { type: 'button', className: 'dsh-agchat-button', onClick: () => setSnippetEditor(null) }, t('snippets.cancel')),
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-button',
+                'data-variant': 'primary',
+                disabled: snippetEditor.title.trim() === '' || snippetEditor.body.trim() === '',
+                onClick: () => savePromptSnippet(snippetEditor.title, snippetEditor.body),
+              }, t('snippets.save'))))
 
         const body = menuRows.length === 0
           ? h('div', { key: 'body', className: 'dsh-agchat-menu-status', role: 'status' }, statusText)
@@ -20488,7 +22081,8 @@ ${PLUGIN_UPDATE_STYLE}
           : h('div', { key: 'filter', className: 'dsh-agchat-menu-filter' }, searchInput),
         busyNote === null ? null : h('div', { key: 'note', className: 'dsh-agchat-menu-note', role: 'status' }, busyNote),
         menuDescription === '' ? null : h('div', { key: 'option-desc', className: 'dsh-agchat-menu-option-desc' }, menuDescription),
-        body)
+        body,
+        snippetEditorPanel)
       }
 
       /**
@@ -20514,10 +22108,14 @@ ${PLUGIN_UPDATE_STYLE}
        */
       const attachmentRejection = (file, mimeType) => {
         const capabilities = connected ? snapshot?.capabilities : null
+        const lowerMime = typeof mimeType === 'string' ? mimeType.split(';', 1)[0].trim().toLowerCase() : ''
+        if (lowerMime.startsWith('image/') && !/^image\/(?:png|jpe?g|webp|gif|heic|heif)$/u.test(lowerMime)) {
+          return 'attachment-image-type-unsupported'
+        }
         if (capabilities && typeof capabilities === 'object') {
-          if (mimeType.startsWith('image/')) {
+          if (lowerMime.startsWith('image/')) {
             if (capabilities.image !== true) return 'attachment-image-unsupported'
-          } else if (mimeType.startsWith('audio/')) {
+          } else if (lowerMime.startsWith('audio/')) {
             if (capabilities.audio !== true) return 'attachment-audio-unsupported'
           } else if (capabilities.embeddedContext !== true) return 'attachment-embed-unsupported'
         }
@@ -20553,13 +22151,26 @@ ${PLUGIN_UPDATE_STYLE}
             const name = attachmentName(file, mimeType)
             let rejection = attachmentRejection(file, mimeType)
             let conversion = null
-            if (rejection === 'attachment-too-large' && autoCompressImage) {
+            if ((rejection === 'attachment-too-large'
+              || (rejection === 'attachment-image-type-unsupported' && mimeType.toLowerCase() === 'image/bmp'))
+              && autoCompressImage) {
               conversion = await compressImageToBudget(file, mimeType, name, limits.maxAttachmentBytes)
               if (conversion !== null) rejection = null
             }
             if (rejection !== null) {
               rejected.push({ name, code: rejection })
               continue
+            }
+            const resolvedMime = conversion?.mimeType ?? mimeType
+            if (conversion === null && resolvedMime.toLowerCase().startsWith('image/')
+              && typeof createImageBitmap === 'function') {
+              try {
+                const bitmap = await createImageBitmap(file)
+                bitmap?.close?.()
+              } catch {
+                rejected.push({ name, code: 'attachment-image-corrupt' })
+                continue
+              }
             }
             let data
             try {
@@ -20695,23 +22306,32 @@ ${PLUGIN_UPDATE_STYLE}
        * @param {string | null} [resumeOptionsAck] - explicit acknowledgment of the displayed settings.
        * @returns {Promise<object>} send outcome.
        */
-      const dispatchPrompt = async (promptText, payload, attemptRef, resumeOptionsAck = null) => {
+      const dispatchPrompt = async (promptText, payload, attemptRef, resumeOptionsAck = null, steer = false) => {
+        if (steer && snapshot?.steeringSupported !== true) {
+          return { ok: false, error: { code: 'unsupported', message: t('steer.reload') } }
+        }
         const attempt = attemptRef.current
         const remembered = sameSubmissionAttempt(attempt, promptText, payload) ? attempt : null
         const requestKey = remembered === null ? newSubmissionKey() : remembered.key
+        const currentOrigin = steer ? latestAgentTurnOrigin(snapshot?.transcript) : null
         const targetFrom = view => ({
           sessionId: view !== null && typeof view.sessionId === 'string' ? view.sessionId : '',
           directory: view !== null && typeof view.directory === 'string' ? view.directory : '',
           sendFence: view !== null && typeof view.sendFence === 'string' ? view.sendFence : '',
+          ...(steer && currentOrigin !== null ? { turnId: currentOrigin.id, turnAt: currentOrigin.at } : {}),
         })
         const usable = target => target.sessionId !== '' && target.directory !== '' && target.sendFence !== ''
+        const turnBound = target => typeof target.turnId === 'string' && target.turnId !== ''
+          && typeof target.turnAt === 'number' && Number.isFinite(target.turnAt)
         const sameTarget = (left, right) => left.sessionId === right.sessionId && left.directory === right.directory
-        const remember = fence => {
+        const remember = (fence, origin = steer ? currentOrigin : null) => {
           attemptRef.current = {
             key: requestKey,
             text: promptText,
             attachmentKeys: submissionFingerprint(payload),
             fence,
+            steer: steer === true,
+            ...(steer && origin !== null ? { turnId: origin.id, turnAt: origin.at } : {}),
           }
         }
         const bodyFor = target => ({
@@ -20722,11 +22342,13 @@ ${PLUGIN_UPDATE_STYLE}
           expectSessionId: target.sessionId,
           expectDirectory: target.directory,
           ...(resumeOptionsAck === null ? {} : { resumeOptionsAck }),
+          ...(steer ? { steer: true, expectTurnId: target.turnId, expectTurnAt: target.turnAt } : {}),
         })
         // A remembered attempt belongs to the fence it was first sent under. A
         // different fence means the conversation was reloaded or re-adopted;
         // sending it again could replay an accepted message, so fail visibly.
         const fenceChanged = { ok: false, error: { code: 'send-uncertain', message: t('error.send-uncertain') } }
+        const turnChanged = { ok: false, error: { code: 'turn-changed', message: t('queue.reason.turn') } }
         const raceChanged = error => error?.code === 'send-fence-stale' || error?.code === 'session-changed'
         // A later refusal of a remembered attempt never proves the first one
         // was not accepted. Keep the key and, for a fence/session race, show
@@ -20743,13 +22365,24 @@ ${PLUGIN_UPDATE_STYLE}
           target = targetFrom(snapshot)
           if (remembered !== null && remembered.fence !== target.sendFence) return fenceChanged
         }
+        // A steer that may already have landed cannot safely follow a newer
+        // logical turn. Keep the uncertain key and make the user review the
+        // transcript instead of silently retargeting the draft.
+        if (remembered !== null && remembered.steer === true
+          && (!steer || currentOrigin === null
+            || remembered.turnId !== currentOrigin.id || remembered.turnAt !== currentOrigin.at)) {
+          return fenceChanged
+        }
         if (!usable(target)) {
           return { ok: false, error: { code: 'session-changed', message: t('error.session-changed') } }
         }
+        if (steer && !turnBound(target)) return turnChanged
         remember(target.sendFence)
         const firstTry = await postPrompt(bodyFor(target))
         if (firstTry.ok === true || revokedRef.current) return firstTry
-        if (firstTry.error?.code !== 'not-connected') return refusal(firstTry)
+        // A steer belongs to the running turn. Recovering an idle session here
+        // would turn it into a new turn after the original one already ended.
+        if (steer || firstTry.error?.code !== 'not-connected') return refusal(firstTry)
         // Only a definitive not-connected refusal is retried automatically, and
         // it reuses the same request key. The Host only reports not-connected
         // after checking the retained fence ledger, so the key did not land.
@@ -20815,6 +22448,94 @@ ${PLUGIN_UPDATE_STYLE}
         }
       }
 
+      /**
+       * Send the current draft into the running turn (ACP steering).
+       *
+       * Deliberately separate from queueDraft: a steer never resumes an ended
+       * conversation or auto-retries.
+       * @returns {Promise<void>} resolution after the attempt.
+       */
+      const steerDraft = async () => {
+        if (!canSteer || readingRef.current > 0) return
+        const destination = connectedDirectory
+        if (destination === null || !allowDraftTransfer(destination, true)) return
+        draftStore.setDirectory(destination)
+        wakeSync()
+        const payload = attachments.map(attachment => ({
+          name: attachment.name,
+          mimeType: attachment.mimeType,
+          data: attachment.data,
+        }))
+        const submittedKeys = new Set(attachments.map(attachment => attachment.key))
+        setPending(true)
+        setFailure(null)
+        try {
+          const result = await dispatchPrompt(text, payload, promptAttemptRef, null, true)
+          settleSubmission(promptAttemptRef, result)
+          if (result.ok === true) {
+            rememberSessionWorkspace(destination)
+            promptHistoryRef.current = { index: -1, savedDraft: '' }
+            // Clear the shared draft even if this pane unmounted mid-flight.
+            setText(current => current === text ? '' : current)
+            setAttachments(current => current.filter(attachment => !submittedKeys.has(attachment.key)))
+            if (revokedRef.current) return
+            if (typeof result.value === 'object' && result.value !== null) {
+              advanceStateEpoch()
+              setSnapshot(result.value)
+            }
+            stickRef.current = true
+          } else if (result.handled !== true && !revokedRef.current) {
+            setFailure(visibleSendError(result.error))
+          }
+        } finally {
+          if (!revokedRef.current) setPending(false)
+        }
+      }
+
+      /** Promote one queued follow-up item into an immediate mid-turn steer. */
+      const steerQueuedItem = async (item) => {
+        if (!item || item.status === 'sending' || !steeringSupported || !connected || !working
+          || pending || readingFiles > 0 || permissionWaiting || elicitationWaiting
+          || cancelRequested || pollError !== null || resumeOptionsWarning !== null) return
+        const itemAttachments = Array.isArray(item.attachments) ? item.attachments : []
+        const payload = itemAttachments.map(attachment => ({
+          name: attachment.name,
+          mimeType: attachment.mimeType,
+          data: attachment.data,
+        }))
+        setPending(true)
+        setFailure(null)
+        try {
+          const result = await dispatchPrompt(item.text ?? '', payload, { current: null }, null, true)
+          if (result.ok === true) {
+            setQueue(current => current.filter(candidate => candidate.id !== item.id))
+            if (revokedRef.current) return
+            if (typeof result.value === 'object' && result.value !== null) {
+              advanceStateEpoch()
+              setSnapshot(result.value)
+            }
+            stickRef.current = true
+          } else if (result.handled !== true && !revokedRef.current) {
+            if (isAmbiguousSendFailure(result.error)) {
+              setQueue(current => current.map(candidate => (
+                candidate.id === item.id
+                  ? { ...candidate, status: 'held', reason: 'send-uncertain' }
+                  : candidate
+              )))
+            }
+            setFailure(visibleSendError(result.error))
+          }
+        } finally {
+          if (!revokedRef.current) setPending(false)
+        }
+      }
+
+      /** Reorder one non-sending queued follow-up item up or down. */
+      const moveQueuedItem = (item, delta) => {
+        if (!item || item.status === 'sending') return
+        setQueue(current => reorderQueueItem(current, item.id, delta))
+      }
+
       const insertIntoComposer = (value, quote = false, questionId = null) => {
         if (typeof value !== 'string' || value === '' || viewing || historyViewBusy || pending) return
         const current = draftStore.getSnapshot().text
@@ -20844,6 +22565,7 @@ ${PLUGIN_UPDATE_STYLE}
       const send = async (resumeOptionsAck = null) => {
         if (!canSend || readingRef.current > 0) return
         if (resumeOptionsWarning !== null && resumeOptionsAck !== resumeOptionsWarning.id) return
+        promptHistoryRef.current = { index: -1, savedDraft: '' }
         const destination = connected ? connectedDirectory : idleSession?.directory ?? continuableSession?.directory ?? launchDirectory
         if (!allowDraftTransfer(destination, true)) return
         if (destination) draftStore.setDirectory(destination)
@@ -20919,8 +22641,8 @@ ${PLUGIN_UPDATE_STYLE}
           return
         }
         const turn = transcript.find(entry => entry.kind === 'agent' && entry.streaming === true)
-        if (turn === undefined || typeof turn.id !== 'string' || turn.id === ''
-          || typeof turn.at !== 'number' || typeof snapshot.sessionId !== 'string'
+        const turnOrigin = turn === undefined ? null : agentTurnOrigin(turn)
+        if (turnOrigin === null || typeof snapshot.sessionId !== 'string'
           || snapshot.sessionId === '' || connectedDirectory === null) {
           setFailure({ code: 'queue-turn', message: t('queue.reason.turn') })
           return
@@ -20932,8 +22654,8 @@ ${PLUGIN_UPDATE_STYLE}
           attachments,
           sessionId: snapshot.sessionId,
           directory: connectedDirectory,
-          turnId: turn.id,
-          turnAt: turn.at,
+          turnId: turnOrigin.id,
+          turnAt: turnOrigin.at,
           requestKey: newSubmissionKey(),
           sendFence: typeof snapshot.sendFence === 'string' ? snapshot.sendFence : '',
           status: 'queued',
@@ -21479,14 +23201,46 @@ ${PLUGIN_UPDATE_STYLE}
           return
         }
         const primary = event.ctrlKey || event.metaKey
-        if (!primary && !event.shiftKey && !event.altKey && event.key === 'ArrowUp'
-          && !pending && !text && !attachments.length && !readingFiles && !event.repeat) {
-          const last = transcript.findLast(entry => entry.kind === 'user' && entry.text?.trim())
-          if (last) {
-            event.preventDefault()
-            insertIntoComposer(last.text)
+        if (!primary && !event.shiftKey && !event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+          && !pending && !attachments.length && !readingFiles && !event.repeat) {
+          const userTexts = []
+          for (let i = transcript.length - 1; i >= 0; i -= 1) {
+            const entry = transcript[i]
+            if (entry?.kind === 'user' && typeof entry.text === 'string' && entry.text.trim() !== '') {
+              if (userTexts.at(-1) !== entry.text) userTexts.push(entry.text)
+            }
           }
-          return
+          const historyState = typeof promptHistoryRef !== 'undefined' ? promptHistoryRef.current : null
+          const selStart = event.currentTarget?.selectionStart
+          const selEnd = event.currentTarget?.selectionEnd
+          const onFirstLine = typeof selStart !== 'number' || !text.slice(0, selStart).includes('\n')
+          const onLastLine = typeof selEnd !== 'number' || !text.slice(selEnd).includes('\n')
+          if (event.key === 'ArrowUp' && userTexts.length > 0 && onFirstLine) {
+            const cycling = historyState !== null && historyState.index >= 0 && text === userTexts[historyState.index]
+            if (text === '' || cycling) {
+              const nextIndex = cycling ? Math.min(historyState.index + 1, userTexts.length - 1) : 0
+              if (historyState !== null) {
+                if (!cycling) historyState.savedDraft = text
+                historyState.index = nextIndex
+              }
+              event.preventDefault()
+              if (text === '' && nextIndex === 0) insertIntoComposer(userTexts[0])
+              else if (typeof setText === 'function') setText(userTexts[nextIndex])
+              return
+            }
+          } else if (event.key === 'ArrowDown' && onLastLine && historyState !== null && historyState.index >= 0 && text === userTexts[historyState.index]) {
+            event.preventDefault()
+            if (historyState.index === 0) {
+              const restored = historyState.savedDraft
+              historyState.index = -1
+              historyState.savedDraft = ''
+              if (typeof setText === 'function') setText(restored)
+            } else {
+              historyState.index -= 1
+              if (typeof setText === 'function') setText(userTexts[historyState.index])
+            }
+            return
+          }
         }
         if (primary && !event.altKey && !event.shiftKey && !event.repeat && !sessionMenuOpen
           && !pending && !resumeBusy && !localOpenInFlightRef.current && snapshot !== null
@@ -21501,6 +23255,19 @@ ${PLUGIN_UPDATE_STYLE}
           }
           return
         }
+        const invertMidTurn = working && typeof steeringSupported === 'boolean' && steeringSupported && (
+          typeof sendKeyPreference === 'string' && sendKeyPreference === 'mod-enter'
+            ? (event.key === 'Enter' && event.shiftKey && event.altKey && !primary)
+            : (event.key === 'Enter' && primary && !event.shiftKey && !event.altKey)
+        )
+        if (invertMidTurn) {
+          event.preventDefault()
+          if (event.repeat) return
+          if (typeof midTurnBehavior === 'string' && midTurnBehavior === 'steer') queueDraft()
+          else if (typeof canSteer === 'boolean' && canSteer) void steerDraft()
+          else queueDraft()
+          return
+        }
         if (typeof sendKeyPreference === 'string' && sendKeyPreference === 'mod-enter') {
           if (event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.altKey) return
         } else {
@@ -21509,7 +23276,8 @@ ${PLUGIN_UPDATE_STYLE}
         event.preventDefault()
         if (event.repeat) return
         if (working) {
-          queueDraft()
+          if (typeof midTurnBehavior === 'string' && midTurnBehavior === 'steer' && typeof canSteer === 'boolean' && canSteer) void steerDraft()
+          else queueDraft()
           return
         }
         if (canSend) void send()
@@ -21796,10 +23564,16 @@ ${PLUGIN_UPDATE_STYLE}
       const canSend = viewing === false && historyViewBusy === false && pending === false
         && resumeBusy === false && readingFiles === 0 && phase === 'ready'
         && !permissionWaiting && pollError === null && !elicitationWaiting && withinAttachmentLimit && hasDraft
+      const steeringSupported = snapshot?.steeringSupported === true
+      const legacySteeringHost = snapshot?.steeringSupported === undefined
+        && snapshot?.agent?.name === 'Antigravity ACP Server'
       const queueFull = queue.length >= MAX_QUEUED_MESSAGES
       const canQueue = connected && viewing === false && historyViewBusy === false && pending === false
         && readingFiles === 0 && phase === 'working' && pollError === null && cancelRequested === false
         && withinAttachmentLimit && hasDraft && !queueFull
+      const canSteer = steeringSupported && connected && viewing === false && historyViewBusy === false && pending === false
+        && readingFiles === 0 && phase === 'working' && pollError === null && cancelRequested === false
+        && withinAttachmentLimit && hasDraft && !permissionWaiting && !elicitationWaiting && resumeOptionsWarning === null
       // A held draft belongs to its original session/workspace. After a switch
       // only Undo is offered, so an old message cannot leak into a new session.
       const queuedSessionMatches = queued === null || (snapshot !== null
@@ -21825,12 +23599,31 @@ ${PLUGIN_UPDATE_STYLE}
                   : !withinAttachmentLimit
                     ? t('queue.wait.limit', { max: limits.maxAttachments })
                     : t('queue.wait')
+      const steerButtonTitle = canSteer
+        ? t('steer.action')
+        : pending
+          ? t('queue.wait.sending')
+          : readingFiles > 0
+            ? t('attach.reading')
+            : pollError !== null
+              ? t('queue.wait.stale')
+              : cancelRequested
+                ? t('queue.wait.cancelling')
+                : !withinAttachmentLimit
+                  ? t('queue.wait.limit', { max: limits.maxAttachments })
+                  : queueApprovalPending
+                    ? t('steer.wait.approval')
+                    : t('steer.wait')
       // Why the draft is not queued yet, shown next to the composer instead of
       // hiding inside the button's tooltip.
       const queueHint = readingFiles > 0
         ? ''
         : canQueue
-          ? (queueApprovalPending ? t('queue.wait.approval') : (sendKeyPreference === 'mod-enter' ? t('draft.waiting.modEnter') : t('draft.waiting')))
+          ? (queueApprovalPending
+            ? t('queue.wait.approval')
+            : (midTurnBehavior === 'steer' && canSteer
+              ? t(sendKeyPreference === 'mod-enter' ? 'draft.waiting.steerModEnter' : 'draft.waiting.steer')
+              : (sendKeyPreference === 'mod-enter' ? t('draft.waiting.modEnter') : t('draft.waiting'))))
           : working && hasDraft && queueFull
             ? t('queue.fullLimit', { max: MAX_QUEUED_MESSAGES })
             : working && hasDraft && cancelRequested
@@ -21852,10 +23645,6 @@ ${PLUGIN_UPDATE_STYLE}
       // Secondary header actions live in one menu instead of a row of buttons:
       // the saved-history page (offline only), the terminal handoff and ending
       // the session. Each keeps the exact disabled rule its button had.
-      useBrowserNotifications({
-        connected, viewing, working, permission, elicitation, transcript, activeSlot, liveSessions, t,
-      })
-
       const jumpToWaitingCard = () => {
         scrollToBottom()
         const target = pageRef.current?.querySelector('.dsh-agchat-permission, .dsh-agchat-elicitation')
@@ -21865,13 +23654,114 @@ ${PLUGIN_UPDATE_STYLE}
         }
       }
 
+      const attentionQueue = [
+        ...backgroundWaitingSessions(snapshot),
+        ...orderedSessions.filter(row => row.slot !== activeSlot && !row.pendingPermission && !row.pendingElicitation && unreadSlots.has(row.slot)),
+      ]
+      const jumpToNextAttention = () => {
+        if (attentionQueue.length > 0) {
+          void selectLiveSession(attentionQueue[0].slot)
+          return true
+        }
+        if (permissionWaiting || elicitationWaiting) {
+          jumpToWaitingCard()
+          return true
+        }
+        return false
+      }
+      const reopenRecentlyClosed = async (item = recentlyClosed[0]) => {
+        if (!item || pending || resumeBusy || historyViewBusy || viewing) return
+        const target = { directory: item.directory, sessionId: item.sessionId, title: item.title }
+        const resumedView = await resumeSessionTarget(target, { focusAfter: true })
+        if (resumedView !== null) {
+          setRecentlyClosed(removeRecentlyClosed(item.sessionId, historyPinStore))
+          adoptSessionWorkspace(resumedView.directory || item.directory)
+          setSlotSwitcherOpen(false)
+        }
+      }
+
+      useBrowserNotifications({
+        connected, viewing, working, permission, elicitation, transcript, activeSlot, liveSessions,
+        onSelectSlot: (slot) => { void selectLiveSession(slot) },
+        onJumpToWaiting: jumpToWaitingCard,
+        t,
+      })
+
+      // Global panel keyboard shortcuts for attention cycling, tab switching,
+      // live find, and reopening recently closed resumable sessions.
+      useEffect(() => {
+        if (!visible || viewing || typeof window === 'undefined') return undefined
+        const onGlobalKey = (event) => {
+          if (event.defaultPrevented || isComposingKey(event)) return
+          const primary = event.ctrlKey || event.metaKey
+          if (event.altKey && !primary && !event.shiftKey) {
+            const key = event.key.toLowerCase()
+            if (key === 'n') {
+              if (jumpToNextAttention()) { event.preventDefault(); event.stopPropagation() }
+              return
+            }
+            if (key === 'f' && transcript.length > 0) {
+              event.preventDefault()
+              event.stopPropagation()
+              setLiveFindOpen(open => {
+                if (!open) setTimeout(() => liveFindInputRef.current?.focus?.(), 0)
+                else closeLiveFind()
+                return !open
+              })
+              return
+            }
+            if (hasSessionSlots && orderedSessions.length > 1) {
+              if (/^[1-9]$/.test(key)) {
+                const idx = Number(key) - 1
+                if (idx < orderedSessions.length) {
+                  event.preventDefault()
+                  void selectLiveSession(orderedSessions[idx].slot)
+                }
+                return
+              }
+              if (event.key === '[' || event.key === ']') {
+                const cur = orderedSessions.findIndex(row => row.slot === activeSlot)
+                if (cur >= 0) {
+                  const delta = event.key === ']' ? 1 : -1
+                  const next = (cur + delta + orderedSessions.length) % orderedSessions.length
+                  event.preventDefault()
+                  void selectLiveSession(orderedSessions[next].slot)
+                }
+              }
+            }
+            return
+          }
+          if (primary && event.shiftKey && !event.altKey && event.key.toLowerCase() === 't'
+            && recentlyClosed.length > 0 && pageRef.current?.contains(document.activeElement)) {
+            event.preventDefault()
+            void reopenRecentlyClosed(recentlyClosed[0])
+          }
+        }
+        window.addEventListener('keydown', onGlobalKey)
+        return () => window.removeEventListener('keydown', onGlobalKey)
+      }, [visible, viewing, transcript.length, hasSessionSlots, orderedSessions, activeSlot, attentionQueue.length, recentlyClosed, permissionWaiting, elicitationWaiting])
+
       const canSwitchQuotaModel = !viewing && connected && modelOption !== null && modelOption.choices.length > 1
 
       const openQuotaModelPickerImpl = () => {
         if (modelOption !== null && canSelectConfig) openConfigPicker('model', modelOption)
       }
 
+      const renameSupported = snapshot?.sessionCapabilities?.title === true
+      const renameAvailable = connected && renameSupported && !working && !permissionWaiting && !elicitationWaiting && !pending && !renameBusy
       const moreItems = [
+        ...(connected && renameSupported ? [{
+          key: 'rename',
+          icon: RenameIcon,
+          label: t('rename.action'),
+          disabled: !renameAvailable,
+          title: t('rename.action'),
+          onClick: () => {
+            closeMoreMenu(false)
+            setRenameDraft(sessionTitle || '')
+            setRenameOpen(true)
+          },
+        }] : []),
         ...(connected && forkSupported ? [{
           key: 'fork',
           icon: ForkIcon,
@@ -21881,6 +23771,21 @@ ${PLUGIN_UPDATE_STYLE}
             ? t('fork.multiRootUnavailable')
             : (forkAvailable ? t('fork.action') : t('fork.unavailable')),
           onClick: () => { closeMoreMenu(false); setHandoffConfirm(false); setFreshConfirm(false); setForkMessageId(null); setForkConfirm(true) },
+        }] : []),
+        ...(transcript.length > 0 ? [{
+          key: 'export-copy',
+          icon: CopyIcon,
+          label: t('export.copy'),
+          disabled: false,
+          title: t('export.copy'),
+          onClick: () => { closeMoreMenu(false); void copyTranscriptMarkdown() },
+        }, {
+          key: 'export-download',
+          icon: CodeFileIcon,
+          label: t('export.download'),
+          disabled: false,
+          title: t('export.download'),
+          onClick: () => { closeMoreMenu(false); exportTranscriptMarkdown() },
         }] : []),
         ...((connected || idleResumable) && handoffPlatformSupported ? [{
           key: 'handoff',
@@ -21921,8 +23826,16 @@ ${PLUGIN_UPDATE_STYLE}
           disabled: pending || resumeBusy || historyViewBusy,
           onClick: () => {
             closeMoreMenu(false)
+            const closingId = currentSessionId || idleSession?.sessionId || ''
+            const closingDir = connectedDirectory || idleSession?.directory || ''
+            const closingTitle = sessionTitle || idleSession?.title || ''
             void run(() => postAction('/disconnect', {}), () => {
               setResumed(null)
+              if (closingId !== '' && closingDir !== '') {
+                setRecentlyClosed(recordRecentlyClosed({ sessionId: closingId, directory: closingDir, title: closingTitle }, historyPinStore))
+              }
+              setDiffNotes([])
+              setRenameOpen(false)
             })
           },
         })
@@ -22055,6 +23968,18 @@ ${PLUGIN_UPDATE_STYLE}
               else void resumeViewedHistory(false)
             },
           }, resumeBusy ? t('history.resuming') : t('history.continueView')),
+          transcript.length > 0 ? h('button', {
+            type: 'button',
+            className: 'dsh-agchat-button',
+            title: t('export.copy'),
+            onClick: () => { void copyTranscriptMarkdown() },
+          }, t('export.copy')) : null,
+          transcript.length > 0 ? h('button', {
+            type: 'button',
+            className: 'dsh-agchat-button',
+            title: t('export.download'),
+            onClick: exportTranscriptMarkdown,
+          }, t('export.download')) : null,
           h('span', {
             id: noteId,
             className: 'dsh-agchat-history-action-note',
@@ -22131,7 +24056,7 @@ ${PLUGIN_UPDATE_STYLE}
           renderHistoryActions()))
 
       const statusTextVisible = initialLoading || connecting || statusState === 'error' || statusState === 'stale' || statusState === 'suspended'
-      const diagTriggerTitle = pluginUpdateAvailable
+      const diagTriggerTitle = anyUpdateAvailable
         ? `${statusLabel} · ${t('diag.open')} · ${t('plugin.update.badge')}`
         : `${statusLabel} · ${t('diag.open')}`
       const agentTitle = snapshot !== null && snapshot.agent !== null && snapshot.agent !== undefined
@@ -22341,8 +24266,14 @@ ${PLUGIN_UPDATE_STYLE}
          const describe = row => [rowName(row), row.directory, phaseLabel(row), unreadSlots.has(row.slot) && t('slots.unread')].filter(Boolean).join(' · ')
          const titleNode = row => h('span', { className: 'dsh-agchat-live-session-name', 'data-unread': unreadSlots.has(row.slot) }, rowName(row))
          const disconnect = moreItems.find(item => item.key === 'disconnect')
+         const slotQueuedCount = (slot) => {
+           const bucket = slot === activeSlot ? draftStore : draftStoreRoot.peekSlot(slot)
+           const list = bucket?.getSnapshot?.()?.queue
+           return Array.isArray(list) ? list.length : 0
+         }
          const renderTab = row => {
            const current = row.slot === activeSlot
+           const queuedCount = current ? 0 : slotQueuedCount(row.slot)
            const showClose = current && rows.length > 1 && disconnect && !working && !connecting
              && !permissionWaiting && !elicitationWaiting && ['ready', 'idle'].includes(livePhase(row))
            return h('div', { key: row.slot, className: 'dsh-agchat-live-tab', 'data-active': current && rows.length > 1 },
@@ -22350,7 +24281,13 @@ ${PLUGIN_UPDATE_STYLE}
                type: 'button', className: 'dsh-agchat-live-tab-select', disabled,
                title: describe(row), 'aria-label': describe(row), 'aria-pressed': current,
                onClick: () => { void selectLiveSession(row.slot) },
-             }, dot(row), titleNode(row)),
+             }, dot(row), titleNode(row),
+             queuedCount > 0
+               ? h('span', {
+                 className: 'dsh-agchat-live-tab-queued',
+                 title: t('slots.queuedBadge', { count: queuedCount }),
+               }, `+${queuedCount}`)
+               : null),
             showClose ? h('button', {
               type: 'button', className: 'dsh-agchat-iconbtn dsh-agchat-live-tab-close', disabled,
               title: t('slots.closeCurrent'), 'aria-label': `${t('slots.closeCurrent')}: ${rowName(row)}`,
@@ -22451,7 +24388,25 @@ ${PLUGIN_UPDATE_STYLE}
                    onClick: () => startNewChat(newChatDirectory) }, h(PlusIcon, { size: 14 }), t('session.menu.new')),
                  h('button', { type: 'button', className: 'dsh-agchat-live-switcher-item-btn', disabled,
                    onClick: () => { toggleSessionMenu('header'); requestSessionHistory(newChatDirectory) } },
-                 h(HistoryIcon, { size: 14 }), t('history.local.open'))) : null,
+                 h(HistoryIcon, { size: 14 }), t('history.local.open')),
+                 recentlyClosed.filter(item => !rows.some(r => r.sessionId === item.sessionId)).length > 0
+                   ? h(React.Fragment, null,
+                     h('div', { className: 'dsh-agchat-live-switcher-divider', role: 'separator' }),
+                     h('div', { className: 'dsh-agchat-live-switcher-group' }, t('slots.recentlyClosed')),
+                     recentlyClosed
+                       .filter(item => !rows.some(r => r.sessionId === item.sessionId))
+                       .slice(0, 4)
+                       .map(item => h('button', {
+                         key: item.sessionId,
+                         type: 'button',
+                         className: 'dsh-agchat-live-switcher-item-btn',
+                         disabled,
+                         title: `${item.title || t('history.untitled')} · ${item.directory}`,
+                         onClick: () => { void reopenRecentlyClosed(item) },
+                       },
+                       h(HistoryIcon, { size: 13 }),
+                       h('span', { className: 'dsh-agchat-live-session-name' }, item.title || t('history.untitled')))))
+                   : null) : null,
              slotCloseConfirm !== null && slotCloseConfirm.slot === activeSlot && disconnect
                ? h('div', {
                  ref: slotClosePopoverRef,
@@ -22721,7 +24676,36 @@ ${PLUGIN_UPDATE_STYLE}
           }, t('queue.keep')),
           removeButton,
         ]
+        const canMoveUp = queue.length > 1 && index > 0 && item.status !== 'sending' && queue[index - 1]?.status !== 'sending'
+        const canMoveDown = queue.length > 1 && index < queue.length - 1 && item.status !== 'sending' && queue[index + 1]?.status !== 'sending'
+        const canSteerQueued = steeringSupported && connected && working && item.status !== 'sending'
+          && !pending && readingFiles === 0 && !permissionWaiting && !elicitationWaiting
+          && !cancelRequested && pollError === null && resumeOptionsWarning === null
         return [
+          canMoveUp ? h('button', {
+            key: 'up',
+            type: 'button',
+            className: 'dsh-agchat-button',
+            title: t('queue.moveUp'),
+            'aria-label': t('queue.moveUp'),
+            onClick: () => moveQueuedItem(item, -1),
+          }, '↑') : null,
+          canMoveDown ? h('button', {
+            key: 'down',
+            type: 'button',
+            className: 'dsh-agchat-button',
+            title: t('queue.moveDown'),
+            'aria-label': t('queue.moveDown'),
+            onClick: () => moveQueuedItem(item, 1),
+          }, '↓') : null,
+          canSteerQueued ? h('button', {
+            key: 'steer',
+            type: 'button',
+            className: 'dsh-agchat-button',
+            title: t('steer.fromQueueTitle'),
+            'aria-label': t('steer.fromQueueTitle'),
+            onClick: () => { void steerQueuedItem(item) },
+          }, t('steer.fromQueue')) : null,
           h('button', {
             key: 'edit',
             ref: isHead ? queueEditTriggerRef : undefined,
@@ -22860,13 +24844,13 @@ ${PLUGIN_UPDATE_STYLE}
           const verificationHandoff = !viewing && connected && isLatestLive && needsTerminalVerification(entry)
           const quotaSwitchModel = canSwitchQuotaModel && isLatestLive && isQuotaReachedEntry(entry)
           return h(TranscriptEntry, {
-            key: entry.id, entry, anchorId: entry.kind === 'user' ? `${viewId}-turn-${entry.id}` : undefined,
+            key: entry.id, entry, anchorId: entry.kind === 'user' ? `${viewId}-turn-${entry.id}` : (entry.kind === 'agent' ? `${viewId}-agent-${entry.id}` : undefined),
             latest: latestTurnStart >= 0 && entryIndex >= latestTurnStart, t, markdown,
             isUsageReply: entry.kind === 'agent' && isUsageCommandPrompt(transcript[entryIndex - 1]),
             suspendedNotice: idleResumable && entryIndex === lastEntryIndex,
             hideSuspendedNotice: hasSessionSlots && idleResumable && entryIndex === lastEntryIndex,
             disconnectedUnavailable: !connected && !connecting && !viewing && !idleResumable && continuableSession === null && entryIndex === lastEntryIndex,
-            suppressError: (entry.error === 'session-unavailable' || entry.error === 'media-rejected')
+            suppressError: (entry.error === 'session-unavailable' || entry.error === 'media-rejected' || entry.error === 'model-catalog-stale')
               && transcript[entryIndex + 1]?.kind === 'notice'
               && transcript[entryIndex + 1]?.text === entry.error,
             elapsed: entry.streaming ? workingElapsedMs : null,
@@ -22891,6 +24875,7 @@ ${PLUGIN_UPDATE_STYLE}
             onDismissQuestion: transcriptEntryActions.dismissQuestion,
             onOpenRuntime: openRuntime,
             onOpenTimelineActivity: stableOpenTimelineActivity,
+            onAnnotateDiff: !viewing && connected ? transcriptEntryActions.annotateDiff : null,
             sentImages: !viewing && entry.kind === 'user' && Array.isArray(entry.attachments) && entry.attachments.length > 0
               ? sentImageCache.getForEntry(entry)
               : null,
@@ -23011,7 +24996,7 @@ ${PLUGIN_UPDATE_STYLE}
             onClick: toggleDiagnostics,
           },
           h(PanelIcon, { size: 15 }),
-          pluginUpdateAvailable ? h('span', { className: 'dsh-agchat-status-dot', 'aria-hidden': 'true' }) : null,
+          anyUpdateAvailable ? h('span', { className: 'dsh-agchat-status-dot', 'aria-hidden': 'true' }) : null,
           statusTextVisible ? h('span', { className: 'dsh-agchat-status-label' }, statusLabel) : null),
           h('div', { className: 'dsh-agchat-heading' },
             h('div', { className: 'dsh-agchat-title', title: agentTitle }, t('panel'))),
@@ -23057,6 +25042,32 @@ ${PLUGIN_UPDATE_STYLE}
             },
             h('span', { className: 'dsh-agchat-needs-you-dot', 'aria-hidden': 'true' }),
             t('needsYou.badge'))
+            : (!viewing && attentionQueue.length > 0
+              ? h('button', {
+                type: 'button',
+                className: 'dsh-agchat-needs-you',
+                title: t('slots.attentionNext'),
+                'aria-label': t('slots.attentionNext'),
+                onClick: jumpToNextAttention,
+              },
+              h('span', { className: 'dsh-agchat-needs-you-dot', 'aria-hidden': 'true' }),
+              t('slots.attentionBadge', { count: attentionQueue.length }))
+              : null),
+          !viewing && transcript.length > 0
+            ? h('button', {
+              type: 'button',
+              className: 'dsh-agchat-iconbtn',
+              'data-open': liveFindOpen ? 'true' : undefined,
+              title: t('search.live.open'),
+              'aria-label': t('search.live.open'),
+              onClick: () => {
+                if (liveFindOpen) closeLiveFind()
+                else {
+                  setLiveFindOpen(true)
+                  setTimeout(() => liveFindInputRef.current?.focus?.(), 0)
+                }
+              },
+            }, h(SearchIcon, { size: 15 }))
             : null,
           titleChip === null
             ? null
@@ -23110,6 +25121,48 @@ ${PLUGIN_UPDATE_STYLE}
             }, h(MoreIcon, { size: 16 })),
           renderMoreMenu(),
           h('span', { className: 'dsh-agchat-sr', role: 'status', 'aria-live': 'polite' }, statusLabel)))),
+        !viewing && liveFindOpen
+          ? h('div', { className: 'dsh-agchat-live-find', role: 'search' },
+            h('input', {
+              ref: liveFindInputRef,
+              type: 'search',
+              className: 'dsh-agchat-live-find-input',
+              value: liveFindQuery,
+              placeholder: t('search.live.placeholder'),
+              'aria-label': t('search.live.placeholder'),
+              onChange: (event) => setLiveFindQuery(event.currentTarget.value),
+              onKeyDown: (event) => {
+                if (isComposingKey(event)) return
+                if (event.key === 'Escape') { event.preventDefault(); closeLiveFind() }
+                else if (event.key === 'Enter') { event.preventDefault(); goLiveFindHit(event.shiftKey ? -1 : 1) }
+                else if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+                  event.preventDefault()
+                  goLiveFindHit(event.key === 'ArrowDown' ? 1 : -1)
+                }
+              },
+            }),
+            h('span', { className: 'dsh-agchat-live-find-count', role: 'status' },
+              liveFindQuery.trim() === ''
+                ? ''
+                : liveFindState.count === 0
+                  ? t('search.live.none')
+                  : t('search.live.count', { current: liveFindState.index, total: liveFindState.count })),
+            h('button', {
+              type: 'button', className: 'dsh-agchat-button', disabled: liveFindState.count === 0,
+              title: t('search.live.prev'), 'aria-label': t('search.live.prev'),
+              onClick: () => goLiveFindHit(-1),
+            }, '↑'),
+            h('button', {
+              type: 'button', className: 'dsh-agchat-button', disabled: liveFindState.count === 0,
+              title: t('search.live.next'), 'aria-label': t('search.live.next'),
+              onClick: () => goLiveFindHit(1),
+            }, '↓'),
+            h('button', {
+              type: 'button', className: 'dsh-agchat-menu-icon',
+              title: t('search.live.close'), 'aria-label': t('search.live.close'),
+              onClick: closeLiveFind,
+            }, '×'))
+          : null,
         h('div', {
           className: 'dsh-agchat-reading-pane',
           ref: readingPaneRef,
@@ -23241,7 +25294,64 @@ ${PLUGIN_UPDATE_STYLE}
               className: 'dsh-agchat-draft-waiting',
               role: 'status',
               'aria-live': 'polite',
-            }, queueHint),
+            }, queueHint, canQueue && legacySteeringHost ? ` · ${t('steer.reload')}` : null),
+          exportNotice === ''
+            ? null
+            : h('div', { className: 'dsh-agchat-draft-waiting', role: 'status', 'aria-live': 'polite' }, exportNotice),
+          renameOpen && connected
+            ? h('div', { className: 'dsh-agchat-rename-bar', role: 'group', 'aria-label': t('rename.title') },
+              h('input', {
+                type: 'text',
+                className: 'dsh-agchat-rename-input',
+                maxLength: 120,
+                value: renameDraft,
+                placeholder: t('rename.placeholder'),
+                disabled: renameBusy,
+                onChange: (event) => setRenameDraft(event.currentTarget.value),
+                onKeyDown: (event) => {
+                  if (isComposingKey(event)) return
+                  if (event.key === 'Escape') { event.preventDefault(); setRenameOpen(false) }
+                  else if (event.key === 'Enter') { event.preventDefault(); void submitRenameSession() }
+                },
+              }),
+              h('button', {
+                type: 'button', className: 'dsh-agchat-button', 'data-variant': 'primary',
+                disabled: renameBusy || renameDraft.trim() === '',
+                onClick: () => { void submitRenameSession() },
+              }, t(renameBusy ? 'rename.saving' : 'rename.save')),
+              h('button', {
+                type: 'button', className: 'dsh-agchat-button', disabled: renameBusy,
+                onClick: () => setRenameOpen(false),
+              }, t('rename.cancel')))
+            : null,
+          diffNotes.length === 0
+            ? null
+            : h('div', { className: 'dsh-agchat-diff-review-tray', role: 'region', 'aria-label': t('diffReview.title', { count: diffNotes.length }) },
+              h('div', { className: 'dsh-agchat-diff-review-head' },
+                h('span', { className: 'dsh-agchat-diff-review-title' }, t('diffReview.title', { count: diffNotes.length })),
+                h('button', { type: 'button', className: 'dsh-agchat-button', onClick: insertDiffReview }, t('diffReview.insert')),
+                h('button', {
+                  type: 'button', className: 'dsh-agchat-button', 'data-variant': 'primary',
+                  disabled: pending || !connected || permissionWaiting || elicitationWaiting,
+                  onClick: () => { void sendDiffReview() },
+                }, t('diffReview.send')),
+                h('button', { type: 'button', className: 'dsh-agchat-button', onClick: clearDiffAnnotations }, t('diffReview.clear'))),
+              h('div', { className: 'dsh-agchat-diff-review-list' },
+                diffNotes.map(note => {
+                  const loc = Number.isInteger(note.startLine)
+                    ? `${baseName(note.path)}:${note.startLine}${Number.isInteger(note.endLine) && note.endLine !== note.startLine ? `-${note.endLine}` : ''}`
+                    : baseName(note.path)
+                  return h('div', { key: note.id, className: 'dsh-agchat-diff-review-item' },
+                    h('span', { className: 'dsh-agchat-diff-review-loc', title: note.path }, loc),
+                    h('span', { className: 'dsh-agchat-diff-review-text', title: note.comment }, note.comment),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-agchat-snippet-del',
+                      title: t('diffReview.remove'),
+                      'aria-label': t('diffReview.remove'),
+                      onClick: () => removeDiffAnnotation(note.id),
+                    }, '×'))
+                }))),
           queue.length === 0
             ? null
             : queue.length === 1
@@ -23444,6 +25554,17 @@ ${PLUGIN_UPDATE_STYLE}
                       disabled: !canQueue,
                       onClick: queueDraft,
                     }, h(QueueIcon, { size: 15 }))
+                    : null,
+                  steeringSupported && hasDraft
+                    ? h('button', {
+                      type: 'button',
+                      className: 'dsh-agchat-send dsh-agchat-steer',
+                      'data-steer': 'true',
+                      title: steerButtonTitle,
+                      'aria-label': steerButtonTitle,
+                      disabled: !canSteer,
+                      onClick: () => void steerDraft(),
+                    }, h(SendIcon, { size: 15 }))
                     : null,
                   h('button', {
                     type: 'button',
@@ -23737,13 +25858,13 @@ ${PLUGIN_UPDATE_STYLE}
      * @param {boolean} hasUpdate - whether latest is newer.
      * @returns {object | null} pill element or null when no version is known.
      */
-    function renderUpdateVersionPill(current, latest, hasUpdate) {
+    function renderUpdateVersionPill(current, latest, hasUpdate, title = undefined) {
       if (hasUpdate && latest) {
-        return h('span', { className: 'dsh-agchat-plugin-update-ver' },
+        return h('span', { className: 'dsh-agchat-plugin-update-ver', title },
           current ? `v${current} → ` : '',
           h('span', { className: 'dsh-agchat-plugin-update-ver-next' }, `v${latest}`))
       }
-      if (current) return h('span', { className: 'dsh-agchat-plugin-update-ver' }, `v${current}`)
+      if (current) return h('span', { className: 'dsh-agchat-plugin-update-ver', title }, `v${current}`)
       return null
     }
 
@@ -24417,23 +26538,24 @@ ${PLUGIN_UPDATE_STYLE}
             ? null
             : h(React.Fragment, null,
               h('span', { className: 'dsh-agchat-plugin-update-sep', 'aria-hidden': 'true' }, '·'),
-              h('span', null, t('plugin.update.checkedAt', { time: checked.text }))),
-          h('span', { className: 'dsh-agchat-plugin-update-sep', 'aria-hidden': 'true' }, '·'),
+              h('span', null, t('plugin.update.checkedAt', { time: checked.text })))),
+        h('div', { className: 'dsh-agchat-plugin-update-foot' },
+          h('span', { className: 'dsh-agchat-plugin-update-sep dsh-agchat-plugin-update-sep-foot', 'aria-hidden': 'true' }, '·'),
           h('button', {
             type: 'button',
             className: 'dsh-agchat-plugin-update-link-btn',
             'aria-expanded': notesOpen ? 'true' : 'false',
             onClick: () => setNotesOpen(current => !current),
-          }, t(notesOpen ? 'releaseNotes.hide' : 'plugin.update.changelog'))),
-        h('div', { className: 'dsh-agchat-plugin-update-auto', title: t('plugin.update.autoCheckHint') },
-          h('label', { htmlFor: autoCheckId }, t('plugin.update.autoCheck')),
-          h(SettingsSwitch, {
-            id: autoCheckId,
-            compact: true,
-            checked: view.autoCheck,
-            title: t('plugin.update.autoCheckHint'),
-            onChange: next => { pluginUpdateStore.setAutoCheck(next) },
-          }))),
+          }, t(notesOpen ? 'releaseNotes.hide' : 'plugin.update.changelog')),
+          h('div', { className: 'dsh-agchat-plugin-update-auto', title: t('plugin.update.autoCheckHint') },
+            h('label', { htmlFor: autoCheckId }, t('plugin.update.autoCheck')),
+            h(SettingsSwitch, {
+              id: autoCheckId,
+              compact: true,
+              checked: view.autoCheck,
+              title: t('plugin.update.autoCheckHint'),
+              onChange: next => { pluginUpdateStore.setAutoCheck(next) },
+            })))),
       view.pending !== null
         ? h('div', {
           className: 'dsh-agchat-plugin-update-progress',
@@ -24692,6 +26814,244 @@ ${PLUGIN_UPDATE_STYLE}
     }
 
     /**
+     * Shared Antigravity CLI update controls for both the runtime status popup
+     * and the settings page. Mirrors `PluginUpdateSection` in layout, controls,
+     * confirmation flow, auto-check toggle, and inline release notes.
+     * @param {{t: Function, postAction?: Function, variant?: 'settings' | 'popup', cli?: object | null, hasActiveProcess?: boolean, supportedOverride?: boolean, canInstallOverride?: boolean, unavailableText?: string | null, disabled?: boolean, onUpdated?: Function}} props - update inputs.
+     * @returns {object} inline CLI update section.
+     */
+    function CliUpdateSection({
+      t,
+      postAction,
+      variant = 'popup',
+      cli = null,
+      hasActiveProcess = false,
+      supportedOverride,
+      canInstallOverride,
+      unavailableText = null,
+      disabled = false,
+      onUpdated,
+    }) {
+      const store = useCliUpdateStore()
+      const headingId = useId()
+      const confirmId = useId()
+      const autoCheckId = useId()
+      const cancelRef = useRef(null)
+      const installTriggerRef = useRef(null)
+      const [confirmVersion, setConfirmVersion] = useState(null)
+      const [notesOpen, setNotesOpen] = useState(false)
+
+      const update = store.value
+      const terminalStage = update?.stage === 'done' || update?.stage === 'error'
+      const busyAction = store.pending
+        ?? (!terminalStage && update?.installing === true ? 'install'
+          : !terminalStage && update?.checking === true ? 'check' : null)
+      const busy = busyAction !== null
+      const supported = supportedOverride !== undefined ? supportedOverride : (update?.supported !== false)
+      const activeError = busy ? null : (store.error ?? update?.error ?? null)
+      const { effectiveVersion, updateAvailable, canUpgrade } = cliUpdateResolveAvailability(update, cli)
+      const displayVersion = effectiveVersion ?? update?.updatedToVersion ?? null
+      const canInstall = supported && (canInstallOverride !== undefined ? canInstallOverride : canUpgrade)
+      const confirmVisible = canInstall && !busy && !disabled && confirmVersion !== null && confirmVersion === update?.latestVersion
+
+      useEffect(() => {
+        if (confirmVersion !== null && (!canInstall || confirmVersion !== update?.latestVersion)) {
+          setConfirmVersion(null)
+        }
+      }, [canInstall, confirmVersion, update?.latestVersion])
+
+      useEffect(() => {
+        if (!confirmVisible) return
+        const cancel = cancelRef.current
+        if (cancel !== null && typeof cancel.focus === 'function') cancel.focus()
+      }, [confirmVisible])
+
+      const installed = formatSessionTime(cli?.installedAt ?? null)
+      const versionTitleParts = []
+      if (installed !== null) versionTitleParts.push(`${t('diag.cli.installedAt')}: ${installed.text}`)
+      if (typeof cli?.path === 'string' && cli.path !== '') versionTitleParts.push(cli.path)
+      const versionTitle = versionTitleParts.length > 0 ? versionTitleParts.join(' · ') : undefined
+
+      const runningMismatch = cli?.runningVersion !== null && cli?.runningVersion !== undefined
+        && cli?.installedVersion !== null && cli?.installedVersion !== undefined
+        && cli.runningVersion !== cli.installedVersion
+
+      const statusRaw = !supported
+        ? (unavailableText ?? t('diag.cli.updateUnavailable'))
+        : settingsCliUpdateText(
+          t,
+          busyAction === 'install' ? 'update-install' : (busyAction === 'check' ? 'update-check' : null),
+          update === null ? null : { ...update, updateAvailable },
+          activeError,
+        )
+      const statusText = statusRaw ?? t('cli.update.idle')
+      const statusTone = busyAction !== null
+        ? 'pending'
+        : !supported
+          ? undefined
+          : activeError !== null
+            ? 'error'
+            : updateAvailable === true
+              ? 'available'
+              : (update?.updatedToVersion != null || updateAvailable === false)
+                ? 'updated'
+                : undefined
+
+      const showUpdateBadge = supported && updateAvailable === true && update?.latestVersion !== null
+      const showUpdatedBadge = supported && !showUpdateBadge && update?.updatedToVersion != null
+        && (displayVersion === null || displayVersion === update.updatedToVersion)
+      const badge = showUpdateBadge
+        ? { tone: 'available', text: t('plugin.update.badge'), dot: true }
+        : showUpdatedBadge
+          ? { tone: 'updated', text: t('plugin.update.updatedBadge'), dot: false }
+          : null
+
+      const checked = formatSessionTime(update?.checkedAt ?? null)
+
+      const runAction = async kind => {
+        if (!supported || disabled || busy) return
+        if (kind === 'install' && !canInstall) return
+        if (kind === 'install') setConfirmVersion(null)
+        const result = await cliUpdateStore.run(kind, postAction)
+        if (result?.ok === true && typeof onUpdated === 'function') onUpdated()
+      }
+
+      const cancelConfirm = () => {
+        setConfirmVersion(null)
+        const trigger = installTriggerRef.current
+        if (trigger !== null && typeof trigger.focus === 'function') trigger.focus()
+      }
+
+      const stopCallout = supported && canInstall && !busy && hasActiveProcess
+      const stopNote = supported && canInstall && !busy && !stopCallout && !confirmVisible && activeError === null
+
+      return h('section', {
+        className: 'dsh-agchat-plugin-update',
+        'data-variant': variant,
+        'data-pending': busyAction ?? undefined,
+        'aria-labelledby': headingId,
+      },
+      h('div', { className: 'dsh-agchat-plugin-update-top' },
+        h('div', { className: 'dsh-agchat-plugin-update-head' },
+          h('h4', { id: headingId, className: 'dsh-agchat-plugin-update-title' }, t('diag.cli.title')),
+          renderUpdateVersionPill(displayVersion, update?.latestVersion, showUpdateBadge, versionTitle),
+          runningMismatch
+            ? h('span', { className: 'dsh-agchat-plugin-update-ver' }, t('diag.cli.running', { version: cli.runningVersion }))
+            : null,
+          badge !== null
+            ? h('span', {
+              className: 'dsh-agchat-plugin-update-badge',
+              'data-tone': badge.tone,
+            },
+            badge.dot
+              ? h('span', {
+                className: 'dsh-agchat-plugin-update-dot',
+                'aria-hidden': 'true',
+              })
+              : null,
+            badge.text)
+            : null),
+        h('div', { className: 'dsh-agchat-plugin-update-actions' },
+          h('button', {
+            type: 'button',
+            className: 'dsh-agchat-plugin-update-btn',
+            disabled: !supported || disabled || busy,
+            'aria-busy': busyAction === 'check' ? 'true' : undefined,
+            onClick: () => { void runAction('check') },
+          }, h(RefreshIcon, { size: 12 }), t('diag.cli.checkUpdate')),
+          canInstall
+            ? h('button', {
+              ref: installTriggerRef,
+              type: 'button',
+              className: 'dsh-agchat-plugin-update-btn',
+              'data-variant': 'primary',
+              disabled: disabled || busy,
+              'aria-busy': busyAction === 'install' ? 'true' : undefined,
+              'aria-expanded': confirmVisible,
+              'aria-controls': confirmId,
+              onClick: () => {
+                setConfirmVersion(confirmVisible ? null : update.latestVersion)
+              },
+            }, t('diag.cli.installUpdate', { version: update.latestVersion }))
+            : null)),
+      h('div', { className: 'dsh-agchat-plugin-update-bar' },
+        h('div', { className: 'dsh-agchat-plugin-update-meta' },
+          h('span', {
+            className: 'dsh-agchat-plugin-update-text',
+            role: 'status',
+            'aria-live': 'polite',
+            'data-tone': statusTone,
+            title: activeError?.message || undefined,
+          }, statusText),
+          checked === null || !supported
+            ? null
+            : h(React.Fragment, null,
+              h('span', { className: 'dsh-agchat-plugin-update-sep', 'aria-hidden': 'true' }, '·'),
+              h('span', null, t('plugin.update.checkedAt', { time: checked.text })))),
+        h('div', { className: 'dsh-agchat-plugin-update-foot' },
+          h('span', { className: 'dsh-agchat-plugin-update-sep dsh-agchat-plugin-update-sep-foot', 'aria-hidden': 'true' }, '·'),
+          h('button', {
+            type: 'button',
+            className: 'dsh-agchat-plugin-update-link-btn',
+            'aria-expanded': notesOpen ? 'true' : 'false',
+            onClick: () => setNotesOpen(current => !current),
+          }, t(notesOpen ? 'releaseNotes.hide' : 'releaseNotes.open')),
+          h('div', { className: 'dsh-agchat-plugin-update-auto', title: t('cli.update.autoCheckHint') },
+            h('label', { htmlFor: autoCheckId }, t('cli.update.autoCheck')),
+            h(SettingsSwitch, {
+              id: autoCheckId,
+              compact: true,
+              disabled: !supported,
+              checked: store.autoCheck,
+              title: t('cli.update.autoCheckHint'),
+              onChange: next => { cliUpdateStore.setAutoCheck(next) },
+            })))),
+      supported ? h(CliUpdateDetails, { t, update, busyAction }) : null,
+      stopCallout
+        ? h('div', { className: 'dsh-agchat-cli-update-callout', role: 'note' },
+          h(ShieldWarnIcon, { size: 13 }),
+          h('span', null, t('diag.cli.waitNoProcess')))
+        : null,
+      stopNote
+        ? h('p', { className: 'dsh-agchat-plugin-update-note' }, t('diag.cli.stopBeforeUpdate'))
+        : null,
+      confirmVisible
+        ? h('div', {
+          id: confirmId,
+          className: 'dsh-agchat-plugin-update-confirm',
+          role: 'group',
+          'aria-label': t('cli.update.confirmInstall'),
+          onKeyDown: (event) => {
+            if (event.key !== 'Escape' || isComposingKey(event)) return
+            event.preventDefault()
+            event.stopPropagation()
+            cancelConfirm()
+          },
+        },
+          h('p', { role: 'status' }, t('cli.update.confirm', { version: update.latestVersion })),
+          h('div', { className: 'dsh-agchat-plugin-update-actions' },
+            h('button', {
+              ref: cancelRef,
+              type: 'button',
+              className: 'dsh-agchat-plugin-update-btn',
+              onClick: cancelConfirm,
+            }, t('plugin.update.cancel')),
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-plugin-update-btn',
+              'data-variant': 'primary',
+              onClick: () => { void runAction('install') },
+            }, t('cli.update.confirmInstall'))))
+        : null,
+      h(ReleaseNotesPanel, {
+        target: 'cli',
+        open: notesOpen,
+        onClose: () => setNotesOpen(false),
+        t,
+      }))
+    }
+
+    /**
      * Connection settings backed by the Host's `/settings` routes. The form is
      * explicit: discovery only inspects the filesystem, and saving never starts
      * a process. After a save the Host may reload the plugin, so success is
@@ -24722,12 +27082,6 @@ ${PLUGIN_UPDATE_STYLE}
       const [discoverError, setDiscoverError] = useState(null)
       const [reloadConfirm, setReloadConfirm] = useState(false)
       const cliUpdateShared = useCliUpdateStore()
-      const cliConfirmId = useId()
-      const cliCancelRef = useRef(null)
-      const cliInstallTriggerRef = useRef(null)
-      const [cliConfirmVersion, setCliConfirmVersion] = useState(null)
-      const [cliNotesOpen, setCliNotesOpen] = useState(false)
-      const [cliUpdateResult, setCliUpdateResult] = useState(null)
       const [profileEditor, setProfileEditor] = useState(null)
       const [profileEditorError, setProfileEditorError] = useState(null)
       const [showEditorApiKey, setShowEditorApiKey] = useState(false)
@@ -24780,7 +27134,6 @@ ${PLUGIN_UPDATE_STYLE}
         setDiscovered(null)
         setDiscoverError(null)
         setReloadConfirm(false)
-        setCliUpdateResult(null)
         setProfileEditor(null)
         setProfileEditorError(null)
         setShowEditorApiKey(false)
@@ -24967,7 +27320,6 @@ ${PLUGIN_UPDATE_STYLE}
           return
         }
         setBusy('save')
-        setCliUpdateResult(null)
         setError(null)
         setNotice(null)
         setDiscovered(null)
@@ -25016,6 +27368,7 @@ ${PLUGIN_UPDATE_STYLE}
             closeProfileEditor()
             setError(null)
             setNotice({ kind: 'saved' })
+            void readCliUpdateView().then(r => { if (r.ok && r.value) cliUpdateStore.syncFromDiagnostics(r.value) })
             if (checked.mode === 'real') onSaved?.()
           } else {
             setError(result.error)
@@ -25043,6 +27396,7 @@ ${PLUGIN_UPDATE_STYLE}
           setDraft(settingsDraft(freshValue))
           closeProfileEditor()
           setNotice({ kind: 'saved' })
+          void readCliUpdateView().then(r => { if (r.ok && r.value) cliUpdateStore.syncFromDiagnostics(r.value) })
         }
         setBusy(null)
         if (freshValue?.mode === 'real' || saved?.mode === 'real') onSaved?.()
@@ -25074,86 +27428,16 @@ ${PLUGIN_UPDATE_STYLE}
       const pathChanged = settings !== null && draft !== null && draft.command.trim() !== (settings.command ?? '')
       const canUpdate = settings?.platform === 'linux' && settings.mode === 'real'
         && settings.command?.startsWith('/') === true && !pathChanged
-      const cliUpdate = cliUpdateResult?.command === settings?.command
-        ? cliUpdateResult?.value ?? null
-        : (canUpdate ? cliUpdateShared.value : null)
-      const cliUpdateError = cliUpdateResult?.command === settings?.command
-        ? cliUpdateResult?.error ?? null
-        : (canUpdate ? cliUpdateShared.error : null)
-      const updateAvailable = canUpdate && cliUpdate?.updateAvailable === true && cliUpdate.latestVersion !== null
-      const canInstall = updateAvailable && settings.writable
-      const cliConfirmVisible = canInstall && cliConfirmVersion !== null && cliConfirmVersion === cliUpdate?.latestVersion
-      useEffect(() => {
-        if (cliConfirmVersion !== null && (!canInstall || cliConfirmVersion !== cliUpdate?.latestVersion)) {
-          setCliConfirmVersion(null)
-        }
-      }, [canInstall, cliConfirmVersion, cliUpdate?.latestVersion])
-      useEffect(() => {
-        if (!cliConfirmVisible) return
-        const cancel = cliCancelRef.current
-        if (cancel !== null && typeof cancel.focus === 'function') cancel.focus()
-      }, [cliConfirmVisible])
-      const runCliUpdate = async kind => {
-        if (!canUpdate || busy !== null || (kind === 'install' && !canInstall)) return
-        const command = settings.command
-        if (kind === 'install') setCliConfirmVersion(null)
-        setBusy(kind === 'install' ? 'update-install' : 'update-check')
-        cliUpdateStore.setPending(kind)
-        setCliUpdateResult(prev => ({
-          command,
-          value: normalizeCliUpdate({
-            ...(prev?.command === command ? prev.value : cliUpdateShared.value ?? {}),
-            checking: kind === 'check',
-            installing: kind === 'install',
-            stage: kind === 'install' ? 'checking-target' : 'fetching-manifest',
-            downloadedBytes: null,
-            totalBytes: null,
-            error: null,
-            logs: [],
-          }),
-          error: null,
-        }))
-        try {
-          // The Host chooses the saved binary; no draft path is sent here.
-          const result = await runCliUpdateWithPolling(
-            () => (kind === 'install' ? postAction('/cli-update/install', {}) : postAction('/cli-update/check', {})),
-            next => {
-              if (!mountedRef.current) return
-              cliUpdateStore.setProgress(next)
-              setCliUpdateResult({ command, value: next, error: null })
-            },
-            () => !mountedRef.current,
-          )
-          if (!mountedRef.current) return
-          const settledValue = result.value === undefined
-            ? null
-            : normalizeCliUpdate({ ...result.value, checking: false, installing: false })
-          const settledError = result.ok === true ? null : result.error ?? { code: 'update-failed' }
-          cliUpdateStore.setResult(settledValue, settledError)
-          setCliUpdateResult(prev => ({
-            command,
-            value: settledValue !== null
-              ? settledValue
-              : (prev?.command === command && prev.value !== null ? { ...prev.value, checking: false, installing: false } : null),
-            error: settledError,
-          }))
-        } finally {
-          if (mountedRef.current) setBusy(null)
-        }
-      }
-      const runCliUpdateRef = useRef(runCliUpdate)
-      runCliUpdateRef.current = runCliUpdate
       useEffect(() => {
         if (onboarding || !canUpdate || !cliUpdateShared.autoCheck) return undefined
         let active = true
         void cliUpdateStore.maybeAutoCheck(async () => {
           if (!active) return
-          await runCliUpdateRef.current('check')
+          await cliUpdateStore.run('check', (path, body) => postActionRoot(path, body))
         }, true)
         return () => { active = false }
       }, [onboarding, canUpdate, cliUpdateShared.autoCheck])
 
-      const cliAutoCheckId = useId()
       const sectionHeader = (id, title, meta = null) => h('div', { className: 'dsh-agchat-settings-sec-head' },
         h('h3', { className: 'dsh-agchat-settings-sec-title', id }, title),
         meta === null ? null : h('span', { className: 'dsh-agchat-settings-sec-meta' }, meta))
@@ -25782,6 +28066,33 @@ ${PLUGIN_UPDATE_STYLE}
           h('div', { className: 'dsh-agchat-settings-item' },
             h('div', { className: 'dsh-agchat-settings-line' },
               h('div', { className: 'dsh-agchat-settings-line-text' },
+                h('span', { className: 'dsh-agchat-settings-label', id: `${prefsId}-mid-turn` }, t('settings.prefs.midTurn')),
+                h('p', { className: 'dsh-agchat-settings-hint' },
+                  t(clientPrefs.midTurnBehavior === 'steer' ? 'settings.prefs.midTurnHintSteer' : 'settings.prefs.midTurnHintQueue'))),
+              h('div', { className: 'dsh-agchat-settings-control' },
+                h(SettingsSegmented, {
+                  labelledBy: `${prefsId}-mid-turn`,
+                  value: clientPrefs.midTurnBehavior,
+                  options: [
+                    { value: 'queue', label: t('settings.prefs.midTurnQueue') },
+                    { value: 'steer', label: t('settings.prefs.midTurnSteer') },
+                  ],
+                  onChange: next => clientPreferencesStore.setMidTurnBehavior(next),
+                })))),
+          h('div', { className: 'dsh-agchat-settings-item' },
+            h('div', { className: 'dsh-agchat-settings-line' },
+              h('div', { className: 'dsh-agchat-settings-line-text' },
+                h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${prefsId}-sound` }, t('settings.prefs.soundTitle')),
+                h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.soundHint'))),
+              h('div', { className: 'dsh-agchat-settings-control' },
+                h(SettingsSwitch, {
+                  id: `${prefsId}-sound`,
+                  checked: clientPrefs.soundEnabled,
+                  onChange: checked => { clientPreferencesStore.setSoundEnabled(checked) },
+                })))),
+          h('div', { className: 'dsh-agchat-settings-item' },
+            h('div', { className: 'dsh-agchat-settings-line' },
+              h('div', { className: 'dsh-agchat-settings-line-text' },
                 h('label', { className: 'dsh-agchat-settings-label', htmlFor: `${prefsId}-notify` }, t('settings.prefs.notifyTitle')),
                 notifyBlockedHint === null
                   ? null
@@ -25845,140 +28156,19 @@ ${PLUGIN_UPDATE_STYLE}
                   onChange: checked => { clientPreferencesStore.setActivityExpand({ tools: checked }) },
                 }))))))
 
-      const cliBusyAction = busy === 'update-install' || cliUpdateShared.pending === 'install'
-        ? 'install'
-        : (busy === 'update-check' || cliUpdateShared.pending === 'check' ? 'check' : null)
-      const cliStatusRaw = canUpdate
-        ? settingsCliUpdateText(t, cliBusyAction === 'install' ? 'update-install' : (cliBusyAction === 'check' ? 'update-check' : null), cliUpdate, cliUpdateError)
-        : t(pathChanged && settings.mode === 'real' ? 'settings.updateUnsavedPath' : 'settings.updateSavePath')
-      const cliStatusText = cliStatusRaw ?? t('cli.update.idle')
-      const cliStatusTone = cliBusyAction !== null
-        ? 'pending'
-        : cliUpdateError !== null
-          ? 'error'
-          : updateAvailable
-            ? 'available'
-            : (cliUpdate?.updatedToVersion != null || cliUpdate?.updateAvailable === false)
-              ? 'updated'
-              : undefined
-      const cliBadge = updateAvailable
-        ? { tone: 'available', text: t('plugin.update.badge'), dot: true }
-        : cliUpdate?.updatedToVersion != null
-          ? { tone: 'updated', text: t('plugin.update.updatedBadge'), dot: false }
-          : null
-      const cliChecked = formatSessionTime(cliUpdate?.checkedAt ?? null)
-      const cancelCliConfirm = () => {
-        setCliConfirmVersion(null)
-        const trigger = cliInstallTriggerRef.current
-        if (trigger !== null && typeof trigger.focus === 'function') trigger.focus()
-      }
-
       const updatesSection = h('section', { className: 'dsh-agchat-settings-section', 'aria-labelledby': onboarding ? undefined : `${updatesId}-title` },
         onboarding ? null : sectionHeader(`${updatesId}-title`, t('settings.section.updatesTitle')),
         h('div', { className: 'dsh-agchat-settings' },
           showCliUpdates ? h('div', { className: 'dsh-agchat-settings-item' },
-            h('section', {
-              className: 'dsh-agchat-plugin-update',
-              'data-variant': 'settings',
-              'data-pending': cliBusyAction ?? undefined,
-              'aria-labelledby': `${commandId}-updates`,
-            },
-            h('div', { className: 'dsh-agchat-plugin-update-top' },
-              h('div', { className: 'dsh-agchat-plugin-update-head' },
-                h('h4', { className: 'dsh-agchat-plugin-update-title', id: `${commandId}-updates` }, t('settings.updates')),
-                renderUpdateVersionPill(cliUpdate?.installedVersion, cliUpdate?.latestVersion, updateAvailable),
-                cliBadge !== null
-                  ? h('span', { className: 'dsh-agchat-plugin-update-badge', 'data-tone': cliBadge.tone },
-                    cliBadge.dot ? h('span', { className: 'dsh-agchat-plugin-update-dot', 'aria-hidden': 'true' }) : null,
-                    cliBadge.text)
-                  : null),
-              h('div', { className: 'dsh-agchat-plugin-update-actions' },
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-agchat-plugin-update-btn',
-                  disabled: !canUpdate || busy !== null || cliBusyAction !== null,
-                  'aria-busy': cliBusyAction === 'check' ? 'true' : undefined,
-                  onClick: () => void runCliUpdate('check'),
-                }, h(RefreshIcon, { size: 12 }), t('diag.cli.checkUpdate')),
-                canInstall ? h('button', {
-                  ref: cliInstallTriggerRef,
-                  type: 'button',
-                  className: 'dsh-agchat-plugin-update-btn',
-                  'data-variant': 'primary',
-                  disabled: busy !== null || cliBusyAction !== null,
-                  'aria-busy': cliBusyAction === 'install' ? 'true' : undefined,
-                  'aria-expanded': cliConfirmVisible,
-                  'aria-controls': cliConfirmId,
-                  onClick: () => setCliConfirmVersion(cliConfirmVisible ? null : cliUpdate.latestVersion),
-                }, t('diag.cli.installUpdate', { version: cliUpdate.latestVersion })) : null)),
-            h('div', { className: 'dsh-agchat-plugin-update-bar' },
-              h('div', { className: 'dsh-agchat-plugin-update-meta' },
-                h('span', {
-                  className: 'dsh-agchat-plugin-update-text',
-                  role: 'status',
-                  'aria-live': 'polite',
-                  'data-tone': cliStatusTone,
-                }, cliStatusText),
-                cliChecked === null
-                  ? null
-                  : h(React.Fragment, null,
-                    h('span', { className: 'dsh-agchat-plugin-update-sep', 'aria-hidden': 'true' }, '·'),
-                    h('span', null, t('plugin.update.checkedAt', { time: cliChecked.text }))),
-                h('span', { className: 'dsh-agchat-plugin-update-sep', 'aria-hidden': 'true' }, '·'),
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-agchat-plugin-update-link-btn',
-                  'aria-expanded': cliNotesOpen ? 'true' : 'false',
-                  onClick: () => setCliNotesOpen(current => !current),
-                }, t(cliNotesOpen ? 'releaseNotes.hide' : 'releaseNotes.open'))),
-              h('div', { className: 'dsh-agchat-plugin-update-auto', title: t('cli.update.autoCheckHint') },
-                h('label', { htmlFor: cliAutoCheckId }, t('cli.update.autoCheck')),
-                h(SettingsSwitch, {
-                  id: cliAutoCheckId,
-                  compact: true,
-                  checked: cliUpdateShared.autoCheck,
-                  title: t('cli.update.autoCheckHint'),
-                  onChange: next => { cliUpdateStore.setAutoCheck(next) },
-                }))),
-            canUpdate ? h(CliUpdateDetails, {
+            h(CliUpdateSection, {
               t,
-              update: cliUpdate,
-              busyAction: cliBusyAction,
-            }) : null,
-            cliConfirmVisible ? h('div', {
-              id: cliConfirmId,
-              className: 'dsh-agchat-plugin-update-confirm',
-              role: 'group',
-              'aria-label': t('cli.update.confirmInstall'),
-              onKeyDown: event => {
-                if (event.key !== 'Escape' || isComposingKey(event)) return
-                event.preventDefault()
-                event.stopPropagation()
-                cancelCliConfirm()
-              },
-            },
-              h('p', { role: 'status' }, t('cli.update.confirm', { version: cliUpdate.latestVersion })),
-              h('div', { className: 'dsh-agchat-plugin-update-actions' },
-                h('button', {
-                  ref: cliCancelRef,
-                  type: 'button',
-                  className: 'dsh-agchat-plugin-update-btn',
-                  onClick: cancelCliConfirm,
-                }, t('plugin.update.cancel')),
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-agchat-plugin-update-btn',
-                  'data-variant': 'primary',
-                  onClick: () => void runCliUpdate('install'),
-                }, t('cli.update.confirmInstall')))) : null,
-            canInstall && !cliConfirmVisible && busy === null && cliUpdateError === null
-              ? h('p', { className: 'dsh-agchat-plugin-update-note' }, t('diag.cli.stopBeforeUpdate')) : null,
-            h(ReleaseNotesPanel, {
-              target: 'cli',
-              open: cliNotesOpen,
-              onClose: () => setCliNotesOpen(false),
-              t,
-            }))) : null,
+              variant: 'settings',
+              postAction: (path, body) => postActionRoot(path, body),
+              supportedOverride: canUpdate,
+              canInstallOverride: settings.writable ? undefined : false,
+              unavailableText: t(pathChanged && settings.mode === 'real' ? 'settings.updateUnsavedPath' : 'settings.updateSavePath'),
+              disabled: busy !== null,
+            })) : null,
           h('div', { className: 'dsh-agchat-settings-item' },
             h(PluginUpdateSection, {
               t,

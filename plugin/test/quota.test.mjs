@@ -706,9 +706,9 @@ test('GET /usage returns the documented shape and ?refresh=1 reaches the service
     { refresh: true, guarded: false },
   ])
 
-  const wrong = await fetch(`${app.base}/usage`, { method: 'POST', body: '{}' })
+  const wrong = await fetch(`${app.base}/usage`, { method: 'PUT', body: '{}' })
   assert.equal(wrong.status, 405)
-  assert.equal(wrong.headers.get('allow'), 'GET, HEAD')
+  assert.equal(wrong.headers.get('allow'), 'GET, HEAD, POST')
 })
 
 test('an offline chat reports quota unavailable without starting a child', async () => {
@@ -832,4 +832,35 @@ test('ANSI escapes, control chars and format characters are stripped without bre
     '\u001b[31mEligibility required:\u001b[0m \u202everify\u202c at https://support.google.com/accounts/contact/suspended?p=antigravity_appeal\u0007',
   )
   assert.equal(redacted, 'Eligibility required: verify at https://support.google.com/accounts/contact/suspended?p=antigravity_appeal')
+})
+
+test('QuotaService.clear drops cached snapshot and failure while preserving read cooldown', async () => {
+  let clock = 1000
+  let calls = 0
+  const service = realService({
+    now: () => clock,
+    minReadIntervalMs: 30000,
+    runner: async () => {
+      calls += 1
+      return { stdout: GOOD_OUTPUT }
+    },
+  })
+  const first = await service.get()
+  assert.equal(first.ok, true)
+  assert.equal(calls, 1)
+
+  service.clear()
+  // Within the 30s cooldown, clear() must not bypass rate limiting.
+  clock += 5000
+  const cooled = await service.get()
+  assert.equal(cooled.ok, false)
+  assert.equal(cooled.error.code, 'usage-cooldown')
+  assert.equal(cooled.value, undefined, 'cleared cache is no longer returned as stale')
+  assert.equal(calls, 1)
+
+  // After cooldown passes, the next read fetches a fresh snapshot.
+  clock += 26000
+  const fresh = await service.get()
+  assert.equal(fresh.ok, true)
+  assert.equal(calls, 2)
 })

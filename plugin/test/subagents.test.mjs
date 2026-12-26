@@ -122,7 +122,7 @@ test('unrelated tools and unusable payloads stay ignored or bounded', () => {
   assert.equal(long.prompt.length, 320)
 })
 
-test('the page infers state from the launch call and opens the panel from the badge', () => {
+test('the page infers state from the launch call and opens subagents in the right timeline panel', () => {
   assert.match(CLIENT, /const SUBAGENT_STUCK_MS = 10 \* 60 \* 1000/)
   assert.match(CLIENT, /function collectSubagentRows\(/)
   assert.match(CLIENT, /status === 'in_progress' \|\| status === 'pending' \|\| status === 'running'/)
@@ -130,12 +130,16 @@ test('the page infers state from the launch call and opens the panel from the ba
   assert.match(CLIENT, /className: 'dsh-agchat-activity-subagents'/)
   assert.match(CLIENT, /onOpenRuntime: openRuntime/)
   const panel = CLIENT.slice(CLIENT.indexOf('const renderDiagnostics ='), CLIENT.indexOf('const closeHandoff ='))
-  assert.match(panel, /renderUsage\(\), processes, renderSubagents\(\)/, 'the shared dialog body always includes subagents')
+  assert.doesNotMatch(panel, /renderSubagents/, 'status popup no longer renders subagents')
+  const timeline = CLIENT.slice(CLIENT.indexOf('function TimelinePane('), CLIENT.indexOf('// #endregion timeline-pane'))
+  assert.match(timeline, /const renderSubagentsTab = \(\) => \{/, 'right timeline panel hosts the subagents tab')
+  assert.match(timeline, /t\('timeline\.tab\.subagents'\)/)
+  assert.match(timeline, /className: 'dsh-agchat-subagent-messages'/)
   for (const key of ['badge', 'state.stuck', 'state.unconfirmed', 'note']) {
     assert.equal(CLIENT.split(`'subagents.${key}'`).length - 1 >= 2, true, `both dictionaries carry subagents.${key}`)
   }
-  assert.match(CLIENT, /\.dsh-agchat-subagent\[data-state="stuck"\] \{ border-color: var\(--dsw-alias-state-warn-primary\); \}/)
-  assert.match(CLIENT, /\.dsh-agchat-subagent\[data-state="failed"\] \{ border-color: var\(--dsw-alias-state-error-primary\); \}/)
+  assert.match(CLIENT, /\.dsh-agchat-timeline-event\[data-state="stuck"\] \.dsh-agchat-timeline-event-card/)
+  assert.match(CLIENT, /\.dsh-agchat-timeline-event\[data-state="failed"\] \.dsh-agchat-timeline-event-card/)
 })
 
 test('stored history keeps bounded launch facts, never raw input or live clocks', () => {
