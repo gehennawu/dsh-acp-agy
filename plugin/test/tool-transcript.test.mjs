@@ -217,3 +217,62 @@ test('the activity disclosure keeps the real-kind breakdown inside the expanded 
   assert.match(source, /\.dsh-agchat-activity-kinds \{[^}]*font-variant-numeric:tabular-nums;[^}]*white-space:nowrap;/)
   assert.equal(source.split("'tools.kindCount':").length - 1, 2, 'the kind summary label exists in both locales')
 })
+
+test('expanding a turn shows plans and reasoning first while keeping tools and execution records folded in one activity line', () => {
+  const start = source.indexOf('    function shouldFoldExecutionActivity(')
+  const end = source.indexOf('\n    /** ', start)
+  assert.ok(start >= 0 && end > start, 'client.js must define shouldFoldExecutionActivity')
+  const shouldFoldExecutionActivity = runInNewContext(`${source.slice(start, end)}\nshouldFoldExecutionActivity`)
+  const plan = { planId: 'p1', items: [{ content: 'Step 1', status: 'done' }] }
+  const tool = { toolCallId: 't1', kind: 'execute', title: 'npm test', status: 'completed' }
+
+  assert.equal(shouldFoldExecutionActivity({ plans: [plan], thought: '', tools: [tool], hasReceipts: false }, { thought: false, tools: false }), true)
+  assert.equal(shouldFoldExecutionActivity({ plans: [], thought: 'thinking', tools: [tool], hasReceipts: false }, { thought: false, tools: false }), true)
+  assert.equal(shouldFoldExecutionActivity({ plans: [plan], thought: 'thinking', tools: [], hasReceipts: true }, { thought: false, tools: false }), true)
+  assert.equal(shouldFoldExecutionActivity({ plans: [], thought: 'thinking', tools: [tool], hasReceipts: false }, { thought: true, tools: false }), true)
+  assert.equal(shouldFoldExecutionActivity({ plans: [], thought: '', tools: [tool], hasReceipts: false }, { thought: false, tools: false }), false,
+    'tool-only turns open directly without a redundant nested fold')
+  assert.equal(shouldFoldExecutionActivity({ plans: [plan], thought: 'thinking', tools: [], hasReceipts: false }, { thought: false, tools: false }), false,
+    'plan/thought-only turns do not render an empty tools fold')
+  assert.equal(shouldFoldExecutionActivity({ plans: [plan], thought: 'thinking', tools: [tool], hasReceipts: false }, { thought: false, tools: true }), false,
+    'explicit expand-tools preference unfolds tools directly')
+
+  const disclosure = tools.slice(tools.indexOf("const disclosure = h('details'"), tools.indexOf('return disclosure'))
+  const planPos = disclosure.indexOf('h(PlanList,')
+  const thoughtPos = disclosure.indexOf('renderedThought')
+  const execPos = disclosure.indexOf('renderedExecution')
+  assert.ok(planPos >= 0 && thoughtPos > planPos && execPos > thoughtPos,
+    'outer disclosure renders plans and thought before the nested execution line')
+  assert.match(tools, /const splitToolsFold = shouldFoldExecutionActivity\(\{ plans, thought, tools, hasReceipts \}, activityExpand\)/)
+  assert.match(tools, /className: 'dsh-agchat-activity-subfold',\s*ref: toolsSubfoldRef,/)
+  assert.match(tools, /className: 'dsh-agchat-activity-subfold-summary',\s*title: toolsSubfoldTooltip/)
+  assert.match(tools, /if \(toolsSubfoldRef\.current\) toolsSubfoldRef\.current\.open = true/)
+})
+
+test('collapsed streaming turns show a single live reasoning preview line and hide it once the reply completes', () => {
+  const start = source.indexOf('    const TOOL_STATUS_LABELS =')
+  const end = source.indexOf('    const TOOL_STATUS_MARKS =', start)
+  const helpers = source.split('// #region turn-activity-format')[1].split('// #endregion turn-activity-format')[0]
+  const { activeThoughtLine } = runInNewContext(
+    `${source.slice(start, end)}\n${helpers}\n({ activeThoughtLine })`,
+    { formatDurationMs: ms => String(ms) },
+  )
+  assert.equal(activeThoughtLine(''), '')
+  assert.equal(activeThoughtLine(null), '')
+  assert.equal(activeThoughtLine('   \n```\n---'), '')
+  assert.equal(
+    activeThoughtLine('First step\n\n**Checking CSS**\nInspecting `client.js` for collapsed preview.\n```'),
+    'Inspecting client.js for collapsed preview.',
+  )
+  assert.equal(
+    activeThoughtLine('**分析折叠逻辑**\n可行。'),
+    '分析折叠逻辑 可行。',
+    'short trailing lines keep context from the preceding reasoning line',
+  )
+  assert.equal(activeThoughtLine('a'.repeat(300)).length, 240)
+
+  const disclosure = tools.slice(tools.indexOf("const disclosure = h('details'"), tools.indexOf('return disclosure'))
+  assert.match(tools, /const thoughtPreview = streaming && !open \? activeThoughtLine\(thought\) : ''/)
+  assert.match(disclosure, /thoughtPreview !== '' \? h\('span', \{\s*className: 'dsh-agchat-activity-thought-preview',\s*title: thoughtPreview,/)
+  assert.match(source, /\.dsh-agchat-activity-thought-preview \{[^}]*white-space:nowrap; overflow:hidden; text-overflow:ellipsis;/)
+})

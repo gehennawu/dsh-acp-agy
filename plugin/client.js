@@ -6151,6 +6151,14 @@ window.__ModuleLoader__.load({
       return (prefs?.thought === true && hasThought) || (prefs?.tools === true && hasTools)
     }
 
+    /** Whether tools and execution records stay folded in a nested activity line when expanding a turn. */
+    function shouldFoldExecutionActivity({ plans, thought, tools, hasReceipts }, prefs) {
+      if (prefs?.tools === true) return false
+      const hasPlanOrThought = (Array.isArray(plans) && plans.length > 0) || (typeof thought === 'string' && thought !== '')
+      const hasExecutionRecords = (Array.isArray(tools) && tools.length > 0) || hasReceipts === true
+      return hasPlanOrThought && hasExecutionRecords
+    }
+
     /** Sanitize agent-advertised permission mode choices recorded as non-authoritative suggestions. */
     function sanitizeRecentModes(entries) {
       if (!Array.isArray(entries)) return []
@@ -9249,7 +9257,7 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-resume-project { display:flex; align-items:center; gap:6px; min-width:0; padding-inline-start:6px; font-size:13px; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-resume-project > .dsh-agchat-start-project-label { flex:0 0 auto; max-width:100%; }
 .dsh-agchat-resume-project svg { flex:none; color:var(--dsw-alias-label-secondary); }
-.dsh-agchat-resume-mark { flex:none; font-size:11px; font-weight:650; color:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-resume-card[data-suspended="true"] .dsh-agchat-resume-project svg { color:var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-additional-workspaces { flex:none; padding:4px; color:var(--dsw-alias-label-secondary); font-size:12px; }
 .dsh-agchat-additional-workspaces summary { cursor:pointer; padding:4px; }
 .dsh-agchat-additional-workspaces summary:focus-visible { outline:2px solid var(--dsw-focus-ring-color); }
@@ -9402,7 +9410,13 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-activity-subfold > summary { cursor:pointer; font-size:11.5px; line-height:18px; color:var(--dsw-alias-label-tertiary); list-style:none; display:inline-flex; align-items:center; gap:4px; }
 .dsh-agchat-activity-subfold > summary::-webkit-details-marker { display:none; }
 .dsh-agchat-activity-subfold > summary:hover { color:var(--dsw-alias-label-secondary); }
-.dsh-agchat-activity-subfold[open] > .dsh-agchat-tools { margin-top:6px; }
+.dsh-agchat-activity-subfold > .dsh-agchat-activity-subfold-summary { display:flex; align-items:center; flex-wrap:wrap; gap:2px 6px; min-height:24px; line-height:20px; padding:2px 6px; margin-inline-start:-6px; border-radius:8px; font-size: calc(12px + var(--dsh-content-font-delta-secondary, 0px)); color:var(--dsw-alias-label-secondary); transition: background .15s ease, color .15s ease; }
+.dsh-agchat-activity-subfold > .dsh-agchat-activity-subfold-summary:hover { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-activity-subfold > .dsh-agchat-activity-subfold-summary:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
+.dsh-agchat-activity-subfold-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dsh-agchat-activity-subfold-chevron { flex:none; display:inline-flex; align-items:center; justify-content:center; color:var(--dsw-alias-label-tertiary); transition: transform .15s ease; }
+.dsh-agchat-activity-subfold[open] > .dsh-agchat-activity-subfold-summary .dsh-agchat-activity-subfold-chevron { transform: rotate(180deg); }
+.dsh-agchat-activity-subfold[open] > .dsh-agchat-tools, .dsh-agchat-activity-subfold[open] > .dsh-agchat-receipts { margin-top:6px; }
 .dsh-agchat-tools-summary { display:flex; flex-direction:column; list-style:none; cursor:pointer; min-height:24px; line-height:24px; padding:2px 6px; margin-inline-start:-6px; border-radius:8px; font-size: calc(12px + var(--dsh-content-font-delta-secondary, 0px)); color: var(--dsw-alias-label-secondary); transition: background .15s ease; }
 .dsh-agchat-tools-summary::-webkit-details-marker { display:none; }
 .dsh-agchat-tools-summary-chevron { flex:none; display:inline-flex; align-items:center; justify-content:center; color: var(--dsw-alias-label-tertiary); transition: transform .15s ease; }
@@ -9922,6 +9936,8 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-qcard-bool .dsh-agchat-qcard-option { min-width:0; }
 .dsh-agchat-activity-static { display:block; cursor:default; }
 .dsh-agchat-activity-line { display:inline-flex; flex-wrap:wrap; gap:2px 6px; max-width:calc(100% - 1.4em); vertical-align:baseline; }
+.dsh-agchat-activity-thought-preview { display:block; min-width:0; max-width:100%; line-height:19px; padding-top:2px; font-size: calc(11.5px + var(--dsh-content-font-delta-secondary, 0px)); color:var(--dsw-alias-label-tertiary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dsh-agchat-tools-group[data-running="true"] .dsh-agchat-activity-thought-preview { color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-activity-command { display:block; min-height:20px; line-height:20px; margin-inline-start:1.4em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-activity-static > .dsh-agchat-activity-line { max-width:100%; }
 .dsh-agchat-activity-plan, .dsh-agchat-activity-diff-count { flex:none; color: var(--dsw-alias-state-business-primary); font-variant-numeric:tabular-nums; }
@@ -10490,7 +10506,7 @@ button.dsh-agchat-stat-pill:focus-visible { outline:none; box-shadow: 0 0 0 2px 
 .dsh-agchat-welcome-logo > svg { animation: dsh-agchat-welcome-float 2.2s ease-in-out 2; }
 .dsh-agchat-permission, .dsh-agchat-elicitation, .dsh-agchat-qcard, .dsh-agchat-queued, .dsh-agchat-handoff-confirm, .dsh-agchat-handoff, .dsh-agchat-banner { animation: dsh-agchat-enter-up .18s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-attachment { animation: dsh-agchat-pop .16s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.dsh-agchat-tools-group[open] > .dsh-agchat-tools, .dsh-agchat-tools-group[open] > .dsh-agchat-activity-thought, .dsh-agchat-tools-group[open] > .dsh-agchat-plans, .dsh-agchat-tools-group[open] > .dsh-agchat-receipts, .dsh-agchat-plan[open] > .dsh-agchat-plan-list, .dsh-agchat-plan[open] > .dsh-agchat-plan-document, .dsh-agchat-tool-diff[open] > .dsh-agchat-diff-body, .dsh-agchat-tool-detail-fold[open] > .dsh-agchat-tool-detail, .dsh-agchat-resource-preview[open] > pre, .dsh-agchat-details[open] > div { animation: dsh-agchat-enter-down .16s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.dsh-agchat-tools-group[open] > .dsh-agchat-tools, .dsh-agchat-tools-group[open] > .dsh-agchat-activity-thought, .dsh-agchat-tools-group[open] > .dsh-agchat-plans, .dsh-agchat-tools-group[open] > .dsh-agchat-receipts, .dsh-agchat-tools-group[open] > .dsh-agchat-activity-subfold, .dsh-agchat-activity-subfold[open] > .dsh-agchat-tools, .dsh-agchat-activity-subfold[open] > .dsh-agchat-receipts, .dsh-agchat-plan[open] > .dsh-agchat-plan-list, .dsh-agchat-plan[open] > .dsh-agchat-plan-document, .dsh-agchat-tool-diff[open] > .dsh-agchat-diff-body, .dsh-agchat-tool-detail-fold[open] > .dsh-agchat-tool-detail, .dsh-agchat-resource-preview[open] > pre, .dsh-agchat-details[open] > div { animation: dsh-agchat-enter-down .16s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-menu:not([data-sheet='true']) { transform-origin: bottom center; animation: dsh-agchat-popover-up .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-menu[data-sheet='true'] { animation: dsh-agchat-sheet-up .18s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-diag { transform-origin: top left; animation: dsh-agchat-popover-down .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
@@ -13156,23 +13172,56 @@ ${PLUGIN_UPDATE_STYLE}
         }))
       const splitThoughtFold = Boolean(thought) && tools.length > 0
         && activityExpand?.tools === true && activityExpand?.thought !== true
-      const splitToolsFold = Boolean(thought) && tools.length > 0
-        && activityExpand?.thought === true && activityExpand?.tools !== true
+      const hasExecutionRecords = tools.length > 0 || hasReceipts
+      const splitToolsFold = shouldFoldExecutionActivity({ plans, thought, tools, hasReceipts }, activityExpand)
       const thoughtNode = thought ? h('div', { className: 'dsh-agchat-activity-thought' }, thought) : null
       const renderedThought = thoughtNode === null
         ? null
         : splitThoughtFold
           ? h('details', { className: 'dsh-agchat-activity-subfold' },
-            h('summary', null, t('thinking')),
+            h('summary', { className: 'dsh-agchat-activity-subfold-summary' },
+              h('span', { className: 'dsh-agchat-activity-subfold-label' }, t('thinking')),
+              h('span', { className: 'dsh-agchat-activity-subfold-chevron', 'aria-hidden': 'true' }, h(ChevronDownIcon, { size: 12 }))),
             thoughtNode)
           : thoughtNode
-      const renderedTools = tools.length === 0
+      const breakdown = kindChips === null ? null : h('div', { className: 'dsh-agchat-activity-breakdown' }, kindChips)
+      const omittedDiffNotice = omittedDiffs ? h('div', { className: 'dsh-agchat-diff-truncated' }, t('tools.diff.omitted')) : null
+      const receiptsNode = hasReceipts ? h('div', { className: 'dsh-agchat-receipts' }, approvalReceipts) : null
+      const executionBody = [
+        diffIndex,
+        breakdown,
+        omittedDiffNotice,
+        receiptsNode,
+        tools.length === 0 ? null : cards,
+      ]
+      const toolsLabel = tools.length > 0
+        ? (count || t('tools.summary', { count: tools.length }))
+        : t('timeline.tab.activity')
+      const toolsSubfoldTooltip = kindLabels.length === 0
+        ? toolsLabel
+        : `${toolsLabel} · ${kindLabels.map(item => item.text).join(' · ')}`
+      const renderedExecution = !hasExecutionRecords
         ? null
         : splitToolsFold
-          ? h('details', { className: 'dsh-agchat-activity-subfold', ref: toolsSubfoldRef },
-            h('summary', null, count || t('tools.summary', { count: tools.length })),
-            cards)
-          : cards
+          ? h('details', {
+            className: 'dsh-agchat-activity-subfold',
+            ref: toolsSubfoldRef,
+            'data-unsuccessful': unsuccessfulCount > 0 ? 'true' : undefined,
+          },
+          h('summary', {
+            className: 'dsh-agchat-activity-subfold-summary',
+            title: toolsSubfoldTooltip,
+          },
+          failureChip,
+          h('span', { className: 'dsh-agchat-activity-subfold-label' }, toolsLabel),
+          fileDiffs.size > 0
+            ? h('span', { className: 'dsh-agchat-activity-diff-count' },
+              fileDiffs.size === 1 ? t('tools.diff.countOne') : t('tools.diff.count', { count: fileDiffs.size }))
+            : null,
+          h('span', { className: 'dsh-agchat-activity-subfold-chevron', 'aria-hidden': 'true' }, h(ChevronDownIcon, { size: 12 }))),
+          ...executionBody)
+          : h(React.Fragment, null, ...executionBody)
+      const thoughtPreview = streaming && !open ? activeThoughtLine(thought) : ''
       const disclosure = h('details', {
         className: 'dsh-agchat-tools-group',
         open,
@@ -13188,18 +13237,18 @@ ${PLUGIN_UPDATE_STYLE}
           setOpen(!open)
         },
       }, line,
+      thoughtPreview !== '' ? h('span', {
+        className: 'dsh-agchat-activity-thought-preview',
+        title: thoughtPreview,
+      }, thoughtPreview) : null,
       // Keep the command below the disclosure marker and reserve its line
       // between tools so following the live edge cannot bounce the summary.
       streaming && tools.length > 0 ? h('span', {
         className: 'dsh-agchat-activity-command', role: 'status', title: command || undefined,
       }, command) : null),
-      diffIndex,
-      kindChips === null ? null : h('div', { className: 'dsh-agchat-activity-breakdown' }, kindChips),
-      omittedDiffs ? h('div', { className: 'dsh-agchat-diff-truncated' }, t('tools.diff.omitted')) : null,
-       plans.length === 0 ? null : h(PlanList, { plans, t, initiallyOpen: plans.length === 1 }),
+      plans.length === 0 ? null : h(PlanList, { plans, t, initiallyOpen: plans.length === 1 }),
       renderedThought,
-      hasReceipts ? h('div', { className: 'dsh-agchat-receipts' }, approvalReceipts) : null,
-       renderedTools)
+      renderedExecution)
       return disclosure
     }
 
@@ -15959,6 +16008,34 @@ ${PLUGIN_UPDATE_STYLE}
         }
       }
       return pendingCount >= 2 ? t('activity.preparingTools', { count: pendingCount }) : ''
+    }
+
+    /**
+     * Extract one live single-line preview from the latest meaningful reasoning line.
+     * @param {unknown} thought - accumulated reasoning text.
+     * @returns {string} bounded single-line preview, or empty string.
+     */
+    function activeThoughtLine(thought) {
+      if (typeof thought !== 'string' || thought === '') return ''
+      const tail = thought.length > 4096 ? thought.slice(-4096) : thought
+      const lines = []
+      for (const raw of tail.split(/\r?\n/)) {
+        const trimmed = raw.trim()
+        if (trimmed === '' || /^(?:`{3,}|~{3,}|[-_*]{3,})$/.test(trimmed)) continue
+        const clean = trimmed
+          .replace(/^(?:[#>*+-]+\s+)+/, '')
+          .replace(/\*\*(.*?)\*\*/g, '$1')
+          .replace(/`([^`]+)`/g, '$1')
+          .replace(/\s+/g, ' ')
+          .trim()
+        if (clean !== '') lines.push(clean)
+      }
+      if (lines.length === 0) return ''
+      let preview = lines[lines.length - 1]
+      if (preview.length < 12 && lines.length > 1) {
+        preview = `${lines[lines.length - 2]} ${preview}`
+      }
+      return preview.length > 240 ? `${preview.slice(0, 239)}…` : preview
     }
     // #endregion turn-activity-format
 
@@ -24960,7 +25037,7 @@ ${PLUGIN_UPDATE_STYLE}
         },
         h('div', { className: 'dsh-agchat-resume-main' },
           h('div', { className: 'dsh-agchat-resume-project', title: resumeTarget.directory },
-            idleResumable ? h('span', { className: 'dsh-agchat-resume-mark', 'aria-hidden': 'true' }, 'Ⅱ') : h(HistoryIcon, { size: 14 }),
+            h(HistoryIcon, { size: 14 }),
             h('span', { className: 'dsh-agchat-start-project-label' }, projectLabel(resumeTarget.directory)),
             !idleResumable && resumeTarget.title
               ? h(React.Fragment, null,

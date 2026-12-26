@@ -22,6 +22,47 @@ import { installPageRefresh } from './host/dev-reload.js'
 export const inject = ['webServer']
 
 /**
+ * Read registered DSH workspaces across both legacy records (which carried
+ * `path` directly) and v3 records (which store the main directory on
+ * `registry.environments` keyed by `defaultEnvironmentId`).
+ * @param {unknown} registry - optional `workspaceRegistry` Host service.
+ * @returns {Array<{path: string, title?: string}>} normalized workspace entries.
+ */
+export function listRegisteredWorkspaces(registry) {
+  if (typeof registry?.list !== 'function') return []
+  let entries
+  try {
+    entries = registry.list()
+  } catch {
+    return []
+  }
+  if (!Array.isArray(entries)) return []
+  const environments = registry.environments
+  const workspaces = []
+  for (const workspace of entries) {
+    if (workspace === null || typeof workspace !== 'object') continue
+    let path = typeof workspace.path === 'string' && workspace.path !== '' ? workspace.path : null
+    if (path === null && typeof workspace.defaultEnvironmentId === 'string' && workspace.defaultEnvironmentId !== '') {
+      try {
+        if (typeof environments?.mainDirectory === 'function') {
+          path = environments.mainDirectory(workspace.defaultEnvironmentId)
+        } else if (typeof environments?.get === 'function') {
+          const environment = environments.get(workspace.defaultEnvironmentId)
+          path = environment?.resources?.find(resource => resource !== null && typeof resource === 'object' && typeof resource.path === 'string')?.path ?? null
+        }
+      } catch {
+        path = null
+      }
+    }
+    if (typeof path !== 'string' || path === '') continue
+    workspaces.push(typeof workspace.title === 'string' && workspace.title !== ''
+      ? { path, title: workspace.title }
+      : { path })
+  }
+  return workspaces
+}
+
+/**
  * Mount the chat routes for this plugin instance.
  *
  * Domain opening is deliberately fire-and-soft: `apply` returns before the
@@ -35,7 +76,7 @@ export const inject = ['webServer']
 export function apply(ctx, rawConfig) {
   const config = normalizeConfig(rawConfig)
   const history = new ConversationStore({ logger: ctx.logger ?? null, table: new MemoryKvTable() })
-  const chat = new MultiChat(config, () => ctx.get('workspaceRegistry')?.list() ?? [], history)
+  const chat = new MultiChat(config, () => listRegisteredWorkspaces(typeof ctx.get === 'function' ? ctx.get('workspaceRegistry') : undefined), history)
   const settings = createSettings({ config, chat, retireKeyMethod, entry: ctx.fiber?.entry, getEditor: () => ctx.get?.('configEditor') })
   let domain = null
   const persistenceReady = (async () => {

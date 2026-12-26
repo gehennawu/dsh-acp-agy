@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { apply, inject } from '../index.js'
+import { apply, inject, listRegisteredWorkspaces } from '../index.js'
 import { normalizeConfig } from '../host/config.js'
 
 test('the host entry declares the Web server dependency', () => {
@@ -140,4 +140,86 @@ test('config defaults keep real connections off and leave the launch target unse
     /^\s+mode: setup$/m,
     'the bundled patch must start a fresh install in setup',
   )
+})
+
+test('workspace discovery reads both legacy path records and v3 environment-backed records', async () => {
+  assert.deepEqual(listRegisteredWorkspaces(undefined), [])
+  assert.deepEqual(listRegisteredWorkspaces({ list() { throw new Error('not started') } }), [])
+
+  // Legacy DSH workspace entries carry `path` directly.
+  assert.deepEqual(listRegisteredWorkspaces({
+    list: () => [
+      { path: '/workspace/legacy-a', title: 'Legacy A' },
+      { path: '/workspace/legacy-b' },
+      { path: '' },
+    ],
+  }), [
+    { path: '/workspace/legacy-a', title: 'Legacy A' },
+    { path: '/workspace/legacy-b' },
+  ])
+
+  // DSH 0.4+ workspace entries store directories on `registry.environments`.
+  const v3Registry = {
+    list: () => [
+      { id: 'ws-1', defaultEnvironmentId: 'env-1', title: 'Alpha' },
+      { id: 'ws-broken', defaultEnvironmentId: 'env-missing', title: 'Missing' },
+      { id: 'ws-2', defaultEnvironmentId: 'env-2', title: '' },
+    ],
+    environments: {
+      mainDirectory(id) {
+        if (id === 'env-1') return '/workspace/alpha'
+        if (id === 'env-2') return '/workspace/beta'
+        throw new Error(`no environment ${id}`)
+      },
+    },
+  }
+  assert.deepEqual(listRegisteredWorkspaces(v3Registry), [
+    { path: '/workspace/alpha', title: 'Alpha' },
+    { path: '/workspace/beta' },
+  ])
+
+  // Fallback when only `environments.get()` is present.
+  assert.deepEqual(listRegisteredWorkspaces({
+    list: () => [{ id: 'ws-3', defaultEnvironmentId: 'env-3', title: 'Gamma' }],
+    environments: {
+      get: id => id === 'env-3' ? { id, resources: [{ kind: 'dir', path: '/workspace/gamma' }] } : undefined,
+    },
+  }), [
+    { path: '/workspace/gamma', title: 'Gamma' },
+  ])
+
+  // End-to-end check through `apply()` -> `/dsh-antigravity-chat/state`.
+  const routes = new Map()
+  const cleanups = []
+  const ctx = {
+    get: name => name === 'workspaceRegistry' ? v3Registry : undefined,
+    effect(run) {
+      cleanups.push(run())
+      return () => {}
+    },
+    webServer: {
+      register(route) {
+        routes.set(route.path, route.handler)
+        return () => { routes.delete(route.path) }
+      },
+    },
+  }
+  apply(ctx, { mode: 'offline' })
+  try {
+    let payload = ''
+    await routes.get('/dsh-antigravity-chat/state')({
+      method: 'GET',
+      url: '/dsh-antigravity-chat/state',
+      headers: {},
+    }, {
+      writeHead() {},
+      end(body) { payload = String(body ?? '') },
+    })
+    const parsed = JSON.parse(payload)
+    const paths = parsed.value.projects.map(project => project.path)
+    assert.ok(paths.includes('/workspace/alpha'))
+    assert.ok(paths.includes('/workspace/beta'))
+  } finally {
+    for (const cleanup of cleanups) await cleanup()
+  }
 })
