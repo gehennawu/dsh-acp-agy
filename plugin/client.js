@@ -2357,7 +2357,7 @@ window.__ModuleLoader__.load({
       'session.menu.saved': 'Chat history',
       'session.menu.backProjects': 'Back to projects',
       'session.menu.empty': 'No saved conversations yet.',
-      'session.menu.turnBusy': 'Wait for the current turn to finish before opening history.',
+      'session.menu.turnBusy': 'Wait for the session to connect before opening history.',
       'tools.unsuccessful': '{summary} · {count} failed or cancelled',
       'tools.failedCount': '{count} failed or cancelled',
       'tools.summaryActive': 'Tools: {count}',
@@ -3502,7 +3502,7 @@ window.__ModuleLoader__.load({
       'session.menu.saved': '历史会话',
       'session.menu.backProjects': '返回项目',
       'session.menu.empty': '暂无已保存的会话。',
-      'session.menu.turnBusy': '当前轮次完成后才能查看历史会话。',
+      'session.menu.turnBusy': '正在建立会话，完成后即可查看历史会话。',
       'tools.unsuccessful': '{summary} · {count} 个失败或取消',
       'tools.failedCount': '{count} 个失败或取消',
       'tools.summaryActive': '工具：{count}',
@@ -16583,6 +16583,7 @@ ${PLUGIN_UPDATE_STYLE}
       const repinFrameRef = useRef(0)
       const lastRegionHeightRef = useRef(-1)
       const phaseRef = useRef('idle')
+      const prevHistoryPhaseRef = useRef('idle')
       const currentPermissionCardRef = useRef(null)
       const currentElicitationCardRef = useRef(null)
 
@@ -18180,11 +18181,14 @@ ${PLUGIN_UPDATE_STYLE}
               ? 'suspended'
               : phase
 
-      // Leaving the disconnected window makes an in-flight saved-history
-      // request stale: the read-only view belongs to that moment, so a reply
-      // that arrives after the session started must not be applied.
+      // Leaving the disconnected window (or starting a new handshake) makes an
+      // in-flight saved-history request stale, while a live turn settling
+      // between `working` and `ready` belongs to the same active session.
       useEffect(() => {
+        const previous = prevHistoryPhaseRef.current
+        prevHistoryPhaseRef.current = phase
         if (phase === 'idle' || phase === 'error') return
+        if ((previous === 'ready' || previous === 'working') && (phase === 'ready' || phase === 'working')) return
         localHistoryTokenRef.current += 1
         historyReturnScrollRef.current = null
       }, [phase])
@@ -19844,6 +19848,7 @@ ${PLUGIN_UPDATE_STYLE}
         // has run the invalidation effect above.
         const token = localHistoryTokenRef.current
         const phaseAtStart = phaseRef.current
+        const startedLive = phaseAtStart === 'ready' || phaseAtStart === 'working'
         const sourceQuery = sessionMenuQueryRef.current.trim()
         const sourceScroll = sessionBodyRef.current === null ? 0 : sessionBodyRef.current.scrollTop
         localOpenInFlightRef.current = true
@@ -19857,9 +19862,14 @@ ${PLUGIN_UPDATE_STYLE}
           confirmId: null,
           error: null,
         })
+        const phaseChanged = () => {
+          const current = phaseRef.current
+          if (current === phaseAtStart) return false
+          return !(startedLive && (current === 'ready' || current === 'working'))
+        }
         const stale = () => revokedRef.current
           || localHistoryTokenRef.current !== token
-          || phaseRef.current !== phaseAtStart
+          || phaseChanged()
         try {
           const result = await postAction('/history/open', { id: conversation.id })
           if (stale()) return
@@ -19919,11 +19929,13 @@ ${PLUGIN_UPDATE_STYLE}
         if (historyViewBusy || resumeInFlightRef.current) return
         const directory = viewingHistory.project || selectedDirectory
         const phaseAtStart = phaseRef.current
+        const startedDisconnected = phaseAtStart === 'idle' || phaseAtStart === 'error'
         const epoch = stateEpochRef.current
         setFailure(null)
         setHistoryViewBusy(true)
         const stale = () => revokedRef.current
-          || phaseRef.current !== phaseAtStart
+          || (startedDisconnected && phaseRef.current !== phaseAtStart)
+          || phaseRef.current === 'connecting'
           || stateEpochRef.current !== epoch
         try {
           const result = await postAction('/history/close', {})
@@ -20550,7 +20562,7 @@ ${PLUGIN_UPDATE_STYLE}
        * @returns {void}
        */
       const openSessionHistory = (entry) => {
-        if (working || connecting || permissionWaiting || elicitationWaiting || hasPendingConfigs || resumeBusy) return
+        if (connecting || pending || resumeBusy || historyViewBusy) return
         sessionHistoryRowRef.current = entry.id
         void openLocalConversation(entry, true)
       }
@@ -20618,13 +20630,12 @@ ${PLUGIN_UPDATE_STYLE}
        */
       const renderSessionMenu = () => {
         if (!sessionMenuOpen) return null
-        const turnBusy = working || connecting || permissionWaiting || elicitationWaiting || hasPendingConfigs
         const liveSession = connected || connecting
         const projectPath = sessionMenu?.directory
         const hasLiveSession = connected && connectedDirectory !== null && projectPath === connectedDirectory
         const actionBusy = historyViewBusy || pending || resumeBusy
           || sessionMenu?.status === 'loading' || sessionMenu?.openingId != null || sessionMenu?.deletingId != null
-        const historyBusy = actionBusy || turnBusy || sessionMenu?.searching === true
+        const historyBusy = actionBusy || connecting || sessionMenu?.searching === true
         const replaceTarget = liveSession ? (currentSessionId || '__connecting__') : null
         const confirmReplacement = !hasSessionSlots && liveSession && sessionMenu?.replaceSessionId === replaceTarget
         const historyQuery = sessionMenuQuery.trim()
@@ -20769,7 +20780,7 @@ ${PLUGIN_UPDATE_STYLE}
                   onClick: () => requestSessionHistory(sessionMenu.directory, sessionMenuQuery),
                 }, t('history.retry'))
                 : null)
-          const busyNote = turnBusy
+          const busyNote = connecting
             ? h('p', { className: 'dsh-agchat-session-note' }, t('session.menu.turnBusy'))
             : null
           // The live conversation stays listed with an active marker instead of

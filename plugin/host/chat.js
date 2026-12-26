@@ -2240,9 +2240,12 @@ export class AntigravityChat {
     const saved = s.idleSession ?? (s.phase === 'error' ? s.lastSession : null)
     const sessionId = s.sessionId ?? saved?.sessionId
     if (!sessionId) return null
+    const transcript = this.#state.viewingHistory !== null && this.#liveTranscript !== null
+      ? this.#liveTranscript
+      : s.transcript
     let lastAgentTurn = null
-    for (let i = s.transcript.length - 1; i >= 0; i -= 1) {
-      const entry = s.transcript[i]
+    for (let i = transcript.length - 1; i >= 0; i -= 1) {
+      const entry = transcript[i]
       if (entry?.kind === 'agent') {
         lastAgentTurn = {
           id: entry.id,
@@ -4481,6 +4484,7 @@ export class AntigravityChat {
         return failure('send-limit', 'this session has reached its accepted-message limit; resume or reconnect to continue')
       }
     }
+    if (this.#historyViewActive()) return failure('busy', 'close the history view before sending a message')
     if (!steer && (expectTurnId !== undefined || expectTurnAt !== undefined)) {
       // Check and send synchronously. Another tab cannot insert a turn or
       // replace the session between this fence and the prompt admission below.
@@ -4495,7 +4499,6 @@ export class AntigravityChat {
         return failure('turn-changed', 'the queued message no longer follows the expected completed reply')
       }
     }
-    if (this.#historyViewActive()) return failure('busy', 'close the history view before sending a message')
     if (this.#state.permission || this.#state.elicitation) return failure('busy', 'Answer the pending request before sending a message.')
     if (this.#optionRequest !== null) return failure('busy', 'Wait for the session option to finish changing.')
     if (this.#forkRequest !== null) return failure('busy', 'Wait for the session fork to finish.')
@@ -4983,12 +4986,13 @@ export class AntigravityChat {
    * Open one stored conversation in a read-only view.
    *
    * Opening never spawns a process and never calls the agent. The live session
-   * fields (`phase`, `sessionId`, `directory`, `options`, `commands`) are left
-   * exactly as they were; only the transcript shown to the page and the
-   * `viewingHistory` marker change, and {@link closeHistory} restores the live
-   * transcript. A turn in flight, an option change, a pending permission, or a
-   * session operation is refused with `busy` so the view cannot hide work that
-   * is still running.
+   * fields (`phase`, `sessionId`, `directory`, `options`, `commands`,
+   * `permission`, `elicitation`) are left exactly as they were; only the
+   * transcript shown to the page and the `viewingHistory` marker change, while
+   * any running turn continues updating the saved live transcript in place until
+   * {@link closeHistory} restores it. Only a handshake (`connecting` /
+   * `#sessionOperation`) or a fork that resets the transcript is refused with
+   * `busy`.
    * @param {unknown} id - DSH-side conversation id from {@link listHistory}.
    * @returns {Promise<{ok: true, value: object} | {ok: false, error: {code: string, message: string}}>} outcome with the full stored record.
    */
@@ -5119,13 +5123,10 @@ export class AntigravityChat {
    * @returns {string | null} a busy detail, or null when a read-only view may open.
    */
   #historyViewBusy() {
-    if (this.#sessionOperation !== null) return 'another session operation is still running'
-    if (this.#optionRequest !== null) return 'a session option change is still running'
+    if (this.#sessionOperation !== null || this.#state.phase === 'connecting') {
+      return 'another session operation is still running'
+    }
     if (this.#forkRequest !== null) return 'a session fork is still running'
-    if (this.#renameRequest !== null) return 'a session rename is still running'
-    if (this.#state.permission !== null) return 'a permission request is still waiting'
-    if (this.#state.elicitation !== null) return 'a question prompt is still waiting'
-    if (this.#state.phase === 'working' || this.#state.phase === 'connecting') return 'the agent is busy'
     return null
   }
 
@@ -5460,7 +5461,9 @@ export class AntigravityChat {
       this.#publishCard('elicitation')
       return
     }
-    const transcript = this.#state.transcript
+    const transcript = this.#state.viewingHistory !== null && this.#liveTranscript !== null
+      ? this.#liveTranscript
+      : this.#state.transcript
     for (let turnIndex = transcript.length - 1; turnIndex >= 0; turnIndex -= 1) {
       const receipts = transcript[turnIndex]?.elicitations
       if (!Array.isArray(receipts)) continue

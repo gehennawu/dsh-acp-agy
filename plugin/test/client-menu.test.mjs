@@ -709,12 +709,12 @@ test('saved-history transitions own a busy window and drop stale replies', () =>
   assert.match(SOURCE, /if \(localOpenInFlightRef\.current \|\| historyViewBusy\) return/)
   assert.match(SOURCE, /const token = localHistoryTokenRef\.current/)
   assert.match(SOURCE, /const phaseAtStart = phaseRef\.current/)
-  assert.match(SOURCE, /const stale = \(\) => revokedRef\.current\s*\n\s*\|\| localHistoryTokenRef\.current !== token\s*\n\s*\|\| phaseRef\.current !== phaseAtStart/)
+  assert.match(SOURCE, /const stale = \(\) => revokedRef\.current\s*\n\s*\|\| localHistoryTokenRef\.current !== token\s*\n\s*\|\| phaseChanged\(\)/)
   assert.ok(
     (SOURCE.match(/if \(stale\(\)\) return/g) ?? []).length >= 3,
     'open (before and after /state) and close all check staleness',
   )
-  assert.match(SOURCE, /if \(phase === 'idle' \|\| phase === 'error'\) return\s*\n\s*localHistoryTokenRef\.current \+= 1/, 'leaving the disconnected window invalidates a pending open')
+  assert.match(SOURCE, /if \(phase === 'idle' \|\| phase === 'error'\) return\s*\n\s*if \(\(previous === 'ready' \|\| previous === 'working'\) && \(phase === 'ready' \|\| phase === 'working'\)\) return\s*\n\s*localHistoryTokenRef\.current \+= 1/, 'leaving the disconnected window invalidates a pending open without dropping live turn transitions')
   assert.match(SOURCE, /localHistoryTokenRef\.current \+= 1\s*\n\s*historyOpenedFromProjectRef\.current = fromProject\s*\n\s*setFailure\(null\)\s*\n\s*advanceStateEpoch\(\)/, 'a successful open advances the mutation epoch')
   assert.match(SOURCE, /current\.openingId !== conversation\.id\s*\n\s*\? current/, 'a dropped reply clears the row busy state')
   assert.match(SOURCE, /setHistoryViewBusy\(false\)/, 'the busy window always closes')
@@ -725,7 +725,8 @@ test('saved-history transitions own a busy window and drop stale replies', () =>
   assert.match(SOURCE, /disabled: viewing \|\| historyViewBusy,\s*\n\s*onClick: \(\) => toggleSessionMenu\('header'\)/, 'saved-history trigger')
   assert.match(SOURCE, /disabled: !connected \|\| viewing \|\| historyViewBusy,/, 'the "+" trigger')
   assert.match(SOURCE, /disabled: !connected \|\| viewing \|\| historyViewBusy,/, 'the model pill')
-  assert.match(SOURCE, /const historyBusy = actionBusy \|\| turnBusy \|\| sessionMenu\?\.searching === true/, 'the list rows')
+  assert.match(SOURCE, /const historyBusy = actionBusy \|\| connecting \|\| sessionMenu\?\.searching === true/, 'the list rows stay clickable during an active turn')
+  assert.match(SOURCE, /const openSessionHistory = \(entry\) => \{\s*\n\s*if \(connecting \|\| pending \|\| resumeBusy \|\| historyViewBusy\) return/, 'history clicks are allowed while a live turn runs or waits')
   assert.match(SOURCE, /'aria-busy': sessionMenu\.searching/)
   assert.match(SOURCE, /historyViewBusy \? t\('history\.local\.busy'\) : !connected \? \(attachReason \?\? t\('menu\.open'\)\) : t\('menu\.open'\)/, 'the disabled trigger explains itself')
   assert.match(SOURCE, /canSend = viewing === false && historyViewBusy === false/, 'Send is disabled while the transition runs')

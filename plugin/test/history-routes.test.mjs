@@ -411,7 +411,7 @@ test('opening history from an idle page keeps phase idle and records the disconn
   assert.equal(closed.value.viewingHistory, null)
 })
 
-test('history is project-scoped, busy while a turn runs, and closed-then-open is safe', async t => {
+test('history is project-scoped, readable while a turn runs or waits, and closed-then-open is safe', async t => {
   const store = new ConversationStore({ table: new MemoryKvTable() })
   const fixture = await connectedApp(t, 'dsh-acp-history-scope-', store, ['alpha', 'beta'])
   const { app, chat, projects } = fixture
@@ -425,14 +425,27 @@ test('history is project-scoped, busy while a turn runs, and closed-then-open is
   const betaList = await app.get(`history?directory=${encodeURIComponent(beta)}`)
   assert.deepEqual(betaList.value.conversations.map(item => item.title), ['stored beta'])
 
-  // Start a turn and try to open the read-only view while the agent is busy.
+  // Start a turn and open the read-only history view while the turn is running and waiting for permission.
   assert.equal((await app.post('send', { text: 'turn in flight' })).ok, true)
   await waitFor(() => chat.getSnapshot().permission !== null)
-  const busy = await app.post('history/open', { id: seeded })
-  assert.equal(busy.ok, false)
-  assert.equal(busy.error.code, 'busy')
+  const pendingPermissionId = chat.getSnapshot().permission.id
+  const openedWhileBusy = await app.post('history/open', { id: seeded })
+  assert.equal(openedWhileBusy.ok, true, JSON.stringify(openedWhileBusy))
+  assert.equal(openedWhileBusy.value.phase, 'working')
+  assert.equal(openedWhileBusy.value.permission?.id, pendingPermissionId)
+  assert.deepEqual(openedWhileBusy.value.viewingHistory, { id: seeded, title: 'stored alpha', project: alpha, nativeSessionId: 'native-seed-a' })
+  assert.deepEqual(openedWhileBusy.value.transcript.map(entry => entry.text), ['stored alpha'])
+  assert.equal(chat.sessionSummary('slot-a')?.lastAgentTurn?.streaming, true, 'session summary keeps tracking the live turn while viewing history')
 
-  assert.equal((await app.post('permission', { optionId: 'allow-once', requestId: chat.getSnapshot().permission.id })).ok, true)
+  // Closing the history view restores the running live transcript and waiting permission card.
+  const closedWhileBusy = await app.post('history/close', {})
+  assert.equal(closedWhileBusy.ok, true)
+  assert.equal(closedWhileBusy.value.viewingHistory, null)
+  assert.equal(closedWhileBusy.value.phase, 'working')
+  assert.equal(closedWhileBusy.value.permission?.id, pendingPermissionId)
+  assert.equal(closedWhileBusy.value.transcript.some(entry => entry.text === 'turn in flight'), true)
+
+  assert.equal((await app.post('permission', { optionId: 'allow-once', requestId: pendingPermissionId })).ok, true)
   await waitFor(() => chat.getSnapshot().phase === 'ready')
 
   const opened = await app.post('history/open', { id: seeded })
