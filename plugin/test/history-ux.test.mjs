@@ -75,7 +75,27 @@ test('delete lives in a collapsed row menu with an inline confirmation instead o
   assert.match(SOURCE, /className: 'dsh-agchat-session-row-menu'/)
   assert.match(SOURCE, /t\('history\.local\.delete'\)/)
   assert.match(SOURCE, /className: 'dsh-agchat-session-delete-confirm'/)
+  assert.match(SOURCE, /className: 'dsh-agchat-session-delete-actions'/)
+  assert.match(SOURCE, /h\(CliDeleteCopyButton, \{ command: deleteCliCommand, title: name, t, describedBy: `\$\{confirmId\}-note` \}\)/)
   assert.doesNotMatch(SOURCE, /dsh-agchat-local-delete/, 'no always-visible delete button')
+})
+
+test('CLI delete command helper formats safe native ids and rejects flags or shell metacharacters', () => {
+  const helpers = SOURCE.slice(SOURCE.indexOf('function historySearchPattern('), SOURCE.indexOf('function resolveHistoryStorage('))
+  const { buildCliDeleteCommand } = new Function(`${helpers}; return { buildCliDeleteCommand }`)()
+  assert.equal(
+    buildCliDeleteCommand('0f6f107f-c720-4c9a-8e12-7d4b1f9a2c08'),
+    'agy conversations clean 0f6f107f-c720-4c9a-8e12-7d4b1f9a2c08',
+  )
+  assert.equal(buildCliDeleteCommand('sess_1.a:b-c'), 'agy conversations clean sess_1.a:b-c')
+  assert.equal(buildCliDeleteCommand(null), null)
+  assert.equal(buildCliDeleteCommand(''), null)
+  assert.equal(buildCliDeleteCommand('--older-than'), null)
+  assert.equal(buildCliDeleteCommand('-y'), null)
+  assert.equal(buildCliDeleteCommand('abc; rm -rf /'), null)
+  assert.equal(buildCliDeleteCommand('abc def'), null)
+  assert.equal(buildCliDeleteCommand('abc\ndef'), null)
+  assert.equal(buildCliDeleteCommand('a'.repeat(513)), null)
 })
 
 test('returning from a preview keeps the search term and list offset', () => {

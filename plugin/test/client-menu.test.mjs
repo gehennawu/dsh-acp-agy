@@ -187,6 +187,7 @@ test('both dictionaries stay complete, including the command menu and session hi
     'history.local.messageCount', 'history.local.openNamed',
     'history.local.delete', 'history.local.deleteConfirm',
     'history.local.deleteNamed', 'history.local.deleteConfirmNamed',
+    'history.local.copyCliDelete', 'history.local.copyCliDeleteNamed',
     'history.viewing', 'history.closeView', 'history.continueView', 'history.viewingEmpty',
      'history.continueUnavailable', 'history.continueLive',
      'history.continueReplaces', 'history.confirmContinue',

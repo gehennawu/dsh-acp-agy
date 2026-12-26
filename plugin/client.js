@@ -2583,6 +2583,8 @@ window.__ModuleLoader__.load({
       'history.local.deleteConfirm': 'Confirm delete',
       'history.local.deleteNamed': 'Delete saved conversation {title}',
       'history.local.deleteConfirmNamed': 'Confirm deleting saved conversation {title}',
+      'history.local.copyCliDelete': 'Copy CLI delete command',
+      'history.local.copyCliDeleteNamed': 'Copy CLI delete command for {title}',
       'history.local.search': 'Search conversations',
       'history.local.clear': 'Clear search',
       'history.local.noResults': 'No conversations match your search.',
@@ -3728,6 +3730,8 @@ window.__ModuleLoader__.load({
       'history.local.deleteConfirm': '确认删除',
       'history.local.deleteNamed': '删除已保存对话 {title}',
       'history.local.deleteConfirmNamed': '确认删除已保存对话 {title}',
+      'history.local.copyCliDelete': '复制 CLI 删除命令',
+      'history.local.copyCliDeleteNamed': '复制 {title} 的 CLI 删除命令',
       'history.local.search': '搜索对话内容',
       'history.local.clear': '清除搜索',
       'history.local.noResults': '没有匹配的对话。',
@@ -6570,6 +6574,21 @@ window.__ModuleLoader__.load({
       const at = Date.parse(conversation.updatedAt)
       if (Number.isFinite(at) && now - at >= 0 && now - at < 86400000) return 'recent'
       return null
+    }
+
+    /**
+     * Build the exact CLI cleanup command for one native conversation id.
+     *
+     * Accepts only a bounded plain session token (matching the Host handoff
+     * guard) so the copied command never needs shell-specific quoting and
+     * cannot inject extra flags or metacharacters.
+     * @param {unknown} nativeSessionId - native ACP session id.
+     * @returns {string | null} `agy conversations clean <id>`, or null when unsafe or absent.
+     */
+    function buildCliDeleteCommand(nativeSessionId) {
+      if (typeof nativeSessionId !== 'string' || nativeSessionId.length === 0 || nativeSessionId.length > 512) return null
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(nativeSessionId)) return null
+      return `agy conversations clean ${nativeSessionId}`
     }
 
     /** Local storage key holding the conversation ids pinned in this browser. */
@@ -9842,6 +9861,11 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-session-row-menu { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px; padding:4px 8px 6px; border-top:1px solid var(--dsw-alias-border-l2); }
 .dsh-agchat-session-delete-confirm { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:6px 8px; border-top:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-markdown-code-block-banner); border-radius:0 0 var(--dsw-radius-sm) var(--dsw-radius-sm); animation: dsh-agchat-enter-down .14s ease-out both; }
 .dsh-agchat-session-delete-text { flex:1 1 160px; min-width:0; font-size:11.5px; line-height:1.45; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-session-delete-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:6px; flex:1 1 auto; }
+.dsh-agchat-session-delete-cli-wrap { display:inline-flex; align-items:center; }
+.dsh-agchat-session-delete-cli { gap:4px; }
+.dsh-agchat-session-delete-cli[data-copied="true"] { color:var(--dsw-alias-state-success-primary); border-color:var(--dsw-alias-state-success-primary); }
+.dsh-agchat-session-delete-cli[data-state="failed"] { color:var(--dsw-alias-state-error-primary); border-color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-session-danger { color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-session-delete-confirm .dsh-agchat-session-danger { border-color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-viewing { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
@@ -11883,6 +11907,64 @@ ${PLUGIN_UPDATE_STYLE}
         onClick: () => { void copy() },
       }, state === 'copied' ? h(CheckIcon, { size: 14 }) : h(CopyIcon, { size: 16 })),
       h('span', { className: 'dsh-agchat-sr', role: 'status', 'aria-live': 'polite' }, state === 'idle' ? '' : label))
+    }
+
+    /**
+     * Copy the native `agy conversations clean <id>` command inside the inline
+     * local-history delete confirmation without running any CLI process.
+     * @param {{command: string, title: string, t: (key: string, params?: object) => string, describedBy?: string}} props - command, conversation title, translator and description id.
+     * @returns {object} React element.
+     */
+    function CliDeleteCopyButton(props) {
+      const { command, title, t, describedBy } = props
+      const [state, setState] = useState('idle')
+      const timerRef = useRef(0)
+      useEffect(() => () => {
+        if (timerRef.current !== 0) clearTimeout(timerRef.current)
+      }, [])
+      useEffect(() => {
+        if (timerRef.current !== 0) {
+          clearTimeout(timerRef.current)
+          timerRef.current = 0
+        }
+        setState('idle')
+      }, [command])
+      const copy = async () => {
+        let next = 'copied'
+        try {
+          if (typeof navigator === 'undefined' || navigator.clipboard === undefined || typeof navigator.clipboard.writeText !== 'function') {
+            throw new Error('clipboard unavailable')
+          }
+          await navigator.clipboard.writeText(command)
+        } catch {
+          next = 'failed'
+        }
+        setState(next)
+        if (timerRef.current !== 0) clearTimeout(timerRef.current)
+        timerRef.current = setTimeout(() => {
+          timerRef.current = 0
+          setState('idle')
+        }, 1600)
+      }
+      const idleText = t('history.local.copyCliDelete')
+      const label = state === 'copied' ? t('copy.copied') : state === 'failed' ? t('copy.failed') : idleText
+      const ariaLabel = state === 'idle'
+        ? t('history.local.copyCliDeleteNamed', { title })
+        : label
+      return h('span', { className: 'dsh-agchat-session-delete-cli-wrap' },
+        h('button', {
+          type: 'button',
+          className: 'dsh-agchat-button dsh-agchat-session-delete-cli',
+          'data-state': state === 'failed' ? 'failed' : undefined,
+          'data-copied': state === 'copied' ? 'true' : undefined,
+          title: state === 'idle' ? command : label,
+          'aria-label': ariaLabel,
+          'aria-describedby': describedBy,
+          onClick: () => { void copy() },
+        },
+        state === 'copied' ? h(CheckIcon, { size: 13 }) : h(CopyIcon, { size: 13 }),
+        h('span', null, label)),
+        h('span', { className: 'dsh-agchat-sr', role: 'status', 'aria-live': 'polite' }, state === 'idle' ? '' : label))
     }
 
     /**
@@ -20651,6 +20733,7 @@ ${PLUGIN_UPDATE_STYLE}
           const opening = sessionMenu.openingId === entry.id
           const deleting = sessionMenu.deletingId === entry.id
           const confirming = sessionMenu.confirmId === entry.id
+          const deleteCliCommand = confirming ? buildCliDeleteCommand(entry.nativeSessionId) : null
           const actionsOpen = sessionRowActionsId === entry.id
           const activity = historyActivityKind(entry, activeNativeId, historyNow)
           const pinned = pinnedIds.has(entry.id)
@@ -20741,20 +20824,24 @@ ${PLUGIN_UPDATE_STYLE}
             }, t('history.local.delete'))) : null,
             confirming ? h('div', { id: confirmId, className: 'dsh-agchat-session-delete-confirm' },
               h('span', { className: 'dsh-agchat-session-delete-text', id: `${confirmId}-note` }, t('history.local.deleteNote', { title: name })),
-              h('button', {
-                ref: sessionDeleteCancelRef,
-                type: 'button',
-                className: 'dsh-agchat-button',
-                'aria-describedby': `${confirmId}-note`,
-                onClick: cancelSessionHistoryDelete,
-              }, t('history.local.cancelDelete')),
-              h('button', {
-                type: 'button',
-                className: 'dsh-agchat-button dsh-agchat-session-danger',
-                'aria-label': t('history.local.deleteConfirmNamed', { title: name }),
-                'aria-describedby': `${confirmId}-note`,
-                onClick: () => deleteSessionHistory(entry),
-              }, t('history.local.deleteConfirm'))) : null)
+              h('div', { className: 'dsh-agchat-session-delete-actions' },
+                deleteCliCommand === null
+                  ? null
+                  : h(CliDeleteCopyButton, { command: deleteCliCommand, title: name, t, describedBy: `${confirmId}-note` }),
+                h('button', {
+                  ref: sessionDeleteCancelRef,
+                  type: 'button',
+                  className: 'dsh-agchat-button',
+                  'aria-describedby': `${confirmId}-note`,
+                  onClick: cancelSessionHistoryDelete,
+                }, t('history.local.cancelDelete')),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-button dsh-agchat-session-danger',
+                  'aria-label': t('history.local.deleteConfirmNamed', { title: name }),
+                  'aria-describedby': `${confirmId}-note`,
+                  onClick: () => deleteSessionHistory(entry),
+                }, t('history.local.deleteConfirm')))) : null)
         }
         let historyBody
         if (sessionMenu === null || sessionMenu.status === 'loading') {
