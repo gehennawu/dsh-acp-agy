@@ -1156,3 +1156,73 @@ test('suspended sessions show clear statusbar, header, transcript, diagnostics a
   assert.match(SOURCE, /suspendedNotice: idleResumable && entryIndex === lastEntryIndex/)
   assert.match(SOURCE, /const suspendedDiag = view\.session\.phase === 'idle' && idleSession !== null \? idleSession : null/)
 })
+
+test('More menu offers a read-only Antigravity CLI commands reference dialog ordered from launch with tabs, filtering and copy', () => {
+  for (const key of [
+    'cliRef.action', 'cliRef.title', 'cliRef.note', 'cliRef.searchPlaceholder',
+    'cliRef.searchLabel', 'cliRef.filterAll', 'cliRef.empty', 'cliRef.copy', 'cliRef.openTerminal', 'cliRef.close',
+    'cliRef.group.launch', 'cliRef.group.resume', 'cliRef.group.conversations',
+    'cliRef.group.headless', 'cliRef.group.auth', 'cliRef.group.extensions', 'cliRef.group.maintenance',
+    'cliRef.cmd.start', 'cliRef.cmd.promptInteractive', 'cliRef.cmd.addDir', 'cliRef.cmd.mode',
+    'cliRef.cmd.sandbox', 'cliRef.cmd.noServer', 'cliRef.cmd.settings',
+    'cliRef.cmd.continue', 'cliRef.cmd.resumeId', 'cliRef.cmd.agentview', 'cliRef.cmd.hub',
+    'cliRef.cmd.convList', 'cliRef.cmd.convListOld', 'cliRef.cmd.convCleanDry',
+    'cliRef.cmd.convCleanKeep', 'cliRef.cmd.convCleanSize', 'cliRef.cmd.convCompact',
+    'cliRef.cmd.print', 'cliRef.cmd.printJson', 'cliRef.cmd.printStream',
+    'cliRef.cmd.login', 'cliRef.cmd.loginNoBrowser', 'cliRef.cmd.loginStatus',
+    'cliRef.cmd.usage', 'cliRef.cmd.usageJson',
+    'cliRef.cmd.mcpList', 'cliRef.cmd.mcpAdd', 'cliRef.cmd.pluginList',
+    'cliRef.cmd.pluginValidate', 'cliRef.cmd.serverStatus', 'cliRef.cmd.acpWorkers',
+    'cliRef.cmd.version', 'cliRef.cmd.changelog', 'cliRef.cmd.update', 'cliRef.cmd.install', 'cliRef.cmd.help',
+  ]) {
+    assert.ok(typeof en[key] === 'string' && en[key].trim() !== '', `missing EN key ${key}`)
+    assert.ok(typeof zh[key] === 'string' && zh[key].trim() !== '', `missing ZH key ${key}`)
+  }
+
+  const moreBlock = SOURCE.slice(SOURCE.indexOf('const moreItems ='), SOURCE.indexOf('const renderConfigPicker ='))
+  assert.match(moreBlock, /key: 'cli-ref'[\s\S]*icon: BookIcon[\s\S]*label: t\('cliRef\.action'\)[\s\S]*setCliRefOpen\(true\)/)
+
+  const groupsStart = SOURCE.indexOf('const CLI_COMMAND_GROUPS =')
+  const groupsEnd = SOURCE.indexOf('\n    ])', groupsStart)
+  assert.ok(groupsStart >= 0 && groupsEnd > groupsStart, 'CLI_COMMAND_GROUPS definition must be present')
+  const groupsBlock = SOURCE.slice(groupsStart, groupsEnd)
+  const groupOrder = [...groupsBlock.matchAll(/key: '([a-z]+)',\s*\n\s*titleKey: 'cliRef\.group\.\1'/g)].map(match => match[1])
+  assert.deepEqual(groupOrder, ['launch', 'resume', 'conversations', 'headless', 'auth', 'extensions', 'maintenance'])
+
+  for (const command of [
+    'agy',
+    'agy -i "<prompt>"',
+    'agy --add-dir <path>',
+    'agy --mode accept-edits',
+    'agy --sandbox',
+    'agy -c',
+    'agy -r <id>',
+    'agy agentview',
+    'agy conversations list',
+    'agy conversations clean --dry-run --older-than 30d',
+    'agy conversations compact',
+    'agy -p "<prompt>" --output-format json',
+    'agy login --no-browser',
+    'agy usage',
+    'agy mcp list',
+    'agy plugin list',
+    'agy server status',
+    'agy acp --process-per-session',
+    'agy changelog',
+    'agy --help',
+  ]) {
+    assert.ok(SOURCE.includes(`command: '${command}'`), `CLI reference must include ${command}`)
+  }
+
+  assert.match(SOURCE, /className: 'dsh-agchat-cli-ref'[\s\S]*role: 'dialog'[\s\S]*'aria-labelledby': CLI_REF_TITLE_ID/)
+  assert.match(SOURCE, /className: 'dsh-agchat-cli-ref-search'/)
+  assert.match(SOURCE, /className: 'dsh-agchat-cli-ref-tabs'/)
+  assert.match(SOURCE, /h\(CopyButton, \{ text: item\.command, t, label: t\('cliRef\.copy'\) \}\)/)
+  assert.match(SOURCE, /className: 'dsh-agchat-cli-ref-terminal'[\s\S]*openTerminal\(\)/)
+  assert.match(cssRule('.dsh-agchat-cli-ref'), /background: var\(--dsw-alias-bg-mask-3\)/)
+  assert.match(cssRule('.dsh-agchat-cli-ref-card'), /background: var\(--dsw-specific-menu\)/)
+  assert.match(cssRule('.dsh-agchat-cli-ref-tab'), /border-radius:999px; corner-shape:round;/)
+  assert.match(cssRule('.dsh-agchat-cli-ref-group-count'), /border-radius:999px; corner-shape:round;/)
+  assert.match(cssRule('body[data-ds-dark-theme] .dsh-agchat-cli-ref-card'), /--dsw-elevation-stroke-color: var\(--dsw-alias-border-l3\)/)
+  assert.match(cssRule(".dsh-agchat[data-surface='right'] .dsh-agchat-cli-ref"), /position:absolute; padding:8px;/)
+})

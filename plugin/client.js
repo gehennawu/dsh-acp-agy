@@ -2564,6 +2564,59 @@ window.__ModuleLoader__.load({
       'history.otherClient': 'Starts agy. Close this session in other clients first.',
       'more.open': 'More',
       'more.close': 'Close menu',
+      'cliRef.action': 'CLI commands',
+      'cliRef.title': 'Antigravity CLI commands',
+      'cliRef.note': 'Reference commands for manual terminal use; the plugin does not run them. End active sessions before cleaning, compacting, or resuming in a terminal.',
+      'cliRef.searchPlaceholder': 'Filter commands or descriptions…',
+      'cliRef.searchLabel': 'Filter CLI commands',
+      'cliRef.filterAll': 'All',
+      'cliRef.empty': 'No matching commands.',
+      'cliRef.copy': 'Copy command',
+      'cliRef.openTerminal': 'Open terminal',
+      'cliRef.close': 'Close CLI commands',
+      'cliRef.group.launch': 'Launch & workspace',
+      'cliRef.group.resume': 'Resume & multi-session',
+      'cliRef.group.conversations': 'Conversations & disk cleanup',
+      'cliRef.group.headless': 'Headless & scripting',
+      'cliRef.group.auth': 'Auth & quota',
+      'cliRef.group.extensions': 'MCP, plugins & servers',
+      'cliRef.group.maintenance': 'Version, update & help',
+      'cliRef.cmd.start': 'Start an interactive Antigravity CLI session in the current directory.',
+      'cliRef.cmd.promptInteractive': 'Send an initial prompt and stay in the interactive session.',
+      'cliRef.cmd.addDir': 'Attach an additional workspace directory to the session context.',
+      'cliRef.cmd.mode': 'Start with a permission mode such as accept-edits, plan, or auto.',
+      'cliRef.cmd.sandbox': 'Force the terminal sandbox on to restrict shell execution.',
+      'cliRef.cmd.noServer': 'Start as a standalone process without attaching to the shared local CLI server (1.6.0+).',
+      'cliRef.cmd.settings': 'Apply temporary settings overrides for this session only (not saved to disk).',
+      'cliRef.cmd.continue': 'Resume the most recent conversation for the current directory (alias for --continue).',
+      'cliRef.cmd.resumeId': 'Resume a specific conversation by its exact ID (alias for --conversation <id>).',
+      'cliRef.cmd.agentview': 'Open the interactive multi-session workspace view (CLI 1.6.0+).',
+      'cliRef.cmd.hub': 'Start the local web UI server (default loopback port 4400).',
+      'cliRef.cmd.convList': 'List saved conversations with disk usage (top 20 largest by default).',
+      'cliRef.cmd.convListOld': 'List up to 50 oldest conversations (use --limit 0 for all).',
+      'cliRef.cmd.convCleanDry': 'Preview conversations older than 30 days and space to free without deleting.',
+      'cliRef.cmd.convCleanKeep': 'Delete conversations older than 30 days while keeping the 10 most recent.',
+      'cliRef.cmd.convCleanSize': 'Preview conversations using at least 50MB; omit --dry-run to delete.',
+      'cliRef.cmd.convCompact': 'Shrink idle conversation databases offline while keeping restorable backups.',
+      'cliRef.cmd.print': 'Run a single prompt headlessly and print the response to stdout.',
+      'cliRef.cmd.printJson': 'Run headlessly and return a structured JSON result.',
+      'cliRef.cmd.printStream': 'Run headlessly and stream events as newline-delimited JSON.',
+      'cliRef.cmd.login': 'Sign in to your account from the shell without starting the TUI (1.5.28+).',
+      'cliRef.cmd.loginNoBrowser': 'Sign in without a local browser by printing a URL and pasting the code.',
+      'cliRef.cmd.loginStatus': 'Check account sign-in status (exits 0 when signed in, 1 otherwise).',
+      'cliRef.cmd.usage': 'Check remaining plan quota in the terminal without starting a session (1.5.22+).',
+      'cliRef.cmd.usageJson': 'Print a read-only JSON snapshot of remaining plan quota.',
+      'cliRef.cmd.mcpList': 'List configured MCP servers, transport types, and status.',
+      'cliRef.cmd.mcpAdd': 'Add a new MCP server configuration (pass --help for options).',
+      'cliRef.cmd.pluginList': 'List installed Antigravity plugins.',
+      'cliRef.cmd.pluginValidate': 'Validate a local plugin manifest and directory structure.',
+      'cliRef.cmd.serverStatus': 'Check the shared local CLI server status (also supports start, stop, restart).',
+      'cliRef.cmd.acpWorkers': 'Start the ACP server with an isolated worker process per session (1.5.28+).',
+      'cliRef.cmd.version': 'Show the installed Antigravity CLI version.',
+      'cliRef.cmd.changelog': 'Read CLI release notes locally without consuming model quota.',
+      'cliRef.cmd.update': 'Update the local Antigravity CLI binary to the latest release.',
+      'cliRef.cmd.install': 'Configure PATH and shell environment integration.',
+      'cliRef.cmd.help': 'Show the full CLI help message and available options.',
       'history.resuming': 'Starting agy…',
       'history.close': 'Close history list',
       'history.retry': 'Try again',
@@ -3711,6 +3764,59 @@ window.__ModuleLoader__.load({
       'history.otherClient': '继续聊天会启动 agy；请先关闭其他客户端中的同一会话。',
       'more.open': '更多',
       'more.close': '关闭更多菜单',
+      'cliRef.action': 'CLI 常用命令',
+      'cliRef.title': 'agy CLI 常用命令',
+      'cliRef.note': '以下为终端手动运行的速查命令，插件不会自动执行。执行清理、压缩或续接前，建议先结束当前活跃会话。',
+      'cliRef.searchPlaceholder': '搜索命令或说明…',
+      'cliRef.searchLabel': '筛选 CLI 命令',
+      'cliRef.filterAll': '全部',
+      'cliRef.empty': '没有匹配的命令。',
+      'cliRef.copy': '复制命令',
+      'cliRef.openTerminal': '打开终端',
+      'cliRef.close': '关闭 CLI 常用命令',
+      'cliRef.group.launch': '启动与工作区',
+      'cliRef.group.resume': '续接与多会话',
+      'cliRef.group.conversations': '会话磁盘与清理',
+      'cliRef.group.headless': '无头与脚本模式',
+      'cliRef.group.auth': '账号认证与额度',
+      'cliRef.group.extensions': 'MCP、插件与服务',
+      'cliRef.group.maintenance': '版本、更新与帮助',
+      'cliRef.cmd.start': '在当前目录启动交互式 Antigravity CLI 会话。',
+      'cliRef.cmd.promptInteractive': '发送初始提示词并保持在交互式会话中继续对话。',
+      'cliRef.cmd.addDir': '启动时将额外目录附加到当前多工作区上下文。',
+      'cliRef.cmd.mode': '以指定权限档位启动（如 accept-edits、plan 或 auto）。',
+      'cliRef.cmd.sandbox': '强制开启终端沙箱，限制命令执行权限。',
+      'cliRef.cmd.noServer': '以独立进程启动，不附着到本地共享 CLI 服务（1.6.0+）。',
+      'cliRef.cmd.settings': '仅对本次会话覆盖指定设置文件，不写回磁盘。',
+      'cliRef.cmd.continue': '续接当前目录最近一次会话（等价于 --continue）。',
+      'cliRef.cmd.resumeId': '按指定会话 ID 续接历史会话（等价于 --conversation <id>）。',
+      'cliRef.cmd.agentview': '打开终端多会话分栏管理视图（CLI 1.6.0+）。',
+      'cliRef.cmd.hub': '启动本地 Web UI 服务（默认回环端口 4400）。',
+      'cliRef.cmd.convList': '查看本地会话的磁盘占用大小（默认按体积降序显示前 20 条）。',
+      'cliRef.cmd.convListOld': '按最旧优先列出前 50 条会话（将 --limit 设为 0 可显示全部）。',
+      'cliRef.cmd.convCleanDry': '预览超过 30 天的可清理会话与可释放空间，不会实际删除。',
+      'cliRef.cmd.convCleanKeep': '清理 30 天前的旧会话，同时保留最近 10 条主会话。',
+      'cliRef.cmd.convCleanSize': '预览占用超过 50MB 的大型会话（确认后去掉 --dry-run 删除）。',
+      'cliRef.cmd.convCompact': '离线压缩空闲会话库以减小磁盘占用，不删除历史并保留备份。',
+      'cliRef.cmd.print': '以无头模式运行单条提示词并输出回复到标准输出。',
+      'cliRef.cmd.printJson': '以无头模式运行并输出结构化 JSON 结果。',
+      'cliRef.cmd.printStream': '以无头模式运行并按 NDJSON 流式输出事件。',
+      'cliRef.cmd.login': '在终端发起账号登录，不进入交互界面（1.5.28+）。',
+      'cliRef.cmd.loginNoBrowser': '无浏览器环境登录：打印授权链接并手动粘贴授权码。',
+      'cliRef.cmd.loginStatus': '检查当前账号登录状态（已登录退出码 0，未登录退出码 1）。',
+      'cliRef.cmd.usage': '在终端查看当前套餐剩余额度，不开启模型会话（1.5.22+）。',
+      'cliRef.cmd.usageJson': '以只读 JSON 格式输出当前套餐额度快照。',
+      'cliRef.cmd.mcpList': '列出当前已配置的 MCP 服务器、传输方式与状态。',
+      'cliRef.cmd.mcpAdd': '向本地配置添加新的 MCP 服务器（可加 --help 查看参数）。',
+      'cliRef.cmd.pluginList': '列出当前已安装的 Antigravity 插件。',
+      'cliRef.cmd.pluginValidate': '校验本地插件清单与目录结构是否合规。',
+      'cliRef.cmd.serverStatus': '查看本地共享后台 CLI 服务状态（另有 start / stop / restart）。',
+      'cliRef.cmd.acpWorkers': '以按会话隔离 worker 进程的方式启动 ACP 服务（1.5.28+）。',
+      'cliRef.cmd.version': '查看当前已安装的 Antigravity CLI 版本号。',
+      'cliRef.cmd.changelog': '在终端查看 CLI 发布说明与变更记录（不消耗额度）。',
+      'cliRef.cmd.update': '将本地 Antigravity CLI 更新至最新版本。',
+      'cliRef.cmd.install': '配置环境 PATH 与 shell 集成设置。',
+      'cliRef.cmd.help': '查看完整命令行帮助信息与全部参数。',
       'history.resuming': '正在启动 agy…',
       'history.close': '关闭历史列表',
       'history.retry': '重试',
@@ -10326,6 +10432,34 @@ button.dsh-agchat-stat-pill:focus-visible { outline:none; box-shadow: 0 0 0 2px 
 .dsh-agchat-lightbox-nav[data-direction='next'] { right:6px; }
 .dsh-agchat-lightbox-nav:hover { background:var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-lightbox-nav:focus-visible, .dsh-agchat-lightbox-zoom button:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:1px; }
+.dsh-agchat-cli-ref { position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; padding:16px; background: var(--dsw-alias-bg-mask-3); }
+.dsh-agchat-cli-ref-card { display:flex; flex-direction:column; gap:10px; width:min(580px, 100%); max-width:100%; max-height:min(680px, calc(100dvh - 32px)); padding:14px 16px; border:0; --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); border-radius:14px; background: var(--dsw-specific-menu); backdrop-filter: var(--dsw-menu-backdrop-filter); box-shadow: var(--dsw-elevation-prominent); box-sizing:border-box; min-height:0; }
+.dsh-agchat-cli-ref-head { display:flex; align-items:center; gap:8px; min-width:0; }
+.dsh-agchat-cli-ref-head-title { flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:7px; margin:0; font-size:14px; line-height:20px; font-weight:650; color: var(--dsw-alias-label-primary); }
+.dsh-agchat-cli-ref-head-title svg { flex:none; color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-cli-ref-head-title span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dsh-agchat-cli-ref-terminal { flex:none; display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:transparent; color: var(--dsw-alias-label-secondary); font:inherit; font-size:12px; font-weight:500; cursor:pointer; white-space:nowrap; transition: background .15s ease, color .15s ease, border-color .15s ease; }
+.dsh-agchat-cli-ref-terminal:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-agchat-cli-ref-terminal:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:1px; }
+.dsh-agchat-cli-ref-note { margin:0; padding:7px 10px; border-radius:8px; background: var(--dsw-alias-card-fill); border:1px solid var(--dsw-alias-border-l1); font-size:12px; line-height:1.5; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-cli-ref-search { width:100%; box-sizing:border-box; padding:7px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font:inherit; font-size:12.5px; line-height:18px; }
+.dsh-agchat-cli-ref-search:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:1px; border-color: var(--dsw-alias-state-business-primary); }
+.dsh-agchat-cli-ref-tabs { display:flex; flex-wrap:wrap; gap:5px; min-width:0; }
+.dsh-agchat-cli-ref-tab { flex:none; box-sizing:border-box; height:26px; padding:0 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:999px; corner-shape:round; background:transparent; color: var(--dsw-alias-label-secondary); font:inherit; font-size:11.5px; line-height:24px; cursor:pointer; white-space:nowrap; transition: background .14s ease, color .14s ease, border-color .14s ease; }
+.dsh-agchat-cli-ref-tab:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-agchat-cli-ref-tab[aria-pressed='true'] { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); font-weight:600; }
+.dsh-agchat-cli-ref-tab:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:1px; }
+.dsh-agchat-cli-ref-body { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:12px; padding-right:2px; }
+.dsh-agchat-cli-ref-group { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.dsh-agchat-cli-ref-group-head { display:flex; align-items:center; gap:6px; min-width:0; }
+.dsh-agchat-cli-ref-group-title { margin:0; font-size:11.5px; line-height:16px; font-weight:600; color: var(--dsw-alias-label-tertiary); letter-spacing:0.01em; }
+.dsh-agchat-cli-ref-group-count { font-size:10.5px; line-height:15px; padding:0 6px; border-radius:999px; corner-shape:round; background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
+.dsh-agchat-cli-ref-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.dsh-agchat-cli-ref-item { display:flex; flex-direction:column; gap:4px; padding:8px 10px; border:1px solid var(--dsw-alias-border-l1); border-radius:9px; background: var(--dsw-alias-card-fill); min-width:0; }
+.dsh-agchat-cli-ref-cmd-row { display:flex; align-items:center; gap:8px; min-width:0; }
+.dsh-agchat-cli-ref-code { flex:1 1 auto; min-width:0; padding:3px 7px; border-radius:6px; background: var(--dsw-alias-markdown-code-block); color: var(--dsw-alias-label-primary); font-family: var(--ds-font-family-code, monospace); font-size: calc(12px + var(--dsh-code-font-delta, 0px)); line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; user-select:all; }
+.dsh-agchat-cli-ref-desc { margin:0; font-size:12px; line-height:1.45; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-cli-ref-empty { margin:16px 0; text-align:center; font-size:12.5px; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
 /* Motion & micro-interactions (single-line @keyframes stay scoped) */
 @keyframes dsh-agchat-caret { 0%, 49% { opacity:1; } 50%, 100% { opacity:.15; } }
@@ -10370,6 +10504,8 @@ button.dsh-agchat-stat-pill:focus-visible { outline:none; box-shadow: 0 0 0 2px 
 .dsh-agchat-scroll-bottom { animation: dsh-agchat-pop .16s cubic-bezier(0.16, 1, 0.3, 1) both; transition: background .15s ease, transform .14s cubic-bezier(0.16, 1, 0.3, 1); }
 .dsh-agchat-lightbox { animation: dsh-agchat-fade .15s ease both; }
 .dsh-agchat-lightbox-card { animation: dsh-agchat-pop .18s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.dsh-agchat-cli-ref { animation: dsh-agchat-fade .15s ease both; }
+.dsh-agchat-cli-ref-card { animation: dsh-agchat-pop .18s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dsh-agchat-drop-hint { animation: dsh-agchat-fade .14s ease both; }
 .dsh-agchat-page-drop { animation: dsh-agchat-fade .14s ease both; }
 .dsh-agchat-card { transition: border-color .15s ease, box-shadow .18s ease, transform .15s ease; }
@@ -10401,6 +10537,7 @@ body[data-ds-dark-theme] .dsh-agchat-diag, body[data-ds-dark-theme] .dsh-agchat-
 body[data-ds-dark-theme] .dsh-agchat-session-popover { --dsw-elevation-stroke-color: var(--dsw-alias-border-l3); }
 body[data-ds-dark-theme] .dsh-agchat-stat-panel { --dsw-elevation-stroke-color: var(--dsw-alias-border-l3); }
 body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-color: var(--dsw-alias-border-l3); }
+body[data-ds-dark-theme] .dsh-agchat-cli-ref-card { --dsw-elevation-stroke-color: var(--dsw-alias-border-l3); }
 @media (pointer: coarse) {
   .dsh-agchat-scroll-bottom { width:44px; height:44px; }
   .dsh-agchat-scroll-bottom:not([data-state='bottom']) { width:auto; min-width:44px; padding:0 14px 0 12px; }
@@ -10456,6 +10593,9 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
   .dsh-agchat-newchat-main, .dsh-agchat-newchat-toggle { height:32px; }
   .dsh-agchat-newchat-main { min-width:32px; }
   .dsh-agchat-newchat-toggle { min-width:28px; }
+  .dsh-agchat-cli-ref-search { font-size:16px; min-height:44px; padding:8px 10px; }
+  .dsh-agchat-cli-ref-terminal { min-height:44px; }
+  .dsh-agchat-cli-ref-tab { min-height:36px; line-height:34px; padding:0 12px; }
 }
 @media (max-width: 600px) {
   .dsh-agchat-statusbar { padding-top:calc(8px + var(--dsh-agchat-top-chrome)); padding-bottom:6px; }
@@ -10592,6 +10732,8 @@ body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-
 .dsh-agchat[data-surface='right'] .dsh-agchat-lightbox-frame { flex:1 1 auto; min-height:0; max-height:100%; }
 .dsh-agchat[data-surface='right'] .dsh-agchat-lightbox-stage { flex:1 1 auto; min-height:0; max-height:100%; }
 .dsh-agchat[data-surface='right'] .dsh-agchat-lightbox-img { min-height:0; max-height:100%; }
+.dsh-agchat[data-surface='right'] .dsh-agchat-cli-ref { position:absolute; padding:8px; }
+.dsh-agchat[data-surface='right'] .dsh-agchat-cli-ref-card { width:100%; max-height:100%; padding:12px; }
 @media (min-width: 601px) {
 @container dsh-agchat-pane (max-width: 560px) {
   .dsh-agchat[data-surface='right'] > :is(.dsh-agchat-header, .dsh-agchat-reading-pane, .dsh-agchat-composer) { --dsh-agchat-pad-inline:24px; --dsh-agchat-pad-block:10px; --dsh-agchat-safe-left:var(--dsh-agchat-pad-inline); --dsh-agchat-safe-right:var(--dsh-agchat-pad-inline); }
@@ -11024,6 +11166,101 @@ ${PLUGIN_UPDATE_STYLE}
         h('path', { d: 'M8.5 11.5h4' }),
       ])
     }
+
+    /** Open-book glyph for the Antigravity CLI command reference modal. */
+    function BookIcon({ size = 16 }) {
+      return OutlineIcon(size, [
+        h('path', { d: 'M2.5 3.5h4a2 2 0 0 1 1.5.7 2 2 0 0 1 1.5-.7h4v9h-4a2 2 0 0 0-1.5.7 2 2 0 0 0-1.5-.7h-4Z' }),
+        h('path', { d: 'M8 4.2v9' }),
+      ])
+    }
+
+    /**
+     * Static, read-only quick reference of documented Antigravity CLI commands,
+     * ordered from initial launch through session resumption, storage cleanup,
+     * headless scripting, authentication/quota, extensions and maintenance.
+     * The plugin never executes these commands on the user's behalf.
+     */
+    const CLI_COMMAND_GROUPS = Object.freeze([
+      Object.freeze({
+        key: 'launch',
+        titleKey: 'cliRef.group.launch',
+        items: Object.freeze([
+          Object.freeze({ command: 'agy', descKey: 'cliRef.cmd.start' }),
+          Object.freeze({ command: 'agy -i "<prompt>"', descKey: 'cliRef.cmd.promptInteractive' }),
+          Object.freeze({ command: 'agy --add-dir <path>', descKey: 'cliRef.cmd.addDir' }),
+          Object.freeze({ command: 'agy --mode accept-edits', descKey: 'cliRef.cmd.mode' }),
+          Object.freeze({ command: 'agy --sandbox', descKey: 'cliRef.cmd.sandbox' }),
+          Object.freeze({ command: 'agy --no-server', descKey: 'cliRef.cmd.noServer' }),
+          Object.freeze({ command: 'agy --settings <path>', descKey: 'cliRef.cmd.settings' }),
+        ]),
+      }),
+      Object.freeze({
+        key: 'resume',
+        titleKey: 'cliRef.group.resume',
+        items: Object.freeze([
+          Object.freeze({ command: 'agy -c', descKey: 'cliRef.cmd.continue' }),
+          Object.freeze({ command: 'agy -r <id>', descKey: 'cliRef.cmd.resumeId' }),
+          Object.freeze({ command: 'agy agentview', descKey: 'cliRef.cmd.agentview' }),
+          Object.freeze({ command: 'agy --hub', descKey: 'cliRef.cmd.hub' }),
+        ]),
+      }),
+      Object.freeze({
+        key: 'conversations',
+        titleKey: 'cliRef.group.conversations',
+        items: Object.freeze([
+          Object.freeze({ command: 'agy conversations list', descKey: 'cliRef.cmd.convList' }),
+          Object.freeze({ command: 'agy conversations list --sort age --limit 50', descKey: 'cliRef.cmd.convListOld' }),
+          Object.freeze({ command: 'agy conversations clean --dry-run --older-than 30d', descKey: 'cliRef.cmd.convCleanDry' }),
+          Object.freeze({ command: 'agy conversations clean --older-than 30d --keep-recent 10', descKey: 'cliRef.cmd.convCleanKeep' }),
+          Object.freeze({ command: 'agy conversations clean --min-size 50MB --dry-run', descKey: 'cliRef.cmd.convCleanSize' }),
+          Object.freeze({ command: 'agy conversations compact', descKey: 'cliRef.cmd.convCompact' }),
+        ]),
+      }),
+      Object.freeze({
+        key: 'headless',
+        titleKey: 'cliRef.group.headless',
+        items: Object.freeze([
+          Object.freeze({ command: 'agy -p "<prompt>"', descKey: 'cliRef.cmd.print' }),
+          Object.freeze({ command: 'agy -p "<prompt>" --output-format json', descKey: 'cliRef.cmd.printJson' }),
+          Object.freeze({ command: 'agy -p "<prompt>" --output-format stream-json', descKey: 'cliRef.cmd.printStream' }),
+        ]),
+      }),
+      Object.freeze({
+        key: 'auth',
+        titleKey: 'cliRef.group.auth',
+        items: Object.freeze([
+          Object.freeze({ command: 'agy login', descKey: 'cliRef.cmd.login' }),
+          Object.freeze({ command: 'agy login --no-browser', descKey: 'cliRef.cmd.loginNoBrowser' }),
+          Object.freeze({ command: 'agy login --status', descKey: 'cliRef.cmd.loginStatus' }),
+          Object.freeze({ command: 'agy usage', descKey: 'cliRef.cmd.usage' }),
+          Object.freeze({ command: 'agy usage --output-format json', descKey: 'cliRef.cmd.usageJson' }),
+        ]),
+      }),
+      Object.freeze({
+        key: 'extensions',
+        titleKey: 'cliRef.group.extensions',
+        items: Object.freeze([
+          Object.freeze({ command: 'agy mcp list', descKey: 'cliRef.cmd.mcpList' }),
+          Object.freeze({ command: 'agy mcp add', descKey: 'cliRef.cmd.mcpAdd' }),
+          Object.freeze({ command: 'agy plugin list', descKey: 'cliRef.cmd.pluginList' }),
+          Object.freeze({ command: 'agy plugin validate', descKey: 'cliRef.cmd.pluginValidate' }),
+          Object.freeze({ command: 'agy server status', descKey: 'cliRef.cmd.serverStatus' }),
+          Object.freeze({ command: 'agy acp --process-per-session', descKey: 'cliRef.cmd.acpWorkers' }),
+        ]),
+      }),
+      Object.freeze({
+        key: 'maintenance',
+        titleKey: 'cliRef.group.maintenance',
+        items: Object.freeze([
+          Object.freeze({ command: 'agy --version', descKey: 'cliRef.cmd.version' }),
+          Object.freeze({ command: 'agy changelog', descKey: 'cliRef.cmd.changelog' }),
+          Object.freeze({ command: 'agy update', descKey: 'cliRef.cmd.update' }),
+          Object.freeze({ command: 'agy install', descKey: 'cliRef.cmd.install' }),
+          Object.freeze({ command: 'agy --help', descKey: 'cliRef.cmd.help' }),
+        ]),
+      }),
+    ])
 
     /** Branch glyph for forking the current session. */
     function ForkIcon({ size = 16, strokeWidth = 1.5 }) {
@@ -16295,6 +16532,7 @@ ${PLUGIN_UPDATE_STYLE}
       const SESSION_PROJECT_TITLE_ID = `${viewId}-session-project-title`
       const NEW_CHAT_MENU_ID = `${viewId}-new-chat-menu`
       const MORE_MENU_ID = `${viewId}-more-menu`
+      const CLI_REF_TITLE_ID = `${viewId}-cli-ref-title`
       /** Debounce before one saved-history search request. */
       const LOCAL_HISTORY_SEARCH_MS = 250
       const readingId = `${viewId}-reading`
@@ -16473,6 +16711,10 @@ ${PLUGIN_UPDATE_STYLE}
       const [slotCloseConfirm, setSlotCloseConfirm] = useState(null)
       const [moreExpanded, setMoreExpanded] = useState(false)
       const moreOpen = visible && moreExpanded
+      const [cliRefOpen, setCliRefOpen] = useState(false)
+      const [cliRefQuery, setCliRefQuery] = useState('')
+      const [cliRefGroup, setCliRefGroup] = useState('all')
+      useEffect(() => { if (!visible) setCliRefOpen(false) }, [visible])
       const [sessionMenu, setSessionMenu] = useState(null)
       const [sessionMenuQuery, setSessionMenuQuery] = useState('')
       // Both entry points share the same workspace and conversation list.
@@ -16564,6 +16806,9 @@ ${PLUGIN_UPDATE_STYLE}
       const sessionMenuRef = useRef(null)
       const moreRef = useRef(null)
       const moreTriggerRef = useRef(null)
+      const cliRefCardRef = useRef(null)
+      const cliRefSearchRef = useRef(null)
+      const cliRefCloseRef = useRef(null)
       const sessionMenuTokenRef = useRef(0)
       const sessionProjectHeadingRef = useRef(null)
       const sessionFolderPathRef = useRef(null)
@@ -20506,6 +20751,58 @@ ${PLUGIN_UPDATE_STYLE}
         else closeSessionMenu(true)
       }
 
+      const closeCliRef = (restoreFocus = true) => {
+        setCliRefOpen(false)
+        setCliRefQuery('')
+        setCliRefGroup('all')
+        if (restoreFocus !== true) return
+        const trigger = moreTriggerRef.current
+        if (trigger !== null && typeof trigger.focus === 'function'
+          && typeof document !== 'undefined' && document.contains(trigger)) {
+          trigger.focus()
+        }
+      }
+
+      const onCliRefKeyDown = (event) => {
+        if (event.key !== 'Tab') return
+        const card = cliRefCardRef.current
+        if (card === null) return
+        const items = Array.from(card.querySelectorAll('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'))
+        if (items.length === 0) {
+          event.preventDefault()
+          return
+        }
+        const first = items[0]
+        const last = items[items.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
+
+      useEffect(() => {
+        if (!cliRefOpen) return undefined
+        const onKeyDown = (event) => {
+          if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isComposingKey(event)) return
+          if (inRightSidebar && !pageRef.current?.contains(event.target)) return
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            closeCliRef(true)
+          }
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => document.removeEventListener('keydown', onKeyDown)
+      }, [cliRefOpen, inRightSidebar])
+
+      useLayoutEffect(() => {
+        if (!cliRefOpen) return
+        const target = hasCoarsePointer() ? cliRefCloseRef.current : (cliRefSearchRef.current ?? cliRefCloseRef.current)
+        if (target !== null && typeof target.focus === 'function') target.focus()
+      }, [cliRefOpen])
+
       /**
        * Close the header's secondary action menu.
        * @param {boolean} restoreFocus - return focus to the More button.
@@ -23902,6 +24199,18 @@ ${PLUGIN_UPDATE_STYLE}
             else void requestHandoff({ source: 'suspended' })
           },
         }] : []),
+        {
+          key: 'cli-ref',
+          icon: BookIcon,
+          label: t('cliRef.action'),
+          title: t('cliRef.action'),
+          onClick: () => {
+            closeMoreMenu(false)
+            setCliRefQuery('')
+            setCliRefGroup('all')
+            setCliRefOpen(true)
+          },
+        },
       ]
       if (openPluginSettings !== null && canOpenPluginSettings !== null && canOpenPluginSettings()) {
         moreItems.push({
@@ -25688,6 +25997,101 @@ ${PLUGIN_UPDATE_STYLE}
            resumeTarget !== null ? renderStartCard('secondary') : null,
            // Keep session stats below the bordered input card, in the composer column.
            viewing ? null : renderComposerDock())),
+        cliRefOpen && visible
+          ? (() => {
+            const needle = cliRefQuery.trim().toLowerCase()
+            const activeGroups = needle !== '' || cliRefGroup === 'all'
+              ? CLI_COMMAND_GROUPS
+              : CLI_COMMAND_GROUPS.filter(group => group.key === cliRefGroup)
+            const filteredGroups = activeGroups
+              .map(group => {
+                const groupTitle = t(group.titleKey)
+                const groupMatch = needle !== '' && groupTitle.toLowerCase().includes(needle)
+                const items = needle === '' || groupMatch
+                  ? group.items
+                  : group.items.filter(item =>
+                    item.command.toLowerCase().includes(needle)
+                    || t(item.descKey).toLowerCase().includes(needle))
+                return items.length > 0 ? { key: group.key, title: groupTitle, items } : null
+              })
+              .filter(Boolean)
+            const terminalReady = canOpenTerminal !== null && openTerminal !== null && canOpenTerminal()
+            return h('div', {
+              className: 'dsh-agchat-cli-ref',
+              role: 'dialog',
+              'aria-modal': inRightSidebar ? undefined : 'true',
+              'aria-labelledby': CLI_REF_TITLE_ID,
+              onKeyDown: onCliRefKeyDown,
+              onClick: (event) => {
+                if (event.target === event.currentTarget) closeCliRef(true)
+              },
+            },
+            h('div', { ref: cliRefCardRef, className: 'dsh-agchat-cli-ref-card' },
+              h('div', { className: 'dsh-agchat-cli-ref-head' },
+                h('h2', { id: CLI_REF_TITLE_ID, className: 'dsh-agchat-cli-ref-head-title' },
+                  h(BookIcon, { size: 16 }),
+                  h('span', null, t('cliRef.title'))),
+                terminalReady
+                  ? h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-cli-ref-terminal',
+                    onClick: () => { try { openTerminal() } catch {} },
+                  }, h(TerminalIcon, { size: 14 }), t('cliRef.openTerminal'))
+                  : null,
+                h('button', {
+                  ref: cliRefCloseRef,
+                  type: 'button',
+                  className: 'dsh-agchat-menu-icon',
+                  title: t('cliRef.close'),
+                  'aria-label': t('cliRef.close'),
+                  onClick: () => closeCliRef(true),
+                }, '×')),
+              h('p', { className: 'dsh-agchat-cli-ref-note', role: 'note' }, t('cliRef.note')),
+              h('input', {
+                ref: cliRefSearchRef,
+                type: 'search',
+                className: 'dsh-agchat-cli-ref-search',
+                value: cliRefQuery,
+                placeholder: t('cliRef.searchPlaceholder'),
+                'aria-label': t('cliRef.searchLabel'),
+                onChange: (event) => setCliRefQuery(event.target.value),
+              }),
+              h('div', { className: 'dsh-agchat-cli-ref-tabs', role: 'group', 'aria-label': t('cliRef.searchLabel') },
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-cli-ref-tab',
+                  'aria-pressed': needle === '' && cliRefGroup === 'all' ? 'true' : 'false',
+                  onClick: () => { setCliRefQuery(''); setCliRefGroup('all') },
+                }, t('cliRef.filterAll')),
+                ...CLI_COMMAND_GROUPS.map(group => h('button', {
+                  key: group.key,
+                  type: 'button',
+                  className: 'dsh-agchat-cli-ref-tab',
+                  'aria-pressed': needle === '' && cliRefGroup === group.key ? 'true' : 'false',
+                  onClick: () => { setCliRefQuery(''); setCliRefGroup(group.key) },
+                }, t(group.titleKey)))),
+              h('div', { className: 'dsh-agchat-cli-ref-body' },
+                filteredGroups.length === 0
+                  ? h('p', { className: 'dsh-agchat-cli-ref-empty' }, t('cliRef.empty'))
+                  : filteredGroups.map(group => h('section', {
+                    key: group.key,
+                    className: 'dsh-agchat-cli-ref-group',
+                    'aria-label': group.title,
+                  },
+                  h('div', { className: 'dsh-agchat-cli-ref-group-head' },
+                    h('h3', { className: 'dsh-agchat-cli-ref-group-title' }, group.title),
+                    h('span', { className: 'dsh-agchat-cli-ref-group-count' }, String(group.items.length))),
+                  h('ul', { className: 'dsh-agchat-cli-ref-list' },
+                    group.items.map(item => h('li', {
+                      key: item.command,
+                      className: 'dsh-agchat-cli-ref-item',
+                    },
+                    h('div', { className: 'dsh-agchat-cli-ref-cmd-row' },
+                      h('code', { className: 'dsh-agchat-cli-ref-code' }, item.command),
+                      h(CopyButton, { text: item.command, t, label: t('cliRef.copy') })),
+                    h('p', { className: 'dsh-agchat-cli-ref-desc' }, t(item.descKey))))))))))
+          })()
+          : null,
         previewImage === null
           ? null
           : (() => {
