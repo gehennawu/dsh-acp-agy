@@ -43,10 +43,10 @@
 
 ### 通过 npm 安装（推荐）
 
-在 DSH Web 打开「**插件 → + 添加插件**」，填入 `dsh-acp-agy@0.5.0`（或直接填 `dsh-acp-agy`）。或者在 DSH Host 上执行：
+在 DSH Web 打开「**插件 → + 添加插件**」，填入 `dsh-acp-agy@0.5.1`（或直接填 `dsh-acp-agy`）。或者在 DSH Host 上执行：
 
 ```sh
-dsh plugin --profile web add dsh-acp-agy@0.5.0
+dsh plugin --profile web add dsh-acp-agy@0.5.1
 ```
 
 不用克隆仓库，也不用 `cd` 或自己运行 `npm ci`。安装后刷新页面，即可按下方说明在侧栏内完成首次 CLI 配置。
