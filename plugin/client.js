@@ -8711,6 +8711,44 @@ window.__ModuleLoader__.load({
      * @param {unknown} raw - `commands` from the state view.
      * @returns {Array<{name: string, description: string, hint: string | null}>} usable commands in Host order.
      */
+    const COMMAND_ZH_DESC = Object.freeze({
+      goal: '持续执行直到指定目标全部完成。',
+      compact: '立即压缩当前会话（总结历史以释放上下文窗口）。',
+      schedule: '按定时计划或一次性计时器执行指令。',
+      browser: '调用浏览器代理处理网页任务。',
+      plan: '执行任务前先进行详细规划。',
+      'grill-me': '通过交互式追问对齐方案与关键决策。',
+      teamwork: '协调多代理团队协作完成大型项目。',
+      learn: '将纠正经验或复杂配置沉淀为可复用规则。',
+      boost: '启用深度思考、规划、多视角与严格验证。',
+      usage: '查看当前账号与模型套餐额度快照。',
+      quota: '查看当前账号与模型套餐额度快照。',
+      help: '显示可用命令与使用帮助。',
+      clear: '清空当前对话显示。',
+      status: '查看当前会话与运行状态。',
+      agents: '查看或管理子代理。',
+      model: '切换或查看当前模型。',
+      mode: '切换或查看权限模式。',
+      mcp: '查看或管理 MCP 服务器。',
+      skills: '查看或管理可用技能。',
+      memory: '查看或管理会话记忆。',
+      review: '审查当前代码变更。',
+      diff: '查看当前改动差异。',
+      undo: '撤销上一步操作。',
+      init: '初始化项目上下文配置。',
+      artifact: '查看或审核当前生成的产物。',
+      exit: '退出当前会话。',
+      quit: '退出当前会话。',
+    })
+    const CJK_RE = /[\u4e00-\u9fff]/
+    function resolveCommandBilingual(name, description) {
+      const key = typeof name === 'string' ? name.trim().toLowerCase() : ''
+      const en = typeof description === 'string' ? description.trim() : ''
+      const zh = Object.prototype.hasOwnProperty.call(COMMAND_ZH_DESC, key) ? COMMAND_ZH_DESC[key] : ''
+      if (zh !== '' && en !== '' && !CJK_RE.test(en)) return { zh, en }
+      return { zh: '', en }
+    }
+
     function normalizeCommands(raw) {
       if (!Array.isArray(raw)) return []
       const seen = new Set()
@@ -10569,6 +10607,9 @@ ${PLUGIN_UPDATE_STYLE}
 .dsh-agchat-menu-name--action, .dsh-agchat-menu-name--choice { max-width:100%; }
 .dsh-agchat-menu-hint { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; line-height:18px; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-menu-desc { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; line-height:18px; color: var(--dsw-alias-label-tertiary); }
+.dsh-agchat-menu-desc-pair { display:flex; flex-direction:column; gap:1px; min-width:0; }
+.dsh-agchat-menu-desc-zh { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; line-height:17px; color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-menu-desc-en { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; line-height:16px; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-menu-chevron { flex:none; color: var(--dsw-alias-label-tertiary); font-size:14px; line-height:1; }
 .dsh-agchat-menu-check { flex:0 0 14px; display:grid; place-items:center; color: var(--dsw-alias-label-primary); }
 .dsh-agchat-menu-check svg { width:14px; height:14px; }
@@ -19992,15 +20033,20 @@ ${PLUGIN_UPDATE_STYLE}
       const activeOption = menuLevel === 'option' && menu !== null
         ? configOptions.find(option => option.id === menu.optionId) ?? null
         : null
-      const commandRows = commands.map(command => ({
-        kind: 'command',
-        id: `command:${command.name}`,
-        name: command.name,
-        description: command.description,
-        hint: command.hint,
-        searchName: command.name,
-        searchDetail: `${command.description} ${command.hint === null ? '' : command.hint}`,
-      }))
+      const commandRows = commands.map(command => {
+        const pair = resolveCommandBilingual(command.name, command.description)
+        return {
+          kind: 'command',
+          id: `command:${command.name}`,
+          name: command.name,
+          description: command.description,
+          descriptionZh: pair.zh,
+          descriptionEn: pair.en,
+          hint: command.hint,
+          searchName: command.name,
+          searchDetail: `${pair.zh} ${command.description} ${command.hint === null ? '' : command.hint}`.trim(),
+        }
+      })
       const optionRows = configOptions.filter(option => option.kind !== 'mode').map(option => {
         const current = option.choices.find(choice => choice.value === configValue(option, effectiveEdits))
         return {
@@ -23799,9 +23845,13 @@ ${PLUGIN_UPDATE_STYLE}
                     : (row.kind === 'choice' || row.kind === 'mode' || row.kind === 'config') && row.current
                       ? h('span', { className: 'dsh-agchat-sr' }, t('menu.current'))
                       : null),
-            row.kind === 'command' && row.description !== ''
-              ? h('span', { className: 'dsh-agchat-menu-desc' }, row.description)
-              : isAttach && row.reason !== null
+            row.kind === 'command' && row.descriptionZh
+              ? h('span', { className: 'dsh-agchat-menu-desc-pair', title: `${row.descriptionZh}\n${row.descriptionEn}` },
+                h('span', { className: 'dsh-agchat-menu-desc-zh' }, row.descriptionZh),
+                h('span', { className: 'dsh-agchat-menu-desc-en' }, row.descriptionEn))
+              : row.kind === 'command' && row.description !== ''
+                ? h('span', { className: 'dsh-agchat-menu-desc' }, row.description)
+                : isAttach && row.reason !== null
                 ? h('span', { className: 'dsh-agchat-menu-desc' }, row.reason)
                 : row.kind === 'mode' && row.description !== ''
                   ? h('span', { className: 'dsh-agchat-menu-desc' }, row.description)
