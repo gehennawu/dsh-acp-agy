@@ -671,6 +671,7 @@ test('choosing a launch project records only the composer choice and never reads
       clearSessionSearch: () => calls.push(['clear']), sessionMenuQueryRef: { current: '' },
       setSessionMenuQuery: value => calls.push(['query', value]), sessionFolderPathRef: { current: '' },
       sessionHistoryRowRef: { current: null }, focusProjectSearchRef: { current: false },
+      setLauncherAttachOpen: () => {},
       requestSessionHistory: () => assert.fail('launch selection must not request history'),
     })
     choose('/other')
@@ -691,6 +692,7 @@ test('choosing a launch project records only the composer choice and never reads
     clearSessionSearch: () => calls.push(['clear']), sessionMenuQueryRef: { current: '' },
     setSessionMenuQuery: value => calls.push(['query', value]), sessionFolderPathRef: { current: '' },
     sessionHistoryRowRef: { current: null }, focusProjectSearchRef: { current: false },
+    setLauncherAttachOpen: () => {},
     requestSessionHistory: path => calls.push(['history', path]),
   })
   browse('/other')

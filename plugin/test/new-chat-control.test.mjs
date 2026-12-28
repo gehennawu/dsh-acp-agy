@@ -4,8 +4,12 @@ import test from 'node:test'
 
 const SOURCE = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 
-test('multi-session headers expose direct new chat while the legacy fresh flow stays intact', () => {
-  assert.match(SOURCE, /hasSessionSlots \? renderNewChatControls\(\) : null,\s*connected && !viewing && !hasSessionSlots \? h\('button', \{/)
+test('multi-session headers expose a standalone running control and a merged new/history trigger while legacy fresh flow stays intact', () => {
+  assert.match(SOURCE, /className: 'dsh-agchat-running-btn'/)
+  assert.match(SOURCE, /className: 'dsh-agchat-running-pop'/)
+  assert.match(SOURCE, /'data-merged': hasSessionSlots && !viewing \? 'true' : undefined/)
+  assert.match(SOURCE, /connected && !viewing && !hasSessionSlots \? h\('button', \{/)
+  assert.match(SOURCE, /className: 'dsh-agchat-launcher-card'/)
   assert.match(SOURCE, /const renderNewChatControls = \(\) => \{\s*if \(!hasSessionSlots \|\| snapshot === null\) return null/)
   assert.match(SOURCE, /const split = !inRightSidebar && \(newChatProjects\.length > 0 \|\| canCreateProjectNow\)/)
   assert.match(SOURCE, /const startNewChat = \(directory\) => \{\s*if \(!hasSessionSlots \|\| newChatBlocked\) return[\s\S]*?void createNewSession\(directory, false\)/)

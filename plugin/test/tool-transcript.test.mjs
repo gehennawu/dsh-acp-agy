@@ -249,7 +249,7 @@ test('expanding a turn shows plans and reasoning first while keeping tools and e
   assert.match(tools, /if \(toolsSubfoldRef\.current\) toolsSubfoldRef\.current\.open = true/)
 })
 
-test('collapsed streaming turns show a single live reasoning preview line and hide it once the reply completes', () => {
+test('collapsed streaming turns show the latest reasoning paragraph and separate the single-line command below it', () => {
   const start = source.indexOf('    const TOOL_STATUS_LABELS =')
   const end = source.indexOf('    const TOOL_STATUS_MARKS =', start)
   const helpers = source.split('// #region turn-activity-format')[1].split('// #endregion turn-activity-format')[0]
@@ -262,17 +262,24 @@ test('collapsed streaming turns show a single live reasoning preview line and hi
   assert.equal(activeThoughtLine('   \n```\n---'), '')
   assert.equal(
     activeThoughtLine('First step\n\n**Checking CSS**\nInspecting `client.js` for collapsed preview.\n```'),
-    'Inspecting client.js for collapsed preview.',
+    'Checking CSS\nInspecting client.js for collapsed preview.',
   )
   assert.equal(
     activeThoughtLine('**分析折叠逻辑**\n可行。'),
-    '分析折叠逻辑 可行。',
-    'short trailing lines keep context from the preceding reasoning line',
+    '分析折叠逻辑\n可行。',
+    'latest paragraph preserves internal line breaks',
   )
-  assert.equal(activeThoughtLine('a'.repeat(300)).length, 240)
+  assert.equal(
+    activeThoughtLine('Line 1\nLine 2\nLine 3\nLine 4'),
+    'Line 2\nLine 3\nLine 4',
+    'long paragraphs keep only the latest three lines',
+  )
+  assert.equal(activeThoughtLine('a'.repeat(500)).length, 420)
+  assert.ok(activeThoughtLine('a'.repeat(500)).startsWith('…'))
 
   const disclosure = tools.slice(tools.indexOf("const disclosure = h('details'"), tools.indexOf('return disclosure'))
   assert.match(tools, /const thoughtPreview = streaming && !open \? activeThoughtLine\(thought\) : ''/)
   assert.match(disclosure, /thoughtPreview !== '' \? h\('span', \{\s*className: 'dsh-agchat-activity-thought-preview',\s*title: thoughtPreview,/)
-  assert.match(source, /\.dsh-agchat-activity-thought-preview \{[^}]*white-space:nowrap; overflow:hidden; text-overflow:ellipsis;/)
+  assert.match(source, /\.dsh-agchat-activity-thought-preview \{[^}]*-webkit-line-clamp:4;[^}]*white-space:pre-line; overflow:hidden;/)
+  assert.match(source, /\.dsh-agchat-activity-thought-preview \+ \.dsh-agchat-activity-command \{ margin-top:6px; padding-top:6px; border-top:1px solid var\(--dsw-alias-border-l2\); \}/)
 })

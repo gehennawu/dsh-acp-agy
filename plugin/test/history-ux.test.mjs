@@ -47,7 +47,7 @@ test('search excerpts are built from the located hit, never a second scan', () =
 
 test('history rows highlight the matched excerpt and group by local date', () => {
   assert.match(SOURCE, /function historyHighlighted\(text, query\)/)
-  assert.match(SOURCE, /historyHighlighted\(excerpt, historyQuery\)/)
+  assert.match(SOURCE, /historyHighlighted\(plainHistoryExcerpt\(excerpt\), historyQuery\)/)
   assert.match(SOURCE, /className: 'dsh-agchat-history-hit'/)
   assert.match(CSS, /\.dsh-agchat ::highlight\(dsh-agchat-history-hit\) \{ background-color:var\(--dsw-alias-state-warn-tertiary\)/)
   assert.match(SOURCE, /function historySearchPattern\(query\)/)
