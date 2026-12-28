@@ -486,6 +486,35 @@ test('file:// links render as compact copyable pills without navigable file anch
     await Promise.resolve()
     assert.deepEqual(calls, ['/workspace/dsh-acp-agy/plugin/client.js:4922-5045'])
     assert.equal(attrs.get('data-copied'), 'true')
+
+    // When `onOpenFile` is provided, clicking delegates to preview first and
+    // falls back to copying only when `onOpenFile` explicitly returns false.
+    const opened = []
+    const previewNodes = render('Open [README.md](file:///workspace/README.md#L10)', {
+      copyPathLabel: '点击复制路径',
+      openFileLabel: '点击预览',
+      onOpenFile: (ref) => {
+        opened.push(ref)
+        return true
+      },
+    })
+    const previewButtons = elements(previewNodes).filter(el => el.type === 'button' && el.props.className === 'dsh-agchat-md-file')
+    assert.equal(previewButtons.length, 1)
+    assert.equal(previewButtons[0].props['data-file-action'], 'preview')
+    assert.equal(previewButtons[0].props.title, '/workspace/README.md:10 · 点击预览')
+    previewButtons[0].props.onClick({ currentTarget: fakeButton })
+    await Promise.resolve()
+    assert.deepEqual(opened, [{ path: '/workspace/README.md', name: 'README.md', line: '10', copyText: '/workspace/README.md:10' }])
+    assert.equal(calls.length, 1, 'handled preview does not overwrite clipboard')
+
+    const fallbackNodes = render('Open [README.md](file:///workspace/README.md)', {
+      openFileLabel: '点击预览',
+      onOpenFile: () => false,
+    })
+    const fallbackButtons = elements(fallbackNodes).filter(el => el.type === 'button' && el.props.className === 'dsh-agchat-md-file')
+    fallbackButtons[0].props.onClick({ currentTarget: fakeButton })
+    await Promise.resolve()
+    assert.equal(calls.at(-1), '/workspace/README.md')
   } finally {
     if (descriptor === undefined) delete globalThis.navigator
     else Object.defineProperty(globalThis, 'navigator', descriptor)

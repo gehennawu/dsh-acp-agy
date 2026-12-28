@@ -554,16 +554,27 @@ export function createMarkdownRenderer(createElement) {
         const labelHasLine = !useFallbackName && fileRef.line !== ''
           && new RegExp(`(?::|#L?)${fileRef.line.replace(/-/g, '(?:-L?)')}(?:$|\\b)`, 'i').test(plainLabel)
         const showLine = fileRef.line !== '' && !labelHasLine
-        const tooltip = context.labels.copyPath !== ''
-          ? `${fileRef.copyText} · ${context.labels.copyPath}`
+        const hasOpenHandler = typeof context.onOpenFile === 'function'
+        const actionHint = hasOpenHandler
+          ? context.labels.openFile
+          : context.labels.copyPath
+        const tooltip = actionHint !== ''
+          ? `${fileRef.copyText} · ${actionHint}`
           : fileRef.copyText
         return h('button', {
           key: context.nextKey(),
           type: 'button',
           className: 'dsh-agchat-md-file',
+          'data-file-action': hasOpenHandler ? 'preview' : 'copy',
           title: tooltip,
           'aria-label': tooltip,
-          onClick: (event) => copyCode(fileRef.copyText, event?.currentTarget),
+          onClick: (event) => {
+            if (hasOpenHandler) {
+              const handled = context.onOpenFile(fileRef, event)
+              if (handled !== false) return
+            }
+            copyCode(fileRef.copyText, event?.currentTarget)
+          },
         },
         h('span', { className: 'dsh-agchat-md-file-label' }, displayLabel),
         showLine ? h('span', { className: 'dsh-agchat-md-file-line' }, `:${fileRef.line}`) : null)
@@ -818,14 +829,18 @@ export function createMarkdownRenderer(createElement) {
     const settings = options !== null && typeof options === 'object' ? options : {}
     const copyLabel = typeof settings.copyLabel === 'string' && settings.copyLabel !== '' ? settings.copyLabel : 'Copy code'
     const copyPathLabel = typeof settings.copyPathLabel === 'string' && settings.copyPathLabel !== '' ? settings.copyPathLabel : 'Click to copy path'
+    const openFileLabel = typeof settings.openFileLabel === 'string' && settings.openFileLabel !== '' ? settings.openFileLabel : 'Click to preview file'
     const renderMermaid = typeof settings.renderMermaid === 'function' ? settings.renderMermaid : null
-    const cacheable = renderMermaid === null || !/mermaid/i.test(source)
-    const key = `${copyLabel}\u0000${copyPathLabel}\u0000${source}`
+    const onOpenFile = typeof settings.onOpenFile === 'function' ? settings.onOpenFile : null
+    const cacheable = (renderMermaid === null || !/mermaid/i.test(source))
+      && (onOpenFile === null || !/file:\/\//i.test(source))
+    const key = `${copyLabel}\u0000${copyPathLabel}\u0000${openFileLabel}\u0000${source}`
     const cached = cacheable ? cache.get(key) : undefined
     if (cached !== undefined) return cached.children
     const context = {
-      labels: { copy: copyLabel, copyPath: copyPathLabel },
+      labels: { copy: copyLabel, copyPath: copyPathLabel, openFile: openFileLabel },
       renderMermaid,
+      onOpenFile,
       nextKey: (() => {
         let next = 0
         return () => {

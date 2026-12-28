@@ -2176,12 +2176,30 @@ window.__ModuleLoader__.load({
       'quotaCard.hint': 'Switch to another available model to keep chatting.',
       'quotaCard.switchModel': 'Select another model',
       'needsYou.badge': 'Needs you',
+      'needsYou.permission': 'Needs approval',
+      'needsYou.question': 'Needs answer',
       'slots.label': 'Open conversations',
       'running.label': 'Running',
       'running.open': 'Open running and idle conversations',
       'running.hint': 'Switching keeps background turns running.',
       'running.empty': 'No open conversations.',
       'running.count': '{count} open',
+      'running.attention': 'Needs you',
+      'running.unreadBadge': '{count} unread',
+      'running.state.permission': 'Approval',
+      'running.state.question': 'Question',
+      'running.state.error': 'Error',
+      'running.state.connecting': 'Starting',
+      'running.state.working': 'Working',
+      'running.state.unread': 'Unread',
+      'running.state.ready': 'Idle',
+      'running.state.idle': 'Paused',
+      'running.group.attention': 'Needs you',
+      'running.group.error': 'Errors',
+      'running.group.working': 'Running',
+      'running.group.unread': 'Unread',
+      'running.group.idle': 'Idle / Paused',
+      'running.summary.item': '{label} {count}',
       'slots.add': 'New chat',
       'slots.switch': 'Switch conversation',
       'slots.otherSessions': '{count} other conversation(s)',
@@ -2237,6 +2255,41 @@ window.__ModuleLoader__.load({
       'timeline.tab.activity': 'Activity',
       'timeline.tab.changes': 'Changes',
       'timeline.tab.subagents': 'Subagents',
+      'timeline.tab.preview': 'Preview',
+      'filePreview.title': 'File preview',
+      'filePreview.open': 'Preview',
+      'filePreview.openTitle': 'Preview {path}',
+      'filePreview.loading': 'Loading file…',
+      'filePreview.viewRendered': 'Preview',
+      'filePreview.viewSource': 'Source',
+      'filePreview.scriptsOn': 'Scripts on',
+      'filePreview.scriptsOff': 'Scripts off',
+      'filePreview.scriptsHint': 'Toggle sandboxed JavaScript in this HTML preview',
+      'filePreview.scriptsBanner': 'Static preview — buttons and JS interactions are paused.',
+      'filePreview.scriptsEnable': 'Enable interaction',
+      'filePreview.expand': 'Expand',
+      'filePreview.restore': 'Restore',
+      'filePreview.expandHint': 'Expand preview to a larger view (Esc to restore)',
+      'filePreview.refresh': 'Refresh',
+      'filePreview.copyPath': 'Copy path',
+      'filePreview.copied': 'Copied',
+      'filePreview.openInWorkspace': 'Open in workspace sidebar',
+      'filePreview.openingWorkspace': 'Opening…',
+      'filePreview.loadMore': 'Load more lines',
+      'filePreview.loadingMore': 'Loading…',
+      'filePreview.truncatedNote': 'Showing the first {lines} lines.',
+      'filePreview.unsupportedTitle': 'Inline preview is not available for this file type',
+      'filePreview.unsupportedHint': 'Markdown, HTML, and text/code files preview inline here. Use the workspace sidebar for PDF, Office, spreadsheets, images, and folders.',
+      'filePreview.directoryHint': 'Folders can be browsed in the workspace sidebar.',
+      'filePreview.error.notFound': 'File not found.',
+      'filePreview.error.tooLarge': 'File exceeds the inline preview size limit.',
+      'filePreview.error.notText': 'This file is not UTF-8 text.',
+      'filePreview.error.notRegular': 'This path is not a regular file (for example a folder or symlink).',
+      'filePreview.error.noSession': 'No DSH session is available to authorize reading this file. Open a session in this workspace first.',
+      'filePreview.error.unavailable': 'DSH file preview service is unavailable in this environment.',
+      'filePreview.error.readFailed': 'Could not read this file.',
+      'filePreview.error.jumpFailed': 'Could not open this file in a workspace sidebar.',
+      'filePreview.retry': 'Retry',
       'timeline.changes.empty': 'No completed file edits in this conversation yet.',
       'timeline.changes.files': '{count} completed file changes',
       'timeline.changes.filesOne': '1 completed file change',
@@ -2408,6 +2461,7 @@ window.__ModuleLoader__.load({
       'attach.full': 'Attachment limit reached',
       'markdown.copy': 'Copy code',
       'markdown.copyPath': 'Click to copy path',
+      'markdown.openFile': 'Click to preview',
       'copy.message': 'Copy message',
       'copy.copied': 'Copied',
       'copy.failed': 'Copy failed',
@@ -3386,12 +3440,30 @@ window.__ModuleLoader__.load({
       'quotaCard.hint': '可以切换到其他可用模型继续对话。',
       'quotaCard.switchModel': '切换其他模型',
       'needsYou.badge': '待确认',
+      'needsYou.permission': '待审批',
+      'needsYou.question': '待回答',
       'slots.label': '已打开的对话',
       'running.label': '运行中',
       'running.open': '查看运行中与空闲会话',
       'running.hint': '切走会话不会中断后台执行',
       'running.empty': '暂无已打开的会话。',
       'running.count': '{count} 个会话',
+      'running.attention': '待你处理',
+      'running.unreadBadge': '待查 {count}',
+      'running.state.permission': '待审批',
+      'running.state.question': '待回答',
+      'running.state.error': '异常',
+      'running.state.connecting': '启动中',
+      'running.state.working': '执行中',
+      'running.state.unread': '待查看',
+      'running.state.ready': '空闲',
+      'running.state.idle': '暂停',
+      'running.group.attention': '需要你处理',
+      'running.group.error': '异常',
+      'running.group.working': '执行中',
+      'running.group.unread': '待查看',
+      'running.group.idle': '空闲 / 暂停',
+      'running.summary.item': '{label} {count}',
       'slots.add': '新对话',
       'slots.switch': '切换对话',
       'slots.otherSessions': '其他 {count} 个会话',
@@ -3447,6 +3519,41 @@ window.__ModuleLoader__.load({
       'timeline.tab.activity': '执行',
       'timeline.tab.changes': '变更',
       'timeline.tab.subagents': '子代理',
+      'timeline.tab.preview': '预览',
+      'filePreview.title': '文件预览',
+      'filePreview.open': '预览',
+      'filePreview.openTitle': '预览 {path}',
+      'filePreview.loading': '正在读取文件…',
+      'filePreview.viewRendered': '预览',
+      'filePreview.viewSource': '源码',
+      'filePreview.scriptsOn': '已启用脚本',
+      'filePreview.scriptsOff': '脚本已禁用',
+      'filePreview.scriptsHint': '切换此 HTML 预览的隔离脚本执行',
+      'filePreview.scriptsBanner': '当前为静态预览，页面内按钮和脚本交互已暂停。',
+      'filePreview.scriptsEnable': '启用交互',
+      'filePreview.expand': '放大',
+      'filePreview.restore': '还原',
+      'filePreview.expandHint': '放大预览窗口（按 Esc 还原）',
+      'filePreview.refresh': '刷新',
+      'filePreview.copyPath': '复制路径',
+      'filePreview.copied': '已复制',
+      'filePreview.openInWorkspace': '在工作区右侧栏打开',
+      'filePreview.openingWorkspace': '正在打开…',
+      'filePreview.loadMore': '加载更多行',
+      'filePreview.loadingMore': '正在加载…',
+      'filePreview.truncatedNote': '已显示前 {lines} 行。',
+      'filePreview.unsupportedTitle': '暂不支持在此分栏直接预览此文件类型',
+      'filePreview.unsupportedHint': '此处支持直接预览 Markdown、HTML 与文本/代码文件；PDF、Office、表格、图片与文件夹可在工作区右侧栏中打开。',
+      'filePreview.directoryHint': '文件夹可在工作区右侧栏文件树中浏览。',
+      'filePreview.error.notFound': '找不到该文件。',
+      'filePreview.error.tooLarge': '文件超出内置预览大小限制。',
+      'filePreview.error.notText': '该文件不是 UTF-8 文本，无法按文本预览。',
+      'filePreview.error.notRegular': '该路径不是普通文件（例如文件夹或符号链接）。',
+      'filePreview.error.noSession': '当前没有可用于授权读取此文件的 DSH 会话，请先在对应工作区打开一个会话。',
+      'filePreview.error.unavailable': '当前环境未提供 DSH 文件读取服务。',
+      'filePreview.error.readFailed': '读取文件失败。',
+      'filePreview.error.jumpFailed': '未能打开对应工作区的右侧栏预览。',
+      'filePreview.retry': '重试',
       'timeline.changes.empty': '本会话暂无已完成的文件修改。',
       'timeline.changes.files': '已完成 {count} 个文件的修改',
       'timeline.changes.filesOne': '已完成 1 个文件的修改',
@@ -3618,6 +3725,7 @@ window.__ModuleLoader__.load({
       'attach.full': '附件数量已达上限',
       'markdown.copy': '复制代码',
       'markdown.copyPath': '点击复制路径',
+      'markdown.openFile': '点击预览',
       'copy.message': '复制消息',
       'copy.copied': '已复制',
       'copy.failed': '复制失败',
@@ -9548,6 +9656,9 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-tool-detail-more:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:2px; }
 .dsh-agchat-tool-locations { display:flex; flex-wrap:wrap; gap:4px; list-style:none; margin:5px 0 0; padding:0; }
 .dsh-agchat-tool-locations li { min-width:0; padding:1px 5px; border-radius:4px; background:var(--dsw-alias-markdown-tag); color:var(--dsw-alias-label-secondary); font-size:11px; overflow-wrap:anywhere; }
+.dsh-agchat-tool-location-btn { display:inline-flex; align-items:baseline; max-width:100%; padding:0; border:0; background:transparent; color:var(--dsw-alias-state-business-primary); font:inherit; cursor:pointer; text-align:start; overflow-wrap:anywhere; }
+.dsh-agchat-tool-location-btn:hover { text-decoration:underline; text-underline-offset:2px; }
+.dsh-agchat-tool-location-btn:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:1px; border-radius:3px; }
 .dsh-agchat-autoreview { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 6px; margin-top:4px; font-size:11px; line-height:1.45; color:var(--dsw-alias-label-secondary); min-width:0; overflow-wrap:anywhere; }
 .dsh-agchat-autoreview-badge { display:inline-block; padding:1px 6px; border-radius:4px; background:var(--dsw-alias-markdown-tag); font-weight:550; }
 .dsh-agchat-autoreview[data-decision="approved"] .dsh-agchat-autoreview-badge { color:var(--dsw-alias-state-success-primary); }
@@ -9684,7 +9795,62 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 @media (pointer: coarse), (max-width: 600px) { .dsh-agchat-width-handle, .dsh-agchat-width-badge { display:none; } }
 .dsh-agchat-timeline-backdrop { position:absolute; inset:0; z-index:29; border:0; margin:0; padding:0; background: var(--dsw-alias-bg-mask-3); cursor:pointer; }
 .dsh-agchat-timeline-pane { display:flex; flex-direction:column; flex:0 0 344px; width:344px; max-width:44%; min-width:0; min-height:0; border-inline-start:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); }
+.dsh-agchat-timeline-pane[data-preview="true"] { flex:0 0 480px; width:480px; max-width:52%; }
 .dsh-agchat-timeline-pane[data-mode="overlay"] { position:absolute; inset:0 0 0 auto; z-index:30; flex:none; width:min(360px, 100%); max-width:100%; box-shadow: var(--dsw-shadow-lv2); }
+.dsh-agchat-timeline-pane[data-mode="overlay"][data-preview="true"] { width:min(520px, 100%); }
+.dsh-agchat-timeline-scroll[data-preview="true"] { padding:0; gap:0; overflow:hidden; }
+.dsh-agchat-fprev { display:flex; flex-direction:column; flex:1 1 auto; min-width:0; min-height:0; }
+.dsh-agchat-fprev-backdrop { position:fixed; inset:0; z-index:47; border:0; margin:0; padding:0; background: var(--dsw-alias-bg-mask-3); cursor:pointer; }
+.dsh-agchat-fprev[data-expanded="true"] { position:fixed; inset:max(14px, var(--dsh-agchat-top-chrome)) 16px 16px; z-index:48; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background: var(--dsw-alias-bg-base); box-shadow: var(--dsw-elevation-prominent); overflow:hidden; animation: dsh-agchat-pop .16s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.dsh-agchat-fprev-head { flex:none; display:flex; flex-direction:column; gap:3px; padding:8px 12px 7px; border-bottom:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); }
+.dsh-agchat-fprev-title-row { display:flex; align-items:center; gap:8px; min-width:0; }
+.dsh-agchat-fprev-title-main { flex:1 1 auto; display:flex; align-items:center; gap:6px; min-width:0; }
+.dsh-agchat-fprev-name { font-size:13px; font-weight:600; line-height:1.35; color: var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.dsh-agchat-fprev-line-badge { flex:none; padding:0 6px; border-radius:999px; corner-shape:round; background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-secondary); font-family: var(--ds-font-family-code, monospace); font-size:10.5px; line-height:17px; font-variant-numeric:tabular-nums; }
+.dsh-agchat-fprev-actions { flex:none; display:inline-flex; align-items:center; gap:2px; margin-inline-start:auto; }
+.dsh-agchat-fprev-sep { flex:none; width:1px; height:14px; margin-inline:3px; background: var(--dsw-alias-border-l2); }
+.dsh-agchat-fprev-seg { display:inline-flex; align-items:center; padding:2px; border-radius:7px; border:1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-card-fill); }
+.dsh-agchat-fprev-seg-btn { display:inline-flex; align-items:center; justify-content:center; width:24px; height:20px; padding:0; border:0; border-radius:5px; background:transparent; color: var(--dsw-alias-label-tertiary); cursor:pointer; transition: background .12s ease, color .12s ease; }
+.dsh-agchat-fprev-seg-btn:hover { color: var(--dsw-alias-label-primary); }
+.dsh-agchat-fprev-seg-btn[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-shadow-lv1); }
+.dsh-agchat-fprev-seg-btn:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:1px; }
+.dsh-agchat-fprev-iconbtn { display:inline-flex; align-items:center; justify-content:center; flex:none; width:26px; height:26px; padding:0; border:0; border-radius:7px; background:transparent; color: var(--dsw-alias-label-secondary); cursor:pointer; transition: background .12s ease, color .12s ease; }
+.dsh-agchat-fprev-iconbtn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-agchat-fprev-iconbtn:disabled { opacity:.42; cursor:default; }
+.dsh-agchat-fprev-iconbtn[data-active="true"] { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 14%, transparent); color: var(--dsw-alias-state-business-primary); }
+.dsh-agchat-fprev-iconbtn[data-active="true"]:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 22%, transparent); color: var(--dsw-alias-state-business-primary); }
+.dsh-agchat-fprev-iconbtn[data-copied="true"] { color: var(--dsw-alias-state-success-primary); }
+.dsh-agchat-fprev-iconbtn[data-loading="true"] > svg { animation: dsh-agchat-spin 0.85s linear infinite; }
+.dsh-agchat-fprev-iconbtn:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:1px; }
+.dsh-agchat-fprev-path-btn { display:flex; align-items:center; gap:5px; width:100%; min-width:0; margin:0 -4px; padding:2px 4px; border:0; border-radius:5px; background:transparent; color: var(--dsw-alias-label-tertiary); font:inherit; text-align:left; cursor:pointer; transition: background .12s ease, color .12s ease; }
+.dsh-agchat-fprev-path-btn:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-fprev-path-btn[data-copied="true"] { color: var(--dsw-alias-state-success-primary); }
+.dsh-agchat-fprev-path-btn:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:1px; }
+.dsh-agchat-fprev-path { flex:0 1 auto; min-width:0; font-family: var(--ds-font-family-code, monospace); font-size:11px; line-height:1.35; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; direction:rtl; text-align:left; }
+.dsh-agchat-fprev-path-icon { flex:none; display:inline-flex; align-items:center; opacity:0; transition: opacity .12s ease; }
+.dsh-agchat-fprev-path-btn:hover .dsh-agchat-fprev-path-icon, .dsh-agchat-fprev-path-btn[data-copied="true"] .dsh-agchat-fprev-path-icon, .dsh-agchat-fprev-path-btn:focus-visible .dsh-agchat-fprev-path-icon { opacity:1; }
+.dsh-agchat-fprev-btn { display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:7px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-secondary); font:inherit; font-size:11.5px; font-weight:500; line-height:16px; cursor:pointer; white-space:nowrap; transition: background .12s ease, color .12s ease, border-color .12s ease; }
+.dsh-agchat-fprev-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-agchat-fprev-btn:disabled { opacity:.5; cursor:default; }
+.dsh-agchat-fprev-btn[data-variant="primary"] { border-color: transparent; background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); }
+.dsh-agchat-fprev-btn[data-variant="primary"]:hover:not(:disabled) { opacity:.92; background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); }
+.dsh-agchat-fprev-btn:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:1px; }
+.dsh-agchat-fprev-body { flex:1 1 auto; min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; }
+.dsh-agchat-fprev-body[data-html="true"] { display:flex; flex-direction:column; overflow:hidden; }
+.dsh-agchat-fprev-md { padding:14px 16px 24px; }
+.dsh-agchat-fprev-script-banner { flex:none; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 10px; padding:7px 14px; font-size:11.5px; line-height:1.4; color: var(--dsw-alias-state-warn-primary); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, var(--dsw-alias-bg-layer-2)); border-bottom:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 28%, var(--dsw-alias-border-l2)); }
+.dsh-agchat-fprev-html-wrap { display:flex; flex-direction:column; flex:1 1 auto; min-width:0; min-height:0; height:100%; overflow:hidden; }
+.dsh-agchat-fprev-iframe { display:block; flex:1 1 auto; width:100%; height:100%; min-height:320px; border:0; background: var(--dsw-alias-bg-layer-1); }
+.dsh-agchat-fprev-code { margin:0; padding:10px 0 18px; font-family: var(--ds-font-family-code, monospace); font-size: var(--dsh-code-font-size, 11.5px); line-height:1.58; color: var(--dsw-alias-label-primary); }
+.dsh-agchat-fprev-code-line { display:grid; grid-template-columns:46px minmax(0, 1fr); gap:10px; padding:0 12px 0 6px; min-height:18px; }
+.dsh-agchat-fprev-code-line[data-target-line="true"] { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 16%, transparent); }
+.dsh-agchat-fprev-code-num { text-align:right; color: var(--dsw-alias-label-tertiary); user-select:none; font-variant-numeric:tabular-nums; }
+.dsh-agchat-fprev-code-text { white-space:pre-wrap; overflow-wrap:anywhere; min-width:0; }
+.dsh-agchat-fprev-state { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:28px 18px; text-align:center; color: var(--dsw-alias-label-secondary); font-size:12.5px; line-height:1.55; }
+.dsh-agchat-fprev-state-title { font-size:13.5px; font-weight:600; color: var(--dsw-alias-label-primary); }
+.dsh-agchat-fprev-state-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; margin-top:4px; }
+.dsh-agchat-fprev-more { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; border-top:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); font-size:11.5px; color: var(--dsw-alias-label-tertiary); }
+.dsh-agchat-fprev-jump-error { padding:6px 14px; font-size:11.5px; color: var(--dsw-alias-state-error-primary); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent); border-bottom:1px solid var(--dsw-alias-border-l2); }
 .dsh-agchat-timeline-topbar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 10px 0 14px; padding-top:var(--dsh-agchat-top-chrome); border-bottom:1px solid var(--dsw-alias-border-l2); }
 .dsh-agchat-timeline-tabs { display:flex; align-items:center; gap:14px; min-width:0; overflow-x:auto; scrollbar-width:none; }
 .dsh-agchat-timeline-tabs::-webkit-scrollbar { display:none; }
@@ -10077,31 +10243,52 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-chip-title[data-merged="true"]:hover, .dsh-agchat-chip-title[data-merged="true"][data-open="true"] { background:var(--dsw-alias-label-primary); color:var(--dsw-alias-bg-layer-1); opacity:0.9; }
 .dsh-agchat-running-btn { flex:none; display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 9px; border:1px solid var(--dsw-alias-border-l1); border-radius:var(--dsw-radius-sm, 7px); background:var(--dsw-alias-card-fill); color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; font-weight:500; line-height:1; white-space:nowrap; cursor:pointer; transition:background .14s ease, border-color .14s ease; }
 .dsh-agchat-running-btn:hover:not(:disabled), .dsh-agchat-running-btn[data-open="true"] { background:var(--dsw-alias-interactive-bg-hover); border-color:var(--dsw-alias-border-l2); }
-.dsh-agchat-running-btn[data-attention="true"] { border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 45%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent); }
+.dsh-agchat-running-btn[data-attention="true"], .dsh-agchat-running-btn[data-tone="warn"] { border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 45%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent); color:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-running-btn[data-tone="error"] { border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 45%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 11%, transparent); color:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-running-btn[data-tone="working"] { border-color:color-mix(in srgb, var(--dsw-alias-state-business-primary) 38%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, transparent); }
+.dsh-agchat-running-btn[data-tone="unread"] { border-color:color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent); background:color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); color:var(--dsw-alias-brand-text); }
+.dsh-agchat-running-btn[data-tone="idle"] { color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-running-btn:disabled { opacity:.45; cursor:default; }
 .dsh-agchat-running-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-running-dot { flex:none; width:7px; height:7px; border-radius:999px; background:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-running-dot[data-phase="working"], .dsh-agchat-running-dot[data-phase="connecting"] { background:var(--dsw-alias-state-business-primary); animation:dsh-agchat-breathe 1.6s ease-in-out infinite; }
+.dsh-agchat-running-dot[data-phase="unread"] { background:var(--dsw-alias-brand-primary); }
 .dsh-agchat-running-dot[data-phase="ready"] { background:var(--dsw-alias-state-success-primary); }
-.dsh-agchat-running-dot[data-phase="waiting"] { background:var(--dsw-alias-state-warn-primary); animation:dsh-agchat-breathe 1.4s ease-in-out infinite; }
+.dsh-agchat-running-dot[data-phase="waiting"], .dsh-agchat-running-dot[data-phase="permission"], .dsh-agchat-running-dot[data-phase="question"] { background:var(--dsw-alias-state-warn-primary); animation:dsh-agchat-breathe 1.4s ease-in-out infinite; }
 .dsh-agchat-running-dot[data-phase="error"] { background:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-running-count { flex:none; min-width:16px; height:16px; padding:0 4px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); font-size:10.5px; font-weight:650; font-variant-numeric:tabular-nums; }
-.dsh-agchat-running-btn[data-attention="true"] .dsh-agchat-running-count { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 24%, transparent); color:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-running-btn[data-attention="true"] .dsh-agchat-running-count, .dsh-agchat-running-btn[data-tone="warn"] .dsh-agchat-running-count { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 24%, transparent); color:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-running-btn[data-tone="error"] .dsh-agchat-running-count { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 20%, transparent); color:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-running-btn[data-tone="working"] .dsh-agchat-running-count { background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 18%, transparent); color:var(--dsw-alias-state-business-primary); }
+.dsh-agchat-running-btn[data-tone="unread"] .dsh-agchat-running-count { background:color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); color:var(--dsw-alias-brand-text); }
+.dsh-agchat-running-extra { flex:none; display:inline-flex; align-items:center; height:16px; padding:0 5px; border-radius:999px; background:color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); color:var(--dsw-alias-brand-text); font-size:10.5px; font-weight:650; font-variant-numeric:tabular-nums; }
 .dsh-agchat-running-pop { position:absolute; top:calc(100% + 6px); right:0; z-index:34; display:flex; flex-direction:column; gap:4px; width:min(332px, 100%); max-height:min(420px, 65dvh); padding:6px; border:0; border-radius:11px; --dsw-elevation-stroke-color:var(--dsw-alias-border-l1); background:var(--dsw-specific-menu); backdrop-filter:var(--dsw-menu-backdrop-filter); box-shadow:var(--dsw-elevation-prominent); overflow:hidden; transform-origin:top right; animation:dsh-agchat-popover-down .15s cubic-bezier(0.16, 1, 0.3, 1) both; }
 body[data-ds-dark-theme] .dsh-agchat-running-pop { --dsw-elevation-stroke-color:var(--dsw-alias-border-l3); }
 .dsh-agchat-running-pop-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:2px 6px 6px; border-bottom:1px solid var(--dsw-alias-border-l1); font-size:11.5px; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-running-pop-head strong { color:var(--dsw-alias-label-primary); font-weight:650; }
 .dsh-agchat-running-pop-list { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:2px; padding:2px 0; }
-.dsh-agchat-running-item { width:100%; display:flex; align-items:flex-start; gap:8px; padding:7px 8px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--dsw-alias-label-primary); font:inherit; text-align:left; cursor:pointer; transition:background .12s ease, border-color .12s ease; }
+.dsh-agchat-running-group { display:flex; flex-direction:column; gap:2px; }
+.dsh-agchat-running-group + .dsh-agchat-running-group { margin-top:4px; padding-top:4px; border-top:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-running-group-label { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:2px 8px; font-size:10.5px; font-weight:650; line-height:1.4; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-running-item { width:100%; display:flex; align-items:flex-start; gap:8px; padding:6.5px 8px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--dsw-alias-label-primary); font:inherit; text-align:left; cursor:pointer; transition:background .12s ease, border-color .12s ease; }
 .dsh-agchat-running-item:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-running-item[data-active="true"] { background:var(--dsw-alias-interactive-bg-hover); border-color:var(--dsw-alias-border-l2); }
 .dsh-agchat-running-item:disabled { opacity:.55; cursor:default; }
 .dsh-agchat-running-item .dsh-agchat-running-dot { margin-top:5px; }
-.dsh-agchat-running-item-body { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.dsh-agchat-running-item-body { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; }
 .dsh-agchat-running-item-title { font-size:12.5px; font-weight:550; line-height:1.35; color:var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dsh-agchat-running-item[data-unread="true"] .dsh-agchat-running-item-title { font-weight:700; }
 .dsh-agchat-running-item-meta { display:flex; align-items:center; flex-wrap:wrap; gap:4px; font-size:11px; line-height:1.35; color:var(--dsw-alias-label-tertiary); }
-.dsh-agchat-running-item-meta[data-phase="waiting"] .dsh-agchat-running-item-phase { color:var(--dsw-alias-state-warn-primary); font-weight:600; }
-.dsh-agchat-running-item-meta[data-phase="working"] .dsh-agchat-running-item-phase { color:var(--dsw-alias-state-business-primary); }
+.dsh-agchat-running-item-pill { flex:none; align-self:center; font-size:10.5px; font-weight:600; line-height:1.4; padding:1px 6.5px; border-radius:999px; background:var(--dsw-alias-card-fill); color:var(--dsw-alias-label-secondary); white-space:nowrap; }
+.dsh-agchat-running-item-pill[data-phase="waiting"], .dsh-agchat-running-item-pill[data-phase="permission"], .dsh-agchat-running-item-pill[data-phase="question"] { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 16%, transparent); color:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-running-item-pill[data-phase="error"] { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 14%, transparent); color:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-running-item-pill[data-phase="working"], .dsh-agchat-running-item-pill[data-phase="connecting"] { background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 14%, transparent); color:var(--dsw-alias-state-business-primary); }
+.dsh-agchat-running-item-pill[data-phase="unread"] { background:color-mix(in srgb, var(--dsw-alias-brand-primary) 15%, transparent); color:var(--dsw-alias-brand-text); }
+.dsh-agchat-running-item-pill[data-phase="ready"] { background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 14%, transparent); color:var(--dsw-alias-state-success-primary); }
+.dsh-agchat-running-item-meta[data-phase="waiting"] .dsh-agchat-running-item-phase, .dsh-agchat-running-item-meta[data-phase="permission"] .dsh-agchat-running-item-phase, .dsh-agchat-running-item-meta[data-phase="question"] .dsh-agchat-running-item-phase { color:var(--dsw-alias-state-warn-primary); font-weight:600; }
+.dsh-agchat-running-item-meta[data-phase="error"] .dsh-agchat-running-item-phase { color:var(--dsw-alias-state-error-primary); font-weight:600; }
+.dsh-agchat-running-item-meta[data-phase="working"] .dsh-agchat-running-item-phase, .dsh-agchat-running-item-meta[data-phase="connecting"] .dsh-agchat-running-item-phase { color:var(--dsw-alias-state-business-primary); }
+.dsh-agchat-running-item-meta[data-phase="unread"] .dsh-agchat-running-item-phase { color:var(--dsw-alias-brand-text); font-weight:600; }
 .dsh-agchat-running-pop-foot { padding:5px 6px 2px; border-top:1px solid var(--dsw-alias-border-l1); font-size:11px; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-launcher-card { flex:none; margin:6px 8px 8px; padding:9px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background:var(--dsw-alias-card-fill); display:flex; flex-direction:column; gap:7px; }
 .dsh-agchat-launcher-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
@@ -10130,7 +10317,7 @@ body[data-ds-dark-theme] .dsh-agchat-running-pop { --dsw-elevation-stroke-color:
   .dsh-agchat-launcher-back { display:inline-flex; }
 }
 @container dsh-agchat-pane (max-width: 420px) {
-  .dsh-agchat-running-label { display:none; }
+  .dsh-agchat-running-label, .dsh-agchat-running-extra { display:none; }
   .dsh-agchat-running-btn { padding:0 7px; gap:4px; }
 }
 .dsh-agchat-chip-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
@@ -10742,7 +10929,7 @@ body[data-ds-dark-theme] .dsh-agchat-cli-ref-card { --dsw-elevation-stroke-color
   .dsh-agchat-cli-ref-tab { min-height:36px; line-height:34px; padding:0 12px; }
 }
 @media (max-width: 600px) {
-  .dsh-agchat-running-label { display:none; }
+  .dsh-agchat-running-label, .dsh-agchat-running-extra { display:none; }
   .dsh-agchat-running-btn { height:32px; padding:0 7px; gap:4px; }
   .dsh-agchat-statusbar { padding-top:calc(8px + var(--dsh-agchat-top-chrome)); padding-bottom:6px; }
   .dsh-agchat-statusbar-inner { gap:6px; }
@@ -11899,6 +12086,7 @@ ${PLUGIN_UPDATE_STYLE}
      * back to literal text instead of breaking the transcript.
      */
     let markdownRenderer = null
+    let markdownTokenizer = null
     let markdownRequest = null
     const markdownListeners = new Set()
 
@@ -11928,6 +12116,7 @@ ${PLUGIN_UPDATE_STYLE}
           : null
         if (render === null) throw new Error('client.markdown.js exported no renderMarkdown')
         markdownRenderer = render
+        markdownTokenizer = typeof module.tokenizeCode === 'function' ? module.tokenizeCode : null
         for (const listener of markdownListeners) {
           try {
             listener()
@@ -12212,7 +12401,7 @@ ${PLUGIN_UPDATE_STYLE}
 
     /**
      * Assistant text: Markdown once the chunk is ready, literal text otherwise.
-     * @param {{text: string, streaming?: boolean, markdown: ((text: string, options?: object) => Array<object | string>) | null, t: (key: string, params?: object) => string}} props - text props.
+     * @param {{text: string, streaming?: boolean, markdown: ((text: string, options?: object) => Array<object | string>) | null, t: (key: string, params?: object) => string, onOpenFile?: Function | null}} props - text props.
      * @returns {object} body element.
      */
     function AssistantText(props) {
@@ -12227,6 +12416,8 @@ ${PLUGIN_UPDATE_STYLE}
         children = render(props.text, {
           copyLabel: props.t('markdown.copy'),
           copyPathLabel: props.t('markdown.copyPath'),
+          openFileLabel: props.t('markdown.openFile'),
+          onOpenFile: typeof props.onOpenFile === 'function' ? props.onOpenFile : undefined,
           renderMermaid: (code, meta) => h(MermaidDiagram, {
             key: meta.key,
             code,
@@ -12879,7 +13070,7 @@ ${PLUGIN_UPDATE_STYLE}
      * @returns {object} React element.
      */
     function ToolDiff(props) {
-      const { diff, t, detailsRef, initiallyOpen, position, onAnnotate } = props
+      const { diff, t, detailsRef, initiallyOpen, position, onAnnotate, onOpenFile } = props
       const [openFolds, setOpenFolds] = useState(() => new Set())
       const [viewMode, setViewMode] = useState('unified')
       const [copied, setCopied] = useState(false)
@@ -13058,19 +13249,31 @@ ${PLUGIN_UPDATE_STYLE}
             ? `L${annotating.startLine}-${annotating.endLine}`
             : `L${annotating.startLine}`)
           : '?')
+      const canPreviewDiff = typeof onOpenFile === 'function' && typeof diff?.path === 'string' && diff.path.trim() !== ''
+      const openDiffFile = (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        if (canPreviewDiff) onOpenFile({ path: diff.path })
+      }
       return h('details', { className: 'dsh-agchat-tool-diff', ref: detailsRef, open: initiallyOpen ? true : undefined },
         h('summary', { className: 'dsh-agchat-diff-path' }, h('code', null, diff.path),
           position === undefined ? null : ` · ${position}`,
           diff.truncated === true ? ` · ${t('tools.diff.truncated')}` : null,
           h(DiffStats, { result, t }),
-          result === null ? null : h('span', { className: 'dsh-agchat-diff-head-actions' },
-            h('button', {
+          result === null && !canPreviewDiff ? null : h('span', { className: 'dsh-agchat-diff-head-actions' },
+            canPreviewDiff ? h('button', {
+              type: 'button',
+              className: 'dsh-agchat-diff-toolbtn',
+              title: t('filePreview.openTitle', { path: diff.path }),
+              onClick: openDiffFile,
+            }, t('filePreview.open')) : null,
+            result === null ? null : h('button', {
               type: 'button',
               className: 'dsh-agchat-diff-toolbtn',
               'aria-pressed': viewMode === 'split' ? 'true' : 'false',
               onClick: toggleViewMode,
             }, t(viewMode === 'split' ? 'tools.diff.unified' : 'tools.diff.split')),
-            h('button', {
+            result === null ? null : h('button', {
               type: 'button',
               className: 'dsh-agchat-diff-toolbtn',
               onClick: copyDiffText,
@@ -13127,7 +13330,7 @@ ${PLUGIN_UPDATE_STYLE}
      */
     function ToolCallList(props) {
       const { tools, thought, streaming, status, command, waiting, elapsed, stopReason, approvalReceipts, t, onOpenRuntime,
-        open, setOpen, activityJump, onActivityJump, onRevealActivity, activityExpand, onAnnotateDiff } = props
+        open, setOpen, activityJump, onActivityJump, onRevealActivity, activityExpand, onAnnotateDiff, onOpenFile } = props
       const diffNodes = useRef(new Map())
       const toolNodes = useRef(new Map())
       const toolsSubfoldRef = useRef(null)
@@ -13284,8 +13487,18 @@ ${PLUGIN_UPDATE_STYLE}
             h('span', { 'aria-hidden': 'true' }, toolDuration)))),
           renderAutoReview(tool.autoReview, t),
           locations.length === 0 ? null : h('ul', { className: 'dsh-agchat-tool-locations', 'aria-label': t('tools.locations') },
-            locations.map(({ path, line }, index) => h('li', { key: index },
-              h('code', null, Number.isInteger(line) ? `${path}:${line}` : path)))),
+            locations.map(({ path, line }, index) => {
+              const display = Number.isInteger(line) ? `${path}:${line}` : path
+              return h('li', { key: index },
+                typeof onOpenFile === 'function'
+                  ? h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-tool-location-btn',
+                    title: t('filePreview.openTitle', { path: display }),
+                    onClick: () => onOpenFile({ path, line }),
+                  }, h('code', null, display))
+                  : h('code', null, display))
+            })),
           tool.detail === '' || tool.detail === undefined
             ? null
             : h(ToolDetail, { text: tool.detail, t }),
@@ -13293,7 +13506,7 @@ ${PLUGIN_UPDATE_STYLE}
             ? h('div', { className: 'dsh-agchat-tool-diffs' },
               tool.diffs.map((diff, diffIndex) => {
                 const target = toolDiffTarget(tool.toolCallId, diffIndex)
-                return h(ToolDiff, { key: target, diff, t, onAnnotate: onAnnotateDiff, position: diffPositions.get(target), detailsRef: node => {
+                return h(ToolDiff, { key: target, diff, t, onAnnotate: onAnnotateDiff, onOpenFile, position: diffPositions.get(target), detailsRef: node => {
                   if (node === null) diffNodes.current.delete(target)
                   else diffNodes.current.set(target, node)
                 } })
@@ -14767,6 +14980,9 @@ ${PLUGIN_UPDATE_STYLE}
         onActivityQueryChange = null,
         onJumpToTurn = null,
         onAnnotateDiff = null,
+        onOpenFile = null,
+        previewFile = null,
+        renderFilePreview = null,
         changes = { files: [], totalEdits: 0, totalAdded: 0, totalRemoved: 0, hasCounts: false, exact: true },
         subagents = [],
         subagentMessages = [],
@@ -14778,13 +14994,16 @@ ${PLUGIN_UPDATE_STYLE}
         paneRef,
       } = props
       if (!open) return null
-      const activeTab = tab === 'activity'
-        ? 'activity'
-        : tab === 'changes'
-          ? 'changes'
-          : tab === 'subagents'
-            ? 'subagents'
-            : 'plan'
+      const hasPreview = previewFile !== null && typeof renderFilePreview === 'function'
+      const activeTab = tab === 'preview' && hasPreview
+        ? 'preview'
+        : tab === 'activity'
+          ? 'activity'
+          : tab === 'changes'
+            ? 'changes'
+            : tab === 'subagents'
+              ? 'subagents'
+              : 'plan'
       const changeFiles = Array.isArray(changes?.files) ? changes.files : []
       const subagentTotal = subagents.reduce((sum, row) => sum + (Number.isInteger(row?.count) && row.count > 0 ? row.count : 1), 0)
       const activityCount = activity.totalTools
@@ -15017,7 +15236,16 @@ ${PLUGIN_UPDATE_STYLE}
                           diffCount > 0
                             ? h('span', null, diffCount === 1 ? t('tools.diff.countOne') : t('tools.diff.count', { count: diffCount }))
                             : null,
-                          locationText === '' ? null : h('code', { className: 'dsh-agchat-plan-path', title: locationText }, locationText))
+                          locationText === ''
+                            ? null
+                            : typeof onOpenFile === 'function'
+                              ? h('button', {
+                                type: 'button',
+                                className: 'dsh-agchat-tool-location-btn',
+                                title: t('filePreview.openTitle', { path: locationText }),
+                                onClick: () => onOpenFile({ path: firstLocation.path, line: firstLocation.line }),
+                              }, h('code', { className: 'dsh-agchat-plan-path' }, locationText))
+                              : h('code', { className: 'dsh-agchat-plan-path', title: locationText }, locationText))
                         : null,
                       typeof tool.detail === 'string' && tool.detail !== ''
                         ? h('p', {
@@ -15201,7 +15429,7 @@ ${PLUGIN_UPDATE_STYLE}
                     }, '↗')
                     : null),
                 typeof ToolDiff === 'function'
-                  ? h(ToolDiff, { diff: edit.diff, t, onAnnotate: onAnnotateDiff })
+                  ? h(ToolDiff, { diff: edit.diff, t, onAnnotate: onAnnotateDiff, onOpenFile })
                   : h('code', null, edit.diff.path))))))))
       }
 
@@ -15210,6 +15438,7 @@ ${PLUGIN_UPDATE_STYLE}
         className: 'dsh-agchat-timeline-pane',
         'data-timeline-pane': 'true',
         'data-mode': mode,
+        'data-preview': activeTab === 'preview' ? 'true' : undefined,
         role: mode === 'overlay' ? 'dialog' : 'complementary',
         'aria-label': t('timeline.title'),
         tabIndex: -1,
@@ -15257,7 +15486,15 @@ ${PLUGIN_UPDATE_STYLE}
             onClick: () => typeof onTabChange === 'function' && onTabChange('subagents'),
           },
           t('timeline.tab.subagents'),
-          subagentTotal > 0 ? h('span', { className: 'dsh-agchat-timeline-tab-badge' }, String(subagentTotal)) : null)),
+          subagentTotal > 0 ? h('span', { className: 'dsh-agchat-timeline-tab-badge' }, String(subagentTotal)) : null),
+          hasPreview ? h('button', {
+            type: 'button',
+            role: 'tab',
+            className: 'dsh-agchat-timeline-tab',
+            'aria-selected': activeTab === 'preview',
+            title: previewFile.path || previewFile.name || t('timeline.tab.preview'),
+            onClick: () => typeof onTabChange === 'function' && onTabChange('preview'),
+          }, t('timeline.tab.preview')) : null),
         h('button', {
           type: 'button',
           className: 'dsh-agchat-iconbtn',
@@ -15265,8 +15502,15 @@ ${PLUGIN_UPDATE_STYLE}
           'aria-label': t('timeline.close'),
           onClick: onClose,
         }, h(CloseIcon, { size: 15 }))),
-      h('div', { key: activeTab, className: 'dsh-agchat-timeline-scroll', role: 'tabpanel' },
-        activeTab === 'plan'
+      h('div', {
+        key: activeTab,
+        className: 'dsh-agchat-timeline-scroll',
+        'data-preview': activeTab === 'preview' ? 'true' : undefined,
+        role: 'tabpanel',
+      },
+      activeTab === 'preview' && hasPreview
+        ? renderFilePreview()
+        : activeTab === 'plan'
           ? renderPlanTab()
           : activeTab === 'changes'
             ? renderChangesTab()
@@ -15288,6 +15532,888 @@ ${PLUGIN_UPDATE_STYLE}
       return panel
     }
     // #endregion timeline-pane
+
+    // #region file-preview
+    const FILE_PREVIEW_MD_EXTS = new Set(['md', 'markdown', 'mdx', 'mdown', 'mkd'])
+    const FILE_PREVIEW_HTML_EXTS = new Set(['html', 'htm', 'xhtml'])
+    const FILE_PREVIEW_BINARY_EXTS = new Set([
+      'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'odt', 'ods', 'odp',
+      'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'avif', 'tif', 'tiff',
+      'zip', 'tar', 'gz', 'tgz', 'bz2', 'xz', '7z', 'rar', 'jar', 'war',
+      'wasm', 'exe', 'dll', 'so', 'dylib', 'bin', 'o', 'a', 'class', 'pyc',
+      'mp3', 'wav', 'ogg', 'flac', 'm4a', 'aac', 'mp4', 'webm', 'mov', 'avi', 'mkv',
+      'woff', 'woff2', 'ttf', 'otf', 'eot', 'db', 'sqlite', 'sqlite3',
+    ])
+    const FILE_PREVIEW_CODE_LANGS = {
+      js: 'js', mjs: 'js', cjs: 'js', jsx: 'jsx',
+      ts: 'ts', mts: 'ts', cts: 'ts', tsx: 'tsx',
+      json: 'json', jsonc: 'json', json5: 'json',
+      html: 'html', htm: 'html', xhtml: 'html', xml: 'xml', svg: 'xml',
+      css: 'css', scss: 'scss', less: 'less',
+      py: 'python', pyi: 'python',
+      go: 'go', rs: 'rust',
+      c: 'c', h: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', hpp: 'cpp',
+      java: 'java', kt: 'kotlin', swift: 'swift', cs: 'csharp',
+      sh: 'sh', bash: 'bash', zsh: 'zsh', ps1: 'ps1',
+      sql: 'sql',
+      yaml: 'yaml', yml: 'yaml', toml: 'toml',
+      diff: 'diff', patch: 'diff',
+    }
+    const FILE_PREVIEW_TEXT_BASENAMES = new Set([
+      'makefile', 'dockerfile', 'jenkinsfile', 'procfile', 'gemfile', 'rakefile',
+      'license', 'licence', 'readme', 'changelog', 'authors', 'notice', 'codeowners',
+      '.gitignore', '.gitattributes', '.gitmodules', '.dockerignore', '.npmignore',
+      '.editorconfig', '.prettierrc', '.eslintrc', '.env', '.bashrc', '.zshrc', '.profile',
+    ])
+    const FILE_PREVIEW_MAX_AUTO_PAGES = 10
+
+    /**
+     * Component-encode one DSH resource path segment while keeping Windows drive
+     * colons literal, matching `@deepseek-ai/dsh-util-workspace-path`.
+     * @param {string} segment - raw path segment.
+     * @returns {string} encoded segment.
+     */
+    function encodeFileAddressSegment(segment) {
+      return encodeURIComponent(segment).replace(/%3A/gi, ':')
+    }
+
+    /**
+     * Build a DSH `dsh-resource://file/session/<sessionId>/<path>` address.
+     * @param {string} sessionId - authorizing DSH session id.
+     * @param {string} path - absolute or workspace-relative file path.
+     * @param {string} [hostId] - optional execution host id.
+     * @returns {string} resource URI, or empty string when inputs are invalid.
+     */
+    function buildSessionFileAddress(sessionId, path, hostId) {
+      if (typeof sessionId !== 'string' || sessionId.trim() === '') return ''
+      if (typeof path !== 'string' || path.trim() === '') return ''
+      const normalized = path.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
+      if (normalized === '') return ''
+      const encodedPath = normalized.split('/').map(encodeFileAddressSegment).join('/')
+      const query = typeof hostId === 'string' && hostId.length > 0 ? `?host=${encodeURIComponent(hostId)}` : ''
+      return `dsh-resource://file/session/${encodeFileAddressSegment(sessionId)}/${encodedPath}${query}`
+    }
+
+    /**
+     * Normalize a line or line-range specification into 1-based bounds.
+     * @param {unknown} raw - number or string such as `42`, `"42-50"`, `"L42"`.
+     * @returns {{line: number | null, endLine: number | null, label: string}} parsed line spec.
+     */
+    function parsePreviewLineSpec(raw) {
+      if (typeof raw === 'number' && Number.isInteger(raw) && raw > 0) {
+        return { line: raw, endLine: null, label: String(raw) }
+      }
+      if (typeof raw !== 'string') return { line: null, endLine: null, label: '' }
+      const trimmed = raw.trim()
+      if (trimmed === '') return { line: null, endLine: null, label: '' }
+      const match = /^#?L?(\d+)(?:C\d+)?(?:-L?(\d+)(?:C\d+)?)?$/i.exec(trimmed)
+      if (match === null) return { line: null, endLine: null, label: '' }
+      const start = Number.parseInt(match[1], 10)
+      const end = match[2] === undefined ? null : Number.parseInt(match[2], 10)
+      if (!Number.isInteger(start) || start <= 0) return { line: null, endLine: null, label: '' }
+      const validEnd = Number.isInteger(end) && end > start ? end : null
+      return {
+        line: start,
+        endLine: validEnd,
+        label: validEnd !== null ? `${start}-${validEnd}` : String(start),
+      }
+    }
+
+    /**
+     * Normalize a POSIX or Windows path by collapsing `.` and `..` segments
+     * without inventing a filesystem check.
+     * @param {string} value - normalized slash-separated path.
+     * @returns {string} clean path.
+     */
+    function collapseDotSegments(value) {
+      const isUnc = value.startsWith('//')
+      const driveMatch = /^([A-Za-z]:)(\/.*|$)/.exec(value)
+      const prefix = isUnc ? '//' : (driveMatch !== null ? `${driveMatch[1]}/` : (value.startsWith('/') ? '/' : ''))
+      const rest = isUnc ? value.slice(2) : (driveMatch !== null ? driveMatch[2].replace(/^\/+/, '') : (value.startsWith('/') ? value.slice(1) : value))
+      const trailingSlash = value.length > prefix.length && value.endsWith('/')
+      const out = []
+      for (const segment of rest.split('/')) {
+        if (segment === '' || segment === '.') continue
+        if (segment === '..') {
+          if (out.length > 0 && out[out.length - 1] !== '..') out.pop()
+          else if (prefix === '') out.push('..')
+        } else {
+          out.push(segment)
+        }
+      }
+      const joined = `${prefix}${out.join('/')}`
+      return trailingSlash && !joined.endsWith('/') ? `${joined}/` : joined
+    }
+
+    /**
+     * Classify a file path for inline main-panel preview vs workspace-sidebar fallback.
+     * @param {string} filePath - resolved file path.
+     * @param {boolean} isDirectory - whether the path explicitly ends with a slash.
+     * @returns {{kind: 'markdown' | 'html' | 'code' | 'unsupported', ext: string, language: string}} classification.
+     */
+    function classifyPreviewKind(filePath, isDirectory = false) {
+      if (isDirectory) return { kind: 'unsupported', ext: '', language: '' }
+      const trimmed = filePath.replace(/[/\\]+$/, '')
+      const slash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+      const base = slash >= 0 ? trimmed.slice(slash + 1) : trimmed
+      const lowerBase = base.toLowerCase()
+      const dot = lowerBase.lastIndexOf('.')
+      const ext = dot > 0 && dot < lowerBase.length - 1 ? lowerBase.slice(dot + 1) : ''
+      if (FILE_PREVIEW_MD_EXTS.has(ext)) return { kind: 'markdown', ext, language: 'markdown' }
+      if (FILE_PREVIEW_HTML_EXTS.has(ext)) return { kind: 'html', ext, language: 'html' }
+      if (ext !== '' && FILE_PREVIEW_BINARY_EXTS.has(ext)) return { kind: 'unsupported', ext, language: '' }
+      if (ext !== '') {
+        return { kind: 'code', ext, language: FILE_PREVIEW_CODE_LANGS[ext] ?? '' }
+      }
+      if (FILE_PREVIEW_TEXT_BASENAMES.has(lowerBase) || lowerBase.startsWith('.env.')) {
+        return { kind: 'code', ext: '', language: lowerBase.startsWith('.env') ? 'sh' : '' }
+      }
+      return { kind: 'code', ext: '', language: '' }
+    }
+
+    /**
+     * Resolve a file click payload (from Markdown `file://`, tool locations, or
+     * diff headers) against the active workspace directory.
+     * @param {unknown} input - file ref object `{path, line?, name?}` or raw path string.
+     * @param {string | null | undefined} workspaceDirectory - active workspace directory.
+     * @returns {object | null} normalized preview target, or null when invalid.
+     */
+    function resolvePreviewFileTarget(input, workspaceDirectory) {
+      const rawPath = typeof input === 'string'
+        ? input
+        : (input !== null && typeof input === 'object' && typeof input.path === 'string' ? input.path : '')
+      let text = rawPath.trim()
+      if (text === '' || /[\u0000-\u001f\u007f]/.test(text)) return null
+      let inlineLine = null
+      if (/^file:\/\/(?:localhost)?\//i.test(text)) {
+        let stripped = text.replace(/^file:\/\/(?:localhost)?/i, '')
+        const hashAt = stripped.indexOf('#')
+        if (hashAt >= 0) {
+          inlineLine = stripped.slice(hashAt + 1)
+          stripped = stripped.slice(0, hashAt)
+        }
+        const queryAt = stripped.indexOf('?')
+        if (queryAt >= 0) stripped = stripped.slice(0, queryAt)
+        try { stripped = decodeURIComponent(stripped) } catch {}
+        if (/^\/[A-Za-z]:\//.test(stripped)) stripped = stripped.slice(1)
+        text = stripped
+      }
+      if (inlineLine === null) {
+        const colonLine = /:(\d+)(?:(?::\d+)|(?:-(\d+)))?$/.exec(text)
+        if (colonLine !== null && text.length > colonLine[0].length) {
+          const prefix = text.slice(0, -colonLine[0].length)
+          if (!/^[A-Za-z]$/.test(prefix)) {
+            inlineLine = colonLine[2] !== undefined ? `${colonLine[1]}-${colonLine[2]}` : colonLine[1]
+            text = prefix
+          }
+        }
+      }
+      if (text === '' || /[\u0000-\u001f\u007f]/.test(text)) return null
+      const unified = text.replace(/\\/g, '/')
+      const isAbs = unified.startsWith('/') || /^[A-Za-z]:\//.test(unified) || unified.startsWith('//')
+      let resolved = unified
+      if (!isAbs) {
+        const root = typeof workspaceDirectory === 'string' ? workspaceDirectory.trim().replace(/\\/g, '/').replace(/\/+$/, '') : ''
+        if (root === '') return null
+        const rel = unified.replace(/^(?:\.\/)+/, '')
+        resolved = `${root}/${rel}`
+      }
+      resolved = collapseDotSegments(resolved)
+      if (resolved === '' || resolved === '/') return null
+      const isDirectory = resolved.endsWith('/')
+      const cleanForName = isDirectory ? resolved.slice(0, -1) : resolved
+      const lastSlash = cleanForName.lastIndexOf('/')
+      const baseName = lastSlash >= 0 ? cleanForName.slice(lastSlash + 1) : cleanForName
+      const name = baseName === '' ? resolved : (isDirectory ? `${baseName}/` : baseName)
+      const explicitLine = input !== null && typeof input === 'object' ? input.line : null
+      const lineSpec = parsePreviewLineSpec(explicitLine ?? inlineLine)
+      const { kind, ext, language } = classifyPreviewKind(resolved, isDirectory)
+      const copyText = lineSpec.label !== '' ? `${resolved}:${lineSpec.label}` : resolved
+      return {
+        path: resolved,
+        name,
+        line: lineSpec.line,
+        endLine: lineSpec.endLine,
+        lineLabel: lineSpec.label,
+        isDirectory,
+        ext,
+        language,
+        kind,
+        copyText,
+      }
+    }
+
+    /**
+     * Check whether `childPath` equals or sits inside `rootPath`.
+     * @param {string} rootPath - normalized root path.
+     * @param {string} childPath - normalized target path.
+     * @returns {boolean} true when contained.
+     */
+    function pathWithinWorkspaceRoot(rootPath, childPath) {
+      const root = normalizeWorkspacePath(rootPath)
+      const child = normalizeWorkspacePath(childPath)
+      if (root === '' || child === '') return false
+      const caseless = /^[A-Za-z]:\//.test(root) || root.startsWith('//')
+      const a = caseless ? root.toLowerCase() : root
+      const b = caseless ? child.toLowerCase() : child
+      if (a === b) return true
+      const prefix = a.endsWith('/') ? a : `${a}/`
+      return b.startsWith(prefix)
+    }
+
+    /**
+     * Whether one DSH session catalog row appears to target a local execution host.
+     * @param {object | null | undefined} row - session catalog row.
+     * @returns {boolean} true when local (not pinned to a remote exec-host).
+     */
+    function isLocalDshSessionRow(row) {
+      if (row === null || typeof row !== 'object') return false
+      if (row.origin === 'subagent' || row.origin === 'side') return false
+      const host = row.projectionValues?.workingDirectoryHost ?? row.executionHost ?? row.hostId
+      if (typeof host === 'string' && host !== '' && host !== 'local') return false
+      if (host !== null && typeof host === 'object' && host.kind && host.kind !== 'local') return false
+      return true
+    }
+
+    /**
+     * Resolve the best DSH workspace and session ids for jumping to the workspace
+     * sidebar or authorizing an inline read-only file preview.
+     * @param {object | null | undefined} sessionsSnapshot - `ctx.sessions.list.getSnapshot()`.
+     * @param {object | null | undefined} workspacesSnapshot - `ctx.workspaces.list.getSnapshot()`.
+     * @param {string | null | undefined} workspaceDirectory - active Antigravity workspace directory.
+     * @param {string | null | undefined} filePath - resolved file path.
+     * @returns {{workspaceId: string | null, workspacePath: string | null, sessionId: string | null, readSessionId: string | null}} match result.
+     */
+    function resolveHostWorkspaceForFile(sessionsSnapshot, workspacesSnapshot, workspaceDirectory, filePath) {
+      const byId = sessionsSnapshot && typeof sessionsSnapshot === 'object' && sessionsSnapshot.byId && typeof sessionsSnapshot.byId === 'object'
+        ? sessionsSnapshot.byId
+        : {}
+      const allRows = Object.values(byId).filter(row => row !== null && typeof row === 'object' && typeof row.id === 'string' && row.id !== '')
+      const workspaces = Array.isArray(workspacesSnapshot?.items) ? workspacesSnapshot.items : []
+      const normDir = normalizeWorkspacePath(workspaceDirectory)
+      const normFile = normalizeWorkspacePath(filePath)
+
+      const scoreRow = (row) => {
+        if (!row || row.origin === 'subagent' || row.origin === 'side') return -1
+        let score = 0
+        if (!row.archivedAt && row.archived !== true) score += 100
+        if (row.retainedBy?.mainView > 0) score += 40
+        if (isLocalDshSessionRow(row)) score += 20
+        return score
+      }
+
+      const pickBestRow = (rows) => {
+        let best = null
+        let bestScore = -1
+        for (const row of rows) {
+          const score = scoreRow(row)
+          if (score > bestScore) {
+            best = row
+            bestScore = score
+          }
+        }
+        return best
+      }
+
+      // 1. Exact workspace match on active Antigravity directory, else deepest workspace containing filePath.
+      let matchedWorkspace = null
+      if (normDir !== '') {
+        matchedWorkspace = workspaces.find(item => normalizeWorkspacePath(item?.path) === normDir) ?? null
+      }
+      if (matchedWorkspace === null && normFile !== '') {
+        let deepestLen = -1
+        for (const item of workspaces) {
+          const itemPath = normalizeWorkspacePath(item?.path)
+          if (itemPath !== '' && pathWithinWorkspaceRoot(itemPath, normFile) && itemPath.length > deepestLen) {
+            matchedWorkspace = item
+            deepestLen = itemPath.length
+          }
+        }
+      }
+
+      let targetSession = null
+      if (matchedWorkspace !== null && Array.isArray(matchedWorkspace.sessionIds)) {
+        const wsRows = matchedWorkspace.sessionIds
+          .map(id => (Object.prototype.hasOwnProperty.call(byId, id) ? byId[id] : null))
+          .filter(Boolean)
+        targetSession = pickBestRow(wsRows)
+      }
+
+      if (targetSession === null && normDir !== '') {
+        const dirRows = allRows.filter(row => {
+          const rowDir = normalizeWorkspacePath(row.projectionValues?.workingDirectory ?? row.cwd)
+          return rowDir !== '' && rowDir === normDir
+        })
+        targetSession = pickBestRow(dirRows)
+      }
+
+      if (targetSession === null && normFile !== '') {
+        const containingRows = allRows.filter(row => {
+          const rowDir = normalizeWorkspacePath(row.projectionValues?.workingDirectory ?? row.cwd)
+          return rowDir !== '' && pathWithinWorkspaceRoot(rowDir, normFile)
+        })
+        targetSession = pickBestRow(containingRows)
+      }
+
+      // Inline read-only fallback: any non-archived local DSH session can authorize a local file read.
+      const fallbackLocal = targetSession ?? pickBestRow(allRows.filter(isLocalDshSessionRow))
+      return {
+        workspaceId: typeof matchedWorkspace?.id === 'string' && matchedWorkspace.id !== '' ? matchedWorkspace.id : null,
+        workspacePath: typeof matchedWorkspace?.path === 'string' && matchedWorkspace.path !== '' ? matchedWorkspace.path : (normDir || null),
+        sessionId: targetSession?.id ?? null,
+        readSessionId: fallbackLocal?.id ?? null,
+      }
+    }
+
+    /**
+     * Split flat syntax tokens into per-line token runs for numbered code rendering.
+     * @param {string} text - full source text.
+     * @param {string} language - fence language alias.
+     * @param {((code: string, lang: string) => Array<{kind: string | null, text: string}> | null) | null} tokenizer - optional tokenizer.
+     * @returns {Array<Array<{kind: string | null, text: string}>>} lines of token runs.
+     */
+    function splitHighlightedLines(text, language, tokenizer) {
+      const normalized = typeof text === 'string' ? text.replace(/\r\n/g, '\n') : ''
+      if (normalized === '') return [[]]
+      let tokens = null
+      if (typeof tokenizer === 'function' && typeof language === 'string' && language !== '') {
+        try { tokens = tokenizer(normalized, language) } catch { tokens = null }
+      }
+      if (!Array.isArray(tokens)) {
+        return normalized.split('\n').map(line => (line === '' ? [] : [{ kind: null, text: line }]))
+      }
+      const lines = [[]]
+      for (const token of tokens) {
+        if (token === null || typeof token !== 'object' || typeof token.text !== 'string') continue
+        const parts = token.text.split('\n')
+        for (let i = 0; i < parts.length; i += 1) {
+          if (i > 0) lines.push([])
+          if (parts[i] !== '') lines[lines.length - 1].push({ kind: token.kind ?? null, text: parts[i] })
+        }
+      }
+      return lines
+    }
+
+    /**
+     * Map a workspace-file read failure code to a localized message key.
+     * @param {string | null | undefined} code - failure code.
+     * @returns {string} i18n key.
+     */
+    function filePreviewErrorKey(code) {
+      if (code === 'workspace-file/not-found') return 'filePreview.error.notFound'
+      if (code === 'workspace-file/too-large') return 'filePreview.error.tooLarge'
+      if (code === 'workspace-file/not-text') return 'filePreview.error.notText'
+      if (code === 'workspace-file/not-regular-file') return 'filePreview.error.notRegular'
+      if (code === 'no-session') return 'filePreview.error.noSession'
+      if (code === 'unavailable') return 'filePreview.error.unavailable'
+      return 'filePreview.error.readFailed'
+    }
+
+    /**
+     * Inline file preview panel hosted inside the main-panel right split pane.
+     * Previews Markdown, sandboxed HTML, and syntax-highlighted text/code without
+     * leaving the Antigravity panel, and provides one-click handoff to the DSH
+     * workspace right sidebar for all file formats.
+     * @param {object} props - preview target, reader, workspace opener, and renderer props.
+     * @returns {object | null} React element.
+     */
+    function FilePreviewPanel(props) {
+      const {
+        target,
+        workspaceDirectory,
+        markdown,
+        tokenizer = null,
+        readWorkspaceFile = null,
+        canOpenInWorkspaceSidebar = null,
+        openInWorkspaceSidebar = null,
+        onOpenFile = null,
+        t,
+      } = props
+      const [viewMode, setViewMode] = useState('rendered')
+      const [allowHtmlScripts, setAllowHtmlScripts] = useState(true)
+      const [expanded, setExpanded] = useState(false)
+      const [reloadSeq, setReloadSeq] = useState(0)
+      const [copiedPath, setCopiedPath] = useState(false)
+      const [jumping, setJumping] = useState(false)
+      const [jumpError, setJumpError] = useState('')
+      const [loadState, setLoadState] = useState({
+        status: 'idle',
+        text: '',
+        lines: 0,
+        eof: true,
+        nextOffset: 1,
+        loadingMore: false,
+        version: '',
+        absolutePath: '',
+        errorCode: null,
+        errorMessage: '',
+      })
+      const bodyRef = useRef(null)
+
+      const targetKey = target ? `${target.path}\u0000${target.seq ?? 0}` : ''
+      const targetPath = target?.path ?? ''
+      const targetKind = target?.kind ?? 'unsupported'
+      const targetLine = target?.line ?? null
+
+      // Reset view preferences cleanly when switching to a different file path.
+      useEffect(() => {
+        setViewMode('rendered')
+        setAllowHtmlScripts(true)
+        setExpanded(false)
+        setJumpError('')
+      }, [targetPath])
+
+      // Press Escape while expanded to restore the inline preview without closing the timeline pane.
+      useEffect(() => {
+        if (!expanded || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape' || isComposingKey(event)) return
+          event.stopPropagation()
+          event.preventDefault()
+          setExpanded(false)
+        }
+        window.addEventListener('keydown', onKeyDown, true)
+        return () => window.removeEventListener('keydown', onKeyDown, true)
+      }, [expanded])
+
+      // Read file content through DSH's authorized workspaceFiles channel.
+      useEffect(() => {
+        if (!target || targetKind === 'unsupported') {
+          setLoadState({
+            status: 'unsupported',
+            text: '',
+            lines: 0,
+            eof: true,
+            nextOffset: 1,
+            loadingMore: false,
+            version: '',
+            absolutePath: targetPath,
+            errorCode: null,
+            errorMessage: '',
+          })
+          return
+        }
+        if (typeof readWorkspaceFile !== 'function') {
+          setLoadState({
+            status: 'error',
+            text: '',
+            lines: 0,
+            eof: true,
+            nextOffset: 1,
+            loadingMore: false,
+            version: '',
+            absolutePath: targetPath,
+            errorCode: 'unavailable',
+            errorMessage: '',
+          })
+          return
+        }
+        const controller = new AbortController()
+        let stopped = false
+        setLoadState(prev => ({
+          ...prev,
+          status: 'loading',
+          loadingMore: false,
+          errorCode: null,
+          errorMessage: '',
+        }))
+        void (async () => {
+          try {
+            if (targetKind === 'html') {
+              const res = await readWorkspaceFile(target, workspaceDirectory, { mode: 'bytes', offset: 1, signal: controller.signal })
+              if (stopped) return
+              if (!res?.ok) {
+                setLoadState(prev => ({
+                  ...prev,
+                  status: 'error',
+                  errorCode: res?.code ?? 'read-failed',
+                  errorMessage: res?.message ?? '',
+                }))
+                return
+              }
+              const text = typeof res.text === 'string' ? res.text : ''
+              setLoadState({
+                status: 'ready',
+                text,
+                lines: text === '' ? 0 : text.replace(/\r\n/g, '\n').split('\n').length,
+                eof: true,
+                nextOffset: 1,
+                loadingMore: false,
+                version: String(res.version ?? reloadSeq),
+                absolutePath: res.absolutePath || targetPath,
+                errorCode: null,
+                errorMessage: '',
+              })
+              return
+            }
+
+            // Text / Markdown / Code: paged read, auto-paging until targetLine if requested.
+            let combined = ''
+            let totalLines = 0
+            let nextOffset = 1
+            let eof = false
+            let version = ''
+            let absolutePath = targetPath
+            let pagesRead = 0
+            const wantedLine = Number.isInteger(targetLine) && targetLine > 0 ? targetLine : 1
+            while (!eof && pagesRead < FILE_PREVIEW_MAX_AUTO_PAGES) {
+              const res = await readWorkspaceFile(target, workspaceDirectory, { mode: 'text', offset: nextOffset, signal: controller.signal })
+              if (stopped) return
+              if (!res?.ok) {
+                if (pagesRead === 0) {
+                  setLoadState(prev => ({
+                    ...prev,
+                    status: 'error',
+                    errorCode: res?.code ?? 'read-failed',
+                    errorMessage: res?.message ?? '',
+                  }))
+                  return
+                }
+                break
+              }
+              const chunk = typeof res.text === 'string' ? res.text : ''
+              const chunkLines = Number.isInteger(res.lines) && res.lines >= 0
+                ? res.lines
+                : (chunk === '' ? 0 : chunk.replace(/\r\n/g, '\n').split('\n').length)
+              if (pagesRead === 0) {
+                combined = chunk
+              } else if (chunk !== '' || chunkLines > 0) {
+                combined = combined === '' ? chunk : `${combined}\n${chunk}`
+              }
+              totalLines += chunkLines
+              nextOffset += Math.max(chunkLines, 1)
+              eof = res.eof === true || chunkLines === 0
+              if (res.version !== undefined && res.version !== null) version = String(res.version)
+              if (typeof res.absolutePath === 'string' && res.absolutePath !== '') absolutePath = res.absolutePath
+              pagesRead += 1
+              if (totalLines >= wantedLine) break
+            }
+            setLoadState({
+              status: 'ready',
+              text: combined,
+              lines: totalLines,
+              eof,
+              nextOffset,
+              loadingMore: false,
+              version: version || String(reloadSeq),
+              absolutePath,
+              errorCode: null,
+              errorMessage: '',
+            })
+          } catch (error) {
+            if (stopped || controller.signal.aborted) return
+            setLoadState(prev => ({
+              ...prev,
+              status: 'error',
+              errorCode: 'read-failed',
+              errorMessage: error instanceof Error ? error.message : '',
+            }))
+          }
+        })()
+        return () => {
+          stopped = true
+          controller.abort()
+        }
+      }, [targetKey, targetKind, targetLine, workspaceDirectory, reloadSeq, readWorkspaceFile])
+
+      // Scroll target line into view when showing code/source lines.
+      const showingCodeLines = loadState.status === 'ready'
+        && (targetKind === 'code' || viewMode === 'source')
+      useEffect(() => {
+        if (!showingCodeLines || !Number.isInteger(targetLine) || targetLine <= 0) return
+        const root = bodyRef.current
+        if (root === null || typeof root.querySelector !== 'function') return
+        const row = root.querySelector(`[data-preview-line="${targetLine}"]`)
+        row?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+      }, [showingCodeLines, targetLine, targetKey, loadState.lines])
+
+      if (!target) return null
+
+      const canJump = typeof openInWorkspaceSidebar === 'function'
+        && (typeof canOpenInWorkspaceSidebar !== 'function' || canOpenInWorkspaceSidebar(workspaceDirectory, target.path))
+
+      const handleCopyPath = () => {
+        try {
+          navigator?.clipboard?.writeText?.(target.copyText || target.path)
+          setCopiedPath(true)
+          setTimeout(() => setCopiedPath(false), 1400)
+        } catch {}
+      }
+
+      const handleJumpWorkspace = async () => {
+        if (typeof openInWorkspaceSidebar !== 'function' || jumping) return
+        setJumping(true)
+        setJumpError('')
+        try {
+          const result = await openInWorkspaceSidebar(target, workspaceDirectory)
+          if (!result?.ok) setJumpError(t('filePreview.error.jumpFailed'))
+        } catch {
+          setJumpError(t('filePreview.error.jumpFailed'))
+        } finally {
+          setJumping(false)
+        }
+      }
+
+      const handleLoadMore = async () => {
+        if (typeof readWorkspaceFile !== 'function' || loadState.loadingMore || loadState.eof) return
+        setLoadState(prev => ({ ...prev, loadingMore: true }))
+        try {
+          const res = await readWorkspaceFile(target, workspaceDirectory, { mode: 'text', offset: loadState.nextOffset })
+          if (!res?.ok) {
+            setLoadState(prev => ({ ...prev, loadingMore: false }))
+            return
+          }
+          const chunk = typeof res.text === 'string' ? res.text : ''
+          const chunkLines = Number.isInteger(res.lines) && res.lines >= 0
+            ? res.lines
+            : (chunk === '' ? 0 : chunk.replace(/\r\n/g, '\n').split('\n').length)
+          setLoadState(prev => ({
+            ...prev,
+            text: chunk === '' && chunkLines === 0 ? prev.text : (prev.text === '' ? chunk : `${prev.text}\n${chunk}`),
+            lines: prev.lines + chunkLines,
+            nextOffset: prev.nextOffset + Math.max(chunkLines, 1),
+            eof: res.eof === true || chunkLines === 0,
+            loadingMore: false,
+          }))
+        } catch {
+          setLoadState(prev => ({ ...prev, loadingMore: false }))
+        }
+      }
+
+      const showViewSwitch = targetKind === 'markdown' || targetKind === 'html'
+      const displayPath = loadState.absolutePath || target.path
+
+      const renderCodeLines = (text, language) => {
+        const lines = splitHighlightedLines(text, language, tokenizer)
+        return h('div', { className: 'dsh-agchat-fprev-code', role: 'region', 'aria-label': target.name },
+          lines.map((runs, index) => {
+            const lineNum = index + 1
+            const isTarget = Number.isInteger(target.line) && (
+              Number.isInteger(target.endLine)
+                ? lineNum >= target.line && lineNum <= target.endLine
+                : lineNum === target.line
+            )
+            return h('div', {
+              key: lineNum,
+              className: 'dsh-agchat-fprev-code-line',
+              'data-preview-line': String(lineNum),
+              'data-target-line': isTarget ? 'true' : undefined,
+            },
+            h('span', { className: 'dsh-agchat-fprev-code-num', 'aria-hidden': 'true' }, String(lineNum)),
+            h('span', { className: 'dsh-agchat-fprev-code-text' },
+              runs.length === 0
+                ? '\u00a0'
+                : runs.map((run, runIndex) => (run.kind === null
+                  ? run.text
+                  : h('span', { key: runIndex, className: `dsh-agchat-hl-${run.kind}` }, run.text)))))
+          }))
+      }
+
+      const renderContent = () => {
+        if (loadState.status === 'unsupported') {
+          return h('div', { className: 'dsh-agchat-fprev-state' },
+            h('div', { className: 'dsh-agchat-fprev-state-title' }, t('filePreview.unsupportedTitle')),
+            h('p', null, t(target.isDirectory ? 'filePreview.directoryHint' : 'filePreview.unsupportedHint')),
+            h('div', { className: 'dsh-agchat-fprev-state-actions' },
+              canJump ? h('button', {
+                type: 'button',
+                className: 'dsh-agchat-fprev-btn',
+                'data-variant': 'primary',
+                disabled: jumping,
+                onClick: handleJumpWorkspace,
+              }, t(jumping ? 'filePreview.openingWorkspace' : 'filePreview.openInWorkspace')) : null,
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-fprev-btn',
+                onClick: handleCopyPath,
+              }, t(copiedPath ? 'filePreview.copied' : 'filePreview.copyPath'))))
+        }
+        if (loadState.status === 'loading' || loadState.status === 'idle') {
+          return h('div', { className: 'dsh-agchat-fprev-state', role: 'status' }, t('filePreview.loading'))
+        }
+        if (loadState.status === 'error') {
+          return h('div', { className: 'dsh-agchat-fprev-state', role: 'alert' },
+            h('div', { className: 'dsh-agchat-fprev-state-title' }, t(filePreviewErrorKey(loadState.errorCode))),
+            loadState.errorMessage ? h('p', null, loadState.errorMessage) : null,
+            h('div', { className: 'dsh-agchat-fprev-state-actions' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-fprev-btn',
+                onClick: () => setReloadSeq(n => n + 1),
+              }, t('filePreview.retry')),
+              canJump ? h('button', {
+                type: 'button',
+                className: 'dsh-agchat-fprev-btn',
+                'data-variant': 'primary',
+                disabled: jumping,
+                onClick: handleJumpWorkspace,
+              }, t(jumping ? 'filePreview.openingWorkspace' : 'filePreview.openInWorkspace')) : null))
+        }
+        if (targetKind === 'html' && viewMode === 'rendered') {
+          return h('div', { className: 'dsh-agchat-fprev-html-wrap' },
+            h('iframe', {
+              key: `${target.path}:${loadState.version}:${allowHtmlScripts ? 'js' : 'static'}`,
+              className: 'dsh-agchat-fprev-iframe',
+              title: target.name,
+              sandbox: allowHtmlScripts ? 'allow-scripts' : '',
+              referrerPolicy: 'no-referrer',
+              srcDoc: loadState.text,
+            }))
+        }
+        if (targetKind === 'markdown' && viewMode === 'rendered') {
+          return h('div', { className: 'dsh-agchat-fprev-md' },
+            h(AssistantText, { text: loadState.text, markdown, t, onOpenFile }))
+        }
+        return renderCodeLines(loadState.text, targetKind === 'html' ? 'html' : (targetKind === 'markdown' ? '' : target.language))
+      }
+
+      const showingHtmlRendered = targetKind === 'html' && viewMode === 'rendered' && loadState.status === 'ready'
+      const iconProps = { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }
+      const panelEl = h('div', {
+        className: 'dsh-agchat-fprev',
+        'data-kind': targetKind,
+        'data-expanded': expanded ? 'true' : undefined,
+        role: expanded ? 'dialog' : undefined,
+        'aria-modal': expanded ? 'true' : undefined,
+        'aria-label': expanded ? target.name : undefined,
+      },
+        h('div', { className: 'dsh-agchat-fprev-head' },
+          h('div', { className: 'dsh-agchat-fprev-title-row' },
+            h('div', { className: 'dsh-agchat-fprev-title-main' },
+              h('span', { className: 'dsh-agchat-fprev-name', title: target.name }, target.name),
+              target.lineLabel !== '' ? h('span', { className: 'dsh-agchat-fprev-line-badge' }, `L${target.lineLabel}`) : null),
+            h('div', { className: 'dsh-agchat-fprev-actions' },
+              showViewSwitch && loadState.status === 'ready'
+                ? h('div', { className: 'dsh-agchat-fprev-seg', role: 'group', 'aria-label': t('filePreview.title') },
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-fprev-seg-btn',
+                    'aria-pressed': viewMode === 'rendered' ? 'true' : 'false',
+                    title: t('filePreview.viewRendered'),
+                    'aria-label': t('filePreview.viewRendered'),
+                    onClick: () => setViewMode('rendered'),
+                  }, h('svg', { ...iconProps, width: 13, height: 13 },
+                    h('path', { d: 'M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z' }),
+                    h('circle', { cx: 12, cy: 12, r: 2.7 }))),
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-fprev-seg-btn',
+                    'aria-pressed': viewMode === 'source' ? 'true' : 'false',
+                    title: t('filePreview.viewSource'),
+                    'aria-label': t('filePreview.viewSource'),
+                    onClick: () => setViewMode('source'),
+                  }, h('svg', { ...iconProps, width: 13, height: 13 },
+                    h('polyline', { points: '16 18 22 12 16 6' }),
+                    h('polyline', { points: '8 6 2 12 8 18' }))))
+                : null,
+              showingHtmlRendered
+                ? h('button', {
+                  type: 'button',
+                  className: 'dsh-agchat-fprev-iconbtn',
+                  'data-active': allowHtmlScripts ? 'true' : undefined,
+                  'aria-pressed': allowHtmlScripts ? 'true' : 'false',
+                  title: `${t(allowHtmlScripts ? 'filePreview.scriptsOn' : 'filePreview.scriptsOff')} · ${t('filePreview.scriptsHint')}`,
+                  'aria-label': t(allowHtmlScripts ? 'filePreview.scriptsOn' : 'filePreview.scriptsOff'),
+                  onClick: () => setAllowHtmlScripts(current => !current),
+                }, h('svg', iconProps,
+                  h('polygon', { points: '13 2 4 14 11 14 10 22 20 10 13 10 13 2' })))
+                : null,
+              (showViewSwitch && loadState.status === 'ready') || showingHtmlRendered
+                ? h('span', { className: 'dsh-agchat-fprev-sep', 'aria-hidden': 'true' })
+                : null,
+              targetKind !== 'unsupported' ? h('button', {
+                type: 'button',
+                className: 'dsh-agchat-fprev-iconbtn',
+                disabled: loadState.status === 'loading',
+                'data-loading': loadState.status === 'loading' ? 'true' : undefined,
+                title: t('filePreview.refresh'),
+                'aria-label': t('filePreview.refresh'),
+                onClick: () => setReloadSeq(n => n + 1),
+              }, h('svg', iconProps,
+                h('path', { d: 'M21 12a9 9 0 1 1-2.64-6.36' }),
+                h('polyline', { points: '21 3 21 9 15 9' }))) : null,
+              canJump ? h('button', {
+                type: 'button',
+                className: 'dsh-agchat-fprev-iconbtn',
+                disabled: jumping,
+                title: t(jumping ? 'filePreview.openingWorkspace' : 'filePreview.openInWorkspace'),
+                'aria-label': t(jumping ? 'filePreview.openingWorkspace' : 'filePreview.openInWorkspace'),
+                onClick: handleJumpWorkspace,
+              }, h('svg', iconProps,
+                h('rect', { x: 3, y: 4, width: 18, height: 16, rx: 2.5 }),
+                h('line', { x1: 15, y1: 4, x2: 15, y2: 20 }),
+                h('polyline', { points: '9 9 12 12 9 15' }))) : null,
+              targetKind !== 'unsupported' ? h('button', {
+                type: 'button',
+                className: 'dsh-agchat-fprev-iconbtn',
+                'data-active': expanded ? 'true' : undefined,
+                'aria-pressed': expanded ? 'true' : 'false',
+                title: t(expanded ? 'filePreview.restore' : 'filePreview.expandHint'),
+                'aria-label': t(expanded ? 'filePreview.restore' : 'filePreview.expand'),
+                onClick: () => setExpanded(current => !current),
+              }, expanded
+                ? h('svg', iconProps,
+                  h('path', { d: 'M4 14h6v6' }),
+                  h('path', { d: 'M20 10h-6V4' }),
+                  h('path', { d: 'M14 10l7-7' }),
+                  h('path', { d: 'M3 21l7-7' }))
+                : h('svg', iconProps,
+                  h('path', { d: 'M15 3h6v6' }),
+                  h('path', { d: 'M9 21H3v-6' }),
+                  h('path', { d: 'M21 3l-7 7' }),
+                  h('path', { d: 'M3 21l7-7' }))) : null)),
+          h('button', {
+            type: 'button',
+            className: 'dsh-agchat-fprev-path-btn',
+            'data-copied': copiedPath ? 'true' : undefined,
+            title: `${t(copiedPath ? 'filePreview.copied' : 'filePreview.copyPath')} · ${displayPath}`,
+            'aria-label': `${t(copiedPath ? 'filePreview.copied' : 'filePreview.copyPath')}: ${displayPath}`,
+            onClick: handleCopyPath,
+          },
+          h('span', { className: 'dsh-agchat-fprev-path' }, h('bdi', { dir: 'ltr' }, displayPath)),
+          h('span', { className: 'dsh-agchat-fprev-path-icon', 'aria-hidden': 'true' },
+            copiedPath
+              ? h('svg', { ...iconProps, width: 12, height: 12 }, h('polyline', { points: '20 6 9 17 4 12' }))
+              : h('svg', { ...iconProps, width: 12, height: 12 },
+                h('rect', { x: 9, y: 9, width: 13, height: 13, rx: 2 }),
+                h('path', { d: 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1' }))))),
+        showingHtmlRendered && !allowHtmlScripts
+          ? h('div', { className: 'dsh-agchat-fprev-script-banner', role: 'status' },
+            h('span', null, t('filePreview.scriptsBanner')),
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-fprev-btn',
+              'data-variant': 'primary',
+              onClick: () => setAllowHtmlScripts(true),
+            }, t('filePreview.scriptsEnable')))
+          : null,
+        jumpError !== '' ? h('div', { className: 'dsh-agchat-fprev-jump-error', role: 'alert' }, jumpError) : null,
+        h('div', { className: 'dsh-agchat-fprev-body', 'data-html': showingHtmlRendered ? 'true' : undefined, ref: bodyRef }, renderContent()),
+        loadState.status === 'ready' && !loadState.eof
+          ? h('div', { className: 'dsh-agchat-fprev-more' },
+            h('span', null, t('filePreview.truncatedNote', { lines: loadState.lines })),
+            h('button', {
+              type: 'button',
+              className: 'dsh-agchat-fprev-btn',
+              disabled: loadState.loadingMore,
+              onClick: handleLoadMore,
+            }, t(loadState.loadingMore ? 'filePreview.loadingMore' : 'filePreview.loadMore')))
+          : null)
+
+      if (expanded) {
+        return h(React.Fragment, null,
+          h('button', {
+            type: 'button',
+            className: 'dsh-agchat-fprev-backdrop',
+            'aria-label': t('filePreview.restore'),
+            tabIndex: -1,
+            onClick: () => setExpanded(false),
+          }),
+          panelEl)
+      }
+      return panelEl
+    }
+    // #endregion file-preview
 
     // #region usage-reply-card
     /**
@@ -16235,7 +17361,7 @@ ${PLUGIN_UPDATE_STYLE}
 
     function TranscriptEntry(props) {
       const {
-        entry, anchorId, latest, t, markdown, waiting, approvalTool, elapsed, sentImages, onPreviewAttachment, onPreviewImage, onOpenRuntime, onOpenTimelineActivity, onRevealActivity, onAnnotateDiff,
+        entry, anchorId, latest, t, markdown, waiting, approvalTool, elapsed, sentImages, onPreviewAttachment, onPreviewImage, onOpenRuntime, onOpenTimelineActivity, onRevealActivity, onAnnotateDiff, onOpenFile,
         questionOptions, questionDisabled, onAnswerQuestion, onDismissQuestion, suppressError, suspendedNotice, hideSuspendedNotice, disconnectedUnavailable,
         onForkMessage, forkDisabled, verificationHandoff, onHandoff, handoffDisabled, quotaSwitchModel, onSwitchModel, switchModelDisabled, onReuse, onResend, isUsageReply, activityExpand,
       } = props
@@ -16416,7 +17542,7 @@ ${PLUGIN_UPDATE_STYLE}
           tools, plans, thought: entry.thought, streaming: entry.streaming, status, waiting,
           elapsed: entry.streaming ? elapsed : entry.durationMs, stopReason: entry.stopReason,
           command: entry.streaming && !waiting ? runningCommand(tools, t) : '',
-          approvalReceipts, t, onOpenRuntime, open: effectiveOpen, setOpen: handleActivityToggle, activityJump, onActivityJump: jumpToActivity, onRevealActivity, activityExpand, onAnnotateDiff,
+          approvalReceipts, t, onOpenRuntime, open: effectiveOpen, setOpen: handleActivityToggle, activityJump, onActivityJump: jumpToActivity, onRevealActivity, activityExpand, onAnnotateDiff, onOpenFile,
         }) : null,
         h(TurnSubagentCard, { entry, entryTime, onOpenTimelineActivity, t }),
         Array.isArray(entry.elicitations) ? entry.elicitations.map(receipt => {
@@ -16450,7 +17576,7 @@ ${PLUGIN_UPDATE_STYLE}
           ? h(UsageReplyCard, { parsed: usageReply, rawText: entry.text, t })
           : ordered ? presentation.map((item, index) => {
           if (item.kind === 'text') return h(AssistantText, {
-            key: index, text: entry.text.slice(item.start, item.end), streaming: entry.streaming && index === lastText, markdown, t,
+            key: index, text: entry.text.slice(item.start, item.end), streaming: entry.streaming && index === lastText, markdown, t, onOpenFile,
           })
           if (item.kind === 'resource' && resourceByIndex.has(item.index)) return h('div', { key: index, className: 'dsh-agchat-resources' },
             h(ResourceCard, { resource: resourceByIndex.get(item.index), t }))
@@ -16459,7 +17585,7 @@ ${PLUGIN_UPDATE_STYLE}
           return null
         }) : entry.text === ''
           ? null
-          : h(AssistantText, { text: entry.text, streaming: entry.streaming, markdown, t }),
+          : h(AssistantText, { text: entry.text, streaming: entry.streaming, markdown, t, onOpenFile }),
         ordered || resources.length === 0
           ? null
           : h('div', { className: 'dsh-agchat-resources' },
@@ -16672,6 +17798,7 @@ ${PLUGIN_UPDATE_STYLE}
         previewImage: dispatch('previewImage'),
         revealActivity: dispatch('revealActivity'),
         annotateDiff: dispatch('annotateDiff'),
+        openFile: dispatch('openFile'),
       }
     }
 
@@ -16732,6 +17859,10 @@ ${PLUGIN_UPDATE_STYLE}
       const openTerminal = typeof props.openTerminal === 'function' ? props.openTerminal : null
       const canCreateProject = typeof props.canCreateProject === 'function' ? props.canCreateProject : null
       const createWorkspaceProject = typeof props.createWorkspaceProject === 'function' ? props.createWorkspaceProject : null
+      const openFileInRightSidebar = typeof props.openFileInRightSidebar === 'function' ? props.openFileInRightSidebar : null
+      const canOpenFileInWorkspaceSidebar = typeof props.canOpenFileInWorkspaceSidebar === 'function' ? props.canOpenFileInWorkspaceSidebar : null
+      const openFileInWorkspaceSidebar = typeof props.openFileInWorkspaceSidebar === 'function' ? props.openFileInWorkspaceSidebar : null
+      const readWorkspaceFile = typeof props.readWorkspaceFile === 'function' ? props.readWorkspaceFile : null
       const renderFactorySlot = typeof props.renderFactorySlot === 'function' ? props.renderFactorySlot : null
       const inRightSidebar = props.inRightSidebar === true
       const visible = props.visible !== false
@@ -16821,6 +17952,7 @@ ${PLUGIN_UPDATE_STYLE}
           },
           revealActivity: revealTranscriptNode,
           annotateDiff: addDiffAnnotation,
+          openFile: (fileRef) => openFilePreviewRef.current?.(fileRef),
         })
       })
       const openRuntime = useCallback(() => transcriptHandlersRef.current?.openRuntime(), [])
@@ -16917,6 +18049,9 @@ ${PLUGIN_UPDATE_STYLE}
       const timelineOpen = visible && timelineExpanded
       const [timelineTab, setTimelineTab] = useState('plan')
       const [timelinePlanIndex, setTimelinePlanIndex] = useState(null)
+      const [previewFile, setPreviewFile] = useState(null)
+      const previewSeqRef = useRef(0)
+      const openFilePreviewRef = useRef(null)
       const [timelineActivityFilter, setTimelineActivityFilter] = useState('all')
       const [timelineActivityKind, setTimelineActivityKind] = useState('all')
       const [timelineActivityQuery, setTimelineActivityQuery] = useState('')
@@ -19370,6 +20505,28 @@ ${PLUGIN_UPDATE_STYLE}
         || timelineSubagents.length > 0
         || timelineSubagentMessages.length > 0
 
+      const filePreviewDirectory = (viewing && viewingHistory?.project)
+        || (connected && typeof snapshot?.directory === 'string' && snapshot.directory !== '' ? snapshot.directory : '')
+        || idleSession?.directory
+        || selectedDirectory
+        || ''
+      const handleOpenFile = useCallback((fileRef) => {
+        const target = resolvePreviewFileTarget(fileRef, filePreviewDirectory)
+        if (target === null) return false
+        if (inRightSidebar) {
+          if (typeof openFileInRightSidebar === 'function') {
+            return openFileInRightSidebar(target) === true
+          }
+          return false
+        }
+        previewSeqRef.current += 1
+        setPreviewFile({ ...target, seq: previewSeqRef.current })
+        setTimelineTab('preview')
+        setTimelineOpen(true)
+        return true
+      }, [filePreviewDirectory, inRightSidebar, openFileInRightSidebar])
+      openFilePreviewRef.current = handleOpenFile
+
       const renderedTimelinePane = useMemo(() => {
         if (!timelineOpen) return null
         return h(TimelinePane, {
@@ -19390,6 +20547,21 @@ ${PLUGIN_UPDATE_STYLE}
           onActivityQueryChange: setTimelineActivityQuery,
           onJumpToTurn: viewing ? null : jumpToTurn,
           onAnnotateDiff: !viewing && connected ? addDiffAnnotation : null,
+          onOpenFile: handleOpenFile,
+          previewFile: inRightSidebar ? null : previewFile,
+          renderFilePreview: inRightSidebar || previewFile === null
+            ? null
+            : () => h(FilePreviewPanel, {
+              target: previewFile,
+              workspaceDirectory: filePreviewDirectory,
+              markdown,
+              tokenizer: markdownTokenizer,
+              readWorkspaceFile,
+              canOpenInWorkspaceSidebar: canOpenFileInWorkspaceSidebar,
+              openInWorkspaceSidebar: openFileInWorkspaceSidebar,
+              onOpenFile: handleOpenFile,
+              t,
+            }),
           changes: timelineChanges,
           subagents: timelineSubagents,
           subagentMessages: timelineSubagentMessages,
@@ -19405,7 +20577,9 @@ ${PLUGIN_UPDATE_STYLE}
         timelinePlans, timelinePlanIndex, timelineActivity, timelineActivityFilter,
         timelineActivityKind, timelineActivityQuery, connected, viewing,
         timelineChanges, timelineSubagents, timelineSubagentMessages, snapshot?.sessionId,
-        viewing, pending, stale, timelineNow, activeSlot, t,
+        pending, stale, timelineNow, activeSlot, t,
+        previewFile, filePreviewDirectory, markdown, readWorkspaceFile,
+        canOpenFileInWorkspaceSidebar, openFileInWorkspaceSidebar, handleOpenFile,
       ])
       const renderTimelinePane = () => renderedTimelinePane
 
@@ -25613,6 +26787,7 @@ ${PLUGIN_UPDATE_STYLE}
             onOpenRuntime: openRuntime,
             onOpenTimelineActivity: stableOpenTimelineActivity,
             onAnnotateDiff: !viewing && connected ? transcriptEntryActions.annotateDiff : null,
+            onOpenFile: transcriptEntryActions.openFile,
             sentImages: !viewing && entry.kind === 'user' && Array.isArray(entry.attachments) && entry.attachments.length > 0
               ? sentImageCache.getForEntry(entry)
               : null,
@@ -25656,6 +26831,7 @@ ${PLUGIN_UPDATE_STYLE}
 
       const renderWidthHandles = () => {
         if (inRightSidebar || !chatWidthBounds.resizable) return null
+        if (sessionMenuOpen || runningMenuOpen || diagOpen || moreOpen || newChatMenuOpen) return null
         const renderHandle = (side) => h('div', {
           key: side,
           role: 'separator',
@@ -25758,14 +26934,73 @@ ${PLUGIN_UPDATE_STYLE}
               })
             }
             if (rows.length === 0) return null
-            const phaseRank = { waiting: 0, working: 1, connecting: 1, error: 2, ready: 3, idle: 4 }
-            rows.sort((a, b) => (phaseRank[livePhase(a)] ?? 9) - (phaseRank[livePhase(b)] ?? 9))
-            const hasWaiting = rows.some(row => livePhase(row) === 'waiting')
-            const leadPhase = hasWaiting ? 'waiting'
-              : rows.some(row => ['working', 'connecting'].includes(livePhase(row))) ? 'working'
-                : rows.some(row => livePhase(row) === 'ready') ? 'ready'
-                  : rows.some(row => livePhase(row) === 'error') ? 'error' : 'idle'
+            const rowState = (row) => {
+              if (row.pendingPermission) return 'permission'
+              if (row.pendingElicitation) return 'question'
+              const base = livePhase(row)
+              if (base === 'error' || base === 'working' || base === 'connecting') return base
+              if (base === 'ready' && unreadSlots.has(row.slot)) return 'unread'
+              return base === 'ready' ? 'ready' : 'idle'
+            }
+            const stateRank = { permission: 0, question: 1, error: 2, working: 3, connecting: 3, unread: 4, ready: 5, idle: 6 }
+            rows.sort((a, b) => (stateRank[rowState(a)] ?? 9) - (stateRank[rowState(b)] ?? 9))
             const labels = sessionRowLabels(rows, () => t('history.untitled'))
+            const entries = rows.map((row, index) => ({ row, label: labels[index], state: rowState(row) }))
+            const counts = { permission: 0, question: 0, error: 0, working: 0, unread: 0, ready: 0, idle: 0 }
+            for (const entry of entries) {
+              const bucket = entry.state === 'connecting' ? 'working' : entry.state
+              if (bucket in counts) counts[bucket] += 1
+            }
+            const waitingCount = counts.permission + counts.question
+            const hasWaiting = waitingCount > 0
+            let leadPhase = 'idle'
+            let leadTone = 'idle'
+            let leadLabel = t('running.state.idle')
+            let leadCount = counts.idle
+            let extraBadge = null
+            if (hasWaiting) {
+              leadPhase = counts.permission > 0 ? 'permission' : 'question'
+              leadTone = 'warn'
+              leadLabel = t('running.attention')
+              leadCount = waitingCount
+              if (counts.unread > 0) extraBadge = `+${counts.unread}`
+            } else if (counts.error > 0) {
+              leadPhase = 'error'
+              leadTone = 'error'
+              leadLabel = t('running.state.error')
+              leadCount = counts.error
+              if (counts.unread > 0) extraBadge = `+${counts.unread}`
+            } else if (counts.working > 0) {
+              leadPhase = 'working'
+              leadTone = 'working'
+              leadLabel = t('running.state.working')
+              leadCount = counts.working
+              if (counts.unread > 0) extraBadge = t('running.unreadBadge', { count: counts.unread })
+            } else if (counts.unread > 0) {
+              leadPhase = 'unread'
+              leadTone = 'unread'
+              leadLabel = t('running.state.unread')
+              leadCount = counts.unread
+            } else if (counts.ready > 0) {
+              leadPhase = 'ready'
+              leadTone = 'ready'
+              leadLabel = t('running.state.ready')
+              leadCount = counts.ready
+            }
+            const summaryOrder = ['permission', 'question', 'error', 'working', 'unread', 'ready', 'idle']
+            const summaryParts = summaryOrder
+              .filter(key => counts[key] > 0)
+              .map(key => t('running.summary.item', { label: t(`running.state.${key}`), count: counts[key] }))
+            const summaryLabel = summaryParts.join(' · ')
+            const triggerTitle = summaryLabel ? `${t('running.open')} · ${summaryLabel}` : t('running.open')
+            const triggerAria = summaryLabel ? `${leadLabel} ${leadCount} · ${summaryLabel}` : `${t('running.label')} (${rows.length})`
+            const groups = [
+              { id: 'attention', label: t('running.group.attention'), items: entries.filter(item => item.state === 'permission' || item.state === 'question') },
+              { id: 'error', label: t('running.group.error'), items: entries.filter(item => item.state === 'error') },
+              { id: 'working', label: t('running.group.working'), items: entries.filter(item => item.state === 'working' || item.state === 'connecting') },
+              { id: 'unread', label: t('running.group.unread'), items: entries.filter(item => item.state === 'unread') },
+              { id: 'idle', label: t('running.group.idle'), items: entries.filter(item => item.state === 'ready' || item.state === 'idle') },
+            ].filter(group => group.items.length > 0)
             const switchDisabled = pending || resumeBusy || historyViewBusy || viewing
             return h(React.Fragment, null,
               h('button', {
@@ -25774,11 +27009,12 @@ ${PLUGIN_UPDATE_STYLE}
                 className: 'dsh-agchat-running-btn',
                 'data-open': runningMenuOpen ? 'true' : undefined,
                 'data-attention': hasWaiting ? 'true' : undefined,
+                'data-tone': leadTone,
                 'aria-haspopup': 'dialog',
                 'aria-expanded': runningMenuOpen,
                 'aria-controls': runningMenuOpen ? RUNNING_MENU_ID : undefined,
-                title: t('running.open'),
-                'aria-label': `${t('running.label')} (${rows.length})`,
+                title: triggerTitle,
+                'aria-label': triggerAria,
                 onClick: () => {
                   if (runningMenuOpen) {
                     closeRunningMenu(true)
@@ -25794,15 +27030,16 @@ ${PLUGIN_UPDATE_STYLE}
                 },
               },
               h('span', { className: 'dsh-agchat-running-dot', 'data-phase': leadPhase, 'aria-hidden': 'true' }),
-              h('span', { className: 'dsh-agchat-running-label' }, t('running.label')),
-              h('span', { className: 'dsh-agchat-running-count' }, String(rows.length))),
+              h('span', { className: 'dsh-agchat-running-label' }, leadLabel),
+              h('span', { className: 'dsh-agchat-running-count' }, String(leadCount)),
+              extraBadge !== null ? h('span', { className: 'dsh-agchat-running-extra', 'aria-hidden': 'true' }, extraBadge) : null),
               runningMenuOpen ? h('div', {
                 id: RUNNING_MENU_ID,
                 ref: runningPopRef,
                 className: 'dsh-agchat-running-pop',
                 role: 'dialog',
                 'aria-modal': 'false',
-                'aria-label': t('running.label'),
+                'aria-label': t('slots.label'),
                 onKeyDown: (event) => {
                   if (event.key !== 'Escape' || isComposingKey(event)) return
                   event.preventDefault()
@@ -25814,29 +27051,32 @@ ${PLUGIN_UPDATE_STYLE}
                 h('strong', null, t('slots.label')),
                 h('span', null, t('running.count', { count: rows.length }))),
               h('div', { className: 'dsh-agchat-running-pop-list' },
-                rows.map((row, index) => {
-                  const rowPhase = livePhase(row)
-                  const isCurrent = row.slot === activeSlot
-                  const folderName = row.directory ? projectLabel(row.directory) : ''
-                  return h('button', {
-                    key: row.slot,
-                    type: 'button',
-                    className: 'dsh-agchat-running-item',
-                    'data-active': isCurrent ? 'true' : undefined,
-                    disabled: switchDisabled,
-                    onClick: () => {
-                      closeRunningMenu(false)
-                      void selectLiveSession(row.slot)
+                groups.map(group => h('div', { key: group.id, className: 'dsh-agchat-running-group', role: 'group', 'aria-label': group.label },
+                  h('div', { className: 'dsh-agchat-running-group-label' },
+                    h('span', null, group.label),
+                    h('span', null, String(group.items.length))),
+                  group.items.map(({ row, label, state }) => {
+                    const isCurrent = row.slot === activeSlot
+                    const folderName = row.directory ? projectLabel(row.directory) : ''
+                    return h('button', {
+                      key: row.slot,
+                      type: 'button',
+                      className: 'dsh-agchat-running-item',
+                      'data-active': isCurrent ? 'true' : undefined,
+                      'data-unread': state === 'unread' ? 'true' : undefined,
+                      disabled: switchDisabled,
+                      onClick: () => {
+                        closeRunningMenu(false)
+                        void selectLiveSession(row.slot)
+                      },
                     },
-                  },
-                  h('span', { className: 'dsh-agchat-running-dot', 'data-phase': rowPhase, 'aria-hidden': 'true' }),
-                  h('span', { className: 'dsh-agchat-running-item-body' },
-                    h('span', { className: 'dsh-agchat-running-item-title' }, labels[index]),
-                    h('span', { className: 'dsh-agchat-running-item-meta', 'data-phase': rowPhase },
-                      folderName ? h('span', null, folderName) : null,
-                      folderName ? h('span', { 'aria-hidden': 'true' }, '·') : null,
-                      h('span', { className: 'dsh-agchat-running-item-phase' }, t(`slots.phase.${rowPhase}`)))))
-                })),
+                    h('span', { className: 'dsh-agchat-running-dot', 'data-phase': state, 'aria-hidden': 'true' }),
+                    h('span', { className: 'dsh-agchat-running-item-body' },
+                      h('span', { className: 'dsh-agchat-running-item-title' }, label),
+                      folderName ? h('span', { className: 'dsh-agchat-running-item-meta', 'data-phase': state },
+                        h('span', null, folderName)) : null),
+                    h('span', { className: 'dsh-agchat-running-item-pill', 'data-phase': state }, t(`running.state.${state}`)))
+                  })))),
               h('div', { className: 'dsh-agchat-running-pop-foot' }, t('running.hint'))) : null)
           })() : null,
           connected && !viewing && !hasSessionSlots ? h('button', {
@@ -25868,7 +27108,7 @@ ${PLUGIN_UPDATE_STYLE}
               onClick: jumpToWaitingCard,
             },
             h('span', { className: 'dsh-agchat-needs-you-dot', 'aria-hidden': 'true' }),
-            t('needsYou.badge'))
+            t(permissionWaiting ? 'needsYou.permission' : 'needsYou.question'))
             : (!viewing && attentionQueue.length > 0 && !hasSessionSlots
               ? h('button', {
                 type: 'button',
@@ -29114,12 +30354,21 @@ ${PLUGIN_UPDATE_STYLE}
     // Resolve the right pane once per entry/workspace change, not on every
     // streamed update. Manual switches remain possible until the next entry.
     // Do not mount the composer with another project's draft while resolving.
-    function RightChatTab({ t, useTabInfo, workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal, renderFactorySlot }) {
+    function RightChatTab({ t, useTabInfo, workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal, openFileInRightSidebar, renderFactorySlot }) {
       const { tab } = useTabInfo()
-      return h(WorkspaceEntry, { t, tab, workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal, renderFactorySlot })
+      const boundOpenFileInRightSidebar = useCallback(
+        (target) => (typeof openFileInRightSidebar === 'function' ? openFileInRightSidebar(target, tab?.actions) : false),
+        [openFileInRightSidebar, tab?.actions],
+      )
+      return h(WorkspaceEntry, {
+        t, tab, workspaceSource, canCreateProject, createWorkspaceProject,
+        canOpenTerminal, openTerminal,
+        openFileInRightSidebar: boundOpenFileInRightSidebar,
+        renderFactorySlot,
+      })
     }
 
-    function WorkspaceEntry({ t, tab, workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal, renderFactorySlot }) {
+    function WorkspaceEntry({ t, tab, workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal, openFileInRightSidebar, renderFactorySlot }) {
       const { active } = React.useSyncExternalStore(workspaceSource.subscribe, workspaceSource.getSnapshot)
       const [entry, setEntry] = useState(null)
       const [retry, setRetry] = useState(0)
@@ -29160,7 +30409,7 @@ ${PLUGIN_UPDATE_STYLE}
               h('button', { type: 'button', className: 'dsh-agchat-button', onClick: () => setRetry(value => value + 1) }, t('history.retry')))
             : t('empty.loading')))
       }
-      return h(ChatPage, { t, inRightSidebar: true, visible: tab.visible, workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal, renderFactorySlot })
+      return h(ChatPage, { t, inRightSidebar: true, visible: tab.visible, workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal, openFileInRightSidebar, renderFactorySlot })
     }
 
     return {
@@ -29211,6 +30460,180 @@ ${PLUGIN_UPDATE_STYLE}
             return false
           }
         }
+        const readHostSnapshots = () => {
+          let sessionsSnapshot = null
+          let workspacesSnapshot = null
+          try { sessionsSnapshot = ctx.get('sessions')?.list?.getSnapshot?.() ?? null } catch {}
+          try { workspacesSnapshot = ctx.get('workspaces')?.list?.getSnapshot?.() ?? null } catch {}
+          return { sessionsSnapshot, workspacesSnapshot }
+        }
+        const openFileInRightSidebar = (target, tabActions) => {
+          if (!target || typeof target.path !== 'string' || target.path === '') return false
+          try {
+            const right = ctx.get('sidebarRight')
+            const mountedSessionId = typeof right?.mounted?.getSnapshot === 'function'
+              ? right.mounted.getSnapshot()
+              : null
+            if (typeof mountedSessionId !== 'string' || mountedSessionId === '') return false
+            const address = buildSessionFileAddress(mountedSessionId, target.path)
+            if (address === '') return false
+            const options = {
+              ...(Number.isInteger(target.line) && target.line > 0 ? { params: { line: target.line } } : {}),
+              preferNewPane: true,
+            }
+            if (typeof tabActions?.openResource === 'function') {
+              tabActions.openResource(address, options)
+              return true
+            }
+            if (typeof right?.openResource === 'function') {
+              right.openResource(address, options)
+              return true
+            }
+            return false
+          } catch {
+            return false
+          }
+        }
+        const canOpenFileInWorkspaceSidebar = (workspaceDirectory, filePath) => {
+          try {
+            const right = ctx.get('sidebarRight')
+            if (!right || typeof right.openResource !== 'function') return false
+            const { sessionsSnapshot, workspacesSnapshot } = readHostSnapshots()
+            const resolved = resolveHostWorkspaceForFile(sessionsSnapshot, workspacesSnapshot, workspaceDirectory, filePath)
+            if (resolved.sessionId !== null) return true
+            if (resolved.workspaceId !== null && typeof ctx.get('uiWorkspace')?.openWorkspace === 'function') return true
+            return false
+          } catch {
+            return false
+          }
+        }
+        const waitForMountedRightSidebar = (right, preferredSessionId, timeoutMs = 3000) => {
+          const readMounted = () => (typeof right?.mounted?.getSnapshot === 'function' ? right.mounted.getSnapshot() : null)
+          const matches = (id) => typeof id === 'string' && id !== '' && (!preferredSessionId || id === preferredSessionId)
+          const current = readMounted()
+          if (matches(current)) return Promise.resolve(current)
+          if (typeof right?.mounted?.subscribe !== 'function') return Promise.resolve(null)
+          return new Promise(resolve => {
+            let settled = false
+            let unsub = null
+            const finish = (value) => {
+              if (settled) return
+              settled = true
+              clearTimeout(timer)
+              try { unsub?.() } catch {}
+              resolve(value)
+            }
+            const timer = setTimeout(() => {
+              const latest = readMounted()
+              finish(typeof latest === 'string' && latest !== '' ? latest : null)
+            }, timeoutMs)
+            unsub = right.mounted.subscribe(() => {
+              const next = readMounted()
+              if (matches(next)) finish(next)
+            })
+            const afterSub = readMounted()
+            if (matches(afterSub)) finish(afterSub)
+          })
+        }
+        const openFileInWorkspaceSidebar = async (target, workspaceDirectory) => {
+          if (!target || typeof target.path !== 'string' || target.path === '') {
+            return { ok: false, code: 'invalid-path' }
+          }
+          try {
+            const right = ctx.get('sidebarRight')
+            if (!right || typeof right.openResource !== 'function') return { ok: false, code: 'unavailable' }
+            const { sessionsSnapshot, workspacesSnapshot } = readHostSnapshots()
+            const resolved = resolveHostWorkspaceForFile(sessionsSnapshot, workspacesSnapshot, workspaceDirectory, target.path)
+            let uiWorkspace = null
+            try { uiWorkspace = ctx.get('uiWorkspace') } catch {}
+            let targetSessionId = resolved.sessionId
+            if (targetSessionId !== null) {
+              if (typeof uiWorkspace?.openSession === 'function') {
+                uiWorkspace.openSession(targetSessionId)
+              } else {
+                try { ctx.get('sessions')?.select?.(targetSessionId) } catch {}
+                ctx.layout.selectPanel(null)
+              }
+            } else if (resolved.workspaceId !== null && typeof uiWorkspace?.openWorkspace === 'function') {
+              await uiWorkspace.openWorkspace(resolved.workspaceId)
+              const after = readHostSnapshots()
+              targetSessionId = resolveHostWorkspaceForFile(after.sessionsSnapshot, after.workspacesSnapshot, workspaceDirectory, target.path).sessionId
+            } else {
+              return { ok: false, code: 'no-session' }
+            }
+            const mountedId = await waitForMountedRightSidebar(right, targetSessionId, 3000)
+            if (typeof mountedId !== 'string' || mountedId === '') {
+              return { ok: false, code: 'sidebar-not-mounted' }
+            }
+            const address = buildSessionFileAddress(mountedId, target.path)
+            if (address === '') return { ok: false, code: 'invalid-path' }
+            const options = Number.isInteger(target.line) && target.line > 0 ? { params: { line: target.line } } : {}
+            right.openResource(address, options)
+            return { ok: true, sessionId: mountedId }
+          } catch {
+            return { ok: false, code: 'jump-failed' }
+          }
+        }
+        const readWorkspaceFile = async (target, workspaceDirectory, options = {}) => {
+          if (!target || typeof target.path !== 'string' || target.path === '') {
+            return { ok: false, code: 'invalid-path' }
+          }
+          let workspaceFiles = null
+          try { workspaceFiles = ctx.get('remote:workspaceFiles') ?? null } catch {}
+          if (!workspaceFiles) {
+            try { workspaceFiles = ctx.get('remote')?.workspaceFiles ?? null } catch {}
+          }
+          if (!workspaceFiles) return { ok: false, code: 'unavailable' }
+          const { sessionsSnapshot, workspacesSnapshot } = readHostSnapshots()
+          const resolved = resolveHostWorkspaceForFile(sessionsSnapshot, workspacesSnapshot, workspaceDirectory, target.path)
+          const sessionId = resolved.readSessionId
+          if (sessionId === null) return { ok: false, code: 'no-session' }
+          const location = { path: target.path }
+          const signal = options?.signal
+          const mode = options?.mode === 'bytes' ? 'bytes' : 'text'
+          try {
+            if (mode === 'bytes' && typeof workspaceFiles.readBytes === 'function') {
+              const res = await workspaceFiles.readBytes(sessionId, location, {}, signal)
+              if (!res || res.ok !== true) {
+                return { ok: false, code: res?.error?.code ?? 'read-failed', message: res?.error?.message ?? '' }
+              }
+              const value = res.value ?? {}
+              const data = value.data
+              const text = data instanceof Uint8Array
+                ? new TextDecoder('utf-8').decode(data)
+                : (typeof data === 'string' ? data : '')
+              return {
+                ok: true,
+                text,
+                offset: 1,
+                lines: text === '' ? 0 : text.replace(/\r\n/g, '\n').split('\n').length,
+                eof: true,
+                absolutePath: value.absolutePath || target.path,
+                version: value.version ?? '',
+                bytes: value.bytes,
+              }
+            }
+            if (typeof workspaceFiles.read !== 'function') return { ok: false, code: 'unavailable' }
+            const offset = Number.isInteger(options?.offset) && options.offset > 0 ? options.offset : 1
+            const res = await workspaceFiles.read(sessionId, location, { offset }, signal)
+            if (!res || res.ok !== true) {
+              return { ok: false, code: res?.error?.code ?? 'read-failed', message: res?.error?.message ?? '' }
+            }
+            const value = res.value ?? {}
+            return {
+              ok: true,
+              text: typeof value.text === 'string' ? value.text : '',
+              offset: value.offset ?? offset,
+              lines: value.lines,
+              eof: value.eof === true,
+              absolutePath: value.absolutePath || target.path,
+              version: value.version ?? '',
+              bytes: value.bytes,
+            }
+          } catch (error) {
+            return { ok: false, code: 'read-failed', message: error instanceof Error ? error.message : '' }
+          }
+        }
         const canCreateProject = () => {
           try {
             const workspaces = ctx.get('workspaces')
@@ -29251,6 +30674,9 @@ ${PLUGIN_UPDATE_STYLE}
             openPluginSettings: () => { pluginNavigation()?.openBundle(SETTINGS_KEY) },
             canOpenTerminal,
             openTerminal,
+            canOpenFileInWorkspaceSidebar,
+            openFileInWorkspaceSidebar,
+            readWorkspaceFile,
           }),
         }, ChatPage))
         ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
@@ -29269,7 +30695,7 @@ ${PLUGIN_UPDATE_STYLE}
           rightCtx.slots.inject('sidebar.right.pane.tab', () => rightCtx.slots.register({
             name: 'sidebar.right.pane.tab',
             key: PANEL_ID,
-            inject: () => ({ workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal }),
+            inject: () => ({ workspaceSource, canCreateProject, createWorkspaceProject, canOpenTerminal, openTerminal, openFileInRightSidebar }),
             locale: NS,
           }, RightChatTab))
         })

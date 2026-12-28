@@ -53,7 +53,7 @@ async function loadClient() {
     await import(new URL('../client.js', import.meta.url).href)
     if (definition === null) throw new Error('client.js did not register a module')
     const plugin = definition.factory(id => {
-      if (id === 'react') return { createElement(type, props) { return { type, props } }, useEffect() {}, useLayoutEffect() {}, useRef() {}, useState() {} }
+      if (id === 'react') return { createElement(type, props) { return { type, props } }, useCallback(fn) { return fn }, useEffect() {}, useLayoutEffect() {}, useRef() {}, useState() {} }
       throw new Error(`unexpected client dependency ${id}`)
     })
     const dictionaries = {}

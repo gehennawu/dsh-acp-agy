@@ -36,7 +36,7 @@ test('the chunk is requested lazily and a missing chunk keeps literal text', () 
 })
 
 test('only assistant text is parsed as Markdown', () => {
-  assert.match(SOURCE, /h\(AssistantText, \{ text: entry\.text, streaming: entry\.streaming, markdown, t \}\)/)
+  assert.match(SOURCE, /h\(AssistantText, \{ text: entry\.text, streaming: entry\.streaming, markdown, t, onOpenFile \}\)/)
   assert.match(SOURCE, /className: 'dsh-agchat-bubble', ref: bubbleRef \}, entry\.text\)/, 'quoted selections come from the literal user text')
   assert.match(SOURCE, /h\(ToolDetail, \{ text: tool\.detail, t \}\)/, 'tool details stay literal')
   assert.match(SOURCE, /h\('div', \{ className: 'dsh-agchat-activity-thought' \}, thought\)/, 'reasoning text stays literal')
@@ -53,6 +53,8 @@ test('the copy label is translated in both dictionaries', () => {
   assert.match(SOURCE, /'markdown\.copy': '复制代码'/)
   assert.match(SOURCE, /'markdown\.copyPath': 'Click to copy path'/)
   assert.match(SOURCE, /'markdown\.copyPath': '点击复制路径'/)
+  assert.match(SOURCE, /'markdown\.openFile': 'Click to preview'/)
+  assert.match(SOURCE, /'markdown\.openFile': '点击预览'/)
   assert.equal([...SOURCE.matchAll(/panel: 'Antigravity'/g)].length, 2, 'both panel labels are unchanged')
 })
 
