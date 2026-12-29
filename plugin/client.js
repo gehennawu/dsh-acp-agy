@@ -10639,28 +10639,30 @@ ${PLUGIN_UPDATE_STYLE}
 .dsh-agchat-usage-empty-hint { font-size:11px; line-height:15px; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-usage-error { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 10px; border:1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent); border-radius:8px; background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 7%, var(--dsw-alias-bg-layer-1)); font-size:11.5px; line-height:1.4; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-usage-error-mark { flex:none; color:var(--dsw-alias-state-error-primary); font-weight:650; }
-.dsh-agchat-usage-reply { display:flex; flex-direction:column; gap:10px; min-width:0; max-width:100%; padding:12px 14px; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background:var(--dsw-alias-bg-layer-2); }
+.dsh-agchat-usage-reply { display:flex; flex-direction:column; gap:12px; min-width:0; max-width:100%; padding:14px 16px; border:1px solid var(--dsw-alias-border-l1); border-radius:12px; background:var(--dsw-alias-card-fill); }
 .dsh-agchat-usage-reply-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; min-width:0; }
-.dsh-agchat-usage-reply-title { display:inline-flex; align-items:center; gap:6px; min-width:0; font-size:12.5px; font-weight:650; line-height:18px; color:var(--dsw-alias-label-primary); }
-.dsh-agchat-usage-reply-title > svg { flex:none; color:var(--dsw-alias-state-business-primary); }
+.dsh-agchat-usage-reply-title { display:inline-flex; align-items:center; gap:6px; min-width:0; font-size:13px; font-weight:600; line-height:18px; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-usage-reply-title > svg { flex:none; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-usage-reply-head-right { display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; min-width:0; }
-.dsh-agchat-usage-reply-chip { padding:1px 7px; border-radius:999px; corner-shape:round; border:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-1); font-size:11px; line-height:16px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
-.dsh-agchat-usage-reply-toggle { flex:none; padding:2px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:6px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-secondary); font:inherit; font-size:11px; line-height:16px; cursor:pointer; }
+.dsh-agchat-usage-reply-chip { padding:1px 8px; border-radius:999px; corner-shape:round; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-layer-1); font-size:11px; line-height:16px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-usage-reply-toggle { flex:none; padding:2px 8px; border:1px solid var(--dsw-alias-border-l1); border-radius:6px; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:11px; line-height:16px; cursor:pointer; transition: background .12s ease, color .12s ease; }
 .dsh-agchat-usage-reply-toggle:hover { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
 .dsh-agchat-usage-reply-toggle:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-usage-reply-grid { display:grid; gap:8px; grid-template-columns:repeat(auto-fit, minmax(min(100%, 190px), 1fr)); min-width:0; }
-.dsh-agchat-usage-reply-stat { display:flex; align-items:center; gap:10px; min-width:0; padding:10px 11px; border:1px solid var(--dsw-alias-border-l2); border-radius:9px; background:var(--dsw-alias-bg-layer-1); }
+.dsh-agchat-usage-reply-stat { display:flex; align-items:center; gap:10px; min-width:0; padding:10px 12px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background:color-mix(in srgb, var(--dsw-alias-bg-layer-1) 70%, transparent); }
 .dsh-agchat-usage-reply-stat[data-tone="warn"] { border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 35%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 7%, var(--dsw-alias-bg-layer-1)); }
 .dsh-agchat-usage-reply-stat[data-tone="danger"] { border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 38%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, var(--dsw-alias-bg-layer-1)); }
 .dsh-agchat-usage-reply-ring { flex:none; width:38px; height:38px; }
-.dsh-agchat-usage-reply-badge { flex:none; display:grid; place-items:center; width:36px; height:36px; border-radius:9px; background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); color:var(--dsw-alias-state-business-primary); }
+.dsh-agchat-usage-reply-badge { flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:8px; background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-usage-reply-stat-body { display:flex; flex-direction:column; gap:3px; flex:1 1 auto; min-width:0; }
 .dsh-agchat-usage-reply-stat-label { font-size:11px; line-height:15px; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-usage-reply-stat-row { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; min-width:0; }
-.dsh-agchat-usage-reply-stat-value { font-size:17px; line-height:21px; font-weight:650; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-usage-reply-stat-value { font:600 17px/21px var(--ds-font-family-code, ui-monospace, monospace); letter-spacing:-.03em; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-usage-reply-stat[data-tone="warn"] .dsh-agchat-usage-reply-stat-value { color:var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-usage-reply-stat[data-tone="danger"] .dsh-agchat-usage-reply-stat-value { color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-usage-reply-stat-sub { font-size:11px; line-height:15px; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-usage-reply-quotas { display:flex; flex-direction:column; gap:10px; min-width:0; padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-usage-reply-head + .dsh-agchat-usage-reply-quotas { padding-top:4px; border-top:0; }
 .dsh-agchat-usage-reply-stack { display:flex; width:100%; height:5px; border-radius:999px; corner-shape:round; overflow:hidden; background:var(--dsw-alias-border-l2); gap:1px; }
 .dsh-agchat-usage-reply-seg { display:block; height:100%; min-width:3px; }
 .dsh-agchat-usage-reply-seg[data-part="input"] { background:var(--dsw-alias-state-business-primary); }
@@ -10674,7 +10676,6 @@ ${PLUGIN_UPDATE_STYLE}
 .dsh-agchat-usage-reply-legend-dot[data-part="cache"] { background:var(--dsw-alias-state-success-primary); }
 .dsh-agchat-usage-reply-legend-dot[data-part="thought"] { background:var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-usage-reply-legend-dot[data-part="output"] { background:var(--dsw-alias-label-secondary); }
-.dsh-agchat-usage-reply-section-label { font-size:11px; line-height:15px; font-weight:600; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-usage-reply-notes { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:3px; font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-usage-reply-raw { margin:0; padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-bg-layer-1); font-family:var(--ds-font-family-code, monospace); font-size: calc(11.5px + var(--dsh-code-font-delta, 0px)); line-height:1.5; color:var(--dsw-alias-label-secondary); white-space:pre-wrap; overflow-wrap:anywhere; }
 .dsh-agchat-handoff-confirm { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; margin:0 var(--dsh-agchat-safe-right) 8px var(--dsh-agchat-safe-left); padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background: var(--dsw-alias-card-fill); font-size:12px; line-height:1.5; }
@@ -16708,7 +16709,9 @@ ${PLUGIN_UPDATE_STYLE}
           unavailable = true
           return true
         }
-        if (/\b(?:shared[ -](?:(?:ai |credit |quota )?pool|quota|usage)|pooled (?:quota|usage))\b|共享(?:额度|配额|用量|池)/i.test(clean)) {
+        if (!/limit remaining|unavailable|\b(?:error|failed|not|disabled|denied)\b|\bno (?:shared|pooled)|不可用|失败|未共享|不共享/i.test(clean)
+          && (/\b(?:shared[ -](?:(?:(?:ai|credit|quota)\s+)*pool|quota|usage|(?:ai )?credits|limits?)|pooled (?:quota|usage|credits)|(?:quota|usage|credits|limits?) (?:is |are )?(?:shared|pooled))\b/i.test(clean)
+            || /共享(?:额度|配额|用量|池)|(?:额度|配额|用量)共享/.test(clean))) {
           shared = true
           return true
         }
@@ -16923,6 +16926,77 @@ ${PLUGIN_UPDATE_STYLE}
     }
 
     /**
+     * Extract a status-popover quota snapshot from a completed `/usage`
+     * assistant reply when it carries standard Five Hour / Weekly windows or a
+     * shared-pool notice. Returns null for streaming, errored, tool-bearing, or
+     * context-only replies so the popover never clears or fabricates quota.
+     * @param {unknown} entry - transcript entry following a `/usage` prompt.
+     * @returns {{id: string, atMs: number, data: {groups: Array<object>, fetchedAt: string | null, stale: false}} | null} normalized snapshot, or null.
+     */
+    function usageSnapshotFromReply(entry) {
+      if (entry === null || typeof entry !== 'object') return null
+      if (entry.kind !== 'agent' || entry.streaming === true) return null
+      if (entry.error !== null && entry.error !== undefined) return null
+      if (Array.isArray(entry.tools) && entry.tools.length > 0) return null
+      if (Array.isArray(entry.plans) && entry.plans.length > 0) return null
+      if (Array.isArray(entry.resources) && entry.resources.length > 0) return null
+      if (Array.isArray(entry.images) && entry.images.length > 0) return null
+      const parsed = parseUsageReply(entry.text)
+      if (parsed === null) return null
+      const pickWindow = (win) => {
+        if (win === null || typeof win !== 'object') return null
+        const remainingPercent = typeof win.remainingPercent === 'number' && Number.isFinite(win.remainingPercent)
+          ? win.remainingPercent
+          : null
+        const remainingCount = typeof win.remainingCount === 'number' && Number.isSafeInteger(win.remainingCount) && win.remainingCount >= 0
+          ? win.remainingCount
+          : null
+        const unavailable = win.unavailable === true
+        const resetsAt = typeof win.resetsAt === 'string' && win.resetsAt.trim() !== '' ? win.resetsAt.trim() : null
+        if (remainingPercent === null && remainingCount === null && !unavailable && resetsAt === null) return null
+        return {
+          remainingPercent,
+          ...(remainingCount !== null ? { remainingCount } : {}),
+          ...(unavailable ? { unavailable: true } : {}),
+          resetsAt,
+        }
+      }
+      const groups = []
+      for (const group of parsed.quotaGroups) {
+        if (group === null || typeof group !== 'object') continue
+        const weekly = pickWindow(group.weekly)
+        const fiveHour = pickWindow(group.fiveHour)
+        if (weekly === null && fiveHour === null) continue
+        const rawName = typeof group.name === 'string' ? group.name.trim() : ''
+        groups.push({
+          name: rawName === '—' ? '' : rawName,
+          weekly,
+          fiveHour,
+        })
+      }
+      if (parsed.shared === true && parsed.unavailable !== true) {
+        groups.push({ shared: true, name: '', weekly: null, fiveHour: null })
+      }
+      if (groups.length === 0) return null
+      const baseAt = typeof entry.at === 'number' && Number.isFinite(entry.at) && entry.at > 0
+        ? Math.trunc(entry.at)
+        : (typeof entry.at === 'string' && Number.isFinite(Date.parse(entry.at)) ? Date.parse(entry.at) : 0)
+      const durationMs = typeof entry.durationMs === 'number' && Number.isFinite(entry.durationMs) && entry.durationMs > 0
+        ? Math.trunc(entry.durationMs)
+        : 0
+      const atMs = baseAt > 0 ? baseAt + durationMs : 0
+      return {
+        id: typeof entry.id === 'string' ? entry.id : '',
+        atMs,
+        data: {
+          groups,
+          fetchedAt: atMs > 0 ? new Date(atMs).toISOString() : null,
+          stale: false,
+        },
+      }
+    }
+
+    /**
      * Render a parsed `/usage` transcript reply as a graphical summary card
      * with context ring, token breakdown bar, quota gauges, and a raw text toggle.
      * @param {{parsed: object, rawText: string, t: Function}} props - parsed usage and translator.
@@ -16978,34 +17052,43 @@ ${PLUGIN_UPDATE_STYLE}
         ].filter(seg => typeof seg.value === 'number' && seg.value > 0)
       const segmentSum = tokenSegments.reduce((sum, seg) => sum + seg.value, 0)
 
-      const renderQuotaWindow = (label, window) => {
+      const renderQuotaRow = (key, period, label, window) => {
         if (window === null) return null
-        const percent = typeof window.remainingPercent === 'number' ? window.remainingPercent : null
+        const percent = typeof window.remainingPercent === 'number' && Number.isFinite(window.remainingPercent)
+          ? Math.max(0, Math.min(100, window.remainingPercent))
+          : null
         const tone = usageTone(percent)
-        const meterColor = usageRemainingColor(percent)
+        const hasCount = typeof window.remainingCount === 'number'
+        const isUnavailable = !hasCount && window.unavailable === true && percent === null
+        const barShare = !hasCount && !isUnavailable ? percent : null
         const resetTime = window.resetsAt === null ? null : formatSessionTime(window.resetsAt)
-        const resetText = resetTime !== null ? resetTime.text : window.resetsAt
-        return h('div', { className: 'dsh-agchat-usage-meter', 'data-tone': tone },
-          renderRingSvg(percent, tone, meterColor),
-          h('div', { className: 'dsh-agchat-usage-meter-text' },
-            h('span', { className: 'dsh-agchat-usage-meter-label' }, label),
-            typeof window.remainingCount === 'number'
-              ? h('span', { className: 'dsh-agchat-usage-meter-value' }, t('usage.remainingCount', { count: window.remainingCount }))
-              : window.unavailable === true
-                ? h('span', { className: 'dsh-agchat-usage-meter-previous' }, t('usage.windowUnavailable'))
-                : h('span', { className: 'dsh-agchat-usage-meter-value' }, formatUsagePercent(percent)),
-            percent === null
-              ? null
-              : h('span', { className: 'dsh-agchat-usage-meter-bar', 'aria-hidden': 'true' },
-                h('span', {
-                  className: 'dsh-agchat-usage-meter-bar-fill',
-                  'data-tone': tone,
-                  style: { width: `${percent}%`, ...(meterColor === undefined ? {} : { background: meterColor }) },
-                })),
-            resetText === null
-              ? null
-              : h('span', { className: 'dsh-agchat-usage-meter-reset' }, t('usage.reset', { time: resetText }))))
+        const resetText = resetTime !== null ? resetTime.text : (typeof window.resetsAt === 'string' && window.resetsAt !== '' ? window.resetsAt : null)
+        const value = hasCount ? t('usage.remainingCount', { count: window.remainingCount }) : formatUsagePercent(barShare)
+        return h('div', { key, className: 'dsh-agchat-quota-row', 'data-tone': tone, role: 'group', 'aria-label': `${period} · ${label}` },
+          h('span', { className: 'dsh-agchat-quota-value', 'data-count': hasCount || undefined }, value,
+            tone === 'danger' || tone === 'warn' ? h('small', null, t('usage.low')) : null),
+          h('div', null,
+            h('div', { className: 'dsh-agchat-quota-meta' },
+              h('b', null, label),
+              resetText === null ? null : h('time', { dateTime: resetTime?.iso }, t('usage.reset', { time: resetText }))),
+            isUnavailable ? h('span', { className: 'dsh-agchat-quota-note' }, t('usage.windowUnavailable')) : null,
+            barShare === null ? null : h('span', { className: 'dsh-agchat-quota-track', 'aria-hidden': 'true' },
+              h('span', { style: { width: `${barShare}%`, background: usageRemainingColor(barShare) } }))))
       }
+
+      const fiveHourItems = quotaGroups
+        .filter(group => group.fiveHour !== null)
+        .map((group, idx) => ({ key: `5h-${idx}`, name: group.name || '—', window: group.fiveHour }))
+      const weeklyItems = quotaGroups
+        .filter(group => group.weekly !== null)
+        .map((group, idx) => ({ key: `wk-${idx}`, name: group.name || '—', window: group.weekly }))
+      const otherItems = []
+      quotaGroups.forEach((group, gIdx) => {
+        for (let wIdx = 0; wIdx < group.other.length; wIdx += 1) {
+          otherItems.push({ key: `o-${gIdx}-${wIdx}`, name: group.name || '—', window: group.other[wIdx] })
+        }
+      })
+      const hasQuotaRows = fiveHourItems.length > 0 || weeklyItems.length > 0 || otherItems.length > 0
 
       return h('div', { className: 'dsh-agchat-usage-reply', 'data-usage-card': 'true' },
         h('div', { className: 'dsh-agchat-usage-reply-head' },
@@ -17060,27 +17143,32 @@ ${PLUGIN_UPDATE_STYLE}
                           h('span', { className: 'dsh-agchat-usage-reply-legend-dot', 'data-part': seg.part, 'aria-hidden': 'true' }),
                           `${seg.label} ${seg.value.toLocaleString()}`))))
                     : null))),
-        quotaGroups.length === 0 && !shared && !unavailable
+        !hasQuotaRows && !shared && !unavailable
           ? null
-          : h('div', { className: 'dsh-agchat-usage-reply-groups' },
-            h('span', { className: 'dsh-agchat-usage-reply-section-label' }, t('usage.title')),
-            ...quotaGroups.map((group, idx) => h('div', { key: `q-${idx}`, className: 'dsh-agchat-usage-reply-group' },
-              h('div', { className: 'dsh-agchat-usage-group-head' },
-                h('span', { className: 'dsh-agchat-usage-group-title' },
-                  h(DatabaseIcon, { size: 13 }),
-                  h('h4', { className: 'dsh-agchat-usage-group-name' }, group.name))),
-              h('div', { className: 'dsh-agchat-usage-meters' },
-                renderQuotaWindow(t('usage.fiveHour'), group.fiveHour),
-                renderQuotaWindow(t('usage.weekly'), group.weekly),
-                ...group.other.map((win, wIdx) => h(React.Fragment, { key: `o-${wIdx}` },
-                  renderQuotaWindow(t('usage.reply.quota'), win)))))),
+          : h('div', { className: 'dsh-agchat-usage-reply-quotas' },
+            fiveHourItems.length === 0
+              ? null
+              : h('section', { key: 'fiveHour', className: 'dsh-agchat-quota-period' },
+                h('h4', null, h(HistoryIcon, { size: 15 }), t('usage.fiveHour')),
+                ...fiveHourItems.map(item => renderQuotaRow(item.key, t('usage.fiveHour'), item.name, item.window))),
+            weeklyItems.length === 0
+              ? null
+              : h('section', { key: 'weekly', className: 'dsh-agchat-quota-period' },
+                h('h4', null, h(HistoryIcon, { size: 15 }), t('usage.weekly')),
+                ...weeklyItems.map(item => renderQuotaRow(item.key, t('usage.weekly'), item.name, item.window))),
+            otherItems.length === 0
+              ? null
+              : h('section', { key: 'other', className: 'dsh-agchat-quota-period' },
+                h('h4', null, h(HistoryIcon, { size: 15 }), t('usage.reply.quota')),
+                ...otherItems.map(item => renderQuotaRow(item.key, t('usage.reply.quota'), item.name, item.window))),
             shared
-              ? h('div', { className: 'dsh-agchat-usage-reply-group' },
-                h('span', { className: 'dsh-agchat-usage-group-name' }, t('usage.shared')),
-                h('span', { className: 'dsh-agchat-usage-empty' }, t('usage.sharedInfo')))
+              ? h('section', { key: 'shared', className: 'dsh-agchat-quota-period' },
+                h('h4', null, h(DatabaseIcon, { size: 15 }), t('usage.shared')),
+                h('div', { className: 'dsh-agchat-usage-empty' }, t('usage.sharedInfo')))
               : null,
-            unavailable && quotaGroups.length === 0
-              ? h('div', { className: 'dsh-agchat-usage-empty' }, t('usage.dataUnavailable'))
+            unavailable && !hasQuotaRows
+              ? h('section', { key: 'unavailable', className: 'dsh-agchat-quota-period' },
+                h('div', { className: 'dsh-agchat-usage-empty' }, t('usage.dataUnavailable')))
               : null),
         notes.length === 0
           ? null
@@ -18341,6 +18429,9 @@ ${PLUGIN_UPDATE_STYLE}
       const [forkMessageId, setForkMessageId] = useState(null)
       const [freshConfirm, setFreshConfirm] = useState(false)
       const [usageView, setUsageView] = useState(() => readPersistedUsage(sessionStore))
+      const usageViewRef = useRef(usageView)
+      usageViewRef.current = usageView
+      const syncedUsageReplyRef = useRef(null)
       const [usageBusy, setUsageBusy] = useState(false)
       const [usageNonce, setUsageNonce] = useState(0)
       const [resumeBusy, setResumeBusy] = useState(false)
@@ -21355,6 +21446,40 @@ ${PLUGIN_UPDATE_STYLE}
           viewingContinueRef.current?.focus({ preventScroll: true })
         }
       }, [resumeConfirm, resumeBusy])
+
+      // Mirror completed live `/usage` replies into the runtime popover quota
+      // view without touching the Host's QuotaService or replacing newer data.
+      useEffect(() => {
+        if (viewing || !connected || !Array.isArray(transcript) || transcript.length === 0) return
+        let latestReply = null
+        for (let i = transcript.length - 1; i >= 1; i -= 1) {
+          const entry = transcript[i]
+          if (entry?.kind !== 'agent' || entry.streaming === true) continue
+          if (!isUsageCommandPrompt(transcript[i - 1])) continue
+          latestReply = entry
+          break
+        }
+        if (latestReply === null) return
+        const replyKey = `${latestReply.id}:${typeof latestReply.text === 'string' ? latestReply.text.length : 0}`
+        if (syncedUsageReplyRef.current === replyKey) return
+        syncedUsageReplyRef.current = replyKey
+        const candidate = usageSnapshotFromReply(latestReply)
+        if (candidate === null) return
+        const normalized = normalizeUsage(candidate.data)
+        if (normalized === null || normalized.groups.length === 0) return
+        const current = usageViewRef.current
+        const currentAt = epochMs(current?.data?.fetchedAt) ?? (Number.isFinite(current?.savedAt) ? current.savedAt : 0)
+        if (currentAt > 0 && (candidate.atMs <= 0 || candidate.atMs <= currentAt)) return
+        writePersistedUsage(sessionStore, normalized)
+        setUsageView({
+          status: 'ready',
+          data: normalized,
+          stale: false,
+          error: null,
+          restored: false,
+          savedAt: candidate.atMs > 0 ? candidate.atMs : Date.now(),
+        })
+      }, [viewing, connected, transcript])
 
       // Quota is a CLI read, not a stream. Opening the runtime panel only shows
       // the last synced result; a read starts only from the Refresh control,

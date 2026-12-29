@@ -127,14 +127,16 @@ test('parseUsageReply and UsageReplyCard turn /usage transcript replies into gra
   const React = { Fragment: 'Fragment' }
   const GaugeIcon = () => h('svg', { 'data-icon': 'gauge' })
   const DatabaseIcon = () => h('svg', { 'data-icon': 'db' })
+  const HistoryIcon = () => h('svg', { 'data-icon': 'history' })
   const harness = runInNewContext(
-    `${SOURCE.slice(start, end)}\n({ isUsageCommandPrompt, parseUsageReply, UsageReplyCard })`,
+    `${SOURCE.slice(start, end)}\n({ isUsageCommandPrompt, parseUsageReply, usageSnapshotFromReply, UsageReplyCard })`,
     {
       h,
       React,
       useState,
       GaugeIcon,
       DatabaseIcon,
+      HistoryIcon,
       USAGE_RING_CENTER: 20,
       USAGE_RING_RADIUS: 16,
       USAGE_RING_LENGTH: 2 * Math.PI * 16,
@@ -218,10 +220,69 @@ test('parseUsageReply and UsageReplyCard turn /usage transcript replies into gra
   assert.match(serialized, /dsh-agchat-usage-reply-ring/)
   assert.match(serialized, /dsh-agchat-usage-reply-stack/)
   assert.match(serialized, /dsh-agchat-usage-meter-bar-fill/)
+  assert.match(serialized, /dsh-agchat-quota-period/)
+  assert.match(serialized, /dsh-agchat-quota-row/)
+  assert.match(serialized, /dsh-agchat-quota-track/)
+
+  // Syncing `/usage` reply quota into the runtime popover snapshot.
+  const synced = harness.usageSnapshotFromReply({
+    id: 'msg-usage-1',
+    kind: 'agent',
+    streaming: false,
+    at: Date.parse('2026-12-29T11:00:00Z'),
+    durationMs: 1200,
+    text: nestedMarkdown,
+    tools: [],
+    plans: [],
+    resources: [],
+    images: [],
+    error: null,
+  })
+  assert.ok(synced !== null)
+  assert.equal(synced.id, 'msg-usage-1')
+  assert.equal(synced.atMs, Date.parse('2026-12-29T11:00:01.200Z'))
+  assert.equal(synced.data.stale, false)
+  assert.equal(synced.data.fetchedAt, '2026-12-29T11:00:01.200Z')
+  assert.equal(synced.data.groups.length, 2)
+  assert.equal(synced.data.groups[0].name, 'Gemini Models')
+  assert.equal(synced.data.groups[0].weekly.remainingPercent, 61)
+  assert.equal(synced.data.groups[0].fiveHour.remainingPercent, 69)
+  assert.equal(synced.data.groups[1].name, 'Claude and GPT models')
+  assert.equal(synced.data.groups[1].weekly.remainingPercent, 100)
+
+  // Shared-pool-only `/usage` output projects a shared group; negated shared notices,
+  // context-only, streaming, errored, or tool-bearing replies return null so existing
+  // quota is never cleared.
+  const sharedSynced = harness.usageSnapshotFromReply({
+    id: 'msg-usage-shared',
+    kind: 'agent',
+    streaming: false,
+    at: Date.parse('2026-12-29T11:05:00Z'),
+    text: 'Session context: 1,500 / 8,192 (18%)\nQuota is shared across your organization.',
+  })
+  assert.ok(sharedSynced !== null)
+  assert.equal(sharedSynced.data.groups.length, 1)
+  assert.equal(sharedSynced.data.groups[0].shared, true)
+  assert.equal(harness.usageSnapshotFromReply({
+    id: 'msg-usage-not-shared',
+    kind: 'agent',
+    streaming: false,
+    at: Date.parse('2026-12-29T11:05:00Z'),
+    text: 'Session context: 1,500 / 8,192 (18%)\nQuota is not shared',
+  }), null)
+
+  assert.equal(harness.usageSnapshotFromReply({ id: 'a', kind: 'agent', streaming: true, text: nestedMarkdown }), null)
+  assert.equal(harness.usageSnapshotFromReply({ id: 'b', kind: 'agent', streaming: false, error: 'failed', text: nestedMarkdown }), null)
+  assert.equal(harness.usageSnapshotFromReply({ id: 'c', kind: 'agent', streaming: false, tools: [{ toolCallId: 't1' }], text: nestedMarkdown }), null)
+  assert.equal(harness.usageSnapshotFromReply({ id: 'd', kind: 'agent', streaming: false, text: 'Session context: 1,500 / 8,192 (18%)' }), null)
+
+  assert.match(SOURCE, /const candidate = usageSnapshotFromReply\(latestReply\)/)
+  assert.match(SOURCE, /if \(currentAt > 0 && \(candidate\.atMs <= 0 \|\| candidate\.atMs <= currentAt\)\) return/)
   assert.match(serialized, /dsh-agchat-usage-reply-toggle/)
   assert.doesNotMatch(serialized, /dsh-agchat-usage-dots/)
-  assert.ok(serialized.includes('"stroke":"var(--dsw-alias-state-success-primary)"'))
+  assert.ok(serialized.includes('"background":"var(--dsw-alias-state-success-primary)"'))
   assert.ok(serialized.includes('"background":"var(--dsw-alias-state-warn-primary)"'))
+  assert.equal((serialized.match(/dsh-agchat-usage-reply-ring/g) ?? []).length, 1)
 
   // TranscriptEntry & ChatPage wiring + dictionary completeness.
   assert.match(SOURCE, /isUsageReply: entry\.kind === 'agent' && isUsageCommandPrompt\(transcript\[entryIndex - 1\]\)/)
