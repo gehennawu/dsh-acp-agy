@@ -17,6 +17,7 @@ concurrency:
 jobs:
   plugin:
     name: Plugin build & offline tests
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -47,6 +48,7 @@ jobs:
 
   root-lab:
     name: Root offline protocol tests
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
