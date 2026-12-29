@@ -8,7 +8,7 @@ test('multi-session headers expose a standalone running control and a merged new
   assert.match(SOURCE, /className: 'dsh-agchat-running-btn'/)
   assert.match(SOURCE, /className: 'dsh-agchat-running-pop'/)
   assert.match(SOURCE, /!viewing && !hasSessionSlots && \(permissionWaiting \|\| elicitationWaiting\)/)
-  assert.match(SOURCE, /if \(isCurrent\) \{\s*if \(state === 'permission' \|\| state === 'question' \|\| permissionWaiting \|\| elicitationWaiting\) \{\s*jumpToWaitingCard\(\)/)
+  assert.match(SOURCE, /if \(isCurrent\) \{\s*if \(state === 'permission' \|\| state === 'question'\) \{\s*jumpToWaitingCard\(\)/)
   assert.match(SOURCE, /'data-merged': hasSessionSlots && !viewing \? 'true' : undefined/)
   assert.match(SOURCE, /connected && !viewing && !hasSessionSlots \? h\('button', \{/)
   assert.match(SOURCE, /className: 'dsh-agchat-launcher-card'/)

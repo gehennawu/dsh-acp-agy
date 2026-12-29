@@ -799,10 +799,38 @@ window.__ModuleLoader__.load({
      */
     function formatCompactDuration(ms) {
       if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return null
-      const s = ms / 1000
-      if (s < 60) return `${Math.round(s * 10) / 10}s`
-      const whole = Math.round(s)
-      return `${Math.floor(whole / 60)}m${whole % 60}s`
+      if (ms < 59950) return `${Math.round(ms / 100) / 10}s`
+      const whole = Math.round(ms / 1000)
+      if (whole < 3600) return `${Math.floor(whole / 60)}m${whole % 60}s`
+      const hrs = Math.floor(whole / 3600)
+      const remMin = Math.floor((whole % 3600) / 60)
+      return remMin === 0 ? `${hrs}h` : `${hrs}h${remMin}m`
+    }
+
+    /**
+     * Unified reply duration formatter: whole seconds while streaming so the
+     * footer never flickers decimals; sub-second ms and compact s/m/h once done.
+     * @param {unknown} ms - elapsed milliseconds.
+     * @param {{wholeSeconds?: boolean}} [options] - display options.
+     * @returns {string | null} formatted duration, or null when absent.
+     */
+    function formatElapsedDuration(ms, options = {}) {
+      if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return null
+      if (options.wholeSeconds === true) {
+        const secs = Math.floor(ms / 1000)
+        if (secs <= 0) return null
+        if (secs < 60) return `${secs}s`
+        if (secs < 3600) {
+          const mins = Math.floor(secs / 60)
+          const remSec = secs % 60
+          return remSec === 0 ? `${mins}m` : `${mins}m${remSec}s`
+        }
+        const hrs = Math.floor(secs / 3600)
+        const remMin = Math.floor((secs % 3600) / 60)
+        return remMin === 0 ? `${hrs}h` : `${hrs}h${remMin}m`
+      }
+      if (ms < 1000) return `${Math.round(ms)} ms`
+      return formatCompactDuration(ms)
     }
 
     function roundedCacheUnits(cacheReadTokens, denominator) {
@@ -9508,9 +9536,8 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-bubble { max-width:100%; min-width:0; padding:10px 16px; border-radius: var(--dsw-radius-xl); background: var(--dsw-specific-bubble); color: var(--dsw-alias-label-primary); font-size: var(--dsh-content-font-size, 14px); line-height: calc(22px + var(--dsh-content-font-delta, 0px)); white-space:pre-wrap; word-break:break-word; }
 .dsh-agchat-copy-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-height:16px; transition: opacity .14s ease; }
 @media (hover:hover) and (pointer:fine) { .dsh-agchat-row:not([data-latest="true"]):not(:hover):not(:focus-within) .dsh-agchat-copy-row:not(:has([data-copied="true"], [data-confirm])) { opacity:0; pointer-events:none; } }
-.dsh-agchat-turn-usage { display:inline-flex; align-items:center; gap:4px; font-size:11px; line-height:16px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.dsh-agchat-turn-usage, .dsh-agchat-turn-duration { display:inline-flex; align-items:center; gap:4px; font-size:11px; line-height:16px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .dsh-agchat-turn-usage > svg { flex:none; }
-.dsh-agchat-turn-duration { display:inline-flex; align-items:center; gap:4px; font-size:11px; line-height:16px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .dsh-agchat-turn-duration > svg { flex:none; }
 .dsh-agchat-copy-wrap { display:inline-flex; align-items:center; }
 .dsh-agchat-copy-row .dsh-agchat-copy-wrap[data-copied="true"] { opacity:1; }
@@ -9631,6 +9658,7 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-tools-group[open] > .dsh-agchat-tools-summary .dsh-agchat-tools-summary-chevron { transform: rotate(180deg); }
 .dsh-agchat-activity-breakdown { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:2px 2px 4px; font-size:11px; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-activity-subfold-summary .dsh-agchat-activity-breakdown { display:inline-flex; padding:0; }
+.dsh-agchat-tools > .dsh-agchat-activity-breakdown { padding:6px 12px; border-bottom:1px solid var(--dsw-alias-border-l1); background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 60%, transparent); }
 .dsh-agchat-turn-subagents { border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background: var(--dsw-alias-bg-layer-2); min-width:0; max-width:100%; overflow:hidden; }
 .dsh-agchat-turn-subagents-head { display:flex; align-items:center; gap:8px; list-style:none; cursor:pointer; padding:9px 12px; font-size: calc(12.5px + var(--dsh-content-font-delta-secondary, 0px)); line-height:1.45; color: var(--dsw-alias-label-secondary); min-width:0; transition: background .12s ease; }
 .dsh-agchat-turn-subagents-head::-webkit-details-marker { display:none; }
@@ -9693,9 +9721,10 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-tool-head:not([data-kind]):not([data-meta]) { grid-template-columns:minmax(0, 1fr); grid-template-areas:"title"; }
 .dsh-agchat-tool-kind { grid-area:kind; justify-self:start; min-width:0; max-width:min(100%, 9em); box-sizing:border-box; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:1px 6px; border-radius:5px; background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover) 85%, transparent); color: var(--dsw-alias-label-secondary); font-size:11px; font-weight:500; line-height:16px; }
 .dsh-agchat-tool-title { grid-area:title; min-width:0; overflow-wrap:anywhere; white-space:pre-wrap; color: var(--dsw-alias-label-primary); font-weight:450; }
-.dsh-agchat-tool-title[data-command] { font-family:var(--ds-font-family-code, monospace); font-size: calc(11.5px + var(--dsh-code-font-delta, 0px)); font-weight:400; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.dsh-agchat-tool:has(.dsh-agchat-tool-detail-fold[open]) .dsh-agchat-tool-head { align-items:start; }
-.dsh-agchat-tool:has(.dsh-agchat-tool-detail-fold[open]) .dsh-agchat-tool-title[data-command] { white-space:pre-wrap; overflow:visible; text-overflow:clip; }
+.dsh-agchat-tool-title[data-command] { font-family:var(--ds-font-family-code, monospace); font-size: calc(11.5px + var(--dsh-code-font-delta, 0px)); font-weight:400; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+.dsh-agchat-tool-title[data-command]:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:2px; border-radius:4px; }
+.dsh-agchat-tool:has(.dsh-agchat-tool-detail-fold[open], .dsh-agchat-tool-title[data-expanded="true"]) .dsh-agchat-tool-head { align-items:start; }
+.dsh-agchat-tool:has(.dsh-agchat-tool-detail-fold[open]) .dsh-agchat-tool-title[data-command], .dsh-agchat-tool-title[data-command][data-expanded="true"] { white-space:pre-wrap; overflow:visible; text-overflow:clip; }
 .dsh-agchat-tool-meta { grid-area:meta; justify-self:end; display:flex; align-items:center; gap:8px; min-width:0; max-width:100%; white-space:nowrap; }
 .dsh-agchat-tool-status { min-width:0; max-width:10em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color: var(--dsw-alias-label-tertiary); font-size:11px; }
 .dsh-agchat-tool-time { flex:none; white-space:nowrap; color:var(--dsw-alias-label-tertiary); font-size:11px; font-variant-numeric:tabular-nums; }
@@ -10133,34 +10162,26 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-elicitation-address { display:block; min-width:0; margin-top:2px; padding:6px 8px; border:1px solid var(--dsw-alias-border-l1); border-radius:8px; background: var(--dsw-alias-bg-base); font-family: var(--ds-font-family-code, monospace); font-size: var(--dsh-code-font-size, 11px); line-height:1.5; color: var(--dsw-alias-label-secondary); white-space:normal; overflow-wrap:anywhere; word-break:break-word; }
 .dsh-agchat-elicitation-warning { font-size:11.5px; line-height:1.45; color: var(--dsw-alias-state-warn-primary); overflow-wrap:anywhere; }
 .dsh-agchat-elicitation-completed { font-size:11.5px; font-weight:600; color: var(--dsw-alias-state-success-primary); }
-.dsh-agchat-qcard { display:flex; flex-direction:column; gap:6px; min-width:0; max-width:min(var(--dsh-chat-content-width, 760px), 100%); margin-top:6px; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background: var(--dsw-alias-bg-layer-2); }
-.dsh-agchat-qcard-head { display:flex; align-items:center; gap:7px; min-width:0; padding-bottom:4px; }
-.dsh-agchat-qcard-icon { flex:none; display:inline-flex; align-items:center; justify-content:center; color: var(--dsw-alias-state-business-primary); }
+.dsh-agchat-qcard { display:flex; flex-direction:column; gap:8px; min-width:0; max-width:min(var(--dsh-chat-content-width, 760px), 100%); max-height:min(56vh, 30rem); overflow:hidden; margin-top:6px; padding:12px 14px; border:1px solid var(--dsw-alias-border-l2); border-radius:14px; background: var(--dsw-specific-input-major, var(--dsw-alias-bg-layer-2)); }
+.dsh-agchat-qcard-head { flex:none; display:flex; align-items:center; gap:7px; min-width:0; padding-bottom:2px; }
+.dsh-agchat-qcard-icon { flex:none; display:inline-flex; align-items:center; justify-content:center; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-qcard-heading { display:flex; flex-direction:column; gap:1px; flex:1 1 auto; min-width:0; }
 .dsh-agchat-qcard-title-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; min-width:0; }
-.dsh-agchat-qcard-title { font-size: calc(12.5px + var(--dsh-content-font-delta-secondary, 0px)); font-weight:650; line-height:1.4; color: var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
+.dsh-agchat-qcard-title { font-size: calc(12.5px + var(--dsh-content-font-delta-secondary, 0px)); font-weight:600; line-height:1.4; color: var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
 .dsh-agchat-qcard-subtitle { font-size:11px; line-height:1.4; color: var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 .dsh-agchat-qcard-dismiss { flex:none; display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; padding:0; border:1px solid transparent; border-radius:6px; background:transparent; color: var(--dsw-alias-label-tertiary); cursor:pointer; transition: background .15s ease, color .15s ease; }
 .dsh-agchat-qcard-dismiss:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-agchat-qcard-dismiss:disabled { opacity:.45; cursor:default; }
 .dsh-agchat-qcard-dismiss:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
-.dsh-agchat-qcard-tabs { display:flex; align-items:center; gap:4px; flex-wrap:wrap; min-width:0; padding-bottom:6px; border-bottom:1px solid var(--dsw-alias-border-l1); }
-.dsh-agchat-qcard-tab { display:inline-flex; align-items:center; gap:5px; max-width:100%; min-height:26px; padding:2px 8px; border:none; border-radius:6px; background:transparent; color: var(--dsw-alias-label-secondary); font:inherit; font-size:11.5px; font-weight:500; cursor:pointer; transition: background .15s ease, color .15s ease; }
+.dsh-agchat-qcard-tabs { flex:none; display:flex; align-items:center; gap:3px; flex-wrap:wrap; width:fit-content; max-width:100%; min-width:0; padding:3px; border:1px solid var(--dsw-alias-border-l1); border-radius:9px; background: var(--dsw-alias-bg-layer-1); }
+.dsh-agchat-qcard-tab { flex:0 0 auto; display:inline-flex; align-items:center; gap:5px; max-width:100%; min-width:0; min-height:26px; padding:2px 10px; border:none; border-radius:6px; background:transparent; color: var(--dsw-alias-label-secondary); font:inherit; font-size:11.5px; font-weight:500; cursor:pointer; transition: background .15s ease, color .15s ease; }
 .dsh-agchat-qcard-tab:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-.dsh-agchat-qcard-tab[data-active="true"] { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); font-weight:600; }
+.dsh-agchat-qcard-tab[data-active="true"] { background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-shadow-lv1); font-weight:550; }
 .dsh-agchat-qcard-tab[data-skipped="true"]:not([data-active="true"]) { opacity:.6; }
 .dsh-agchat-qcard-tab:disabled { opacity:.5; cursor:default; }
 .dsh-agchat-qcard-tab:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
-.dsh-agchat-qcard-tab-num { flex:none; font-size:11px; font-variant-numeric:tabular-nums; opacity:.8; }
 .dsh-agchat-qcard-tab-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:16em; }
 .dsh-agchat-qcard-tab-done { flex:none; display:inline-flex; color: var(--dsw-alias-state-success-primary); }
-.dsh-agchat-elicitation .dsh-agchat-qcard-head { flex:none; padding-bottom:2px; }
-.dsh-agchat-elicitation .dsh-agchat-qcard-icon { color: var(--dsw-alias-label-secondary); }
-.dsh-agchat-elicitation .dsh-agchat-qcard-tabs { flex:none; width:fit-content; max-width:100%; padding:3px; border:1px solid var(--dsw-alias-border-l1); border-radius:9px; background: var(--dsw-alias-bg-layer-1); gap:3px; }
-.dsh-agchat-elicitation .dsh-agchat-qcard-tab { flex:0 0 auto; min-width:0; min-height:26px; padding:2px 10px; border-radius:6px; color: var(--dsw-alias-label-secondary); font-weight:500; }
-.dsh-agchat-elicitation .dsh-agchat-qcard-tab[data-active="true"] { background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-shadow-lv1); font-weight:550; }
-.dsh-agchat-elicitation .dsh-agchat-qcard-tab-num { display:grid; place-items:center; width:17px; height:17px; border-radius:999px; background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover) 90%, transparent); color: var(--dsw-alias-label-secondary); font-size:10.5px; font-weight:600; opacity:1; }
-.dsh-agchat-elicitation .dsh-agchat-qcard-tab[data-active="true"] .dsh-agchat-qcard-tab-num { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-base); }
 .dsh-agchat-elicitation .dsh-agchat-qcard-fields { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:2px 2px 2px 0; }
 .dsh-agchat-elicitation .dsh-agchat-qcard-field { gap:8px; }
 .dsh-agchat-elicitation .dsh-agchat-qcard-field-label { align-items:center; font-size: calc(13px + var(--dsh-content-font-delta-secondary, 0px)); font-weight:600; overflow-wrap:anywhere; }
@@ -10173,60 +10194,53 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-elicitation .dsh-agchat-qcard-option-top { align-items:center; flex-wrap:wrap; gap:4px 8px; }
 .dsh-agchat-elicitation .dsh-agchat-qcard-option-label { flex:0 1 auto; font-weight:450; line-height:1.5; }
 .dsh-agchat-elicitation .dsh-agchat-qcard-option-desc { font-size: calc(11.5px + var(--dsh-content-font-delta-secondary, 0px)); line-height:1.45; margin-top:2px; }
-.dsh-agchat-elicitation .dsh-agchat-qcard-badge { display:inline-flex; align-items:center; height:20px; padding:0 7px; border:1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent); border-radius:6px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); color: var(--dsw-alias-label-primary); font-size:10.5px; line-height:1; font-weight:500; letter-spacing:.015em; }
-.dsh-agchat-elicitation .dsh-agchat-qcard-option[data-selected="true"] .dsh-agchat-qcard-badge { border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 28%, transparent); background: color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent); color: var(--dsw-alias-label-primary); }
-.dsh-agchat-elicitation .dsh-agchat-qcard-checkbox { box-sizing:border-box; width:16px; height:16px; margin-top:2px; border:1.5px solid color-mix(in srgb, var(--dsw-alias-label-secondary) 48%, transparent); border-radius:5px; background: color-mix(in srgb, var(--dsw-alias-bg-base) 65%, transparent); transition: border-width .14s cubic-bezier(0.2, 0.9, 0.3, 1.15), border-color .14s ease, background .14s ease; }
-.dsh-agchat-elicitation .dsh-agchat-qcard-checkbox[data-kind="single"] { border-radius:50%; corner-shape:round; }
-.dsh-agchat-elicitation .dsh-agchat-qcard-option[data-selected="true"] .dsh-agchat-qcard-checkbox[data-kind="multi"], .dsh-agchat-elicitation .dsh-agchat-qcard-custom-row[data-selected="true"] .dsh-agchat-qcard-checkbox[data-kind="multi"] { border-color: var(--dsw-alias-label-primary); background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-base); }
-.dsh-agchat-elicitation .dsh-agchat-qcard-option[data-selected="true"] .dsh-agchat-qcard-checkbox[data-kind="single"], .dsh-agchat-elicitation .dsh-agchat-qcard-custom-row[data-selected="true"] .dsh-agchat-qcard-checkbox[data-kind="single"] { border:5px solid var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); }
-.dsh-agchat-elicitation .dsh-agchat-qcard-actions { flex:none; padding-top:10px; margin-top:2px; }
-.dsh-agchat-elicitation .dsh-agchat-qcard-actions .dsh-agchat-button { min-height:28px; padding:0 12px; border-radius:7px; }
+.dsh-agchat-elicitation .dsh-agchat-qcard-option[data-selected="true"] .dsh-agchat-qcard-badge, .dsh-agchat-qcard-option-row[data-selected="true"] .dsh-agchat-qcard-badge { border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 28%, transparent); background: color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent); color: var(--dsw-alias-label-primary); }
+.dsh-agchat-qcard-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; flex:none; padding-top:10px; margin-top:2px; border-top:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-qcard-actions .dsh-agchat-button { min-height:28px; padding:0 12px; border-radius:7px; }
 .dsh-agchat-qcard-fields { display:flex; flex-direction:column; gap:10px; min-width:0; }
 .dsh-agchat-qcard-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .dsh-agchat-qcard-field + .dsh-agchat-qcard-field { padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1); }
 .dsh-agchat-qcard-field-label { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size: calc(12px + var(--dsh-content-font-delta-secondary, 0px)); font-weight:600; line-height:1.45; color: var(--dsw-alias-label-primary); }
 .dsh-agchat-qcard-field-hint { flex:none; font-size:11px; font-weight:450; color: var(--dsw-alias-label-tertiary); }
-.dsh-agchat-qcard-list { display:flex; flex-direction:column; gap:5px; min-width:0; }
-.dsh-agchat-qcard-option-row { position:relative; display:flex; align-items:center; gap:4px; min-width:0; padding:2px 4px; border-radius:8px; transition: background .15s ease; }
-.dsh-agchat-qcard-option-row + .dsh-agchat-qcard-option-row::before, .dsh-agchat-qcard-option-row + .dsh-agchat-qcard-custom-row::before { content:''; position:absolute; top:-3px; inset-inline:8px; height:1px; background: var(--dsw-alias-border-l1); pointer-events:none; }
-.dsh-agchat-qcard-option-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
-.dsh-agchat-qcard-option-row[data-recommended="true"] { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 7%, transparent); }
-.dsh-agchat-qcard-option-row[data-recommended="true"]:hover { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 11%, transparent); }
-.dsh-agchat-qcard-option-row[data-selected="true"] { background: var(--dsw-alias-state-business-tertiary); }
-.dsh-agchat-qcard-option { flex:1 1 auto; display:flex; align-items:flex-start; gap:9px; min-width:0; padding:8px 10px; border:1px solid var(--dsw-alias-border-l1); border-radius:8px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font:inherit; text-align:start; cursor:pointer; transition: border-color .15s ease, background .15s ease; }
-.dsh-agchat-qcard-list > .dsh-agchat-qcard-option:hover:not(:disabled), .dsh-agchat-qcard-bool > .dsh-agchat-qcard-option:hover:not(:disabled) { border-color: var(--dsw-alias-border-l3); background: var(--dsw-alias-card-fill-hover); }
-.dsh-agchat-qcard-option-row > .dsh-agchat-qcard-option { padding:6px 4px; border:none; border-radius:6px; background:transparent; }
-.dsh-agchat-qcard-option[data-selected="true"] { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }
+.dsh-agchat-qcard-list { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:6px; min-width:0; padding:2px 2px 2px 0; }
+.dsh-agchat-qcard-option-row { position:relative; display:flex; align-items:center; gap:4px; min-width:0; padding:0; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background: color-mix(in srgb, var(--dsw-alias-card-fill) 65%, transparent); transition: border-color .15s ease, background .15s ease; }
+.dsh-agchat-qcard-option-row + .dsh-agchat-qcard-option-row::before, .dsh-agchat-qcard-option-row + .dsh-agchat-qcard-custom-row::before { content:none; }
+.dsh-agchat-qcard-option-row:hover { border-color: var(--dsw-alias-border-l3); background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-qcard-option-row:hover .dsh-agchat-qcard-checkbox { border-color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-qcard-option-row[data-recommended="true"] { background: color-mix(in srgb, var(--dsw-alias-card-fill) 78%, transparent); }
+.dsh-agchat-qcard-option-row[data-recommended="true"]:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-qcard-option-row[data-selected="true"] { border-color: var(--dsw-alias-label-primary); background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover) 90%, transparent); }
+.dsh-agchat-qcard-option { flex:1 1 auto; display:flex; align-items:flex-start; gap:10px; min-width:0; padding:10px 12px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background: color-mix(in srgb, var(--dsw-alias-card-fill) 65%, transparent); color: var(--dsw-alias-label-primary); font:inherit; text-align:start; cursor:pointer; transition: border-color .15s ease, background .15s ease; }
+.dsh-agchat-qcard-list > .dsh-agchat-qcard-option:hover:not(:disabled), .dsh-agchat-qcard-bool > .dsh-agchat-qcard-option:hover:not(:disabled) { border-color: var(--dsw-alias-border-l3); background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-qcard-option-row > .dsh-agchat-qcard-option { padding:10px 12px; border:none; border-radius:9px; background:transparent; }
+.dsh-agchat-qcard-option[data-selected="true"] { border-color: var(--dsw-alias-label-primary); background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover) 90%, transparent); }
 .dsh-agchat-qcard-option-row > .dsh-agchat-qcard-option[data-selected="true"] { background:transparent; }
 .dsh-agchat-qcard-option:disabled { opacity:.55; cursor:default; }
 .dsh-agchat-qcard-option:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
-.dsh-agchat-qcard-checkbox { box-sizing:border-box; flex:none; display:grid; place-items:center; width:15px; height:15px; margin-top:2px; border:1.5px solid var(--dsw-alias-border-l3); border-radius:4px; background:transparent; color: var(--dsw-alias-label-on-color); transition: border-color .15s ease, background .15s ease; }
+.dsh-agchat-qcard-checkbox { box-sizing:border-box; flex:none; display:grid; place-items:center; width:16px; height:16px; margin-top:2px; border:1.5px solid color-mix(in srgb, var(--dsw-alias-label-secondary) 48%, transparent); border-radius:5px; background: color-mix(in srgb, var(--dsw-alias-bg-base) 65%, transparent); color: var(--dsw-alias-bg-base); transition: border-width .14s cubic-bezier(0.2, 0.9, 0.3, 1.15), border-color .14s ease, background .14s ease; }
 .dsh-agchat-qcard-checkbox[data-kind="single"] { border-radius:50%; corner-shape:round; }
-.dsh-agchat-qcard-option[data-selected="true"] .dsh-agchat-qcard-checkbox, .dsh-agchat-qcard-option-row[data-selected="true"] .dsh-agchat-qcard-checkbox, .dsh-agchat-qcard-custom-row[data-selected="true"] .dsh-agchat-qcard-checkbox { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-primary); }
+.dsh-agchat-qcard-option[data-selected="true"] .dsh-agchat-qcard-checkbox[data-kind="multi"], .dsh-agchat-qcard-option-row[data-selected="true"] .dsh-agchat-qcard-checkbox[data-kind="multi"], .dsh-agchat-qcard-custom-row[data-selected="true"] .dsh-agchat-qcard-checkbox[data-kind="multi"] { border-color: var(--dsw-alias-label-primary); background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-base); }
+.dsh-agchat-qcard-option[data-selected="true"] .dsh-agchat-qcard-checkbox[data-kind="single"], .dsh-agchat-qcard-option-row[data-selected="true"] .dsh-agchat-qcard-checkbox[data-kind="single"], .dsh-agchat-qcard-custom-row[data-selected="true"] .dsh-agchat-qcard-checkbox[data-kind="single"] { border:5px solid var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); }
 .dsh-agchat-qcard-checkbox-btn { flex:none; display:inline-flex; align-items:center; justify-content:center; padding:4px; margin-inline-start:0; border:none; border-radius:6px; background:transparent; cursor:pointer; }
 .dsh-agchat-qcard-checkbox-btn .dsh-agchat-qcard-checkbox { margin-top:0; }
 .dsh-agchat-qcard-checkbox-btn:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-qcard-option-body { display:flex; flex-direction:column; gap:1px; flex:1 1 auto; min-width:0; }
-.dsh-agchat-qcard-option-top { display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; min-width:0; }
-.dsh-agchat-qcard-marker { flex:none; min-width:16px; color: var(--dsw-alias-label-tertiary); font-size:12px; line-height:1.4; font-weight:600; font-variant-numeric:tabular-nums; }
-.dsh-agchat-qcard-option-row[data-recommended="true"] .dsh-agchat-qcard-marker { color: var(--dsw-alias-state-business-primary); }
-.dsh-agchat-qcard-option-label { min-width:0; overflow-wrap:anywhere; font-size: calc(12.5px + var(--dsh-content-font-delta-secondary, 0px)); font-weight:550; line-height:1.45; }
-.dsh-agchat-qcard-badge { flex:none; padding:0 6px; border-radius:999px; corner-shape:round; background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); font-size:10.5px; line-height:17px; font-weight:600; }
+.dsh-agchat-qcard-option-top { display:flex; align-items:center; gap:4px 8px; flex-wrap:wrap; min-width:0; }
+.dsh-agchat-qcard-marker { flex:none; min-width:16px; color: var(--dsw-alias-label-tertiary); font-size:12px; line-height:1.4; font-weight:500; font-variant-numeric:tabular-nums; }
+.dsh-agchat-qcard-option-row[data-recommended="true"] .dsh-agchat-qcard-marker { color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-qcard-option-label { min-width:0; overflow-wrap:anywhere; font-size: calc(12.5px + var(--dsh-content-font-delta-secondary, 0px)); font-weight:450; line-height:1.5; }
+.dsh-agchat-qcard-badge { flex:none; display:inline-flex; align-items:center; height:20px; padding:0 7px; border:1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent); border-radius:6px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); color: var(--dsw-alias-label-primary); font-size:10.5px; line-height:1; font-weight:500; letter-spacing:.015em; }
 .dsh-agchat-qcard-option-desc { font-size: calc(11.5px + var(--dsh-content-font-delta-secondary, 0px)); line-height:1.45; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .dsh-agchat-qcard-input { width:100%; min-width:0; padding:7px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font:inherit; font-size: calc(12.5px + var(--dsh-content-font-delta-secondary, 0px)); line-height:18px; }
 .dsh-agchat-qcard-input:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
-.dsh-agchat-qcard-custom-row { position:relative; display:flex; align-items:center; gap:5px; min-width:0; padding:2px 4px; border-radius:8px; transition: background .15s ease; }
-.dsh-agchat-qcard-custom-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
-.dsh-agchat-qcard-custom-row[data-selected="true"] { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 7%, transparent); }
-.dsh-agchat-elicitation .dsh-agchat-qcard-custom-row { gap:2px; padding:5px 12px 5px 8px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background: color-mix(in srgb, var(--dsw-alias-card-fill) 65%, transparent); transition: border-color .15s ease, background .15s ease; }
-.dsh-agchat-elicitation .dsh-agchat-qcard-custom-row:hover { border-color: var(--dsw-alias-border-l3); background: var(--dsw-alias-interactive-bg-hover); }
-.dsh-agchat-elicitation .dsh-agchat-qcard-custom-row:hover .dsh-agchat-qcard-checkbox { border-color: var(--dsw-alias-label-secondary); }
-.dsh-agchat-elicitation .dsh-agchat-qcard-custom-row:focus-within, .dsh-agchat-elicitation .dsh-agchat-qcard-custom-row[data-selected="true"] { border-color: var(--dsw-alias-label-primary); background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover) 90%, transparent); }
+.dsh-agchat-qcard-custom-row { position:relative; display:flex; align-items:center; gap:2px; min-width:0; padding:5px 12px 5px 8px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background: color-mix(in srgb, var(--dsw-alias-card-fill) 65%, transparent); transition: border-color .15s ease, background .15s ease; }
+.dsh-agchat-qcard-custom-row:hover { border-color: var(--dsw-alias-border-l3); background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-qcard-custom-row:hover .dsh-agchat-qcard-checkbox { border-color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-qcard-custom-row:focus-within, .dsh-agchat-qcard-custom-row[data-selected="true"] { border-color: var(--dsw-alias-label-primary); background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover) 90%, transparent); }
 .dsh-agchat-qcard-custom-row .dsh-agchat-qcard-input { flex:1 1 auto; padding:5px 4px; border:none; border-radius:6px; background:transparent; }
 .dsh-agchat-qcard-custom-row .dsh-agchat-qcard-input:focus-visible { box-shadow:none; }
 .dsh-agchat-qcard-other-send { flex:none; display:inline-flex; align-items:center; gap:4px; min-height:26px; padding:3px 10px; border-radius:6px; }
 .dsh-agchat-qcard-error { font-size:11.5px; line-height:1.45; color: var(--dsw-alias-state-error-primary); }
-.dsh-agchat-qcard-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; flex:none; padding-top:8px; border-top:1px solid var(--dsw-alias-border-l1); }
 .dsh-agchat-qcard-actions .dsh-agchat-button[data-variant="primary"]:disabled, .dsh-agchat-qcard-other-send:disabled { background:var(--dsw-alias-border-l1); color:var(--dsw-alias-label-tertiary); opacity:1; cursor:not-allowed; }
 .dsh-agchat-qcard-status { margin-inline-end:auto; font-size:11.5px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
 .dsh-agchat-qcard-bool { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; }
@@ -11952,11 +11966,11 @@ ${PLUGIN_UPDATE_STYLE}
     }
 
     /**
-     * Clock glyph for the queue control: it sends later, not now.
+     * Neutral clock glyph used for turn duration and queued send controls.
      * @param {{size?: number}} props - icon props.
      * @returns {object} React element.
      */
-    function QueueIcon(props) {
+    function ClockIcon(props) {
       const size = typeof props.size === 'number' ? props.size : 16
       return h('svg', {
         width: size,
@@ -11972,6 +11986,15 @@ ${PLUGIN_UPDATE_STYLE}
       },
       h('circle', { cx: 8, cy: 8, r: 5.5 }),
       h('path', { d: 'M8 4.9V8l2.2 1.35' }))
+    }
+
+    /**
+     * Clock glyph for the queue control: it sends later, not now.
+     * @param {{size?: number}} props - icon props.
+     * @returns {object} React element.
+     */
+    function QueueIcon(props) {
+      return ClockIcon(props)
     }
 
     /**
@@ -13488,6 +13511,15 @@ ${PLUGIN_UPDATE_STYLE}
       const toolNodes = useRef(new Map())
       const toolsSubfoldRef = useRef(null)
       const lastActivityJump = useRef(null)
+      const [expandedCommands, setExpandedCommands] = useState(() => new Set())
+      const toggleCommand = (id) => {
+        setExpandedCommands(current => {
+          const next = new Set(current)
+          if (next.has(id)) next.delete(id)
+          else next.add(id)
+          return next
+        })
+      }
       // An external jump opens the group first; focus and scroll only after
       // React commits the disclosure so the destination has a layout box.
       useLayoutEffect(() => {
@@ -13600,7 +13632,13 @@ ${PLUGIN_UPDATE_STYLE}
                 : t('tools.diff.jumpNumbered', { path, number: index + 1 }),
               onClick: () => jumpToDiff(target),
             }, targets.length === 1 ? h('code', null, path) : String(index + 1)))))))
+      const splitThoughtFold = Boolean(thought) && tools.length > 0
+        && activityExpand?.tools === true && activityExpand?.thought !== true
+      const hasExecutionRecords = tools.length > 0 || hasReceipts
+      const splitToolsFold = shouldFoldExecutionActivity({ plans, thought, tools, hasReceipts }, activityExpand)
+      const breakdown = kindChips === null ? null : h('div', { className: 'dsh-agchat-activity-breakdown' }, kindChips)
       const cards = h('div', { className: 'dsh-agchat-tools' },
+        !splitToolsFold ? breakdown : null,
         tools.map((tool, index) => {
           const kindMark = TOOL_KIND_MARKS.get(tool.kind)
           const hasKind = typeof tool.kind === 'string' && tool.kind !== ''
@@ -13611,8 +13649,8 @@ ${PLUGIN_UPDATE_STYLE}
           const hasMeta = status !== '' || toolDuration !== null
           const toolTitle = tool.title === '' ? tool.toolCallId : tool.title
           const isCommand = tool.kind === 'execute'
+          const commandExpanded = isCommand && expandedCommands.has(tool.toolCallId)
           const hasDetail = tool.detail !== '' && tool.detail !== undefined
-          const longCommandOnly = isCommand && !hasDetail && (toolTitle.length > 72 || toolTitle.includes('\n'))
           return h('div', {
             className: 'dsh-agchat-tool',
             key: tool.toolCallId,
@@ -13631,8 +13669,21 @@ ${PLUGIN_UPDATE_STYLE}
           !hasKind ? null : h('span', { className: 'dsh-agchat-tool-kind', title: kindMark === undefined ? tool.kind : undefined },
             kindMark === undefined ? null : h('span', { 'aria-hidden': 'true' }, `${kindMark} `),
             kindMark === undefined ? tool.kind : t(`tools.kind.${tool.kind}`)),
-          h('span', { className: 'dsh-agchat-tool-title', 'data-command': isCommand ? 'true' : undefined, title: isCommand ? toolTitle : undefined },
-            toolTitle),
+          h('span', {
+            className: 'dsh-agchat-tool-title',
+            'data-command': isCommand ? 'true' : undefined,
+            'data-expanded': commandExpanded ? 'true' : undefined,
+            title: isCommand ? toolTitle : undefined,
+            role: isCommand ? 'button' : undefined,
+            tabIndex: isCommand ? 0 : undefined,
+            'aria-expanded': isCommand ? commandExpanded : undefined,
+            onClick: isCommand ? () => toggleCommand(tool.toolCallId) : undefined,
+            onKeyDown: isCommand ? (event) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return
+              event.preventDefault()
+              toggleCommand(tool.toolCallId)
+            } : undefined,
+          }, toolTitle),
           !hasMeta ? null : h('span', { className: 'dsh-agchat-tool-meta' },
             status === '' ? null : h('span', { className: 'dsh-agchat-tool-status', title: statusLabel === undefined ? status : undefined },
               statusLabel === undefined ? null : h('span', { 'aria-hidden': 'true' }, `${TOOL_STATUS_MARKS[statusLabel]} `),
@@ -13656,14 +13707,7 @@ ${PLUGIN_UPDATE_STYLE}
                   }, h('code', null, display))
                   : h('code', null, display))
             })),
-          !hasDetail
-            ? (longCommandOnly
-              ? h('details', { className: 'dsh-agchat-tool-detail-fold' },
-                h('summary', { className: 'dsh-agchat-tool-detail-more' },
-                  h('span', { className: 'dsh-agchat-tool-detail-chevron', 'aria-hidden': 'true' }, h(ChevronDownIcon, { size: 11 })),
-                  t('tools.detail.more')))
-              : null)
-            : h(ToolDetail, { text: tool.detail, t }),
+          !hasDetail ? null : h(ToolDetail, { text: tool.detail, t }),
           Array.isArray(tool.diffs) && tool.diffs.length > 0
             ? h('div', { className: 'dsh-agchat-tool-diffs' },
               tool.diffs.map((diff, diffIndex) => {
@@ -13675,10 +13719,6 @@ ${PLUGIN_UPDATE_STYLE}
               }))
             : null)
         }))
-      const splitThoughtFold = Boolean(thought) && tools.length > 0
-        && activityExpand?.tools === true && activityExpand?.thought !== true
-      const hasExecutionRecords = tools.length > 0 || hasReceipts
-      const splitToolsFold = shouldFoldExecutionActivity({ plans, thought, tools, hasReceipts }, activityExpand)
       const thoughtNode = thought ? h('div', { className: 'dsh-agchat-activity-thought' }, thought) : null
       const renderedThought = thoughtNode === null
         ? null
@@ -13689,12 +13729,11 @@ ${PLUGIN_UPDATE_STYLE}
               h('span', { className: 'dsh-agchat-activity-subfold-chevron', 'aria-hidden': 'true' }, h(ChevronDownIcon, { size: 12 }))),
             thoughtNode)
           : thoughtNode
-      const breakdown = kindChips === null ? null : h('div', { className: 'dsh-agchat-activity-breakdown' }, kindChips)
       const omittedDiffNotice = omittedDiffs ? h('div', { className: 'dsh-agchat-diff-truncated' }, t('tools.diff.omitted')) : null
       const receiptsNode = hasReceipts ? h('div', { className: 'dsh-agchat-receipts' }, approvalReceipts) : null
       const executionBody = [
         diffIndex,
-        splitToolsFold ? null : breakdown,
+        !splitToolsFold && tools.length === 0 ? breakdown : null,
         omittedDiffNotice,
         receiptsNode,
         tools.length === 0 ? null : cards,
@@ -14856,26 +14895,31 @@ ${PLUGIN_UPDATE_STYLE}
         }, h(CloseIcon, { size: 14 }))),
       questions.length > 1
         ? h('div', { className: 'dsh-agchat-qcard-tabs', role: 'tablist', 'aria-label': t('question.optionsTitle') },
-          questions.map((q, index) => h('button', {
-            key: q.id,
-            type: 'button',
-            role: 'tab',
-            className: 'dsh-agchat-qcard-tab',
-            'data-active': index === safeIndex ? 'true' : undefined,
-            'data-skipped': skipped[q.id] === true && questionSelectedCount(q) === 0 ? 'true' : undefined,
-            'aria-selected': index === safeIndex ? 'true' : 'false',
-            disabled,
-            onClick: () => setActiveIndex(index),
-          },
-          h('span', { className: 'dsh-agchat-qcard-tab-num' }, String(index + 1)),
-          h('span', { className: 'dsh-agchat-qcard-tab-label' }, q.prompt || t('question.optionsTitle')),
-          questionSelectedCount(q) > 0
-            ? h('span', { className: 'dsh-agchat-qcard-tab-done', 'aria-hidden': 'true' }, h(CheckIcon, { size: 11 }))
-            : null)))
+          questions.map((q, index) => {
+            const stepLabel = t('question.step', { index: index + 1 })
+            return h('button', {
+              key: q.id,
+              type: 'button',
+              role: 'tab',
+              className: 'dsh-agchat-qcard-tab',
+              title: stepLabel,
+              'aria-label': stepLabel,
+              'data-active': index === safeIndex ? 'true' : undefined,
+              'data-skipped': skipped[q.id] === true && questionSelectedCount(q) === 0 ? 'true' : undefined,
+              'aria-selected': index === safeIndex ? 'true' : 'false',
+              disabled,
+              onClick: () => setActiveIndex(index),
+            },
+            h('span', { className: 'dsh-agchat-qcard-tab-label' }, stepLabel),
+            questionSelectedCount(q) > 0
+              ? h('span', { className: 'dsh-agchat-qcard-tab-done', 'aria-hidden': 'true' }, h(CheckIcon, { size: 11 }))
+              : null)
+          }))
         : null,
       h('div', { className: 'dsh-agchat-qcard-list' },
         current.items.map(item => {
           const isSelected = currentSelected.includes(item.id)
+          const optionKind = current.multi === true ? 'multi' : 'single'
           return h('div', {
             key: item.id,
             className: 'dsh-agchat-qcard-option-row',
@@ -14891,8 +14935,8 @@ ${PLUGIN_UPDATE_STYLE}
             'aria-label': isMultiMode ? item.label : t('question.chooseAria', { label: item.label }),
             onClick: () => selectOption(item),
           },
-          h('span', { className: 'dsh-agchat-qcard-checkbox', 'aria-hidden': 'true' },
-            isSelected ? h(CheckIcon, { size: 11 }) : null),
+          h('span', { className: 'dsh-agchat-qcard-checkbox', 'data-kind': optionKind, 'aria-hidden': 'true' },
+            isSelected && optionKind === 'multi' ? h(CheckIcon, { size: 11 }) : null),
           h('span', { className: 'dsh-agchat-qcard-option-body' },
             h('span', { className: 'dsh-agchat-qcard-option-top' },
               item.marker !== '' ? h('span', { className: 'dsh-agchat-qcard-marker' }, item.marker) : null,
@@ -14912,8 +14956,8 @@ ${PLUGIN_UPDATE_STYLE}
           disabled,
           onClick: toggleCustomCheckbox,
         },
-        h('span', { className: 'dsh-agchat-qcard-checkbox', 'aria-hidden': 'true' },
-          isCustomSelected ? h(CheckIcon, { size: 11 }) : null)),
+        h('span', { className: 'dsh-agchat-qcard-checkbox', 'data-kind': current.multi === true ? 'multi' : 'single', 'aria-hidden': 'true' },
+          isCustomSelected && current.multi === true ? h(CheckIcon, { size: 11 }) : null)),
         h('input', {
           ref: customInputRef,
           type: 'text',
@@ -17368,14 +17412,16 @@ ${PLUGIN_UPDATE_STYLE}
         ? tool.updatedAt - tool.startedAt : tool.elapsedMs
       if (running || !Number.isFinite(ms) || ms < 0) return null
       if (ms < 1000) return `${Math.round(ms)} ms`
-      const sec = ms / 1000
-      if (sec < 60) return `${sec < 10 ? Math.round(sec * 10) / 10 : Math.round(sec)}s`
-      const whole = Math.round(sec)
-      const mins = Math.floor(whole / 60)
-      const remSec = whole % 60
-      if (mins < 60) return remSec === 0 ? `${mins}m` : `${mins}m${remSec}s`
-      const hrs = Math.floor(mins / 60)
-      const remMin = mins % 60
+      if (ms < 9950) return `${Math.round(ms / 100) / 10}s`
+      if (ms < 59500) return `${Math.round(ms / 1000)}s`
+      const whole = Math.round(ms / 1000)
+      if (whole < 3600) {
+        const mins = Math.floor(whole / 60)
+        const remSec = whole % 60
+        return remSec === 0 ? `${mins}m` : `${mins}m${remSec}s`
+      }
+      const hrs = Math.floor(whole / 3600)
+      const remMin = Math.floor((whole % 3600) / 60)
       return remMin === 0 ? `${hrs}h` : `${hrs}h${remMin}m`
     }
 
@@ -17703,14 +17749,8 @@ ${PLUGIN_UPDATE_STYLE}
       const ordered = firstText !== -1 && (presentation.length > 1)
       const resourceByIndex = ordered ? new Map(resources.map(resource => [resource.presentationIndex, resource])) : null
       const turnUsage = entry.streaming === true ? null : normalizeSessionTokenUsage(entry.usage)
-      const turnDurationMs = entry.streaming === true
-        ? (typeof elapsed === 'number' && Number.isFinite(elapsed) && elapsed > 0 ? elapsed : null)
-        : (typeof entry.durationMs === 'number' && Number.isFinite(entry.durationMs) && entry.durationMs > 0 ? entry.durationMs : null)
-      const turnDurationText = turnDurationMs === null
-        ? null
-        : (turnDurationMs < 1000 || turnDurationMs >= 3600000
-          ? formatPlanDuration(turnDurationMs)
-          : formatCompactDuration(turnDurationMs))
+      const turnDurationMs = entry.streaming === true ? elapsed : entry.durationMs
+      const turnDurationText = formatElapsedDuration(turnDurationMs, { wholeSeconds: entry.streaming === true })
       const turnUsageTitle = turnUsage === null
         ? ''
         : [
@@ -17805,7 +17845,7 @@ ${PLUGIN_UPDATE_STYLE}
             turnDurationText === null
               ? null
               : h('span', { className: 'dsh-agchat-turn-duration', title: t('stats.turnDuration', { time: turnDurationText }) },
-                h(QueueIcon, { size: 13 }),
+                h(ClockIcon, { size: 13 }),
                 t('stats.turnDuration', { time: turnDurationText })),
             entryTime === null
               ? null
@@ -27256,7 +27296,7 @@ ${PLUGIN_UPDATE_STYLE}
                       onClick: () => {
                         closeRunningMenu(false)
                         if (isCurrent) {
-                          if (state === 'permission' || state === 'question' || permissionWaiting || elicitationWaiting) {
+                          if (state === 'permission' || state === 'question') {
                             jumpToWaitingCard()
                           }
                           return

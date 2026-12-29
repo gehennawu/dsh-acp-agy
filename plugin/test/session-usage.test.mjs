@@ -118,7 +118,9 @@ test('client token and cache-hit formatters never round partial hits to 100%', (
   assert.equal(clientFormat.formatExactTokens(1300420), '1,300,420')
   assert.equal(clientFormat.formatExactTokens(-1), '—')
   assert.equal(clientFormat.formatCompactDuration(4230), '4.2s')
+  assert.equal(clientFormat.formatCompactDuration(59960), '1m0s')
   assert.equal(clientFormat.formatCompactDuration(162000), '2m42s')
+  assert.equal(clientFormat.formatCompactDuration(3660000), '1h1m')
   assert.equal(clientFormat.formatCompactDuration(0), null)
 
   assert.equal(clientFormat.formatCacheHitPercent(940, 1000), '94')
