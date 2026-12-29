@@ -41,7 +41,7 @@ jobs:
         run: npm run build
 
       - name: Run plugin offline tests
-        run: npm test
+        run: npm test -- --test-timeout=60000 --test-concurrency=4
 
       - name: Verify npm pack manifest
         run: npm pack --dry-run
