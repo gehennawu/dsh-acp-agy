@@ -38,7 +38,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:markdown": "node scripts/build-markdown.mjs",
-    "test": "node --test test/"
+    "test": "node --test \"test/*.test.mjs\""
   },
   "dsh": {
     "bundle": {
