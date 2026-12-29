@@ -348,7 +348,8 @@ test('the runtime panel exposes the required states and read-only affordance', (
   assert.match(SOURCE, /diagView\.cpu/)
   assert.match(SOURCE, /diagRow\(t\('diag\.foreign'\), dashValue\(agy\.foreignCount\)\)/)
   assert.match(SOURCE, /shortSessionId\(view\.session\.sessionId\)/)
-  assert.match(SOURCE, /baseName\(view\.session\.directory\)/)
+  assert.match(SOURCE, /const diagDirectory = suspendedDiag !== null \? suspendedDiag\.directory : view\.session\.directory/)
+  assert.match(SOURCE, /directory \? baseName\(directory\) \|\| directory : t\('diag\.overview'\)/)
   assert.match(SOURCE, /view\.session\.turn\.active/)
   assert.match(SOURCE, /view\.session\.turn\.startedAt === null/)
 

@@ -1,5 +1,5 @@
 /**
- * Contract checks for the quota rings in the runtime panel.
+ * Contract checks for the runtime quota board and transcript rings.
  *
  * The suite runs without a DOM, so these checks pin the SVG geometry, the
  * theme-token colours and the accessibility decision: the ring is decorative,
@@ -51,16 +51,16 @@ test('the ring geometry is one quarter-turn arc of a closed circle', () => {
 })
 
 test('the decorative ring carries its own view box and tone', () => {
-  assert.match(SOURCE, /className: 'dsh-agchat-ring'/)
+  assert.match(SOURCE, /className: 'dsh-agchat-usage-reply-ring'/)
   assert.match(SOURCE, /viewBox: '0 0 40 40'/)
   assert.match(SOURCE, /className: 'dsh-agchat-ring-track'/)
   assert.match(SOURCE, /className: 'dsh-agchat-ring-arc'/)
   assert.match(SOURCE, /'data-tone': tone/)
 
-  const ring = rule('.dsh-agchat-ring')
+  const ring = rule('.dsh-agchat-usage-reply-ring')
   assert.match(ring, /flex:none/)
-  assert.match(ring, /width:28px/)
-  assert.match(ring, /height:28px/)
+  assert.match(ring, /width:38px/)
+  assert.match(ring, /height:38px/)
 
   const track = rule('.dsh-agchat-ring-track')
   assert.match(track, /fill:none/)
@@ -81,18 +81,21 @@ test('the decorative ring carries its own view box and tone', () => {
   assert.match(rule('.dsh-agchat-usage-meter[data-tone="danger"] .dsh-agchat-usage-meter-value'), /color: var\(--dsw-alias-state-error-primary\)/)
 })
 
-test('each quota window keeps a ring and shows a percentage and reset time only before expiry', () => {
-  assert.match(SOURCE, /quotaWindowDisplay\(window, now\)/)
-  assert.match(SOURCE, /expired\s*\? h\('span', \{ className: 'dsh-agchat-usage-meter-previous' \}, t\('usage\.previousWindow'\)\)\s*:\s*h\(React\.Fragment/)
-  assert.match(SOURCE, /usageRing\(percent, tone\)/, 'one ring per window')
-  assert.match(SOURCE, /h\('div', \{ className: 'dsh-agchat-usage-meter-text' \}/)
-  assert.match(SOURCE, /h\('span', \{ className: 'dsh-agchat-usage-meter-value' \}, formatUsagePercent\(percent\)\)/)
-  assert.match(SOURCE, /h\('span', \{ className: 'dsh-agchat-usage-meter-reset' \}, t\('usage\.reset', \{ time: time\.text \}\)\)/)
-  assert.match(SOURCE, /usageMeter\(t\('usage\.fiveHour'\), group\.fiveHour, now\)/)
-  assert.match(SOURCE, /usageMeter\(t\('usage\.weekly'\), group\.weekly, now\)/)
-  assert.match(rule('.dsh-agchat-usage-meter-text'), /flex-direction:column/)
-  assert.match(rule('.dsh-agchat-usage-meter-reset'), /color: var\(--dsw-alias-label-tertiary\)/)
-  assert.match(rule('.dsh-agchat-usage-meters'), /grid-template-columns:repeat\(auto-fit, minmax\(min\(100%, 136px\), 1fr\)\)/)
+test('runtime quota compares models by period without duplicating shared pools or drawing rings', () => {
+  const panel = SOURCE.slice(SOURCE.indexOf('const usageMeter ='), SOURCE.indexOf('const renderUpdates ='))
+  assert.match(panel, /filter\(group => !group\.shared\)/)
+  assert.match(panel, /\['fiveHour', t\('usage\.fiveHour'\)\], \['weekly', t\('usage\.weekly'\)\]/)
+  assert.match(panel, /models\.map\(group => usageMeter\(title, group\.name .*group\[period\], now\)/)
+  assert.match(panel, /const value = hasCount \? t\('usage\.remainingCount'/)
+  assert.match(panel, /some\(group => group\.shared\)/)
+  assert.doesNotMatch(panel, /usageRing|dsh-agchat-ring/)
+  assert.match(panel, /quotaWindowDisplay\(window, now\)/)
+  assert.match(panel, /expired \? null : formatSessionTime/)
+  assert.match(panel, /expired \? t\('usage\.previousWindow'\)/)
+  assert.match(panel, /barShare === null \? null : h\('span', \{ className: 'dsh-agchat-quota-track', 'aria-hidden': 'true'/)
+  assert.match(rule('.dsh-agchat-quota-track'), /mask:repeating-linear-gradient/)
+  assert.match(rule('.dsh-agchat-quota-meta'), /flex-wrap:wrap/)
+  assert.match(rule('.dsh-agchat-quota-meta time'), /word-break:keep-all/)
 })
 
 test('usage query cards pair visual progress bars and themed card layers without header dots', () => {
@@ -102,7 +105,6 @@ test('usage query cards pair visual progress bars and themed card layers without
   assert.equal(rule('.dsh-agchat-usage-dots'), '')
   assert.match(SOURCE, /className: 'dsh-agchat-usage-state-card'/)
   assert.match(SOURCE, /className: 'dsh-agchat-usage-meta'/)
-  assert.match(rule('.dsh-agchat-usage-group-card'), /background:var\(--dsw-alias-bg-layer-2\)/)
   assert.match(rule('.dsh-agchat-usage-meter'), /background:var\(--dsw-alias-bg-layer-1\)/)
   assert.match(rule('.dsh-agchat-usage-meter[data-tone="warn"]'), /state-warn-primary/)
   assert.match(rule('.dsh-agchat-usage-meter[data-tone="danger"]'), /state-error-primary/)

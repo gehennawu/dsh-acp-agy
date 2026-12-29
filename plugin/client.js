@@ -2029,6 +2029,10 @@ window.__ModuleLoader__.load({
       'diag.title': 'Runtime status',
       'diag.close': 'Close runtime status',
       'diag.overview': 'Session',
+      'diag.tab.session': 'Session',
+      'diag.tab.usage': 'Quota',
+      'diag.tab.process': 'Processes',
+      'diag.back': 'Back to session',
       'diag.processes': 'Processes & CLI',
       'diag.processes.windows': 'Detailed process metrics are unavailable on Windows.',
       'diag.session': 'Current session',
@@ -2153,6 +2157,7 @@ window.__ModuleLoader__.load({
       'usage.shared': 'Shared quota',
       'usage.sharedInfo': 'This pool is shared. No separate remaining balance was reported.',
       'usage.reset': 'resets {time}',
+      'usage.low': 'Low quota',
       'usage.previousWindow': 'Previous window snapshot; current quota unknown',
       'usage.remainingCount': '{count} remaining',
       'usage.windowUnavailable': 'Quota info unavailable',
@@ -3293,6 +3298,10 @@ window.__ModuleLoader__.load({
       'diag.title': '运行状态',
       'diag.close': '关闭运行状态',
       'diag.overview': '会话概览',
+      'diag.tab.session': '会话',
+      'diag.tab.usage': '额度',
+      'diag.tab.process': '进程',
+      'diag.back': '返回会话',
       'diag.processes': '进程与 CLI',
       'diag.processes.windows': 'Windows 暂不支持详细进程监控。',
       'diag.session': '当前会话',
@@ -3417,6 +3426,7 @@ window.__ModuleLoader__.load({
       'usage.shared': '共享额度池',
       'usage.sharedInfo': '该额度由多个使用方共享，未提供单独的剩余量。',
       'usage.reset': '{time} 重置',
+      'usage.low': '额度偏低',
       'usage.previousWindow': '上一窗口快照，当前额度未知',
       'usage.remainingCount': '剩余 {count} 次',
       'usage.windowUnavailable': '额度信息暂不可用',
@@ -9192,7 +9202,8 @@ window.__ModuleLoader__.load({
 .dsh-agchat-switch[data-compact='true'] .dsh-agchat-switch-thumb { width:13px; height:13px; }
 .dsh-agchat-switch[data-compact='true'][aria-checked='true'] .dsh-agchat-switch-thumb { transform:translateX(13px); }
 .dsh-agchat-plugin-update { display:flex; flex-direction:column; gap:8px; min-width:0; }
-.dsh-agchat-plugin-update[data-variant="popup"] { padding:10px 12px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill); }
+.dsh-agchat-plugin-update[data-variant="popup"] { padding:2px 0; }
+.dsh-agchat-plugin-update[data-variant="popup"] + .dsh-agchat-plugin-update { padding-top:12px; border-top:1px solid var(--dsw-alias-border-l1); }
 .dsh-agchat-plugin-update-top { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; min-width:0; }
 .dsh-agchat-plugin-update-head { display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px; min-width:0; }
 .dsh-agchat-plugin-update-title { margin:0; font-size:12.5px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); }
@@ -10423,7 +10434,8 @@ time.dsh-agchat-session-item-meta { flex:none; max-width:none; }
 .dsh-agchat-status.dsh-agchat-diag-trigger { font-family:inherit; cursor:pointer; }
 .dsh-agchat-diag { position:absolute; top:calc(100% + 6px); left:0; z-index:30; display:flex; flex-direction:column; width:min(440px, 100%); max-height:min(78dvh, 600px); box-sizing:border-box; padding:0; border:0; --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); border-radius:var(--dsw-radius-lg, 12px); background: var(--dsw-specific-menu); backdrop-filter: var(--dsw-menu-backdrop-filter); box-shadow: var(--dsw-elevation-prominent); --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); overflow:hidden; }
 .dsh-agchat-diag:focus { outline:none; }
-.dsh-agchat-diag-head { flex:none; display:flex; align-items:center; gap:8px; min-width:0; padding:10px 14px; border-bottom:1px solid var(--dsw-alias-border-l2); }
+.dsh-agchat-diag-head { flex:none; display:flex; align-items:center; gap:8px; min-width:0; padding:6px 6px 6px 16px; border-bottom:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-diag-head .dsh-agchat-menu-icon { width:44px; height:44px; }
 .dsh-agchat-diag-head > svg { flex:none; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-diag-title { flex:0 1 auto; min-width:0; margin:0; font-size:13.5px; line-height:20px; font-weight:650; color:var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dsh-agchat-diag-head-pill { flex:none; display:inline-flex; align-items:center; gap:5px; margin-right:auto; padding:1px 8px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-secondary); font-size:11px; line-height:16px; font-weight:550; }
@@ -10436,11 +10448,49 @@ time.dsh-agchat-session-item-meta { flex:none; max-width:none; }
 .dsh-agchat-diag-head-pill[data-state="suspended"]::before { background:var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-diag-head-pill[data-state="error"] { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 13%, transparent); color:var(--dsw-alias-state-error-primary); }
 .dsh-agchat-diag-head-pill[data-state="error"]::before { background:var(--dsw-alias-state-error-primary); }
-.dsh-agchat-diag-body { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:12px 14px 14px; display:flex; flex-direction:column; gap:14px; }
+.dsh-agchat-diag-body { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 16px; display:flex; flex-direction:column; overflow-wrap:anywhere; container-type:inline-size; }
 .dsh-agchat-diag-body:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:-2px; }
-.dsh-agchat-diag-section { flex:none; display:flex; flex-direction:column; gap:8px; min-width:0; }
+.dsh-agchat-diag-section { flex:none; display:flex; flex-direction:column; gap:10px; min-width:0; padding:14px 0; }
+.dsh-agchat-diag-project { display:flex; align-items:center; gap:14px; padding:18px 0 10px; flex:none; }
+.dsh-agchat-diag-project > svg { flex:none; width:clamp(48px,18cqi,76px); color:var(--dsw-alias-state-business-primary); }
+.dsh-agchat-diag-project > div { min-width:0; }
+.dsh-agchat-diag-project h3 { margin:0; font-size:clamp(17px,5.5cqi,23px); line-height:1.3; font-weight:620; letter-spacing:-.02em; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-diag-project small { display:block; margin-top:4px; font-size:12px; line-height:17px; color:var(--dsw-alias-label-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dsh-agchat-diag-nav { position:sticky; top:0; z-index:1; background:var(--dsw-alias-bg-base); flex:none; display:flex; gap:clamp(6px,4cqi,20px); border-bottom:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-diag-body { scroll-padding-top:48px; }
+.dsh-agchat-diag-nav button, .dsh-agchat-diag-foot button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; min-width:min(44px,25%); padding:0 2px; font:inherit; font-size:13px; cursor:pointer; color:var(--dsw-alias-label-secondary); background:transparent; border:0; border-bottom:2px solid transparent; overflow-wrap:anywhere; }
+.dsh-agchat-diag-nav button:hover, .dsh-agchat-diag-foot button:hover { color:var(--dsw-alias-label-primary); }
+.dsh-agchat-diag-nav button[aria-pressed=true] { color:var(--dsw-alias-state-business-primary); font-weight:600; border-bottom-color:currentColor; }
+.dsh-agchat-diag-nav button:focus-visible, .dsh-agchat-diag-foot button:focus-visible { outline:2px solid var(--dsw-focus-ring-color); outline-offset:-2px; }
+.dsh-agchat-diag-foot { flex:none; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 16px; border-top:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-secondary); font-size:12px; overflow-wrap:anywhere; }
+.dsh-agchat-diag-foot button { color:var(--dsw-alias-state-business-primary); }
+.dsh-agchat-diag-foot svg { transform:rotate(-90deg); flex:none; }
+.dsh-agchat-diag-foot [aria-expanded=true] svg { transform:rotate(90deg); }
+.dsh-agchat-diag-meter { padding:14px; background:var(--dsw-alias-bg-layer-2); border-radius:var(--dsw-radius-lg,12px); font-size:13px; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-diag-meter > div { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:4px; font-variant-numeric:tabular-nums; }
+.dsh-agchat-diag-meter > div span { color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-diag-meter i { display:block; height:18px; margin-top:12px; background:var(--dsw-alias-border-l2); color:var(--dsw-alias-state-business-primary); mask:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 8px); }
+.dsh-agchat-diag-meter i::before { content:''; display:block; height:100%; width:var(--agy-context-fill,0%); background:currentColor; }
+.dsh-agchat-diag-meter [data-tone=warn] { color:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-diag-meter [data-tone=danger] { color:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-diag-overview { display:grid; margin:0; }
+.dsh-agchat-diag-overview > div { padding:9px 0; }
+.dsh-agchat-diag-overview > div + div { border-top:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-diag-overview .dsh-agchat-diag-row { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 2fr); gap:12px; align-items:baseline; }
+.dsh-agchat-diag-overview dd { text-align:end; }
+.dsh-agchat-diag-page { flex:none; min-width:0; }
+.dsh-agchat-diag-processes dd { font-family:var(--ds-font-family-code, ui-monospace, monospace); }
+.dsh-agchat-diag .dsh-agchat-usage-actions { flex-wrap:wrap; max-width:100%; }
+@container (max-width:270px) {
+  .dsh-agchat-diag-overview .dsh-agchat-diag-row { grid-template-columns:minmax(0, 1fr); gap:1px; }
+  .dsh-agchat-diag-overview dd { text-align:start; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .dsh-agchat-diag-head-pill:is([data-state='working'], [data-state='connecting'])::before { animation:dsh-agchat-pulse 1.6s ease-in-out infinite; }
+  .dsh-agchat-diag button:active:not(:disabled) { transform:translateY(1px); }
+}
 .dsh-agchat-diag-section-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 10px; min-width:0; padding:0 1px; }
-.dsh-agchat-diag-section-title { margin:0; font-size:11.5px; line-height:16px; font-weight:600; letter-spacing:0.015em; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-diag-section-title { margin:0; font-size:14px; line-height:20px; font-weight:600; color:var(--dsw-alias-label-primary); }
 .dsh-agchat-diag-card { min-width:0; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill); }
 .dsh-agchat-diag-note { margin:8px 0 0; padding-top:7px; border-top:1px solid var(--dsw-alias-border-l1); font-size:11px; line-height:15px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 .dsh-agchat-diag-card-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; margin:0 0 9px; font-size:12px; font-weight:600; line-height:17px; color:var(--dsw-alias-label-primary); }
@@ -10458,9 +10508,8 @@ time.dsh-agchat-session-item-meta { flex:none; max-width:none; }
 .dsh-agchat-diag-grid[data-columns='2'] { grid-template-columns:repeat(auto-fit, minmax(min(100%, 130px), 1fr)); }
 .dsh-agchat-diag-grid[data-columns='4'] { grid-template-columns:repeat(auto-fit, minmax(min(100%, 76px), 1fr)); gap:8px 10px; }
 .dsh-agchat-diag-row { display:flex; flex-direction:column; gap:2px; min-width:0; }
-.dsh-agchat-diag-row[data-wide='true'] { grid-column:1 / -1; padding-bottom:8px; border-bottom:1px solid var(--dsw-alias-border-l1); }
-.dsh-agchat-diag-label { font-size:10.5px; line-height:14px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
-.dsh-agchat-diag-value { margin:0; font-size:12px; line-height:17px; font-weight:550; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
+.dsh-agchat-diag-label { font-size:12px; line-height:17px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.dsh-agchat-diag-value { margin:0; font-size:13px; line-height:19px; font-weight:550; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
 .dsh-agchat-diag-status { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 10px; border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-card-fill); font-size:12px; line-height:1.5; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-diag-error { color: var(--dsw-alias-state-error-primary); }
 ${PLUGIN_UPDATE_STYLE}
@@ -10480,8 +10529,27 @@ ${PLUGIN_UPDATE_STYLE}
 .dsh-agchat-usage-refresh:disabled { opacity:.5; cursor:default; }
 .dsh-agchat-usage-refresh:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-usage-refresh[data-busy="true"] > svg { animation: dsh-agchat-spin 1s linear infinite; }
-.dsh-agchat-usage-groups { display:flex; flex-direction:column; gap:8px; min-width:0; }
-.dsh-agchat-usage-group-card { display:flex; flex-direction:column; gap:8px; padding:10px 12px; border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-bg-layer-2); border:1px solid var(--dsw-alias-border-l2); transition:border-color .15s ease; }
+.dsh-agchat-quota-period { display:grid; gap:13px; min-width:0; padding:2px 0 6px; }
+.dsh-agchat-quota-period + .dsh-agchat-quota-period { padding-top:14px; border-top:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-quota-period h4 { display:flex; align-items:center; gap:7px; margin:0; color:var(--dsw-alias-label-secondary); font-size:13px; font-weight:600; }
+.dsh-agchat-quota-row { display:grid; grid-template-columns:62px minmax(0,1fr); align-items:center; gap:12px; }
+.dsh-agchat-quota-value { font:600 22px/1.2 var(--ds-font-family-code, ui-monospace, monospace); letter-spacing:-.06em; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-quota-value[data-count] { font-family:inherit; font-size:13px; line-height:1.4; letter-spacing:normal; }
+.dsh-agchat-quota-value small { display:block; font:500 11px/1.4 sans-serif; letter-spacing:normal; }
+.dsh-agchat-quota-row[data-tone='warn'] .dsh-agchat-quota-value { color:var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-quota-row[data-tone='danger'] .dsh-agchat-quota-value { color:var(--dsw-alias-state-error-primary); }
+.dsh-agchat-quota-row[data-tone='unknown'] .dsh-agchat-quota-value { color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-quota-meta { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:3px 6px; font-size:12px; line-height:17px; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-quota-meta b { font-weight:550; }
+.dsh-agchat-quota-meta time { font-size:11px; word-break:keep-all; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-quota-track { display:block; margin-top:6px; height:8px; border-radius:2px; background:var(--dsw-alias-border-l3); mask:repeating-linear-gradient(90deg,currentColor 0 6px,transparent 6px 8px); }
+.dsh-agchat-quota-track > span { display:block; height:100%; }
+.dsh-agchat-quota-note { display:block; margin-top:4px; color:var(--dsw-alias-label-secondary); font-size:12px; }
+@container (max-width:340px) {
+  .dsh-agchat-quota-row { grid-template-columns:54px minmax(0,1fr); gap:8px; }
+  .dsh-agchat-quota-value { font-size:19px; }
+  .dsh-agchat-quota-meta { flex-direction:column; }
+}
 .dsh-agchat-usage-group-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
 .dsh-agchat-usage-group-title { display:flex; align-items:center; gap:6px; min-width:0; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-usage-group-title > svg { flex:none; }
@@ -10494,7 +10562,6 @@ ${PLUGIN_UPDATE_STYLE}
 .dsh-agchat-usage-meter { display:flex; align-items:center; gap:10px; min-width:0; padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-bg-layer-1); }
 .dsh-agchat-usage-meter[data-tone="warn"] { border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 35%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 7%, var(--dsw-alias-bg-layer-1)); }
 .dsh-agchat-usage-meter[data-tone="danger"] { border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 38%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, var(--dsw-alias-bg-layer-1)); }
-.dsh-agchat-ring { flex:none; width:28px; height:28px; }
 .dsh-agchat-ring-track { fill:none; stroke: var(--dsw-alias-border-l3); stroke-width:4; }
 .dsh-agchat-ring-arc { fill:none; stroke: var(--dsw-alias-state-business-primary); stroke-width:4; stroke-linecap:round; transition: stroke-dasharray .18s ease; }
 .dsh-agchat-ring-arc[data-tone="warn"] { stroke: var(--dsw-alias-state-warn-primary); }
@@ -10510,8 +10577,8 @@ ${PLUGIN_UPDATE_STYLE}
 .dsh-agchat-usage-meter-previous { font-size:11.5px; line-height:16px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .dsh-agchat-usage-meter[data-tone="warn"] .dsh-agchat-usage-meter-value { color: var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-usage-meter[data-tone="danger"] .dsh-agchat-usage-meter-value { color: var(--dsw-alias-state-error-primary); }
-.dsh-agchat-usage-state-card { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px dashed var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-card-fill); }
-.dsh-agchat-usage-state-card > .dsh-agchat-ring { width:24px; height:24px; opacity:.75; }
+.dsh-agchat-usage-state-card { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--dsw-radius-md, 10px); background:var(--dsw-alias-bg-layer-2); }
+.dsh-agchat-usage-state-card > svg { flex:none; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-usage-meta { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; padding:2px 2px 0; }
 .dsh-agchat-usage-meta-sync { display:inline-flex; align-items:center; gap:6px; min-width:0; }
 .dsh-agchat-usage-stale { font-size:11px; line-height:15px; color: var(--dsw-alias-label-tertiary); }
@@ -10636,15 +10703,16 @@ ${PLUGIN_UPDATE_STYLE}
 .dsh-agchat-model-chevron[data-open="true"] { transform: rotate(180deg); }
 .dsh-agchat-mode { display:flex; align-items:center; gap:3px; flex:none; height:28px; padding:0 7px 0 8px; border:none; border-radius: var(--dsw-radius-sm); background:transparent; color: var(--dsw-alias-label-secondary); font:inherit; font-size:13px; line-height:20px; font-weight:500; cursor:pointer; }
 @media (hover:hover) {
-  .dsh-agchat-mode:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+  .dsh-agchat-mode:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 }
-.dsh-agchat-mode:disabled { color: var(--dsw-alias-label-dimmed); cursor:default; }
 .dsh-agchat-mode:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
 .dsh-agchat-mode-icon { display:inline-flex; align-items:center; justify-content:center; flex:none; }
 .dsh-agchat-mode-chevron { display:inline-flex; align-items:center; flex:none; color: var(--dsw-alias-label-caption); transition: transform .12s; }
 .dsh-agchat-mode-chevron[data-open="true"] { transform: rotate(180deg); }
-.dsh-agchat-mode[data-warn="true"] { color: var(--dsw-alias-state-warn-primary); }
-.dsh-agchat-model[data-pending="true"], .dsh-agchat-mode[data-pending="true"] { color: var(--dsw-alias-state-business-primary); }
+.dsh-agchat-mode[data-warn="true"] { color: var(--dsw-alias-label-primary); }
+.dsh-agchat-mode[data-open="true"], .dsh-agchat-mode[data-pending="true"] { color: var(--dsw-alias-label-primary); }
+.dsh-agchat-mode:disabled { color: var(--dsw-alias-label-dimmed); cursor:default; }
+.dsh-agchat-model[data-pending="true"] { color: var(--dsw-alias-state-business-primary); }
 .dsh-agchat-pending-tag { flex:none; padding:0 5px; border-radius:999px; corner-shape:round; background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); font-size:10px; line-height:16px; font-weight:500; white-space:nowrap; }
 .dsh-agchat-menu-note { flex:none; padding:4px 4px 0; font-size:11px; line-height:1.5; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-menu-option-desc { flex:none; padding:2px 4px 0; font-size:11px; line-height:1.5; color: var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
@@ -11786,19 +11854,24 @@ ${PLUGIN_UPDATE_STYLE}
       const size = typeof props.size === 'number' ? props.size : 15
       const mode = props.mode
       const shapes = mode === 'default'
-        ? [h('path', { d: 'M8 2.25 3.25 4.25v3.5c0 3.05 2.02 5.45 4.75 6.25 2.73-.8 4.75-3.2 4.75-6.25v-3.5Z' })]
+        ? [
+          h('path', { d: 'M8 2.15 3.1 4.1v3.7c0 3.05 2.08 5.25 4.9 6.05 2.82-.8 4.9-3 4.9-6.05V4.1Z' }),
+          h('path', { d: 'M6.1 8.15 7.45 9.5 10.1 6.65' }),
+        ]
         : mode === 'accept-edits'
           ? [
-            h('path', { d: 'M10.9 2.6a1.35 1.35 0 0 1 1.9 0l.6.6a1.35 1.35 0 0 1 0 1.9L6 12.5l-3.2.7.7-3.2Z' }),
-            h('path', { d: 'M9.6 3.9l2.5 2.5' }),
+            h('path', { d: 'M7.5 3.25H4.25a1.5 1.5 0 0 0-1.5 1.5v7a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5V8.5' }),
+            h('path', { d: 'M11.65 2.55a1.25 1.25 0 0 1 1.77 1.77L8.1 9.64l-2.35.58.58-2.35Z' }),
           ]
           : mode === 'auto'
-            ? [h('path', { d: 'M9.2 2.25 4 8.75h3.8l-.9 5 5.1-6.5H8.2Z' })]
+            ? [
+              h('path', { d: 'M3.6 3.85 7.75 8 3.6 12.15' }),
+              h('path', { d: 'M8.4 3.85 12.55 8 8.4 12.15' }),
+            ]
             : mode === 'plan'
               ? [
-                h('rect', { x: 5.75, y: 2, width: 4.5, height: 2.5, rx: 0.75 }),
-                h('path', { d: 'M5.75 3.25H4.25A1.25 1.25 0 0 0 3 4.5v8a1.25 1.25 0 0 0 1.25 1.25h7.5A1.25 1.25 0 0 0 13 12.5v-8a1.25 1.25 0 0 0-1.25-1.25h-1.5' }),
-                h('path', { d: 'M5.5 7.5h5M5.5 10.25h3.5' }),
+                h('circle', { cx: 8, cy: 8, r: 5.75 }),
+                h('path', { d: 'M10.45 5.55 9.1 9.1 5.55 10.45 6.9 6.9Z' }),
               ]
               : [
                 h('path', { d: 'M2.75 5h2.5M8.25 5h5M2.75 11h6M11.75 11h1.5' }),
@@ -18085,6 +18158,8 @@ ${PLUGIN_UPDATE_STYLE}
       const promptHistoryRef = useRef({ index: -1, savedDraft: '' })
       const lastAuthProfileKeyRef = useRef(null)
       const [diagExpanded, setDiagOpen] = useState(false)
+      const [diagPage, setDiagPage] = useState('session')
+      const diagBodyRef = useRef(null)
       const diagOpen = visible && diagExpanded
       const [timelineExpanded, setTimelineOpen] = useState(false)
       const timelineOpen = visible && timelineExpanded
@@ -22980,6 +23055,7 @@ ${PLUGIN_UPDATE_STYLE}
         // the Refresh control starts a read.
         setUsageBusy(false)
         usageRefreshRef.current = false
+        setDiagPage('session')
         setDiagOpen(true)
       }
 
@@ -23019,12 +23095,10 @@ ${PLUGIN_UPDATE_STYLE}
        * @param {string} label - localized row label.
        * @param {string | object} value - already-formatted value or link.
        * @param {string | undefined} title - optional full text for a truncated value.
-       * @param {boolean} [wide] - span the entire metric grid.
        * @returns {object} React element.
        */
-      const diagRow = (label, value, title, wide = false) => h('div', {
+      const diagRow = (label, value, title) => h('div', {
         className: 'dsh-agchat-diag-row',
-        'data-wide': wide ? 'true' : undefined,
       }, h('dt', { className: 'dsh-agchat-diag-label' }, label),
       h('dd', { className: 'dsh-agchat-diag-value', title }, value))
 
@@ -23058,88 +23132,34 @@ ${PLUGIN_UPDATE_STYLE}
       }, [snapshot?.mode, snapshot?.customApi?.id, snapshot?.customApi?.gateway])
 
       /**
-       * Draw one quota ring.
-       *
-       * The ring is a plain SVG with its own 40-unit view box: the track circle
-       * is the whole budget, the arc is what is left. Its length comes from the
-       * host-reported remaining percentage, never from a locally guessed
-       * denominator, and an unknown percentage leaves the track bare. The
-       * visible percentage lives in the label beside this decorative graphic.
-       * @param {number | null} percent - remaining share, 0-100.
-       * @param {'normal' | 'warn' | 'danger' | 'unknown'} tone - theme bucket.
-       * @returns {object} React element.
-       */
-      const usageRing = (percent, tone) => {
-        const known = typeof percent === 'number' && Number.isFinite(percent)
-        const share = known ? Math.max(0, Math.min(100, percent)) : 0
-        const arc = (USAGE_RING_LENGTH * share) / 100
-        const strokeColor = known ? usageRemainingColor(share) : undefined
-        return h('svg', {
-          className: 'dsh-agchat-ring',
-          viewBox: '0 0 40 40',
-          'aria-hidden': 'true',
-          focusable: 'false',
-        },
-        h('circle', {
-          className: 'dsh-agchat-ring-track',
-          cx: USAGE_RING_CENTER,
-          cy: USAGE_RING_CENTER,
-          r: USAGE_RING_RADIUS,
-        }),
-        known && share > 0
-          ? h('circle', {
-            className: 'dsh-agchat-ring-arc',
-            cx: USAGE_RING_CENTER,
-            cy: USAGE_RING_CENTER,
-            r: USAGE_RING_RADIUS,
-            'data-tone': tone,
-            style: strokeColor === undefined ? undefined : { stroke: strokeColor },
-            strokeDasharray: `${arc} ${USAGE_RING_LENGTH}`,
-            transform: `rotate(-90 ${USAGE_RING_CENTER} ${USAGE_RING_CENTER})`,
-          })
-          : null)
-      }
-
-      /**
        * Render one quota window without presenting a past window as current.
-       * @param {string} label - localized window label.
+       * @param {string} period - localized quota period.
+       * @param {string} label - model group name.
        * @param {{remainingPercent: number | null, resetsAt: string | null} | null} window - quota window.
        * @param {number} now - shared render time for the quota section.
        * @returns {object} React element.
        */
-      const usageMeter = (label, window, now) => {
+      const usageMeter = (period, label, window, now) => {
         const { percent, expired } = quotaWindowDisplay(window, now)
-        const time = window === null || window.resetsAt === null ? null : formatSessionTime(window.resetsAt)
+        const time = expired ? null : formatSessionTime(window?.resetsAt)
         const tone = usageTone(percent)
         const hasCount = !expired && typeof window?.remainingCount === 'number'
         const isUnavailable = !expired && !hasCount && window?.unavailable === true && percent === null
         const barShare = !expired && !hasCount && !isUnavailable && typeof percent === 'number' && Number.isFinite(percent)
           ? Math.max(0, Math.min(100, percent))
           : null
-        const barColor = barShare === null ? undefined : usageRemainingColor(barShare)
-        return h('div', { className: 'dsh-agchat-usage-meter', 'data-tone': tone },
-          usageRing(percent, tone),
-          h('div', { className: 'dsh-agchat-usage-meter-text' },
-            h('span', { className: 'dsh-agchat-usage-meter-label' }, label),
-            expired
-              ? h('span', { className: 'dsh-agchat-usage-meter-previous' }, t('usage.previousWindow'))
-              : h(React.Fragment, null,
-                hasCount
-                  ? h('span', { className: 'dsh-agchat-usage-meter-value' }, t('usage.remainingCount', { count: window.remainingCount }))
-                  : isUnavailable
-                    ? h('span', { className: 'dsh-agchat-usage-meter-previous' }, t('usage.windowUnavailable'))
-                    : h('span', { className: 'dsh-agchat-usage-meter-value' }, formatUsagePercent(percent)),
-                barShare === null
-                  ? null
-                  : h('span', { className: 'dsh-agchat-usage-meter-bar', 'aria-hidden': 'true' },
-                    h('span', {
-                      className: 'dsh-agchat-usage-meter-bar-fill',
-                      'data-tone': tone,
-                      style: { width: `${barShare}%`, ...(barColor === undefined ? {} : { background: barColor }) },
-                    })),
-                time === null
-                  ? null
-                  : h('span', { className: 'dsh-agchat-usage-meter-reset' }, t('usage.reset', { time: time.text })))))
+        const note = expired ? t('usage.previousWindow') : isUnavailable ? t('usage.windowUnavailable') : null
+        const value = hasCount ? t('usage.remainingCount', { count: window.remainingCount }) : formatUsagePercent(barShare)
+        return h('div', { className: 'dsh-agchat-quota-row', 'data-tone': tone, role: 'group', 'aria-label': `${period} · ${label}` },
+          h('span', { className: 'dsh-agchat-quota-value', 'data-count': hasCount || undefined }, value,
+            tone === 'danger' || tone === 'warn' ? h('small', null, t('usage.low')) : null),
+          h('div', null,
+            h('div', { className: 'dsh-agchat-quota-meta' },
+              h('b', null, label),
+              time === null ? null : h('time', { dateTime: time.iso }, t('usage.reset', { time: time.text }))),
+            note === null ? null : h('span', { className: 'dsh-agchat-quota-note' }, note),
+            barShare === null ? null : h('span', { className: 'dsh-agchat-quota-track', 'aria-hidden': 'true' },
+              h('span', { style: { width: `${barShare}%`, background: usageRemainingColor(barShare) } }))))
       }
 
       /**
@@ -23175,7 +23195,7 @@ ${PLUGIN_UPDATE_STYLE}
         const parts = []
         if (view === null) {
           parts.push(h('div', { className: 'dsh-agchat-usage-state-card', role: 'status', 'aria-live': 'polite' },
-            usageRing(usageBusy ? 65 : 0, 'normal'),
+            h(DatabaseIcon, { size: 20 }),
             h('div', { className: 'dsh-agchat-usage-empty-copy' },
               h('div', { className: 'dsh-agchat-usage-empty' }, usageBusy ? t('usage.loading') : t('usage.idle')),
               usageBusy ? null : h('div', { className: 'dsh-agchat-usage-empty-hint' }, t('usage.idleTip')))))
@@ -23185,25 +23205,22 @@ ${PLUGIN_UPDATE_STYLE}
           }
           if (data.groups.length === 0) {
             parts.push(h('div', { className: 'dsh-agchat-usage-state-card', role: 'status' },
-              usageRing(0, 'normal'),
+              h(DatabaseIcon, { size: 20 }),
               h('div', { className: 'dsh-agchat-usage-empty' }, t('usage.empty'))))
           } else {
-            parts.push(h('div', { className: 'dsh-agchat-usage-groups' },
-              data.groups.map((group, index) => group.shared
-                ? h('div', { className: 'dsh-agchat-diag-card dsh-agchat-usage-group-card', key: `shared-${index}` },
-                  h('div', { className: 'dsh-agchat-usage-group-head' },
-                    h('span', { className: 'dsh-agchat-usage-group-title' },
-                      h(DatabaseIcon, { size: 13 }),
-                      h('h4', { className: 'dsh-agchat-usage-group-name' }, t('usage.shared')))),
-                  h('div', { className: 'dsh-agchat-usage-empty' }, t('usage.sharedInfo')))
-                : h('div', { className: 'dsh-agchat-diag-card dsh-agchat-usage-group-card', key: `${group.name}-${index}` },
-                  h('div', { className: 'dsh-agchat-usage-group-head' },
-                    h('span', { className: 'dsh-agchat-usage-group-title' },
-                      h(DatabaseIcon, { size: 13 }),
-                      h('h4', { className: 'dsh-agchat-usage-group-name' }, group.name === '' ? '—' : group.name))),
-                  h('div', { className: 'dsh-agchat-usage-meters' },
-                    usageMeter(t('usage.fiveHour'), group.fiveHour, now),
-                    usageMeter(t('usage.weekly'), group.weekly, now))))))
+            const models = data.groups.filter(group => !group.shared)
+            if (models.length) {
+              for (const [period, title] of [['fiveHour', t('usage.fiveHour')], ['weekly', t('usage.weekly')]]) {
+                parts.push(h('section', { key: period, className: 'dsh-agchat-quota-period' },
+                  h('h4', null, h(HistoryIcon, { size: 15 }), title),
+                  ...models.map(group => usageMeter(title, group.name || '—', group[period], now))))
+              }
+            }
+            if (data.groups.some(group => group.shared)) {
+              parts.push(h('section', { key: 'shared', className: 'dsh-agchat-quota-period' },
+                h('h4', null, h(DatabaseIcon, { size: 15 }), t('usage.shared')),
+                h('div', { className: 'dsh-agchat-usage-empty' }, t('usage.sharedInfo'))))
+            }
           }
           const synced = formatSessionTime(data.fetchedAt) ?? formatSessionTime(view.savedAt)
           if (synced !== null || data.stale) {
@@ -23335,6 +23352,7 @@ ${PLUGIN_UPDATE_STYLE}
           parts.push(t(`diag.relay.${authStatus}`))
           overview.push(diagRow(t('diag.relay'), parts.join(' · ')))
         }
+        let directory = currentDirectory || idleSession?.directory || null
         let processes = null
         if (view !== null) {
           const suspendedDiag = view.session.phase === 'idle' && idleSession !== null ? idleSession : null
@@ -23349,10 +23367,8 @@ ${PLUGIN_UPDATE_STYLE}
               })()
           const diagIdText = suspendedDiag !== null ? shortSessionId(suspendedDiag.sessionId) : shortSessionId(view.session.sessionId)
           const diagDirectory = suspendedDiag !== null ? suspendedDiag.directory : view.session.directory
-          const project = suspendedDiag !== null
-            ? (baseName(suspendedDiag.directory) || suspendedDiag.directory)
-            : (view.session.directory === null ? '—' : (baseName(view.session.directory) || view.session.directory))
-          const sessionValue = [phaseText, diagIdText, project].join(' · ')
+          directory = diagDirectory || directory
+          const sessionValue = [phaseText, diagIdText].join(' · ')
           const turnLabel = view.session.turn.active ? t('diag.turn.running') : t('diag.turn.idle')
           const elapsed = view.session.turn.active
             ? formatDurationMs(view.session.turn.startedAt === null
@@ -23362,10 +23378,8 @@ ${PLUGIN_UPDATE_STYLE}
           const turnValue = elapsed === null ? turnLabel : `${turnLabel} · ${elapsed}`
           const child = view.child
           const agy = view.agy
-          overview.unshift(diagRow(t('diag.session'), sessionValue, diagDirectory ?? undefined, true))
-          overview.push(
-            diagRow(t('diag.turn'), turnValue),
-            diagRow(t('diag.context'), formatContextUsage(contextUsage)))
+          overview.unshift(diagRow(t('diag.session'), sessionValue, diagDirectory ?? undefined))
+          overview.push(diagRow(t('diag.turn'), turnValue))
           const processCard = (title, metrics, badge, note = null, columns = undefined) => h('div', { className: 'dsh-agchat-diag-card' },
             h('h4', { className: 'dsh-agchat-diag-card-head' },
               h('span', { className: 'dsh-agchat-diag-card-title' }, title),
@@ -23378,7 +23392,12 @@ ${PLUGIN_UPDATE_STYLE}
           const agyProcessNote = !hasSessionSlots
             ? null
             : (ownWorkers !== null ? t('diag.agy.breakdown', { workers: ownWorkers }) : t('diag.agy.note'))
-          processes = h('section', { className: 'dsh-agchat-diag-section' },
+          const childBadge = h('span', { className: 'dsh-agchat-diag-badge', 'data-alive': child.alive ? 'true' : undefined },
+            child.alive ? t('diag.child.alive') : t('diag.child.dead'))
+          const foreignBadge = (agy.foreignCount ?? 0) > 0
+            ? h('span', { className: 'dsh-agchat-diag-badge', 'data-tone': 'warn' }, `${t('diag.foreign')} ${agy.foreignCount}`)
+            : null
+          processes = h('section', { className: 'dsh-agchat-diag-section dsh-agchat-diag-processes' },
             h('h3', { className: 'dsh-agchat-diag-section-title' }, t('diag.processes')),
             snapshot?.platform === 'win32'
               ? h('p', { className: 'dsh-agchat-settings-note' }, t('diag.processes.windows'))
@@ -23387,18 +23406,34 @@ ${PLUGIN_UPDATE_STYLE}
                 diagRow(t('diag.rss'), formatMegabytes(child.rssBytes)),
                 diagRow(t('diag.uptime'), formatDurationMs(child.uptimeMs)),
                 diagRow(t('diag.cpu'), diagView.cpu),
-              ], h('span', { className: 'dsh-agchat-diag-badge', 'data-alive': child.alive ? 'true' : undefined },
-                child.alive ? t('diag.child.alive') : t('diag.child.dead')), null, '4'),
+              ], childBadge, null, '4'),
             snapshot?.platform === 'win32'
               ? null
               : processCard(t('diag.agy'), [
                 diagRow(t('diag.count'), dashValue(agy.processCount)),
                 diagRow(t('diag.totalRss'), formatMegabytes(agy.totalRssBytes)),
                 diagRow(t('diag.foreign'), dashValue(agy.foreignCount)),
-              ], (agy.foreignCount ?? 0) > 0
-                ? h('span', { className: 'dsh-agchat-diag-badge', 'data-tone': 'warn' }, `${t('diag.foreign')} ${agy.foreignCount}`)
-                : null, agyProcessNote))
+              ], foreignBadge, agyProcessNote))
         }
+
+        const pages = ['session', 'usage', 'process', 'updates']
+        const showingUpdates = diagPage === 'updates'
+        const selectPage = page => {
+          setDiagPage(page)
+          if (diagBodyRef.current) diagBodyRef.current.scrollTop = 0
+        }
+        // Keep update confirmations and quota controls mounted between pages.
+        const renderPages = (...contents) => contents.map((content, index) => h('div', {
+          key: pages[index], className: 'dsh-agchat-diag-page', id: `${DIAG_ID}-${pages[index]}`,
+          hidden: pages[index] !== diagPage,
+        }, content))
+        const session = h('section', { className: 'dsh-agchat-diag-section', 'aria-label': t('diag.overview') },
+          h('div', { className: 'dsh-agchat-diag-meter' },
+            h('div', null, h('b', null, t('diag.context')), h('span', null, formatContextUsage(contextUsage))),
+            h('i', { 'aria-hidden': true, 'data-tone': contextInfo?.tone,
+              style: { '--agy-context-fill': `${(contextInfo?.ratio ?? 0) * 100}%` } })),
+          h('dl', { className: 'dsh-agchat-diag-overview' }, ...overview), details)
+        if (processes === null) processes = h('section', { className: 'dsh-agchat-diag-section' }, details)
 
         return h('div', {
           id: DIAG_ID,
@@ -23421,12 +23456,33 @@ ${PLUGIN_UPDATE_STYLE}
             'aria-label': t('diag.close'),
             onClick: () => closeDiagnostics(true),
           }, h(CloseIcon, { size: 14 }))),
-        h('div', { className: 'dsh-agchat-diag-body', tabIndex: 0, role: 'group', 'aria-labelledby': DIAG_TITLE_ID },
-          h('section', { className: 'dsh-agchat-diag-section' },
-            h('h3', { className: 'dsh-agchat-diag-section-title' }, t('diag.overview')),
-            h('dl', { className: 'dsh-agchat-diag-card dsh-agchat-diag-grid' }, ...overview),
-            details),
-          renderUsage(), processes, renderUpdates(view)))
+        h('div', { className: 'dsh-agchat-diag-body', tabIndex: 0, ref: diagBodyRef, role: 'group',
+          'aria-label': showingUpdates ? t('settings.section.updatesTitle') : t(`diag.tab.${diagPage}`) },
+          h('div', { className: 'dsh-agchat-diag-project' },
+            h('svg', { viewBox: '0 0 86 70', fill: 'currentColor', 'aria-hidden': true },
+              h('path', { opacity: .55, d: 'M5 14Q5 9 11 9H30L39 17H73Q79 17 79 23V57H5Z' }),
+              h('g', { transform: 'rotate(-9 40 34)' },
+                h('rect', { x: 15, y: 10, width: 56, height: 44, rx: 4, opacity: .35 }),
+                h('rect', { x: 19, y: 14, width: 54, height: 42, rx: 4, fill: 'var(--dsw-alias-bg-base)' }),
+                h('path', { d: 'M26 21h24m-24 5h36', stroke: 'currentColor', strokeWidth: 2, opacity: .45 })),
+              h('path', { d: 'M3 31Q2 27 8 27H77Q83 27 82 33L76 58Q75 63 69 63H14Q9 63 8 58Z' }),
+              h('path', { d: 'M49 46h7l4-8 4 14 3-6h5', fill: 'none', stroke: 'var(--dsw-alias-bg-base)', strokeWidth: 2.4 })),
+            h('div', null, h('h3', null, directory ? baseName(directory) || directory : t('diag.overview')),
+              directory ? h('small', { title: directory }, directory) : null)),
+          h('div', { className: 'dsh-agchat-diag-nav', role: 'group', 'aria-label': t('diag.title') },
+            pages.slice(0, 3).map(page => h('button', {
+              key: page, type: 'button', 'aria-pressed': diagPage === page, 'aria-controls': `${DIAG_ID}-${page}`,
+              onClick: () => selectPage(page),
+            }, t(`diag.tab.${page}`)))),
+          renderPages(session, renderUsage(), processes, renderUpdates(view))),
+        h('div', { className: 'dsh-agchat-diag-foot' },
+          h('span', null, 'Antigravity CLI · ACP'),
+          h('button', { type: 'button', 'aria-expanded': showingUpdates, 'aria-controls': `${DIAG_ID}-updates`,
+            onClick: () => {
+              selectPage(showingUpdates ? 'session' : 'updates')
+              requestAnimationFrame(() => diagBodyRef.current?.focus({ preventScroll: true }))
+            },
+          }, t(showingUpdates ? 'diag.back' : 'settings.section.updatesTitle'), h(ArrowDownIcon, { size: 15 }))))
       }
 
       /**
