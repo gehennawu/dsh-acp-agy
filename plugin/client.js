@@ -2216,7 +2216,7 @@ window.__ModuleLoader__.load({
       'slots.closeRunning': 'Stop this conversation before ending it',
       'slots.openWaiting': 'Open {title}',
       'slots.waiting': 'Needs approval',
-      'slots.backgroundWaiting': '{count} background conversation(s) need you: {titles}',
+      'slots.backgroundWaiting': '{count} waiting',
       'slots.phase.working': 'Working',
       'slots.phase.connecting': 'Starting',
       'slots.phase.ready': 'Idle',
@@ -2757,6 +2757,7 @@ window.__ModuleLoader__.load({
       'stats.turnsTools': '{turns} turns {tools} tools',
       'stats.tokCount': '{count} tok',
       'stats.turnUsage': 'Usage {count} tok',
+      'stats.turnDuration': 'Duration {time}',
       'stats.cacheHit': 'Cache hit {percent}%',
       'stats.activity.title': 'Session activity',
       'stats.activity.turns': 'Completed turns',
@@ -3485,7 +3486,7 @@ window.__ModuleLoader__.load({
       'slots.closeRunning': '请先停止正在运行或等待审批的对话',
       'slots.openWaiting': '打开 {title}',
       'slots.waiting': '等待审批',
-      'slots.backgroundWaiting': '后台有 {count} 个对话需要你处理：{titles}',
+      'slots.backgroundWaiting': '{count} 个待处理',
       'slots.phase.working': '执行',
       'slots.phase.connecting': '启动中',
       'slots.phase.ready': '空闲',
@@ -4026,6 +4027,7 @@ window.__ModuleLoader__.load({
       'stats.turnsTools': '{turns} 轮 {tools} 工具',
       'stats.tokCount': '{count} tok',
       'stats.turnUsage': '用量 {count} tok',
+      'stats.turnDuration': '用时 {time}',
       'stats.cacheHit': '缓存命中 {percent}%',
       'stats.activity.title': '会话活动',
       'stats.activity.turns': '已完成轮次',
@@ -9310,9 +9312,9 @@ body:has([data-sidebar-opener]) [data-sidebar-drawer] [data-global-panel] .dsh-a
 .dsh-agchat-header { flex:none; min-width:0; max-width:100%; border-bottom:0; background: transparent; }
 .dsh-agchat-live-sessions { position:relative; flex:none; width:100%; min-width:0; max-width:100%; box-sizing:border-box; padding:0 12px; }
 .dsh-agchat-live-sessions + .dsh-agchat-card { margin-top:-6px; }
-.dsh-agchat-live-session-notice { box-sizing:border-box; width:100%; display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; padding:0 4px 5px; color:var(--dsw-alias-state-warn-primary); font-size:12px; overflow-wrap:anywhere; }
-.dsh-agchat-live-session-open-waiting { border:0; border-radius:var(--dsw-radius-sm); padding:2px 6px; background:var(--dsw-alias-state-warn-tertiary, var(--dsw-alias-interactive-bg-hover)); color:var(--dsw-alias-label-primary); font:inherit; cursor:pointer; }
-.dsh-agchat-live-session-open-waiting:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-primary-hover); }
+.dsh-agchat-live-session-notice { box-sizing:border-box; width:fit-content; max-width:100%; margin:2px auto 10px; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 6px; padding:4px 6px 4px 10px; border:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 26%, var(--dsw-alias-border-l2)); border-radius:var(--dsw-radius-md, 10px); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 7%, var(--dsw-alias-bg-layer-2)); color:var(--dsw-alias-state-warn-primary); font-size:12px; line-height:18px; }
+.dsh-agchat-live-session-open-waiting { max-width:min(240px, 100%); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:0; border-radius:var(--dsw-radius-sm); padding:2px 8px; background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); font:inherit; font-weight:500; cursor:pointer; transition:background .12s ease; }
+.dsh-agchat-live-session-open-waiting:hover:not(:disabled) { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 22%, var(--dsw-alias-bg-layer-1)); }
 .dsh-agchat-live-session-open-waiting:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-live-switcher-wrap { position:relative; display:flex; align-items:center; gap:6px; width:100%; min-width:0; }
 .dsh-agchat-live-tabs { display:flex; align-items:center; gap:10px; flex:0 1 auto; min-width:0; overflow-x:auto; scrollbar-width:thin; overscroll-behavior-x:contain; }
@@ -9506,6 +9508,8 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 @media (hover:hover) and (pointer:fine) { .dsh-agchat-row:not([data-latest="true"]):not(:hover):not(:focus-within) .dsh-agchat-copy-row:not(:has([data-copied="true"], [data-confirm])) { opacity:0; pointer-events:none; } }
 .dsh-agchat-turn-usage { display:inline-flex; align-items:center; gap:4px; font-size:11px; line-height:16px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .dsh-agchat-turn-usage > svg { flex:none; }
+.dsh-agchat-turn-duration { display:inline-flex; align-items:center; gap:4px; font-size:11px; line-height:16px; color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.dsh-agchat-turn-duration > svg { flex:none; }
 .dsh-agchat-copy-wrap { display:inline-flex; align-items:center; }
 .dsh-agchat-copy-row .dsh-agchat-copy-wrap[data-copied="true"] { opacity:1; }
 .dsh-agchat-copy-row .dsh-agchat-copy-wrap { opacity:0; transition:opacity .12s; }
@@ -13703,7 +13707,7 @@ ${PLUGIN_UPDATE_STYLE}
       streaming && tools.length > 0 ? h('span', {
         className: 'dsh-agchat-activity-command', role: 'status', title: command || undefined,
       }, command) : null),
-      plans.length === 0 ? null : h(PlanList, { plans, t, initiallyOpen: plans.length === 1 }),
+      plans.length === 0 ? null : h(PlanList, { plans, t, initiallyOpen: plans.length === 1, streaming, now: streaming ? Date.now() : undefined }),
       renderedThought,
       renderedExecution)
       return disclosure
@@ -17641,6 +17645,14 @@ ${PLUGIN_UPDATE_STYLE}
       const ordered = firstText !== -1 && (presentation.length > 1)
       const resourceByIndex = ordered ? new Map(resources.map(resource => [resource.presentationIndex, resource])) : null
       const turnUsage = entry.streaming === true ? null : normalizeSessionTokenUsage(entry.usage)
+      const turnDurationMs = entry.streaming === true
+        ? (typeof elapsed === 'number' && Number.isFinite(elapsed) && elapsed > 0 ? elapsed : null)
+        : (typeof entry.durationMs === 'number' && Number.isFinite(entry.durationMs) && entry.durationMs > 0 ? entry.durationMs : null)
+      const turnDurationText = turnDurationMs === null
+        ? null
+        : (turnDurationMs < 1000 || turnDurationMs >= 3600000
+          ? formatPlanDuration(turnDurationMs)
+          : formatCompactDuration(turnDurationMs))
       const turnUsageTitle = turnUsage === null
         ? ''
         : [
@@ -17713,7 +17725,7 @@ ${PLUGIN_UPDATE_STYLE}
           : h('div', { className: 'dsh-agchat-images' },
             images.map(renderAnswerImage)),
         entry.streaming === true ? null : h(EditedFilesCard, { tools, onActivityJump: jumpToActivity, t }),
-        entry.text === '' && turnUsage === null
+        entry.text === '' && turnUsage === null && turnDurationText === null
           ? null
           : h('div', { className: 'dsh-agchat-copy-row' },
             entry.text === '' ? null : h(CopyButton, { text: entry.text, t }),
@@ -17732,6 +17744,11 @@ ${PLUGIN_UPDATE_STYLE}
               : h('span', { className: 'dsh-agchat-turn-usage', title: turnUsageTitle },
                 h(DatabaseIcon, { size: 13 }),
                 t('stats.turnUsage', { count: formatTokens(turnUsage.totalTokens) })),
+            turnDurationText === null
+              ? null
+              : h('span', { className: 'dsh-agchat-turn-duration', title: t('stats.turnDuration', { time: turnDurationText }) },
+                h(QueueIcon, { size: 13 }),
+                t('stats.turnDuration', { time: turnDurationText })),
             entryTime === null
               ? null
               : h('time', { className: 'dsh-agchat-entry-time', dateTime: entryTime.iso }, entryTime.text)),
@@ -26354,14 +26371,20 @@ ${PLUGIN_UPDATE_STYLE}
            waiting.length > 0 && !slotSwitcherOpen
              ? h('div', { className: 'dsh-agchat-live-session-notice' },
                h('span', { role: 'status', 'aria-live': 'polite' },
-                 t('slots.backgroundWaiting', { count: waiting.length, titles: waiting.map(rowName).join(', ') })),
-               ...waiting.map(row => h('button', {
-                 key: row.slot,
-                 type: 'button',
-                 className: 'dsh-agchat-live-session-open-waiting',
-                 disabled: pending || resumeBusy || historyViewBusy || viewing,
-                 onClick: () => { void selectLiveSession(row.slot) },
-               }, t('slots.openWaiting', { title: rowName(row) }))))
+                 t('slots.backgroundWaiting', { count: waiting.length })),
+               ...waiting.map(row => {
+                 const name = rowName(row)
+                 const openLabel = t('slots.openWaiting', { title: name })
+                 return h('button', {
+                   key: row.slot,
+                   type: 'button',
+                   className: 'dsh-agchat-live-session-open-waiting',
+                   title: openLabel,
+                   'aria-label': openLabel,
+                   disabled: pending || resumeBusy || historyViewBusy || viewing,
+                   onClick: () => { void selectLiveSession(row.slot) },
+                 }, name)
+               }))
              : null,
            h('div', { className: 'dsh-agchat-live-switcher-wrap', ref: slotSwitcherRef },
              !collapsed && barFolder !== ''
@@ -27041,8 +27064,9 @@ ${PLUGIN_UPDATE_STYLE}
             }
             if (rows.length === 0) return null
             const rowState = (row) => {
-              if (row.pendingPermission) return 'permission'
-              if (row.pendingElicitation) return 'question'
+              const isActive = row.slot === activeSlot
+              if (row.pendingPermission || (isActive && permissionWaiting)) return 'permission'
+              if (row.pendingElicitation || (isActive && elicitationWaiting)) return 'question'
               const base = livePhase(row)
               if (base === 'error' || base === 'working' || base === 'connecting') return base
               if (base === 'ready' && unreadSlots.has(row.slot)) return 'unread'
@@ -27170,9 +27194,15 @@ ${PLUGIN_UPDATE_STYLE}
                       className: 'dsh-agchat-running-item',
                       'data-active': isCurrent ? 'true' : undefined,
                       'data-unread': state === 'unread' ? 'true' : undefined,
-                      disabled: switchDisabled,
+                      disabled: isCurrent ? (historyViewBusy || viewing) : switchDisabled,
                       onClick: () => {
                         closeRunningMenu(false)
+                        if (isCurrent) {
+                          if (state === 'permission' || state === 'question' || permissionWaiting || elicitationWaiting) {
+                            jumpToWaitingCard()
+                          }
+                          return
+                        }
                         void selectLiveSession(row.slot)
                       },
                     },
@@ -27204,7 +27234,7 @@ ${PLUGIN_UPDATE_STYLE}
               setFreshConfirm(current => !current)
             },
           }, h(PlusIcon, { size: 16 })) : null,
-          !viewing && (permissionWaiting || elicitationWaiting)
+          !viewing && !hasSessionSlots && (permissionWaiting || elicitationWaiting)
             ? h('button', {
               type: 'button',
               className: 'dsh-agchat-needs-you',

@@ -321,7 +321,7 @@ test('the session strip switches without replacing, marks current row and expose
   assert.match(SOURCE, /payload\.newSession = true/)
   assert.match(SOURCE, /delete payload\.replace/)
   assert.match(SOURCE, /if \(hasSessionSlots\) \{\s*void createNewSession\(connectedDirectory \?\? '', false\)/)
-  assert.match(SOURCE, /'slots\.backgroundWaiting': '后台有 \{count\} 个对话需要你处理：\{titles\}'/)
+  assert.match(SOURCE, /'slots\.backgroundWaiting': '\{count\} 个待处理'/)
 })
 
 test('right-sidebar switcher switches slot and composer focus without jumping DSH main session', () => {

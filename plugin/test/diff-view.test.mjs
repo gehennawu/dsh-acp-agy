@@ -342,9 +342,13 @@ test('completed-turn diff summary renders a structured edited-files card below t
   const footerAt = entry.lastIndexOf("className: 'dsh-agchat-copy-row'")
   assert.ok(answerAt >= 0 && editedAt > answerAt && footerAt > editedAt,
     'EditedFilesCard sits after the assistant answer and directly above the reply footer row')
-  assert.match(entry, /className: 'dsh-agchat-turn-usage'/)
+  const usageAt = entry.indexOf("className: 'dsh-agchat-turn-usage'", footerAt)
+  const durationAt = entry.indexOf("className: 'dsh-agchat-turn-duration'", footerAt)
+  assert.ok(usageAt > footerAt && durationAt > usageAt,
+    'reply duration sits directly after token usage in the reply footer row')
+  assert.match(SOURCE, /h\(PlanList, \{ plans, t, initiallyOpen: plans\.length === 1, streaming, now: streaming \? Date\.now\(\) : undefined \}\)/)
   assert.match(entry, /h\(TurnSubagentCard,/)
-  for (const key of ['tools.diff.edited', 'tools.diff.editedOne', 'stats.turnUsage', 'subagents.dock.label']) {
+  for (const key of ['tools.diff.edited', 'tools.diff.editedOne', 'stats.turnUsage', 'stats.turnDuration', 'subagents.dock.label']) {
     assert.equal(SOURCE.split(`'${key}':`).length - 1, 2, `${key} must exist in both locales`)
   }
 })
