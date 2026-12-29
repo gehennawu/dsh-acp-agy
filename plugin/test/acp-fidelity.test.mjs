@@ -534,7 +534,7 @@ test('the client renders plans, diffs, long-detail folds, resources and titles w
   assert.match(diff, /dsh-agchat-diff-new/)
   assert.match(diff, /scrollRegionAttributes\('dsh-agchat-diff-old'/)
   const list = section('    function ToolCallList(', '    function PermissionCard(')
-  assert.match(list, /h\(PlanList, \{ plans, t, initiallyOpen: plans\.length === 1 \}\)/)
+  assert.match(list, /h\(PlanList, \{ plans, t, initiallyOpen: plans\.length === 1, streaming, now: streaming \? Date\.now\(\) : undefined \}\)/)
   assert.match(list, /h\(ToolDiff, \{/)
   const entry = section('    function ResourceCard(', '    function TranscriptEntry(')
   assert.match(entry, /dsh-agchat-resource-uri/)

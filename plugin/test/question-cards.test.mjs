@@ -480,12 +480,14 @@ test('client renders ElicitationCard and QuestionOptionsCard with square checkbo
   assert.match(SOURCE, /\.dsh-agchat-qcard-icon/)
   assert.match(SOURCE, /\.dsh-agchat-qcard-option/)
   assert.match(SOURCE, /\.dsh-agchat-qcard-checkbox/)
+  assert.match(SOURCE, /\.dsh-agchat-qcard-checkbox\[data-kind="single"\] \{ border-radius:50%; corner-shape:round; \}/)
+  assert.match(SOURCE, /\.dsh-agchat-elicitation \.dsh-agchat-qcard-fields \{[^}]*overflow-y:auto;/)
   assert.match(SOURCE, /\.dsh-agchat-qcard-tabs/)
   assert.match(SOURCE, /\.dsh-agchat-qcard-custom-row/)
   assert.match(SOURCE, /\.dsh-agchat-qcard-option-row \+ \.dsh-agchat-qcard-option-row::before/)
   assert.match(SOURCE, /\.dsh-agchat-qcard-option-row\[data-recommended="true"\]/)
   assert.match(SOURCE, /var\(--dsw-alias-state-business-tertiary\)/)
-  for (const key of ['question.optionsHint', 'question.multiHint', 'question.skip', 'question.submit', 'question.next', 'question.prev', 'question.customAria', 'question.selectedCount']) {
+  for (const key of ['question.optionsHint', 'question.multiHint', 'question.skip', 'question.submit', 'question.next', 'question.prev', 'question.step', 'question.customAria', 'question.selectedCount']) {
     assert.equal(SOURCE.split(`'${key}':`).length - 1, 2, `${key} exists in en and zh`)
   }
 
