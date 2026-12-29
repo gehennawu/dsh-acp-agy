@@ -48,6 +48,26 @@ function offlineConfig(script, extra = {}) {
   })
 }
 
+test('real ACP appends the user bin only to inherited POSIX PATH', { skip: process.platform === 'win32' }, () => {
+  const previous = process.env.PATH
+  const launch = env => describeLaunch(normalizeConfig({
+    mode: 'real',
+    real: { enabled: true, command: '/usr/local/bin/agy', env: { HOME: '/home/example', ...env } },
+  })).env.PATH
+  try {
+    process.env.PATH = '/usr/bin:/bin'
+    assert.equal(launch(), '/usr/bin:/bin:/home/example/.local/bin')
+    assert.equal(process.env.PATH, '/usr/bin:/bin')
+    assert.equal(launch({ PATH: '/restricted' }), '/restricted')
+    assert.equal(launch({ HOME: '/bad:/path' }), '/usr/bin:/bin')
+    process.env.PATH = '/home/example/.local/bin:/usr/bin'
+    assert.equal(launch(), process.env.PATH)
+  } finally {
+    if (previous === undefined) delete process.env.PATH
+    else process.env.PATH = previous
+  }
+})
+
 test('describeLaunch defaults AGY_CLI_DISABLE_AUTO_UPDATE=true for real mode and respects explicit overrides (#2121)', () => {
   const prev = process.env.AGY_CLI_DISABLE_AUTO_UPDATE
   delete process.env.AGY_CLI_DISABLE_AUTO_UPDATE
