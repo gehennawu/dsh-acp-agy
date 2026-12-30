@@ -22,13 +22,13 @@ export const DEFAULT_RELEASE_NOTES_CACHE_MS = 10 * 60 * 1000
 export const DEFAULT_RELEASE_NOTES_TIMEOUT_MS = 15000
 
 /** Hard cap for raw JSON payload bytes. */
-export const MAX_RELEASE_NOTES_BYTES = 512 * 1024
+export const MAX_RELEASE_NOTES_BYTES = 1024 * 1024
 
 /** Maximum release entries returned to the browser. */
 export const MAX_RELEASE_NOTE_ENTRIES = 8
 
 /** Maximum Markdown body characters retained per release entry. */
-export const MAX_RELEASE_NOTE_BODY_CHARS = 16384
+export const MAX_RELEASE_NOTE_BODY_CHARS = 49152
 
 const MAX_TAG_CHARS = 64
 const MAX_NAME_CHARS = 160

@@ -15,7 +15,29 @@
  * Written for the browser chunk `client.markdown.js`; tests import this module
  * directly with Node.
  */
-import { lexer } from 'marked'
+import { Marked } from 'marked'
+
+/**
+ * Custom Marked parser requiring standard double tildes (`~~text~~`) for GFM
+ * strikethrough so literal single tildes (such as `~5K/d` or `~foo~`) stay
+ * plain text instead of rendering as deleted text.
+ */
+const DOUBLE_TILDE_DEL = /^~~(?=\S)(?!~)([\s\S]*?\S)~~(?!~)/
+const markdownParser = new Marked({
+  tokenizer: {
+    del(src) {
+      const match = DOUBLE_TILDE_DEL.exec(src)
+      if (match === null) return undefined
+      return {
+        type: 'del',
+        raw: match[0],
+        text: match[1],
+        tokens: this.lexer.inlineTokens(match[1]),
+      }
+    },
+  },
+})
+const lexer = src => markdownParser.lexer(src)
 
 /** Deepest block or inline nesting rendered structurally; deeper input is flattened to text. */
 const MAX_DEPTH = 24

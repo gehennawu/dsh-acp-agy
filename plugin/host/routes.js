@@ -8,6 +8,7 @@
  */
 
 import { randomUUID } from 'node:crypto'
+import { MAX_TOTAL_ATTACHMENT_BYTES } from './config.js'
 import { SESSION_CHANGED_ERROR } from './multi-chat.js'
 import { redact } from './redact.js'
 import { createSettings } from './settings.js'
@@ -89,7 +90,8 @@ async function readJsonBody(req, limit) {
  * @returns {() => void} disposer removing every registered route.
  */
 export function registerChatRoutes(ctx, chat, config, settings = createSettings({ config, chat })) {
-  const limit = Math.round(8 * config.maxAttachmentBytes * BASE64_INFLATION) + 65536
+  const maxPromptAttachmentBytes = Math.min(8 * config.maxAttachmentBytes, MAX_TOTAL_ATTACHMENT_BYTES)
+  const limit = Math.round(maxPromptAttachmentBytes * BASE64_INFLATION) + 65536
   const disposers = []
   const stateInstance = randomUUID()
   const stateWaiters = new Set()

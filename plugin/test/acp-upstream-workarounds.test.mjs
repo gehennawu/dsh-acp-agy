@@ -336,6 +336,20 @@ test('buildPromptBlocks rejects unsupported image MIME types and truncated PNG/J
 
   const completeJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0xff, 0xd9])
   assert.equal(buildPromptBlocks('', [{ name: 'ok.jpg', mimeType: 'image/jpeg', data: completeJpeg.toString('base64') }], caps, maxBytes).length, 1)
+
+  const heicBytes = Buffer.from('fake-heic-payload')
+  assert.equal(buildPromptBlocks('', [{ name: 'photo.heic', mimeType: 'image/heic', data: heicBytes.toString('base64') }], caps, maxBytes).length, 1)
+  assert.equal(buildPromptBlocks('', [{ name: 'photo.heif', mimeType: 'image/heif', data: heicBytes.toString('base64') }], caps, maxBytes).length, 1)
+
+  // Combined attachment bytes across one prompt enforce the total prompt cap.
+  const tenBytes = Buffer.alloc(10, 0x61).toString('base64')
+  assert.throws(
+    () => buildPromptBlocks('', [
+      { name: 'a.txt', mimeType: 'text/plain', data: tenBytes },
+      { name: 'b.txt', mimeType: 'text/plain', data: tenBytes },
+    ], caps, 16, 15),
+    { code: 'attachment-too-large' },
+  )
 })
 
 test('update_steps and plan entries preserve skipped and failed statuses (#2842, #2846)', () => {
@@ -445,6 +459,22 @@ test('masked provider error end_turn blocks queued auto-send on both host and cl
 })
 
 test('client helpers expose silence status, image MIME guard, skipped/failed plans, and EN/ZH i18n parity', () => {
+  // resolveAttachmentMimeType infers HEIC/HEIF when browser omits MIME, and
+  // shouldDecodeImagePreflight skips non-native HEIC/HEIF bitmap decoding.
+  const mimeHelpersCode = CLIENT_SOURCE.slice(
+    CLIENT_SOURCE.indexOf('const resolveAttachmentMimeType ='),
+    CLIENT_SOURCE.indexOf('const attachmentRejection ='),
+  )
+  const { resolveAttachmentMimeType, shouldDecodeImagePreflight } = new Function(`${mimeHelpersCode}; return { resolveAttachmentMimeType, shouldDecodeImagePreflight }`)()
+  assert.equal(resolveAttachmentMimeType({ name: 'IMG_001.HEIC', type: '' }), 'image/heic')
+  assert.equal(resolveAttachmentMimeType({ name: 'shot.heif', type: 'application/octet-stream' }), 'image/heif')
+  assert.equal(resolveAttachmentMimeType({ name: 'notes.bin', type: '' }), 'application/octet-stream')
+  assert.equal(resolveAttachmentMimeType({ name: 'photo.heic', type: 'image/heic' }), 'image/heic')
+  assert.equal(shouldDecodeImagePreflight('image/heic'), false)
+  assert.equal(shouldDecodeImagePreflight('image/heif'), false)
+  assert.equal(shouldDecodeImagePreflight('image/png'), true)
+  assert.equal(shouldDecodeImagePreflight('image/jpeg'), true)
+
   // attachmentRejection rejects image/x-icon
   const attachCode = CLIENT_SOURCE.slice(
     CLIENT_SOURCE.indexOf('const attachmentRejection ='),
@@ -454,6 +484,8 @@ test('client helpers expose silence status, image MIME guard, skipped/failed pla
   const reject = checkAttach(true, { capabilities: { image: true, audio: false, embeddedContext: true } }, { maxAttachmentBytes: 1024 })
   assert.equal(reject({ size: 64 }, 'image/x-icon'), 'attachment-image-type-unsupported')
   assert.equal(reject({ size: 64 }, 'image/png'), null)
+  assert.equal(reject({ size: 64 }, 'image/heic'), null)
+  assert.equal(reject({ size: 64 }, 'image/heif'), null)
 
   // runningStatus reports silence hint after 90s and background follow-up label
   const actStart = CLIENT_SOURCE.indexOf('// #region turn-activity-format')

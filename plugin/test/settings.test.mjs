@@ -231,7 +231,7 @@ test('CLI updates are click-only and require the saved path and a newer version 
 
 test('minutes and decimal MB round-trip the existing Host units', () => {
   assert.match(page, /idleTimeoutMs < 50 \|\| idleTimeoutMs > 86400000/)
-  assert.match(page, /maxAttachmentBytes < 1 \|\| maxAttachmentBytes > 4194304/)
+  assert.match(page, /maxAttachmentBytes < 1 \|\| maxAttachmentBytes > 20971520/)
   const { settingsDraft, parseSettingsUnit, settingsDraftIsDirty } = runInNewContext(
     `${region('function settingsDraft(', 'function settingsMatchAttempt(')}\n;({ settingsDraft, parseSettingsUnit, settingsDraftIsDirty })`,
   )
@@ -243,7 +243,7 @@ test('minutes and decimal MB round-trip the existing Host units', () => {
   for (const ms of [0, 50, 51, 59999, 1800000, 86400000]) {
     assert.equal(parseSettingsUnit(settingsDraft({ ...value, idleTimeoutMs: ms }).idleMinutes, 60000), ms)
   }
-  for (const bytes of [1, 2, 262144, 1048576, 4194304]) {
+  for (const bytes of [1, 2, 262144, 1048576, 4194304, 20971520]) {
     assert.equal(parseSettingsUnit(settingsDraft({ ...value, maxAttachmentBytes: bytes }).attachmentMB, 1000000), bytes)
   }
   assert.equal(parseSettingsUnit('1.5', 60000), 90000)

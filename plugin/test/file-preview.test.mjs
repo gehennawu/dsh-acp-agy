@@ -51,6 +51,8 @@ function createPreviewHarness() {
       resolveHostWorkspaceForFile,
       splitHighlightedLines,
       filePreviewErrorKey,
+      decodeWorkspaceBytesPayload,
+      loadHtmlPreviewPages,
       TimelinePane,
     })`,
     {
@@ -69,6 +71,9 @@ function createPreviewHarness() {
       countToolFailures,
       formatToolDuration,
       isComposingKey,
+      TextDecoder,
+      atob: globalThis.atob,
+      Buffer,
     },
   )
 }
@@ -241,4 +246,80 @@ test('HTML inline preview enforces strict sandbox without allow-same-origin and 
   assert.ok(SOURCE.includes('dsh-resource://file/session/'))
   assert.ok(SOURCE.includes("ctx.get('remote:workspaceFiles')"))
   assert.ok(SOURCE.includes("h('bdi', { dir: 'ltr' }, displayPath)"))
+})
+
+test('decodeWorkspaceBytesPayload handles binary, base64, and serialized forms without blanking non-empty files', () => {
+  const html = '<!DOCTYPE html><html><body><h1>你好</h1></body></html>'
+  const rawBytes = new TextEncoder().encode(html)
+  const b64 = Buffer.from(rawBytes).toString('base64')
+
+  assert.deepEqual({ ...harness.decodeWorkspaceBytesPayload({ data: rawBytes, bytes: rawBytes.byteLength }) }, { ok: true, text: html })
+  assert.deepEqual({ ...harness.decodeWorkspaceBytesPayload({ data: rawBytes.buffer.slice(0) }) }, { ok: true, text: html })
+  assert.deepEqual({ ...harness.decodeWorkspaceBytesPayload({ bytes: rawBytes }) }, { ok: true, text: html })
+  assert.deepEqual({ ...harness.decodeWorkspaceBytesPayload({ data: { type: 'Buffer', data: Array.from(rawBytes) } }) }, { ok: true, text: html })
+  assert.deepEqual({ ...harness.decodeWorkspaceBytesPayload({ data: Object.fromEntries(Array.from(rawBytes).map((v, i) => [String(i), v])) }) }, { ok: true, text: html })
+  assert.deepEqual({ ...harness.decodeWorkspaceBytesPayload({ base64: b64 }) }, { ok: true, text: html })
+  assert.deepEqual({ ...harness.decodeWorkspaceBytesPayload({ data: b64, encoding: 'base64' }) }, { ok: true, text: html })
+  assert.deepEqual({ ...harness.decodeWorkspaceBytesPayload({ data: b64 }) }, { ok: true, text: html })
+  assert.deepEqual({ ...harness.decodeWorkspaceBytesPayload({ data: html }) }, { ok: true, text: html })
+  assert.deepEqual({ ...harness.decodeWorkspaceBytesPayload({ data: new Uint8Array(0), bytes: 0 }) }, { ok: true, text: '' })
+
+  // Non-empty file with missing or empty payload must fail decoding so the reader can fall back.
+  assert.equal(harness.decodeWorkspaceBytesPayload({ bytes: 24000 }).ok, false)
+  assert.equal(harness.decodeWorkspaceBytesPayload({ data: '', bytes: 24000 }).ok, false)
+  assert.equal(harness.decodeWorkspaceBytesPayload({}).ok, false)
+})
+
+test('loadHtmlPreviewPages stops after one byte read and continues paging on text fallback', async () => {
+  const target = { path: '/workspace/demo/docs/logo.html', name: 'logo.html', kind: 'html' }
+
+  const byteCalls = []
+  const singleShot = await harness.loadHtmlPreviewPages(async (_target, _dir, opts) => {
+    byteCalls.push(opts)
+    return { ok: true, text: '<!doctype html><html><body>ok</body></html>', lines: 1, eof: true, version: 'v1' }
+  }, target, '/workspace/demo')
+  assert.equal(singleShot.ok, true)
+  assert.equal(singleShot.eof, true)
+  assert.equal(byteCalls.length, 1)
+  assert.equal(byteCalls[0].mode, 'bytes')
+
+  const pagedCalls = []
+  const pages = [
+    { ok: true, text: '<!doctype html>\n<style>\nbody { color: red; }', offset: 1, lines: 3, eof: false, version: 'v2' },
+    { ok: true, text: '</style>\n<body><div id="grid"></div>', offset: 4, lines: 2, eof: false, version: 'v2' },
+    { ok: true, text: '<script>render()</script></body></html>', offset: 6, lines: 1, eof: true, version: 'v2' },
+  ]
+  const paged = await harness.loadHtmlPreviewPages(async (_target, _dir, opts) => {
+    pagedCalls.push({ mode: opts.mode, offset: opts.offset })
+    return pages[pagedCalls.length - 1]
+  }, target, '/workspace/demo')
+  assert.equal(paged.ok, true)
+  assert.equal(paged.eof, true)
+  assert.equal(paged.lines, 6)
+  assert.match(paged.text, /<\/style>[\s\S]*<script>render\(\)<\/script>/)
+  assert.deepEqual(pagedCalls, [
+    { mode: 'bytes', offset: 1 },
+    { mode: 'text', offset: 4 },
+    { mode: 'text', offset: 6 },
+  ])
+
+  // Capped paging reports eof: false instead of silently pretending the document is complete.
+  const capped = await harness.loadHtmlPreviewPages(async (_target, _dir, opts) => ({
+    ok: true,
+    text: `line-${opts.offset}`,
+    offset: opts.offset,
+    lines: 1,
+    eof: false,
+  }), target, '/workspace/demo', { maxPages: 2 })
+  assert.equal(capped.ok, true)
+  assert.equal(capped.eof, false)
+  assert.equal(capped.lines, 2)
+  assert.equal(capped.nextOffset, 3)
+
+  const failed = await harness.loadHtmlPreviewPages(async () => ({
+    ok: false,
+    code: 'workspace-file/not-found',
+    message: 'missing',
+  }), target, '/workspace/demo')
+  assert.deepEqual({ ...failed }, { ok: false, code: 'workspace-file/not-found', message: 'missing' })
 })

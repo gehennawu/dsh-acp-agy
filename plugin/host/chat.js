@@ -17,7 +17,7 @@ import { AcpConnection, AcpError, DEFERRED } from './acp-connection.js'
 import { CliInfoService } from './cli-info.js'
 import { CliUpdateService, compareSemver } from './cli-update.js'
 import { normalizeCommands } from './commands.js'
-import { describeLaunch, displayMode, PLUGIN_VERSION } from './config.js'
+import { describeLaunch, displayMode, MAX_TOTAL_ATTACHMENT_BYTES, PLUGIN_VERSION } from './config.js'
 import { getActiveCustomApiDefaultModel, getCustomApiSnapshotMeta } from './custom-api.js'
 import { RuntimeDiagnostics } from './diagnostics.js'
 import { buildHandoffCommand, handoffShellFor, isHandoffSessionId, isSafeHandoffPath } from './handoff.js'
@@ -1742,11 +1742,13 @@ function decodeText(bytes) {
  * @param {Array<{name: string, mimeType: string, data: string}>} attachments - base64 payloads.
  * @param {{image: boolean, audio?: boolean, embeddedContext: boolean}} capabilities - prompt capabilities.
  * @param {number} maxBytes - per-attachment byte cap.
+ * @param {number} [maxTotalBytes] - combined raw attachment byte cap for one prompt.
  * @returns {Array<object>} ACP content blocks.
  * @throws {AcpError} with a stable code when the message cannot be delivered faithfully.
  */
-export function buildPromptBlocks(text, attachments, capabilities, maxBytes) {
+export function buildPromptBlocks(text, attachments, capabilities, maxBytes, maxTotalBytes = MAX_TOTAL_ATTACHMENT_BYTES) {
   const blocks = []
+  let totalBytes = 0
   // Trimming is an emptiness check, not a rewrite of the user's input.
   if (typeof text === 'string' && text.trim() !== '') blocks.push({ type: 'text', text })
   for (const attachment of attachments) {
@@ -1761,6 +1763,10 @@ export function buildPromptBlocks(text, attachments, capabilities, maxBytes) {
     if (bytes.byteLength === 0) throw new AcpError('attachment-invalid', `${name} is empty`)
     if (bytes.byteLength > maxBytes) {
       throw new AcpError('attachment-too-large', `${name} exceeds the ${maxBytes}-byte attachment limit`)
+    }
+    totalBytes += bytes.byteLength
+    if (totalBytes > maxTotalBytes) {
+      throw new AcpError('attachment-too-large', `attachments exceed the ${maxTotalBytes}-byte total prompt limit`)
     }
     const safeName = name.trim()
     if (mimeType.startsWith('image/')) {

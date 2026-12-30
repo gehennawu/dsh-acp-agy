@@ -3172,7 +3172,7 @@ window.__ModuleLoader__.load({
       'settings.idleTimeoutHint': '0 disables',
       'settings.maxAttachment': 'Max attachment size',
       'settings.maxAttachmentUnit': 'MB',
-      'settings.maxAttachmentHint': 'Range: 0–4 MB',
+      'settings.maxAttachmentHint': 'Range: 0–20 MB',
       'settings.defaultMode': 'Default permission mode',
       'settings.defaultModePlaceholder': 'Agent default',
       'settings.defaultModeCustomPlaceholder': 'Custom mode ID',
@@ -3243,7 +3243,7 @@ window.__ModuleLoader__.load({
       'settings.error.command-not-absolute': 'Enter an absolute path to the Antigravity CLI.',
       'settings.error.invalid-number': 'Enter valid numbers for idle timeout and attachment size.',
       'settings.error.idle-timeout-out-of-range': 'Enter 0, or approximately 0.000833333 to 1440 minutes.',
-      'settings.error.attachment-size-out-of-range': 'Enter 0.000001 to 4.194304 MB.',
+      'settings.error.attachment-size-out-of-range': 'Enter 0.000001 to 20.97152 MB.',
       'settings.error.invalid-value': 'One of the values is not valid for this setting.',
       'settings.error.default-mode-invalid': 'Default permission mode must be at most 128 characters without control characters.',
       'settings.error.save-failed': 'The settings could not be saved.',
@@ -4475,7 +4475,7 @@ window.__ModuleLoader__.load({
       'settings.idleTimeoutHint': '0 为不停止',
       'settings.maxAttachment': '单附件大小上限',
       'settings.maxAttachmentUnit': 'MB',
-      'settings.maxAttachmentHint': '范围：0–4 MB',
+      'settings.maxAttachmentHint': '范围：0–20 MB',
       'settings.defaultMode': '默认权限模式',
       'settings.defaultModePlaceholder': '留空跟随默认',
       'settings.defaultModeCustomPlaceholder': '自定义模式 ID',
@@ -4546,7 +4546,7 @@ window.__ModuleLoader__.load({
       'settings.error.command-not-absolute': '请填写 Antigravity CLI 的绝对路径。',
       'settings.error.invalid-number': '请输入有效的空闲超时和附件上限。',
       'settings.error.idle-timeout-out-of-range': '请输入 0，或约 0.000833333 到 1440 分钟。',
-      'settings.error.attachment-size-out-of-range': '请输入 0.000001 到 4.194304 MB。',
+      'settings.error.attachment-size-out-of-range': '请输入 0.000001 到 20.97152 MB。',
       'settings.error.invalid-value': '其中一项设置的值无效。',
       'settings.error.default-mode-invalid': '默认权限模式长度需在 128 个字符以内且不能包含控制字符。',
       'settings.error.save-failed': '设置保存失败。',
@@ -12525,7 +12525,8 @@ ${PLUGIN_UPDATE_STYLE}
      * @returns {object} React element.
      */
     function AttachmentChip(props) {
-      if (props.previewSrc) {
+      const [failedPreviewSrc, setFailedPreviewSrc] = useState(null)
+      if (props.previewSrc && failedPreviewSrc !== props.previewSrc) {
         return h('span', { className: 'dsh-agchat-draft-image' },
           h('button', {
             type: 'button',
@@ -12533,7 +12534,13 @@ ${PLUGIN_UPDATE_STYLE}
             title: props.previewLabel,
             'aria-label': props.previewLabel,
             onClick: props.onPreview,
-          }, h('img', { className: 'dsh-agchat-attachment-thumb', src: props.previewSrc, alt: '', draggable: false })),
+          }, h('img', {
+            className: 'dsh-agchat-attachment-thumb',
+            src: props.previewSrc,
+            alt: '',
+            draggable: false,
+            onError: () => setFailedPreviewSrc(props.previewSrc),
+          })),
           props.onRemove === undefined ? null : h('button', {
             type: 'button',
             className: 'dsh-agchat-draft-image-remove',
@@ -16168,6 +16175,227 @@ ${PLUGIN_UPDATE_STYLE}
       '.editorconfig', '.prettierrc', '.eslintrc', '.env', '.bashrc', '.zshrc', '.profile',
     ])
     const FILE_PREVIEW_MAX_AUTO_PAGES = 10
+    const FILE_PREVIEW_MAX_HTML_PAGES = 40
+    const FILE_PREVIEW_MAX_HTML_CHARS = 2 * 1024 * 1024
+    const BASE64_HTML_START = /^\uFEFF?\s*<(?:!doctype|html|head|body|meta|title|style|script|svg|div|section|main|article|header|!--)/i
+
+    /**
+     * Decode a base64 string into UTF-8 text without relying on browser-only globals.
+     * @param {string} encoded - base64 payload.
+     * @returns {string | null} decoded UTF-8 text, or null when invalid.
+     */
+    function decodeBase64Utf8(encoded) {
+      if (typeof encoded !== 'string') return null
+      const compact = encoded.replace(/\s+/g, '')
+      if (compact === '') return ''
+      if (compact.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(compact)) return null
+      try {
+        let bytes
+        if (typeof atob === 'function') {
+          const binary = atob(compact)
+          bytes = new Uint8Array(binary.length)
+          for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
+        } else if (typeof Buffer === 'function') {
+          bytes = new Uint8Array(Buffer.from(compact, 'base64'))
+        } else {
+          return null
+        }
+        return new TextDecoder('utf-8').decode(bytes)
+      } catch {
+        return null
+      }
+    }
+
+    /**
+     * Decode binary byte containers (including cross-realm views, ArrayBuffers,
+     * byte arrays, serialized Node Buffers, and JSON-serialized Uint8Arrays).
+     * @param {unknown} raw - candidate binary payload.
+     * @returns {string | null} decoded UTF-8 text, or null when not a binary payload.
+     */
+    function decodeBinaryBytes(raw) {
+      if (raw === null || raw === undefined) return null
+      if (ArrayBuffer.isView(raw)) {
+        const view = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
+        return new TextDecoder('utf-8').decode(view)
+      }
+      if (raw instanceof ArrayBuffer || Object.prototype.toString.call(raw) === '[object ArrayBuffer]') {
+        return new TextDecoder('utf-8').decode(new Uint8Array(raw))
+      }
+      if (Array.isArray(raw)) {
+        const valid = raw.every(item => typeof item === 'number' && Number.isInteger(item) && item >= 0 && item <= 255)
+        if (!valid) return null
+        return new TextDecoder('utf-8').decode(Uint8Array.from(raw))
+      }
+      if (typeof raw === 'object' && raw.type === 'Buffer' && Array.isArray(raw.data)) {
+        return decodeBinaryBytes(raw.data)
+      }
+      if (typeof raw === 'object' && Object.prototype.hasOwnProperty.call(raw, '0')) {
+        const keys = Object.keys(raw)
+        if (keys.length > 0) {
+          const bytes = new Uint8Array(keys.length)
+          let valid = true
+          for (let i = 0; i < keys.length; i += 1) {
+            const item = raw[i]
+            if (typeof item !== 'number' || !Number.isInteger(item) || item < 0 || item > 255) {
+              valid = false
+              break
+            }
+            bytes[i] = item
+          }
+          if (valid) return new TextDecoder('utf-8').decode(bytes)
+        }
+      }
+      return null
+    }
+
+    /**
+     * Decode the payload returned by `remote:workspaceFiles.readBytes`.
+     * Returns `{ ok: false }` when the response cannot be decoded or yields an
+     * empty string for a non-empty file so callers can fall back to text reads
+     * instead of rendering a blank preview.
+     * @param {unknown} value - `res.value` from `readBytes`.
+     * @returns {{ok: boolean, text: string}} decode result.
+     */
+    function decodeWorkspaceBytesPayload(value) {
+      if (value === null || value === undefined) return { ok: false, text: '' }
+      const directBinary = decodeBinaryBytes(value)
+      if (directBinary !== null) return { ok: true, text: directBinary }
+      if (typeof value === 'string') {
+        const compact = value.replace(/\s+/g, '')
+        if (compact.length >= 8 && !value.includes('<')) {
+          const decoded = decodeBase64Utf8(value)
+          if (decoded !== null && !decoded.includes('\ufffd') && BASE64_HTML_START.test(decoded)) {
+            return { ok: true, text: decoded }
+          }
+        }
+        return { ok: true, text: value }
+      }
+      if (typeof value !== 'object') return { ok: false, text: '' }
+
+      const declaredBytes = typeof value.bytes === 'number' && Number.isFinite(value.bytes)
+        ? value.bytes
+        : (typeof value.size === 'number' && Number.isFinite(value.size) ? value.size : null)
+
+      const binaryCandidates = [
+        value.data,
+        typeof value.bytes === 'number' ? null : value.bytes,
+        value.content,
+        value.buffer,
+      ]
+      for (const candidate of binaryCandidates) {
+        const decoded = decodeBinaryBytes(candidate)
+        if (decoded !== null) {
+          if (decoded === '' && declaredBytes !== null && declaredBytes > 0) return { ok: false, text: '' }
+          return { ok: true, text: decoded }
+        }
+      }
+
+      const encoding = typeof value.encoding === 'string' ? value.encoding.trim().toLowerCase() : ''
+      const explicitBase64 = typeof value.base64 === 'string'
+        ? value.base64
+        : (typeof value.dataBase64 === 'string' ? value.dataBase64 : null)
+      if (explicitBase64 !== null) {
+        const decoded = decodeBase64Utf8(explicitBase64)
+        if (decoded === null) return { ok: false, text: '' }
+        if (decoded === '' && declaredBytes !== null && declaredBytes > 0) return { ok: false, text: '' }
+        return { ok: true, text: decoded }
+      }
+
+      const stringCandidate = typeof value.data === 'string'
+        ? value.data
+        : (typeof value.content === 'string' ? value.content : (typeof value.text === 'string' ? value.text : null))
+      if (stringCandidate !== null) {
+        if (encoding === 'base64') {
+          const decoded = decodeBase64Utf8(stringCandidate)
+          if (decoded === null) return { ok: false, text: '' }
+          if (decoded === '' && declaredBytes !== null && declaredBytes > 0) return { ok: false, text: '' }
+          return { ok: true, text: decoded }
+        }
+        if (stringCandidate === '' && declaredBytes !== null && declaredBytes > 0) {
+          return { ok: false, text: '' }
+        }
+        const compact = stringCandidate.replace(/\s+/g, '')
+        if (compact.length >= 8 && !stringCandidate.includes('<')) {
+          const decoded = decodeBase64Utf8(stringCandidate)
+          if (decoded !== null && !decoded.includes('\ufffd') && BASE64_HTML_START.test(decoded)) {
+            return { ok: true, text: decoded }
+          }
+        }
+        return { ok: true, text: stringCandidate }
+      }
+
+      return { ok: false, text: '' }
+    }
+
+    /**
+     * Load a complete HTML file for inline preview. Prefers single-shot byte
+     * reads and automatically continues paging when the host falls back to
+     * paginated text reads so `<style>` and `<script>` blocks are not cut off.
+     * @param {Function} readWorkspaceFile - host file reader.
+     * @param {object} target - resolved preview file target.
+     * @param {string} workspaceDirectory - active workspace directory.
+     * @param {{signal?: AbortSignal, maxPages?: number, maxChars?: number}} [options] - limits and abort signal.
+     * @returns {Promise<object>} read result.
+     */
+    async function loadHtmlPreviewPages(readWorkspaceFile, target, workspaceDirectory, options = {}) {
+      const signal = options?.signal
+      const maxPages = Number.isInteger(options?.maxPages) && options.maxPages > 0
+        ? options.maxPages
+        : FILE_PREVIEW_MAX_HTML_PAGES
+      const maxChars = Number.isInteger(options?.maxChars) && options.maxChars > 0
+        ? options.maxChars
+        : FILE_PREVIEW_MAX_HTML_CHARS
+      const first = await readWorkspaceFile(target, workspaceDirectory, { mode: 'bytes', offset: 1, signal })
+      if (!first?.ok) {
+        return {
+          ok: false,
+          code: first?.code ?? 'read-failed',
+          message: first?.message ?? '',
+        }
+      }
+      const firstText = typeof first.text === 'string' ? first.text : ''
+      const firstLines = Number.isInteger(first.lines) && first.lines >= 0
+        ? first.lines
+        : (firstText === '' ? 0 : firstText.replace(/\r\n/g, '\n').split('\n').length)
+      let combined = firstText
+      let totalLines = firstLines
+      const firstOffset = Number.isInteger(first.offset) && first.offset > 0 ? first.offset : 1
+      let nextOffset = firstOffset + Math.max(firstLines, 1)
+      let eof = first.eof === true || (firstLines === 0 && firstText === '')
+      let version = first.version !== undefined && first.version !== null ? String(first.version) : ''
+      let absolutePath = typeof first.absolutePath === 'string' && first.absolutePath !== '' ? first.absolutePath : (target?.path ?? '')
+      let pagesRead = 1
+
+      while (!eof && pagesRead < maxPages && combined.length < maxChars) {
+        if (signal?.aborted) break
+        const next = await readWorkspaceFile(target, workspaceDirectory, { mode: 'text', offset: nextOffset, signal })
+        if (!next?.ok) break
+        const chunk = typeof next.text === 'string' ? next.text : ''
+        const chunkLines = Number.isInteger(next.lines) && next.lines >= 0
+          ? next.lines
+          : (chunk === '' ? 0 : chunk.replace(/\r\n/g, '\n').split('\n').length)
+        if (chunk !== '' || chunkLines > 0) {
+          combined = combined === '' ? chunk : `${combined}\n${chunk}`
+        }
+        totalLines += chunkLines
+        const pageOffset = Number.isInteger(next.offset) && next.offset > 0 ? next.offset : nextOffset
+        nextOffset = pageOffset + Math.max(chunkLines, 1)
+        eof = next.eof === true || chunkLines === 0
+        if (next.version !== undefined && next.version !== null) version = String(next.version)
+        if (typeof next.absolutePath === 'string' && next.absolutePath !== '') absolutePath = next.absolutePath
+        pagesRead += 1
+      }
+
+      return {
+        ok: true,
+        text: combined,
+        lines: totalLines,
+        eof,
+        nextOffset,
+        version,
+        absolutePath,
+      }
+    }
 
     /**
      * Component-encode one DSH resource path segment while keeping Windows drive
@@ -16622,7 +16850,7 @@ ${PLUGIN_UPDATE_STYLE}
         void (async () => {
           try {
             if (targetKind === 'html') {
-              const res = await readWorkspaceFile(target, workspaceDirectory, { mode: 'bytes', offset: 1, signal: controller.signal })
+              const res = await loadHtmlPreviewPages(readWorkspaceFile, target, workspaceDirectory, { signal: controller.signal })
               if (stopped) return
               if (!res?.ok) {
                 setLoadState(prev => ({
@@ -16633,15 +16861,14 @@ ${PLUGIN_UPDATE_STYLE}
                 }))
                 return
               }
-              const text = typeof res.text === 'string' ? res.text : ''
               setLoadState({
                 status: 'ready',
-                text,
-                lines: text === '' ? 0 : text.replace(/\r\n/g, '\n').split('\n').length,
-                eof: true,
-                nextOffset: 1,
+                text: res.text,
+                lines: res.lines,
+                eof: res.eof === true,
+                nextOffset: res.nextOffset ?? 1,
                 loadingMore: false,
-                version: String(res.version ?? reloadSeq),
+                version: res.version || String(reloadSeq),
                 absolutePath: res.absolutePath || targetPath,
                 errorCode: null,
                 errorMessage: '',
@@ -25231,6 +25458,33 @@ ${PLUGIN_UPDATE_STYLE}
         : (mimeType.startsWith('image/') ? `pasted-image.${mimeType.slice(6).split('+')[0] || 'png'}` : 'pasted-file')
 
       /**
+       * Resolve one candidate file's MIME type, inferring HEIC/HEIF from the
+       * filename when the browser supplies an empty or generic MIME type.
+       * @param {File} file - candidate file.
+       * @returns {string} resolved MIME type.
+       */
+      const resolveAttachmentMimeType = (file) => {
+        const rawType = typeof file?.type === 'string' ? file.type.trim() : ''
+        if (rawType !== '' && rawType.toLowerCase() !== 'application/octet-stream') return rawType
+        const name = typeof file?.name === 'string' ? file.name.trim() : ''
+        if (/\.heic$/i.test(name)) return 'image/heic'
+        if (/\.heif$/i.test(name)) return 'image/heif'
+        return rawType === '' ? 'application/octet-stream' : rawType
+      }
+
+      /**
+       * Whether client-side `createImageBitmap` decoding is expected to work
+       * for this image MIME type. Non-Safari browsers generally lack native
+       * HEIC/HEIF decoders even though Antigravity accepts those images.
+       * @param {string} mimeType - resolved MIME type.
+       * @returns {boolean} true when preflight bitmap decoding should run.
+       */
+      const shouldDecodeImagePreflight = (mimeType) => {
+        const base = typeof mimeType === 'string' ? mimeType.split(';', 1)[0].trim().toLowerCase() : ''
+        return base.startsWith('image/') && base !== 'image/heic' && base !== 'image/heif'
+      }
+
+      /**
        * Why this file cannot become an attachment, decided before it is read.
        * The Host refuses an unsupported media kind for the whole message, so
        * the composer names the failing file here instead of losing the others.
@@ -25278,10 +25532,15 @@ ${PLUGIN_UPDATE_STYLE}
         readingRef.current += 1
         setReadingFiles(count => count + 1)
         try {
+          const MAX_TOTAL_ATTACHMENT_BYTES = 30 * 1024 * 1024
+          let totalAttachmentBytes = attachments.reduce(
+            (sum, item) => sum + (Number.isFinite(item?.size) && item.size > 0 ? item.size : 0),
+            0,
+          )
           const next = []
           const rejected = []
           for (const file of candidates) {
-            const mimeType = file.type === '' ? 'application/octet-stream' : file.type
+            const mimeType = resolveAttachmentMimeType(file)
             const name = attachmentName(file, mimeType)
             let rejection = attachmentRejection(file, mimeType)
             let conversion = null
@@ -25291,12 +25550,16 @@ ${PLUGIN_UPDATE_STYLE}
               conversion = await compressImageToBudget(file, mimeType, name, limits.maxAttachmentBytes)
               if (conversion !== null) rejection = null
             }
+            const candidateSize = conversion?.size ?? file.size
+            if (rejection === null && totalAttachmentBytes + candidateSize > MAX_TOTAL_ATTACHMENT_BYTES) {
+              rejection = 'attachment-too-large'
+            }
             if (rejection !== null) {
               rejected.push({ name, code: rejection })
               continue
             }
             const resolvedMime = conversion?.mimeType ?? mimeType
-            if (conversion === null && resolvedMime.toLowerCase().startsWith('image/')
+            if (conversion === null && shouldDecodeImagePreflight(resolvedMime)
               && typeof createImageBitmap === 'function') {
               try {
                 const bitmap = await createImageBitmap(file)
@@ -25313,11 +25576,12 @@ ${PLUGIN_UPDATE_STYLE}
               rejected.push({ name, code: 'attachment-invalid' })
               continue
             }
+            totalAttachmentBytes += candidateSize
             next.push({
               key: `${Date.now()}-${name}-${next.length}`,
               name: conversion?.name ?? name,
               mimeType: conversion?.mimeType ?? mimeType,
-              size: conversion?.size ?? file.size,
+              size: candidateSize,
               data,
               ...(conversion ? { originalSize: conversion.originalSize, originalFormat: conversion.originalFormat } : {}),
             })
@@ -30900,7 +31164,7 @@ ${PLUGIN_UPDATE_STYLE}
           setError({ code: 'idle-timeout-out-of-range', message: '' })
           return
         }
-        if (maxAttachmentBytes < 1 || maxAttachmentBytes > 4194304) {
+        if (maxAttachmentBytes < 1 || maxAttachmentBytes > 20971520) {
           setError({ code: 'attachment-size-out-of-range', message: '' })
           return
         }
@@ -31600,7 +31864,7 @@ ${PLUGIN_UPDATE_STYLE}
                   className: 'dsh-agchat-settings-input dsh-agchat-settings-number',
                   type: 'number',
                   min: '0.000001',
-                  max: '4.194304',
+                  max: '20.97152',
                   step: 'any',
                   inputMode: 'decimal',
                   value: draft.attachmentMB,
@@ -32099,24 +32363,38 @@ ${PLUGIN_UPDATE_STYLE}
           const mode = options?.mode === 'bytes' ? 'bytes' : 'text'
           try {
             if (mode === 'bytes' && typeof workspaceFiles.readBytes === 'function') {
-              const res = await workspaceFiles.readBytes(sessionId, location, {}, signal)
-              if (!res || res.ok !== true) {
-                return { ok: false, code: res?.error?.code ?? 'read-failed', message: res?.error?.message ?? '' }
+              let bytesRes = null
+              try {
+                bytesRes = await workspaceFiles.readBytes(sessionId, location, {}, signal)
+              } catch (bytesError) {
+                if (signal?.aborted || typeof workspaceFiles.read !== 'function') throw bytesError
               }
-              const value = res.value ?? {}
-              const data = value.data
-              const text = data instanceof Uint8Array
-                ? new TextDecoder('utf-8').decode(data)
-                : (typeof data === 'string' ? data : '')
-              return {
-                ok: true,
-                text,
-                offset: 1,
-                lines: text === '' ? 0 : text.replace(/\r\n/g, '\n').split('\n').length,
-                eof: true,
-                absolutePath: value.absolutePath || target.path,
-                version: value.version ?? '',
-                bytes: value.bytes,
+              if (bytesRes && bytesRes.ok === true) {
+                const decoded = decodeWorkspaceBytesPayload(bytesRes.value)
+                if (decoded.ok) {
+                  const value = bytesRes.value && typeof bytesRes.value === 'object' ? bytesRes.value : {}
+                  return {
+                    ok: true,
+                    text: decoded.text,
+                    offset: 1,
+                    lines: decoded.text === '' ? 0 : decoded.text.replace(/\r\n/g, '\n').split('\n').length,
+                    eof: true,
+                    absolutePath: value.absolutePath || target.path,
+                    version: value.version ?? '',
+                    bytes: typeof value.bytes === 'number' ? value.bytes : undefined,
+                  }
+                }
+                if (typeof workspaceFiles.read !== 'function') {
+                  return { ok: false, code: 'read-failed', message: '' }
+                }
+              } else if (bytesRes && bytesRes.ok !== true) {
+                const errCode = bytesRes?.error?.code ?? 'read-failed'
+                const terminal = errCode === 'workspace-file/not-found'
+                  || errCode === 'workspace-file/too-large'
+                  || errCode === 'workspace-file/not-regular-file'
+                if (terminal || typeof workspaceFiles.read !== 'function') {
+                  return { ok: false, code: errCode, message: bytesRes?.error?.message ?? '' }
+                }
               }
             }
             if (typeof workspaceFiles.read !== 'function') return { ok: false, code: 'unavailable' }

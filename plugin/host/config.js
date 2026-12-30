@@ -68,8 +68,11 @@ export function supportsMultiSession(config, version, pid = process.pid) {
 /** Default cap for one attachment payload. */
 const DEFAULT_MAX_ATTACHMENT_BYTES = 262144
 
-/** Hard cap for one attachment payload, whatever the row config says. */
-export const MAX_ATTACHMENT_BYTES_CEILING = 4 * 1024 * 1024
+/** Hard cap for one attachment payload (20 MiB, matching Antigravity ACP media limit). */
+export const MAX_ATTACHMENT_BYTES_CEILING = 20 * 1024 * 1024
+
+/** Hard cap for total raw attachment payload bytes in one prompt (30 MiB, matching Antigravity ACP prompt limit). */
+export const MAX_TOTAL_ATTACHMENT_BYTES = 30 * 1024 * 1024
 
 /** Default wait for a closed agent process to be observed gone. */
 const DEFAULT_TEARDOWN_TIMEOUT_MS = 5000

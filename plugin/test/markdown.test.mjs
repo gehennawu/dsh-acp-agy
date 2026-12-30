@@ -636,3 +636,13 @@ test('streaming reuses completed top-level blocks by identity and defers unclose
   assert.equal(isUnclosedCodeFence({ type: 'code', raw: '    indented()' }), false)
   assert.equal(isUnclosedCodeFence({ type: 'paragraph', raw: '```js' }), false)
 })
+
+test('strikethrough requires double tildes so literal single tildes stay plain text', () => {
+  const single = render('cost ~5K/d (~10K/w) in ~/config/app.yaml and ~foo~')
+  assert.equal(elements(single).some(el => el.type === 'del'), false)
+  assert.equal(textOf(single), 'cost ~5K/d (~10K/w) in ~/config/app.yaml and ~foo~')
+
+  const double = render('keep ~~strike~~ and ~~a ~b~ c~~ and ~~**bold**~~')
+  const dels = elements(double).filter(el => el.type === 'del')
+  assert.deepEqual(dels.map(textOf), ['strike', 'a ~b~ c', 'bold'])
+})

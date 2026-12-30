@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { registerChatRoutes, ROUTE_BASE } from '../host/routes.js'
 import { createSettings } from '../host/settings.js'
-import { createReleaseNotes, parseReleaseNotes, RELEASE_NOTE_ENDPOINTS } from '../host/release-notes.js'
+import { createReleaseNotes, MAX_RELEASE_NOTE_BODY_CHARS, parseReleaseNotes, RELEASE_NOTE_ENDPOINTS } from '../host/release-notes.js'
 
 /**
  * Serve the registered routes over a real HTTP listener, as the Host would.
@@ -735,6 +735,10 @@ test('release notes service fetches fixed public endpoints, caches results and f
   assert.deepEqual(parsed, [
     { tag: 'v0.4.0', name: 'Release 0.4.0', publishedAt: '2026-12-25T00:00:00Z', prerelease: false, body: 'Notes\nLine 2' },
   ])
+  const longBody = 'x'.repeat(25000)
+  assert.equal(parseReleaseNotes([{ tag_name: '1.6.6', name: '1.6.6', body: longBody }])[0].body.length, 25000)
+  const overBody = 'y'.repeat(MAX_RELEASE_NOTE_BODY_CHARS + 50)
+  assert.equal(parseReleaseNotes([{ tag_name: '1.6.7', name: '1.6.7', body: overBody }])[0].body.length, MAX_RELEASE_NOTE_BODY_CHARS + 1)
   assert.equal(parseReleaseNotes({}), null)
 
   let now = 1_000_000

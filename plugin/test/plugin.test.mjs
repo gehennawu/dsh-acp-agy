@@ -125,7 +125,7 @@ test('config defaults keep real connections off and leave the launch target unse
   assert.match(config.offlineScript, /fixtures[/\\]offline-acp-agent\.mjs$/)
 
   const capped = normalizeConfig({ maxAttachmentBytes: 99999999, idleTimeoutMs: 0 })
-  assert.equal(capped.maxAttachmentBytes, 4 * 1024 * 1024)
+  assert.equal(capped.maxAttachmentBytes, 20 * 1024 * 1024)
   assert.equal(capped.idleTimeoutMs, 0)
   assert.equal(normalizeConfig({ idleTimeoutMs: 10 }).idleTimeoutMs, 50)
   const real = normalizeConfig({ mode: 'real', real: { enabled: true, command: 'agent' } })
