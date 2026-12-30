@@ -432,6 +432,60 @@ window.__ModuleLoader__.load({
 
     // #region turn-top-anchor
     const TURN_TOP_ANCHOR_OFFSET = 16
+    const TURN_TOP_ANCHOR_BOTTOM_MARGIN = 24
+    const USER_SCROLL_INTENT_WINDOW_MS = 400
+
+    /**
+     * Compute the bottom spacer height needed so a newly sent user turn can sit
+     * at the top of the viewport while the assistant reply grows underneath.
+     * Shrinks naturally toward zero as the turn fills the viewport.
+     * @param {{clientHeight: number, turnBlockHeight: number, topOffset?: number, bottomMargin?: number}} input - layout metrics.
+     * @returns {number} non-negative spacer height in px.
+     */
+    function computeTurnSpacerHeight(input) {
+      if (!input || typeof input !== 'object') return 0
+      const { clientHeight, turnBlockHeight } = input
+      const topOffset = Number.isFinite(input.topOffset) ? input.topOffset : TURN_TOP_ANCHOR_OFFSET
+      const bottomMargin = Number.isFinite(input.bottomMargin) ? input.bottomMargin : TURN_TOP_ANCHOR_BOTTOM_MARGIN
+      if (!Number.isFinite(clientHeight) || clientHeight <= 0 || !Number.isFinite(turnBlockHeight) || turnBlockHeight < 0) {
+        return 0
+      }
+      return Math.max(0, Math.round(clientHeight - topOffset - turnBlockHeight - bottomMargin))
+    }
+
+    /**
+     * Decide whether a scroll event represents a deliberate user scroll that
+     * should release turn top-anchor mode, ignoring layout/spacer/programmatic
+     * scroll adjustments.
+     * @param {{now: number, lastUserIntentAt: number, scrollTop: number, lastAnchoredScrollTop: number, applied: boolean}} input - scroll context.
+     * @returns {boolean} true only when the user actively scrolled away.
+     */
+    function shouldReleaseTurnAnchorOnScroll(input) {
+      if (!input || typeof input !== 'object' || input.applied !== true) return false
+      if (!Number.isFinite(input.now) || !Number.isFinite(input.lastUserIntentAt) || input.lastUserIntentAt <= 0) return false
+      if (input.now - input.lastUserIntentAt > USER_SCROLL_INTENT_WINDOW_MS) return false
+      if (Number.isFinite(input.scrollTop) && Number.isFinite(input.lastAnchoredScrollTop)
+        && input.lastAnchoredScrollTop >= 0 && Math.abs(input.scrollTop - input.lastAnchoredScrollTop) <= 2) {
+        return false
+      }
+      return true
+    }
+
+    /**
+     * Decide whether a conversation surface change should clear an active turn
+     * anchor. Switching panels/slots or switching from one established session
+     * to another clears it, while binding the first sessionId on a brand-new
+     * chat keeps the in-flight send anchored.
+     * @param {{prevViewing: boolean, nextViewing: boolean, prevSlot: string, nextSlot: string, prevSessionId: string, nextSessionId: string}} input - transition.
+     * @returns {boolean} true when the anchor belongs to a different surface.
+     */
+    function shouldResetTurnAnchorOnSurfaceChange(input) {
+      if (!input || typeof input !== 'object') return false
+      if (input.prevViewing !== input.nextViewing) return true
+      if (input.prevSlot !== input.nextSlot) return true
+      if (input.prevSessionId !== '' && input.nextSessionId !== input.prevSessionId) return true
+      return false
+    }
 
     /**
      * Compute the scrollTop that places a newly sent user turn near the top of
@@ -18984,8 +19038,11 @@ ${PLUGIN_UPDATE_STYLE}
       const repinFrameRef = useRef(0)
       const lastRegionHeightRef = useRef(-1)
       const turnAnchorRef = useRef({ active: false, pending: false, prevUserId: '', targetId: '', applied: false })
-      const programmaticScrollUntilRef = useRef(0)
+      const lastUserScrollIntentAtRef = useRef(0)
+      const lastAnchoredScrollTopRef = useRef(-1)
+      const anchorSurfaceRef = useRef({ viewing: false, slot: '', sessionId: '' })
       const [turnSpacerHeight, setTurnSpacerHeight] = useState(0)
+      const [turnAnchorResizeTick, setTurnAnchorResizeTick] = useState(0)
       const [selectionBar, setSelectionBar] = useState(null)
       const selectionFrameRef = useRef(0)
       const selectionCopyTimerRef = useRef(0)
@@ -18998,6 +19055,7 @@ ${PLUGIN_UPDATE_STYLE}
         if (turnAnchorRef.current.active) {
           turnAnchorRef.current = { active: false, pending: false, prevUserId: '', targetId: '', applied: false }
         }
+        lastAnchoredScrollTopRef.current = -1
         setTurnSpacerHeight(current => (current === 0 ? 0 : 0))
       }
 
@@ -19012,7 +19070,19 @@ ${PLUGIN_UPDATE_STYLE}
             }
           }
         }
+        lastAnchoredScrollTopRef.current = -1
         turnAnchorRef.current = { active: true, pending: true, prevUserId, targetId: '', applied: false }
+      }
+
+      const noteUserScrollIntent = () => {
+        lastUserScrollIntentAtRef.current = Date.now()
+      }
+
+      const handleTranscriptKeyDown = (event) => {
+        if (event.key === 'PageUp' || event.key === 'PageDown' || event.key === 'Home'
+          || event.key === 'End' || event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === ' ') {
+          noteUserScrollIntent()
+        }
       }
 
       /**
@@ -19057,6 +19127,10 @@ ${PLUGIN_UPDATE_STYLE}
         if (region === null) return
         if (region.clientHeight === lastRegionHeightRef.current) return
         lastRegionHeightRef.current = region.clientHeight
+        if (turnAnchorRef.current.active) {
+          setTurnAnchorResizeTick(tick => tick + 1)
+          return
+        }
         scheduleRepin()
       }
 
@@ -19778,7 +19852,14 @@ ${PLUGIN_UPDATE_STYLE}
         setSelectionBar(current => (current === null ? null : null))
         const region = event.currentTarget
         if (turnAnchorRef.current.active) {
-          if (Date.now() <= programmaticScrollUntilRef.current) {
+          const userReleased = shouldReleaseTurnAnchorOnScroll({
+            now: Date.now(),
+            lastUserIntentAt: lastUserScrollIntentAtRef.current,
+            scrollTop: region.scrollTop,
+            lastAnchoredScrollTop: lastAnchoredScrollTopRef.current,
+            applied: turnAnchorRef.current.applied,
+          })
+          if (!userReleased) {
             const overflowed = isViewportOverflowed(region.scrollHeight, region.scrollTop, region.clientHeight)
             setShowScrollBottom(overflowed)
             return
@@ -19800,10 +19881,25 @@ ${PLUGIN_UPDATE_STYLE}
         })
       }
 
-      // Reset turn top-anchor whenever the active conversation surface changes.
+      // Reset turn top-anchor only when switching views, slots, or an already
+      // established session; binding the first sessionId on a brand-new chat
+      // must keep the in-flight send anchored.
       useEffect(() => {
-        clearTurnAnchor()
-        setSelectionBar(null)
+        const prev = anchorSurfaceRef.current
+        const nextSlot = activeSlot ?? ''
+        const nextSessionId = currentSessionId ?? ''
+        anchorSurfaceRef.current = { viewing, slot: nextSlot, sessionId: nextSessionId }
+        if (shouldResetTurnAnchorOnSurfaceChange({
+          prevViewing: prev.viewing,
+          nextViewing: viewing,
+          prevSlot: prev.slot,
+          nextSlot,
+          prevSessionId: prev.sessionId,
+          nextSessionId,
+        })) {
+          clearTurnAnchor()
+          setSelectionBar(null)
+        }
       }, [viewing, activeSlot, currentSessionId])
 
       const canQuoteSelection = !viewing && visible && connected && !historyViewBusy && !pending
@@ -19953,6 +20049,7 @@ ${PLUGIN_UPDATE_STYLE}
           stickRef.current = false
         }
         if (anchor.targetId === '') return
+        stickRef.current = false
         const target = document.getElementById(turnAnchorId(anchor.targetId))
         if (target === null || !region.contains(target)) return
         const regionRect = region.getBoundingClientRect()
@@ -19967,12 +20064,16 @@ ${PLUGIN_UPDATE_STYLE}
           break
         }
         const turnBlockHeight = Math.max(targetRect.height, contentBottom - targetRect.top)
-        const desiredSpacer = Math.max(0, Math.round(region.clientHeight - TURN_TOP_ANCHOR_OFFSET - turnBlockHeight - 24))
+        const desiredSpacer = computeTurnSpacerHeight({
+          clientHeight: region.clientHeight,
+          turnBlockHeight,
+        })
         if (Math.abs(turnSpacerHeight - desiredSpacer) > 2) {
           setTurnSpacerHeight(desiredSpacer)
           if (!anchor.applied) return
         }
-        if (!anchor.applied) {
+        const offsetDelta = Math.abs((targetRect.top - regionRect.top) - TURN_TOP_ANCHOR_OFFSET)
+        if (!anchor.applied || (desiredSpacer > 0 && offsetDelta > 4)) {
           const nextTop = computeTurnTopScroll({
             turnTop: targetRect.top,
             viewportTop: regionRect.top,
@@ -19980,16 +20081,16 @@ ${PLUGIN_UPDATE_STYLE}
             scrollHeight: region.scrollHeight,
             clientHeight: region.clientHeight,
           })
-          programmaticScrollUntilRef.current = Date.now() + 120
           region.scrollTop = nextTop
+          lastAnchoredScrollTopRef.current = region.scrollTop
           anchor.applied = true
         }
         const overflowed = isViewportOverflowed(region.scrollHeight, region.scrollTop, region.clientHeight)
         setShowScrollBottom(overflowed)
-        if (!working && desiredSpacer === 0) {
+        if (!working && desiredSpacer === 0 && anchor.applied) {
           anchor.active = false
         }
-      }, [rev, transcript, working, viewing, visible, turnSpacerHeight, markdown])
+      }, [rev, transcript, working, viewing, visible, turnSpacerHeight, turnAnchorResizeTick, markdown])
 
       useLayoutEffect(() => {
         if (visible && showScrollBottom && !stickRef.current) syncActiveTurn()
@@ -20965,7 +21066,7 @@ ${PLUGIN_UPDATE_STYLE}
           return
         }
         focusComposerRef.current = false
-        scrollToBottom()
+        if (!turnAnchorRef.current.active) scrollToBottom()
         area.focus({ preventScroll: true })
         try {
           const end = typeof area.value === 'string' ? area.value.length : 0
@@ -25347,20 +25448,23 @@ ${PLUGIN_UPDATE_STYLE}
         setFailure(null)
         try {
           const reply = replyText
+          armTurnAnchor()
           const result = await dispatchPrompt(reply, [], questionAttemptRef)
           settleSubmission(questionAttemptRef, result)
           if (revokedRef.current) return
           if (result.ok === true) {
             rememberSessionWorkspace(connectedDirectory)
-            armTurnAnchor()
             if (typeof result.value === 'object' && result.value !== null) {
               advanceStateEpoch()
               setSnapshot(result.value)
             }
             stickRef.current = true
             return true
-          } else if (result.handled !== true) {
-            setFailure(visibleSendError(result.error))
+          } else {
+            if (turnAnchorRef.current.pending) clearTurnAnchor()
+            if (result.handled !== true) {
+              setFailure(visibleSendError(result.error))
+            }
           }
         } finally {
           if (!revokedRef.current) setPending(false)
@@ -25389,11 +25493,11 @@ ${PLUGIN_UPDATE_STYLE}
         setPending(true)
         setFailure(null)
         try {
+          armTurnAnchor()
           const result = await dispatchPrompt(text, payload, promptAttemptRef, null, true)
           settleSubmission(promptAttemptRef, result)
           if (result.ok === true) {
             rememberSessionWorkspace(destination)
-            armTurnAnchor()
             promptHistoryRef.current = { index: -1, savedDraft: '' }
             // Clear the shared draft even if this pane unmounted mid-flight.
             setText(current => current === text ? '' : current)
@@ -25404,8 +25508,11 @@ ${PLUGIN_UPDATE_STYLE}
               setSnapshot(result.value)
             }
             stickRef.current = true
-          } else if (result.handled !== true && !revokedRef.current) {
-            setFailure(visibleSendError(result.error))
+          } else {
+            if (turnAnchorRef.current.pending) clearTurnAnchor()
+            if (result.handled !== true && !revokedRef.current) {
+              setFailure(visibleSendError(result.error))
+            }
           }
         } finally {
           if (!revokedRef.current) setPending(false)
@@ -25426,25 +25533,28 @@ ${PLUGIN_UPDATE_STYLE}
         setPending(true)
         setFailure(null)
         try {
+          armTurnAnchor()
           const result = await dispatchPrompt(item.text ?? '', payload, { current: null }, null, true)
           if (result.ok === true) {
             setQueue(current => current.filter(candidate => candidate.id !== item.id))
             if (revokedRef.current) return
-            armTurnAnchor()
             if (typeof result.value === 'object' && result.value !== null) {
               advanceStateEpoch()
               setSnapshot(result.value)
             }
             stickRef.current = true
-          } else if (result.handled !== true && !revokedRef.current) {
-            if (isAmbiguousSendFailure(result.error)) {
-              setQueue(current => current.map(candidate => (
-                candidate.id === item.id
-                  ? { ...candidate, status: 'held', reason: 'send-uncertain' }
-                  : candidate
-              )))
+          } else {
+            if (turnAnchorRef.current.pending) clearTurnAnchor()
+            if (result.handled !== true && !revokedRef.current) {
+              if (isAmbiguousSendFailure(result.error)) {
+                setQueue(current => current.map(candidate => (
+                  candidate.id === item.id
+                    ? { ...candidate, status: 'held', reason: 'send-uncertain' }
+                    : candidate
+                )))
+              }
+              setFailure(visibleSendError(result.error))
             }
-            setFailure(visibleSendError(result.error))
           }
         } finally {
           if (!revokedRef.current) setPending(false)
@@ -25500,6 +25610,7 @@ ${PLUGIN_UPDATE_STYLE}
         setPending(true)
         setFailure(null)
         try {
+          armTurnAnchor()
           const result = await dispatchPrompt(text, payload, promptAttemptRef, resumeOptionsAck)
           settleSubmission(promptAttemptRef, result)
           if (result.ok === true) {
@@ -25509,13 +25620,13 @@ ${PLUGIN_UPDATE_STYLE}
             setText(current => current === text ? '' : current)
             setAttachments(current => current.filter(attachment => !submittedKeys.has(attachment.key)))
             if (revokedRef.current) return
-            armTurnAnchor()
             if (typeof result.value === 'object' && result.value !== null) {
               advanceStateEpoch()
               setSnapshot(result.value)
             }
             stickRef.current = true
           } else {
+            if (turnAnchorRef.current.pending) clearTurnAnchor()
             if (result.handled !== true && !revokedRef.current) {
               setFailure(visibleSendError(result.error))
             }
@@ -25674,6 +25785,7 @@ ${PLUGIN_UPDATE_STYLE}
         setFailure(null)
         patchItem({ status: 'sending' })
         try {
+          armTurnAnchor()
           const result = await postPrompt(body)
           if (result.ok === true) {
             const nextSnapshot = typeof result.value === 'object' && result.value !== null ? result.value : null
@@ -25689,6 +25801,7 @@ ${PLUGIN_UPDATE_STYLE}
             stickRef.current = true
             return
           }
+          if (turnAnchorRef.current.pending) clearTurnAnchor()
           // A refusal never retries: the slot becomes an explicit Send/Undo
           // decision so a stale expectation cannot loop into another session.
           if (queueAutoRef.current === item.id) queueAutoRef.current = null
@@ -28294,6 +28407,10 @@ ${PLUGIN_UPDATE_STYLE}
           role: 'region',
           'aria-label': t('scroll.transcript'),
           onScroll: handleTranscriptScroll,
+          onWheel: noteUserScrollIntent,
+          onTouchMove: noteUserScrollIntent,
+          onPointerDown: noteUserScrollIntent,
+          onKeyDown: handleTranscriptKeyDown,
         },
          viewing ? null : h(React.Fragment, null,
         agentError === null && pollError === null

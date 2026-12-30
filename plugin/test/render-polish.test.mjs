@@ -20,7 +20,15 @@ function loadRegion(name, exportsList) {
 }
 
 const smooth = loadRegion('smooth-stream', ['clampSafeSliceEnd', 'nextSmoothTextLength'])
-const anchor = loadRegion('turn-top-anchor', ['TURN_TOP_ANCHOR_OFFSET', 'computeTurnTopScroll', 'isViewportOverflowed'])
+const anchor = loadRegion('turn-top-anchor', [
+  'TURN_TOP_ANCHOR_OFFSET',
+  'USER_SCROLL_INTENT_WINDOW_MS',
+  'computeTurnSpacerHeight',
+  'shouldReleaseTurnAnchorOnScroll',
+  'shouldResetTurnAnchorOnSurfaceChange',
+  'computeTurnTopScroll',
+  'isViewportOverflowed',
+])
 const selection = loadRegion('selection-quote', ['MAX_SELECTION_QUOTE_CHARS', 'resolveSelectionQuote', 'computeSelectionToolbarPosition'])
 
 test('smooth streaming advances progressively without splitting UTF-16 surrogate pairs', () => {
@@ -70,6 +78,42 @@ test('turn top-anchor scroll math aligns new user turns near viewport top and de
   assert.equal(anchor.isViewportOverflowed(600, 0, 600), false)
   assert.equal(anchor.isViewportOverflowed(620, 0, 600), false)
   assert.equal(anchor.isViewportOverflowed(640, 0, 600), true)
+
+  // Spacer shrinks as the turn grows and clamps at 0 once the viewport fills.
+  assert.equal(anchor.computeTurnSpacerHeight({ clientHeight: 600, turnBlockHeight: 80 }), 480)
+  assert.equal(anchor.computeTurnSpacerHeight({ clientHeight: 600, turnBlockHeight: 700 }), 0)
+
+  // Non-user scroll events (layout/spacer/programmatic) never release the anchor.
+  assert.equal(anchor.shouldReleaseTurnAnchorOnScroll({
+    now: 1000, lastUserIntentAt: 0, scrollTop: 300, lastAnchoredScrollTop: 400, applied: true,
+  }), false)
+  assert.equal(anchor.shouldReleaseTurnAnchorOnScroll({
+    now: 1000, lastUserIntentAt: 950, scrollTop: 300, lastAnchoredScrollTop: 400, applied: false,
+  }), false, 'scroll before initial alignment cannot cancel a pending anchor')
+  assert.equal(anchor.shouldReleaseTurnAnchorOnScroll({
+    now: 1000, lastUserIntentAt: 950, scrollTop: 401, lastAnchoredScrollTop: 400, applied: true,
+  }), false, 'sub-2px jitter around anchored offset stays pinned')
+  assert.equal(anchor.shouldReleaseTurnAnchorOnScroll({
+    now: 1000, lastUserIntentAt: 950, scrollTop: 350, lastAnchoredScrollTop: 400, applied: true,
+  }), true, 'deliberate user scroll releases the anchor')
+  assert.equal(anchor.shouldReleaseTurnAnchorOnScroll({
+    now: 1000 + anchor.USER_SCROLL_INTENT_WINDOW_MS + 10, lastUserIntentAt: 1000, scrollTop: 350, lastAnchoredScrollTop: 400, applied: true,
+  }), false, 'stale user intent outside window does not release on later spacer shrink')
+
+  // Surface transition keeps first sessionId binding on a brand-new chat,
+  // while switching views, slots or established sessions clears the anchor.
+  assert.equal(anchor.shouldResetTurnAnchorOnSurfaceChange({
+    prevViewing: false, nextViewing: false, prevSlot: 's1', nextSlot: 's1', prevSessionId: '', nextSessionId: 'sess-1',
+  }), false)
+  assert.equal(anchor.shouldResetTurnAnchorOnSurfaceChange({
+    prevViewing: false, nextViewing: false, prevSlot: 's1', nextSlot: 's1', prevSessionId: 'sess-1', nextSessionId: 'sess-2',
+  }), true)
+  assert.equal(anchor.shouldResetTurnAnchorOnSurfaceChange({
+    prevViewing: false, nextViewing: false, prevSlot: 's1', nextSlot: 's2', prevSessionId: 'sess-1', nextSessionId: 'sess-1',
+  }), true)
+  assert.equal(anchor.shouldResetTurnAnchorOnSurfaceChange({
+    prevViewing: false, nextViewing: true, prevSlot: 's1', nextSlot: 's1', prevSessionId: 'sess-1', nextSessionId: 'sess-1',
+  }), true)
 })
 
 test('selection quote normalizes text and keeps floating toolbar inside reading pane bounds', () => {
