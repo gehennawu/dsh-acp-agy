@@ -2,8 +2,18 @@ window.__ModuleLoader__.load({
   id: 'dsh-acp-agy',
   factory(require) {
     const React = require('react')
+    let ReactDOM = null
+    try { ReactDOM = require('react-dom') } catch {}
+    const createPortal = typeof ReactDOM?.createPortal === 'function' ? ReactDOM.createPortal : null
     const h = React.createElement
     const { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } = React
+
+    /** Render a viewport-wide dialog at document.body so narrow panes do not clip it. */
+    function renderTopModal(node) {
+      return createPortal !== null && typeof document !== 'undefined' && document.body !== null
+        ? createPortal(node, document.body)
+        : node
+    }
 
     /** Locale namespace owned by this plugin. */
     const NS = 'antigravityChat'
@@ -2695,6 +2705,7 @@ window.__ModuleLoader__.load({
       'attach.remaining': '{count} more allowed',
       'attach.full': 'Attachment limit reached',
       'markdown.copy': 'Copy code',
+      'markdown.copyTable': 'Copy table',
       'markdown.copyPath': 'Click to copy path',
       'markdown.openFile': 'Click to preview',
       'copy.message': 'Copy message',
@@ -3018,6 +3029,11 @@ window.__ModuleLoader__.load({
       'usage.reply.breakdown': 'Token breakdown',
       'settings.title': 'Connection & session',
       'settings.openFromChat': 'Plugin settings',
+      'settings.modal.close': 'Close settings',
+      'settings.modal.discardTitle': 'You have unsaved changes. Discard them and close?',
+      'settings.modal.discardConfirm': 'Discard & close',
+      'settings.modal.keepEditing': 'Keep editing',
+      'settings.modal.savingWait': 'Saving settings… wait for it to finish before closing.',
       'settings.readOnly': 'This profile is read-only.',
       'settings.loading': 'Loading settings…',
       'settings.loadError': 'Could not read the current settings.',
@@ -3211,7 +3227,10 @@ window.__ModuleLoader__.load({
       'settings.reloadConfirm': 'Discard unsaved changes and reset?',
       'settings.reloadDiscard': 'Discard',
       'settings.keepEditing': 'Keep editing',
-      'settings.docsLink': 'Install guide',
+      'settings.docsLink': 'Antigravity CLI official install guide',
+      'settings.docsLinkConfirm': 'Open external link in a new tab?',
+      'settings.docsLinkOpen': 'Open link',
+      'settings.docsLinkCancel': 'Cancel',
       'settings.error.generic': 'The settings request failed.',
       'settings.error.withMessage': 'The settings request failed: {message}',
       'settings.error.busy': 'The plugin is busy with another settings operation. Wait for it to finish, then save again.',
@@ -3989,6 +4008,7 @@ window.__ModuleLoader__.load({
       'attach.remaining': '还可添加 {count} 个',
       'attach.full': '附件数量已达上限',
       'markdown.copy': '复制代码',
+      'markdown.copyTable': '复制表格',
       'markdown.copyPath': '点击复制路径',
       'markdown.openFile': '点击预览',
       'copy.message': '复制消息',
@@ -4312,6 +4332,11 @@ window.__ModuleLoader__.load({
       'usage.reply.breakdown': 'Token 构成',
       'settings.title': '连接与会话',
       'settings.openFromChat': '插件设置',
+      'settings.modal.close': '关闭设置',
+      'settings.modal.discardTitle': '有未保存的更改，确定放弃并关闭吗？',
+      'settings.modal.discardConfirm': '放弃并关闭',
+      'settings.modal.keepEditing': '继续编辑',
+      'settings.modal.savingWait': '正在保存设置，请等待完成后再关闭。',
       'settings.readOnly': '当前配置为只读。',
       'settings.loading': '正在读取设置…',
       'settings.loadError': '无法读取当前设置。',
@@ -4505,7 +4530,10 @@ window.__ModuleLoader__.load({
       'settings.reloadConfirm': '放弃未保存的更改并重置？',
       'settings.reloadDiscard': '放弃更改',
       'settings.keepEditing': '继续编辑',
-      'settings.docsLink': '安装指南',
+      'settings.docsLink': 'Antigravity CLI 官方安装指南',
+      'settings.docsLinkConfirm': '将在新标签页打开外部链接？',
+      'settings.docsLinkOpen': '打开链接',
+      'settings.docsLinkCancel': '取消',
       'settings.error.generic': '设置请求失败。',
       'settings.error.withMessage': '设置请求失败：{message}',
       'settings.error.busy': '插件正在执行其他设置操作，请等待完成后再保存。',
@@ -9843,22 +9871,32 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-body[data-markdown="true"] { white-space:normal; }
 .dsh-agchat-body[data-markdown="true"] > :first-child { margin-top:0; }
 .dsh-agchat-body[data-markdown="true"] > :last-child { margin-bottom:0; }
-.dsh-agchat-body p { margin:14px 0; line-height:1.68; }
-.dsh-agchat-body h1, .dsh-agchat-body h2, .dsh-agchat-body h3, .dsh-agchat-body h4, .dsh-agchat-body h5, .dsh-agchat-body h6 { margin:22px 0 10px; line-height:1.4; font-weight:700; letter-spacing:-0.01em; }
-.dsh-agchat-body h1 { font-size: calc(var(--dsh-content-font-size, 14px) + 5px); margin-top:26px; }
-.dsh-agchat-body h2 { font-size: calc(var(--dsh-content-font-size, 14px) + 3px); margin-top:24px; }
-.dsh-agchat-body h3 { font-size: calc(var(--dsh-content-font-size, 14px) + 1.5px); margin-top:20px; }
-.dsh-agchat-body h4, .dsh-agchat-body h5, .dsh-agchat-body h6 { font-size: var(--dsh-content-font-size, 14px); }
-.dsh-agchat-body ul, .dsh-agchat-body ol { margin:12px 0; padding-inline-start:22px; }
-.dsh-agchat-body li { margin:6px 0; line-height:1.68; }
+.dsh-agchat-body p { margin:12px 0; line-height:1.72; }
+.dsh-agchat-body strong, .dsh-agchat-body b { font-weight:600; color: var(--dsw-alias-label-primary); }
+.dsh-agchat-body h1, .dsh-agchat-body h2, .dsh-agchat-body h3, .dsh-agchat-body h4, .dsh-agchat-body h5, .dsh-agchat-body h6 { margin:22px 0 8px; line-height:1.38; font-weight:600; letter-spacing:-0.015em; color: var(--dsw-alias-label-primary); }
+.dsh-agchat-body h1 { font-size: calc(var(--dsh-content-font-size, 14px) + 6px); margin-top:26px; padding-bottom:6px; border-bottom:1px solid var(--dsw-alias-border-l1); }
+.dsh-agchat-body h2 { font-size: calc(var(--dsh-content-font-size, 14px) + 4px); margin-top:24px; }
+.dsh-agchat-body h3 { font-size: calc(var(--dsh-content-font-size, 14px) + 2px); margin-top:20px; }
+.dsh-agchat-body h4 { font-size: calc(var(--dsh-content-font-size, 14px) + 0.5px); margin-top:16px; }
+.dsh-agchat-body h5, .dsh-agchat-body h6 { font-size: var(--dsh-content-font-size, 14px); color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-body :is(h1, h2, h3, h4, h5, h6) + :is(p, ul, ol) { margin-top:6px; }
+.dsh-agchat-body ul, .dsh-agchat-body ol { margin:10px 0 12px; padding-inline-start:22px; }
+.dsh-agchat-body ul ul, .dsh-agchat-body ul ol, .dsh-agchat-body ol ul, .dsh-agchat-body ol ol { margin:4px 0; }
+.dsh-agchat-body ul ul { list-style-type:circle; }
+.dsh-agchat-body ul ul ul { list-style-type:square; }
+.dsh-agchat-body li { margin:5px 0; line-height:1.72; padding-inline-start:2px; }
+.dsh-agchat-body li::marker { color: var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
+.dsh-agchat-body li.dsh-agchat-md-task-item { list-style:none; margin-inline-start:-22px; padding-inline-start:0; }
 .dsh-agchat-body li > p { margin:4px 0; }
-.dsh-agchat-body blockquote { margin:12px 0; padding:6px 12px; border-inline-start:3px solid var(--dsw-alias-border-l2); border-radius:0 8px 8px 0; background: color-mix(in srgb, var(--dsw-alias-card-fill) 65%, transparent); color: var(--dsw-alias-label-secondary); }
-.dsh-agchat-body a { color: var(--dsw-alias-state-business-primary); text-decoration:none; overflow-wrap:anywhere; }
+.dsh-agchat-body blockquote { margin:14px 0; padding:8px 14px; border-inline-start:3px solid var(--dsw-alias-border-l2); border-radius:0 8px 8px 0; background: color-mix(in srgb, var(--dsw-alias-card-fill) 65%, transparent); color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-body blockquote > :first-child { margin-top:0; }
+.dsh-agchat-body blockquote > :last-child { margin-bottom:0; }
+.dsh-agchat-body a { color: var(--dsw-alias-state-business-primary); text-decoration:none; text-underline-offset:3px; text-decoration-thickness:1px; overflow-wrap:anywhere; }
 .dsh-agchat-body a:hover { text-decoration:underline; }
-.dsh-agchat-body code { font-family: var(--ds-font-family-code, monospace); font-size: calc(12px + var(--dsh-code-font-delta, 0px)); background: var(--dsw-alias-markdown-inline-code); border:1px solid var(--dsw-alias-border-l2); border-radius:6px; padding:1.5px 6px; }
+.dsh-agchat-body code { font-family: var(--ds-font-family-code, monospace); font-size: calc(12px + var(--dsh-code-font-delta, 0px)); background: var(--dsw-alias-markdown-inline-code); border:0; border-radius:5px; padding:1px 5px; margin-inline:1px; }
 .dsh-agchat-body pre { margin:0; padding:0; max-width:100%; background: var(--dsw-alias-markdown-code-block); overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; }
-.dsh-agchat-body pre code { display:block; padding:12px 14px; border:0; background:none; border-radius:0; font-size: var(--dsh-code-font-size, 11px); line-height:1.58; white-space:pre; }
-.dsh-agchat-md-code { margin:12px 0; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; overflow:hidden; max-width:100%; }
+.dsh-agchat-body pre code { display:block; padding:12px 14px; border:0; background:none; border-radius:0; margin-inline:0; font-size: var(--dsh-code-font-size, 11px); line-height:1.58; white-space:pre; }
+.dsh-agchat-md-code { margin:12px 0; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; box-shadow: var(--dsw-elevation-soft); overflow:hidden; max-width:100%; }
 .dsh-agchat-md-code-head { position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:30px; padding:4px 8px 4px 12px; border-bottom:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-markdown-code-block-banner); font-size:11px; line-height:18px; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-md-code-lang { font-family: var(--ds-font-family-code, monospace); font-weight:500; letter-spacing:0.01em; }
 .dsh-agchat-md-copy { flex:none; display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border:0; border-radius:6px; background:transparent; color: var(--dsw-alias-label-secondary); font:inherit; font-size:11px; cursor:pointer; transition: background .15s ease, color .15s ease; }
@@ -9867,15 +9905,19 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-md-copy[data-copied="true"]::before { content:"✓"; }
 .dsh-agchat-md-copy[data-copy-failed="true"] { color: var(--dsw-alias-state-error-primary); }
 .dsh-agchat-md-copy:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
-.dsh-agchat-md-table { margin:14px 0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; }
-.dsh-agchat-body table { width:100%; border-collapse:collapse; font-size: var(--dsh-content-font-size, 14px); line-height:1.6; }
+.dsh-agchat-md-table-card { margin:14px 0; max-width:100%; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background: var(--dsw-alias-card-fill); box-shadow: var(--dsw-elevation-soft); overflow:hidden; }
+.dsh-agchat-md-table-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:28px; padding:3px 8px 3px 12px; border-bottom:1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-markdown-code-block-banner); font-size:11px; line-height:18px; color: var(--dsw-alias-label-tertiary); }
+.dsh-agchat-md-table-meta { font-family: var(--ds-font-family-code, monospace); font-variant-numeric:tabular-nums; opacity:0.85; }
+.dsh-agchat-md-table { margin:14px 0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background: var(--dsw-alias-card-fill); }
+.dsh-agchat-md-table-card > .dsh-agchat-md-table { margin:0; border:0; border-radius:0; background:transparent; }
+.dsh-agchat-body table { width:100%; border-collapse:collapse; font-size: var(--dsh-content-font-size, 14px); line-height:1.6; font-variant-numeric:tabular-nums; }
+.dsh-agchat-body table code { padding:0.5px 4px; }
 .dsh-agchat-body tbody tr { transition: background .12s ease; }
 @media (hover:hover) { .dsh-agchat-body tbody tr:hover { background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover) 55%, transparent); } }
-.dsh-agchat-body th, .dsh-agchat-body td { border:0; border-bottom:1px solid var(--dsw-alias-border-l2); padding:10px 12px; text-align:start; vertical-align:top; }
-.dsh-agchat-body th:first-child, .dsh-agchat-body td:first-child { padding-inline-start:0; }
-.dsh-agchat-body th:last-child, .dsh-agchat-body td:last-child { padding-inline-end:0; }
-.dsh-agchat-body th { background:transparent; color: var(--dsw-alias-label-secondary); font-weight:550; font-size: var(--dsh-content-font-size-secondary, 13px); }
-.dsh-agchat-body hr { margin:14px 0; border:0; border-top:1px solid var(--dsw-alias-border-l2); }
+.dsh-agchat-body th, .dsh-agchat-body td { border:0; border-bottom:1px solid var(--dsw-alias-border-l2); padding:9px 14px; text-align:start; vertical-align:top; }
+.dsh-agchat-body tbody tr:last-child td { border-bottom:0; }
+.dsh-agchat-body th { background: var(--dsw-alias-markdown-code-block-banner); color: var(--dsw-alias-label-secondary); font-weight:600; font-size: var(--dsh-content-font-size-secondary, 13px); white-space:nowrap; }
+.dsh-agchat-body hr { margin:20px 0; border:0; border-top:1px solid var(--dsw-alias-border-l1); }
 .dsh-agchat-md-image, .dsh-agchat-md-html, .dsh-agchat-md-link-literal { color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .dsh-agchat-md-file { display:inline-flex; align-items:baseline; gap:0; max-width:100%; margin:0 1px; padding:0 3px; border:0; border-radius:4px; background:transparent; color: var(--dsw-alias-state-business-primary); font:inherit; font-size:inherit; line-height:inherit; vertical-align:baseline; cursor:pointer; transition: background .12s ease, color .12s ease; }
 .dsh-agchat-md-file::before { content:"</> "; font-family: var(--ds-font-family-code, monospace); font-size:11.5px; opacity:.8; margin-inline-end:2px; }
@@ -9889,9 +9931,12 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-md-file[data-copied="true"] .dsh-agchat-md-file-line { color: inherit; }
 .dsh-agchat-body .dsh-agchat-md-file code { padding:0; border:0; background:transparent; border-radius:0; font-size:inherit; color:inherit; }
 .dsh-agchat-md-image, .dsh-agchat-md-html { font-family: var(--ds-font-family-code, monospace); font-size: calc(12px + var(--dsh-code-font-delta, 0px)); white-space:pre-wrap; }
-.dsh-agchat-md-checkbox { color: var(--dsw-alias-label-secondary); }
-.dsh-agchat-md-checkbox[data-state="in-progress"] { color: var(--dsw-alias-state-business-primary); }
-.dsh-agchat-md a[data-external="true"]::after { content:'\\00a0\\2197'; font-size:.82em; opacity:.72; white-space:nowrap; display:inline; }
+.dsh-agchat-md-checkbox { position:relative; display:inline-block; box-sizing:border-box; width:15px; height:15px; margin-inline-end:8px; vertical-align:-2.5px; overflow:hidden; font-size:0; line-height:0; color:transparent; border:1.5px solid var(--dsw-alias-border-l3); border-radius:4px; background:transparent; }
+.dsh-agchat-md-checkbox[data-state="checked"] { border-color: var(--dsw-alias-state-success-primary); background: var(--dsw-alias-state-success-primary); }
+.dsh-agchat-md-checkbox[data-state="checked"]::after { content:""; position:absolute; left:3.5px; top:1px; width:4px; height:7px; border:solid var(--dsw-alias-label-on-color); border-width:0 1.8px 1.8px 0; transform:rotate(45deg); }
+.dsh-agchat-md-checkbox[data-state="in-progress"] { border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-border-l3)); background:transparent; }
+.dsh-agchat-md-checkbox[data-state="in-progress"]::after { content:""; position:absolute; inset:0; margin:auto; width:7px; height:1.6px; border-radius:1px; background: var(--dsw-alias-state-business-primary); }
+.dsh-agchat-md a[data-external="true"]::after, .dsh-agchat-body a[data-external="true"]::after { content:'\\00a0\\2197'; font-size:.82em; opacity:.72; white-space:nowrap; display:inline; }
 .dsh-agchat-attachments { --dsh-agchat-draft-tile:68px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; justify-content:flex-end; min-width:0; max-width:100%; padding:2px; }
 .dsh-agchat-draft-attachments { --dsh-agchat-draft-tile:68px; --dsh-agchat-draft-room:24dvh; display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; max-height:clamp(calc(var(--dsh-agchat-draft-tile) + 6px), var(--dsh-agchat-draft-room), calc(2 * var(--dsh-agchat-draft-tile) + 14px)); overflow-y:auto; overscroll-behavior:contain; padding:3px; }
 .dsh-agchat-attachment { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:100%; padding:2px 8px; border-radius:999px; corner-shape:round; border:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-card-fill); color: var(--dsw-alias-label-secondary); font-size:11px; }
@@ -9918,7 +9963,7 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-details[data-thinking="true"] summary { color: var(--dsw-alias-state-business-primary); }
 .dsh-agchat-details div { margin-top:6px; font-size: calc(12px + var(--dsh-content-font-delta-secondary, 0px)); line-height:1.6; white-space:pre-wrap; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-tools { display:flex; flex-direction:column; gap:0; min-width:0; border:1px solid var(--dsw-alias-border-l1); border-radius:12px; background: var(--dsw-alias-card-fill); box-shadow: var(--dsw-elevation-soft); overflow:hidden; container:dsh-agchat-tool-list / inline-size; }
-.dsh-agchat-row[data-kind="agent"] > .dsh-agchat-tools-group:not(:last-child), .dsh-agchat-row[data-kind="agent"] > .dsh-agchat-activity-static:not(:last-child) { padding-bottom:6px; border-bottom:1px solid var(--dsw-alias-border-l2); }
+.dsh-agchat-row[data-kind="agent"] > .dsh-agchat-tools-group:not(:last-child), .dsh-agchat-row[data-kind="agent"] > .dsh-agchat-activity-static:not(:last-child) { padding-bottom:8px; margin-bottom:2px; border-bottom:1px solid var(--dsw-alias-border-l2); }
 .dsh-agchat-tools-group[open] > .dsh-agchat-tools { margin-top:6px; }
 .dsh-agchat-activity-subfold { margin-top:6px; border-left:1.5px solid var(--dsw-alias-border-l1); padding-left:10px; min-width:0; }
 .dsh-agchat-activity-subfold > summary { cursor:pointer; font-size:11.5px; line-height:18px; color:var(--dsw-alias-label-tertiary); list-style:none; display:inline-flex; align-items:center; gap:4px; }
@@ -10137,13 +10182,16 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-plan-dock-popover { position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); z-index:30; box-sizing:border-box; width:max-content; min-width:min(220px, 100%); max-width:min(360px, 100%); padding:10px 12px; border:0; border-radius:10px; --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); background: var(--dsw-specific-menu); backdrop-filter: var(--dsw-menu-backdrop-filter); box-shadow: var(--dsw-elevation-prominent); color: var(--dsw-alias-label-secondary); font-size:12px; line-height:1.45; pointer-events:none; opacity:0; visibility:hidden; transition: opacity .14s ease, visibility .14s ease; }
 .dsh-agchat-plan-dock-popover-head { font-weight:600; color: var(--dsw-alias-label-primary); margin-bottom:4px; }
 .dsh-agchat-plan-dock-popover-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:3px; }
-.dsh-agchat-plan-dock-popover-item { display:flex; align-items:baseline; gap:6px; min-width:0; overflow-wrap:anywhere; }
+.dsh-agchat-plan-dock-popover-item { display:flex; align-items:center; gap:6px; min-width:0; overflow-wrap:anywhere; }
 .dsh-agchat-plan-dock-popover-item[data-status="completed"] { color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-plan-dock-popover-item[data-status="completed"] > .dsh-agchat-plan-dock-popover-mark { color: var(--dsw-alias-state-success-primary); }
 .dsh-agchat-plan-dock-popover-item[data-status="in_progress"] { color: var(--dsw-alias-label-primary); font-weight:500; }
 .dsh-agchat-plan-dock-popover-item[data-status="in_progress"] > .dsh-agchat-plan-dock-popover-mark { color: var(--dsw-alias-state-business-primary); }
-.dsh-agchat-plan-dock-popover-item[data-status="pending"], .dsh-agchat-plan-dock-popover-more { color: var(--dsw-alias-label-tertiary); }
-.dsh-agchat-plan-dock-popover-mark { flex:none; width:11px; text-align:center; font-size:11px; }
+.dsh-agchat-plan-dock-popover-item[data-status="failed"] > .dsh-agchat-plan-dock-popover-mark { color: var(--dsw-alias-state-error-primary); }
+.dsh-agchat-plan-dock-popover-item[data-status="pending"], .dsh-agchat-plan-dock-popover-item[data-status="skipped"], .dsh-agchat-plan-dock-popover-more { color: var(--dsw-alias-label-tertiary); }
+.dsh-agchat-plan-dock-popover-mark { flex:none; display:inline-flex; align-items:center; justify-content:center; width:14px; height:14px; }
+.dsh-agchat-plan-dock-popover-mark svg { display:block; width:12px; height:12px; }
+.dsh-agchat-plan-dock-popover-item[data-status="in_progress"] > .dsh-agchat-plan-dock-popover-mark svg { width:13px; height:13px; }
 @media (hover:hover) and (pointer:fine) {
   .dsh-agchat-plan-dock:hover::after { opacity:1; }
   .dsh-agchat-plan-dock:not([open]):hover > .dsh-agchat-plan-dock-popover,
@@ -11051,7 +11099,7 @@ ${PLUGIN_UPDATE_STYLE}
 .dsh-agchat-mode-icon { display:inline-flex; align-items:center; justify-content:center; flex:none; }
 .dsh-agchat-mode-chevron { display:inline-flex; align-items:center; flex:none; color: var(--dsw-alias-label-caption); transition: transform .12s; }
 .dsh-agchat-mode-chevron[data-open="true"] { transform: rotate(180deg); }
-.dsh-agchat-mode[data-warn="true"] { color: var(--dsw-alias-label-primary); }
+.dsh-agchat-mode[data-warn="true"] { color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-mode[data-open="true"], .dsh-agchat-mode[data-pending="true"] { color: var(--dsw-alias-label-primary); }
 .dsh-agchat-mode:disabled { color: var(--dsw-alias-label-dimmed); cursor:default; }
 .dsh-agchat-model[data-pending="true"] { color: var(--dsw-alias-state-business-primary); }
@@ -11653,9 +11701,10 @@ label.dsh-agchat-settings-label { cursor:pointer; }
 .dsh-agchat-settings-sublabel { font-size:12.5px; line-height:18px; font-weight:500; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-settings-hint { margin:0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); overflow-wrap:anywhere; }
 .dsh-agchat-settings-hint[data-tone='warn'] { color:var(--dsw-alias-state-warn-primary); }
-.dsh-agchat-settings-link { font-size:12px; line-height:18px; color:var(--dsw-alias-brand-text); text-decoration:none; }
+.dsh-agchat-settings-link { padding:0; border:0; background:transparent; font:inherit; font-size:12px; line-height:18px; color:var(--dsw-alias-brand-text); text-decoration:none; cursor:pointer; }
 .dsh-agchat-settings-link:hover { text-decoration:underline; text-underline-offset:2px; }
 .dsh-agchat-settings-link:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); border-radius:2px; }
+.dsh-agchat-settings-link-url { font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:12px; line-height:18px; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
 .dsh-agchat-settings-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .dsh-agchat-settings-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
 .dsh-agchat-settings-input { flex:none; box-sizing:border-box; min-width:0; width:100%; min-height:36px; padding:0 11px; border:0.5px solid var(--dsw-alias-border-l4, var(--dsw-alias-border-l3)); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; line-height:18px; transition:border-color .14s ease; }
@@ -11676,7 +11725,7 @@ label.dsh-agchat-settings-label { cursor:pointer; }
 .dsh-agchat-settings-candidate code { font-family:var(--ds-font-family-code, ui-monospace, monospace); font-size:12px; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
 .dsh-agchat-settings-candidate-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; min-width:0; }
 .dsh-agchat-settings-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.dsh-agchat-settings-button { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; max-width:100%; padding:6px 13px; border:0.5px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; line-height:18px; font-weight:500; cursor:pointer; overflow-wrap:anywhere; transition:background .12s ease, border-color .12s ease; }
+.dsh-agchat-settings-button { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; max-width:100%; padding:6px 13px; border:0.5px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-sm, 8px); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; line-height:18px; font-weight:500; text-decoration:none; cursor:pointer; overflow-wrap:anywhere; transition:background .12s ease, border-color .12s ease; }
 .dsh-agchat-settings-button:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); }
 .dsh-agchat-settings-button:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
 .dsh-agchat-settings-button[data-variant='primary'] { border-color:transparent; background:var(--dsw-alias-button-primary-fill); color:var(--dsw-alias-label-primary-foreground); font-weight:550; }
@@ -11734,21 +11783,40 @@ label.dsh-agchat-settings-label { cursor:pointer; }
 .dsh-agchat-settings-chip[aria-pressed='true'] .dsh-agchat-settings-chip-dot { background:var(--dsw-alias-brand-primary); }
 .dsh-agchat-settings-chip-sub { font-size:11px; font-weight:400; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-settings-substrip { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+.dsh-agchat-settings-modal { position:fixed; inset:0; z-index:80; display:flex; align-items:center; justify-content:center; padding:16px; background:var(--dsw-alias-bg-mask-3); box-sizing:border-box; }
+.dsh-agchat-settings-modal-card { display:flex; flex-direction:column; width:min(max(50vw, 480px), calc(100vw - 32px)); max-width:100%; max-height:min(86dvh, calc(100dvh - 32px)); border:0; --dsw-elevation-stroke-color:var(--dsw-alias-border-l1); border-radius:var(--dsw-radius-xl, 16px); background:var(--dsw-alias-bg-layer-1); box-shadow:var(--dsw-elevation-prominent); box-sizing:border-box; min-height:0; overflow:hidden; font-family:var(--dsw-font-family, var(--dsh-font-family-text, inherit)); color:var(--dsw-alias-label-primary); }
+body[data-ds-dark-theme] .dsh-agchat-settings-modal-card { --dsw-elevation-stroke-color:var(--dsw-alias-border-l3); }
+.dsh-agchat-settings-modal-head { flex:none; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 18px; border-bottom:0.5px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-1); min-width:0; }
+.dsh-agchat-settings-modal-title { flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:8px; margin:0; font-size:15px; line-height:22px; font-weight:600; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-settings-modal-title svg { flex:none; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-settings-modal-title span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dsh-agchat-settings-modal-close { flex:none; display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:16px; line-height:1; cursor:pointer; transition:background .14s ease, color .14s ease; }
+.dsh-agchat-settings-modal-close:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
+.dsh-agchat-settings-modal-close:focus-visible { outline:none; box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
+.dsh-agchat-settings-modal-close:disabled { opacity:.45; cursor:not-allowed; }
+.dsh-agchat-settings-modal-banner { flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding:10px 18px; border-bottom:0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 30%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 8%, var(--dsw-alias-bg-layer-1)); font-size:12.5px; line-height:18px; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-settings-modal-body { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; padding:18px 20px 22px; }
 ${PLUGIN_UPDATE_STYLE}
 @media (max-width: 560px) {
   .dsh-agchat-settings-line { flex-wrap:wrap; }
   .dsh-agchat-settings-control { max-width:100%; }
   .dsh-agchat-settings-item { padding:14px 14px; }
   .dsh-agchat-settings-footer { padding:12px 14px; }
+  .dsh-agchat-settings-modal { padding:10px; }
+  .dsh-agchat-settings-modal-card { width:100%; max-height:calc(100dvh - 20px); }
+  .dsh-agchat-settings-modal-head { padding:12px 14px; }
+  .dsh-agchat-settings-modal-banner { padding:10px 14px; }
+  .dsh-agchat-settings-modal-body { padding:14px 14px 18px; }
 }
 @media (pointer: coarse) {
   .dsh-agchat-settings-input, .dsh-agchat-settings-button, .dsh-agchat-settings-segment { min-height:44px; }
   .dsh-agchat-settings-button[data-size='sm'], .dsh-agchat-settings-chip { min-height:36px; }
   .dsh-agchat-settings-input { font-size:16px; }
   .dsh-agchat-settings-unit-input .dsh-agchat-settings-number { min-height:42px; font-size:16px; }
+  .dsh-agchat-settings-modal-close { width:44px; height:44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dsh-agchat-settings-input, .dsh-agchat-settings-button, .dsh-agchat-settings-segment, .dsh-agchat-settings-chip { transition:none; }
+  .dsh-agchat-settings-input, .dsh-agchat-settings-button, .dsh-agchat-settings-segment, .dsh-agchat-settings-chip, .dsh-agchat-settings-modal-close { transition:none; }
 }
 `
 
@@ -12960,6 +13028,7 @@ ${PLUGIN_UPDATE_STYLE}
       try {
         children = render(visibleText, {
           copyLabel: props.t('markdown.copy'),
+          copyTableLabel: props.t('markdown.copyTable'),
           copyPathLabel: props.t('markdown.copyPath'),
           openFileLabel: props.t('markdown.openFile'),
           onOpenFile: typeof props.onOpenFile === 'function' ? props.onOpenFile : undefined,
@@ -13470,10 +13539,13 @@ ${PLUGIN_UPDATE_STYLE}
         : (() => {
           const maxVisible = entries.length > 6 ? 5 : entries.length
           const previewItems = entries.slice(0, maxVisible).map((entry, index) => {
-            const status = typeof entry?.status === 'string' ? entry.status : 'pending'
-            const mark = status === 'completed' ? '✓' : status === 'in_progress' ? '◐' : '○'
+            const rawStatus = typeof entry?.status === 'string' ? entry.status : 'pending'
+            const status = rawStatus === 'completed' || rawStatus === 'in_progress' || rawStatus === 'failed' || rawStatus === 'skipped'
+              ? rawStatus
+              : 'pending'
             return h('li', { key: `pop-${index}`, className: 'dsh-agchat-plan-dock-popover-item', 'data-status': status },
-              h('span', { className: 'dsh-agchat-plan-dock-popover-mark', 'aria-hidden': 'true' }, mark),
+              h('span', { className: 'dsh-agchat-plan-dock-popover-mark', 'aria-hidden': 'true' },
+                renderTimelineStatusSvg(status)),
               h('span', null, typeof entry?.content === 'string' ? entry.content : ''))
           })
           if (entries.length > maxVisible) {
@@ -18613,8 +18685,6 @@ ${PLUGIN_UPDATE_STYLE}
     function ChatPage(props) {
       const t = typeof props.t === 'function' ? props.t : fallbackTranslate
       const onClose = typeof props.onClose === 'function' ? props.onClose : null
-      const openPluginSettings = typeof props.openPluginSettings === 'function' ? props.openPluginSettings : null
-      const canOpenPluginSettings = typeof props.canOpenPluginSettings === 'function' ? props.canOpenPluginSettings : null
       const canOpenTerminal = typeof props.canOpenTerminal === 'function' ? props.canOpenTerminal : null
       const openTerminal = typeof props.openTerminal === 'function' ? props.openTerminal : null
       const canCreateProject = typeof props.canCreateProject === 'function' ? props.canCreateProject : null
@@ -18643,6 +18713,7 @@ ${PLUGIN_UPDATE_STYLE}
       const NEW_CHAT_MENU_ID = `${viewId}-new-chat-menu`
       const MORE_MENU_ID = `${viewId}-more-menu`
       const CLI_REF_TITLE_ID = `${viewId}-cli-ref-title`
+      const SETTINGS_MODAL_TITLE_ID = `${viewId}-settings-modal-title`
       /** Debounce before one saved-history search request. */
       const LOCAL_HISTORY_SEARCH_MS = 250
       const readingId = `${viewId}-reading`
@@ -18834,6 +18905,24 @@ ${PLUGIN_UPDATE_STYLE}
       const [cliRefQuery, setCliRefQuery] = useState('')
       const [cliRefGroup, setCliRefGroup] = useState('all')
       useEffect(() => { if (!visible) setCliRefOpen(false) }, [visible])
+      const [settingsModalOpen, setSettingsModalOpen] = useState(false)
+      const [settingsModalState, setSettingsModalState] = useState({ dirty: false, saving: false })
+      const [settingsDiscardConfirm, setSettingsDiscardConfirm] = useState(false)
+      const [settingsSavingHint, setSettingsSavingHint] = useState(false)
+      const handleSettingsModalState = useCallback((next) => {
+        setSettingsModalState(current => (
+          current.dirty === next.dirty && current.saving === next.saving ? current : next
+        ))
+        if (!next.dirty) setSettingsDiscardConfirm(false)
+        if (!next.saving) setSettingsSavingHint(false)
+      }, [])
+      useEffect(() => {
+        if (!visible) {
+          setSettingsModalOpen(false)
+          setSettingsDiscardConfirm(false)
+          setSettingsSavingHint(false)
+        }
+      }, [visible])
       const [sessionMenu, setSessionMenu] = useState(null)
       const [sessionMenuQuery, setSessionMenuQuery] = useState('')
       // Both entry points share the same workspace and conversation list.
@@ -18937,6 +19026,9 @@ ${PLUGIN_UPDATE_STYLE}
       const cliRefCardRef = useRef(null)
       const cliRefSearchRef = useRef(null)
       const cliRefCloseRef = useRef(null)
+      const settingsModalCardRef = useRef(null)
+      const settingsModalCloseRef = useRef(null)
+      const settingsModalBackdropDownRef = useRef(false)
       const sessionMenuTokenRef = useRef(0)
       const sessionProjectHeadingRef = useRef(null)
       const sessionFolderPathRef = useRef(null)
@@ -23375,6 +23467,71 @@ ${PLUGIN_UPDATE_STYLE}
         if (target !== null && typeof target.focus === 'function') target.focus()
       }, [cliRefOpen])
 
+      const forceCloseSettingsModal = (restoreFocus = true) => {
+        setSettingsModalOpen(false)
+        setSettingsDiscardConfirm(false)
+        setSettingsSavingHint(false)
+        setSettingsModalState({ dirty: false, saving: false })
+        if (restoreFocus !== true) return
+        const trigger = moreTriggerRef.current
+        if (trigger !== null && typeof trigger.focus === 'function'
+          && typeof document !== 'undefined' && document.contains(trigger)) {
+          trigger.focus()
+        }
+      }
+
+      const requestCloseSettingsModal = (restoreFocus = true) => {
+        if (settingsModalState.saving) {
+          setSettingsSavingHint(true)
+          return
+        }
+        if (settingsModalState.dirty) {
+          setSettingsDiscardConfirm(true)
+          return
+        }
+        forceCloseSettingsModal(restoreFocus)
+      }
+
+      const onSettingsModalKeyDown = (event) => {
+        if (event.key !== 'Tab') return
+        const card = settingsModalCardRef.current
+        if (card === null) return
+        const items = Array.from(card.querySelectorAll('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'))
+        if (items.length === 0) {
+          event.preventDefault()
+          return
+        }
+        const first = items[0]
+        const last = items[items.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
+
+      useEffect(() => {
+        if (!settingsModalOpen) return undefined
+        const onKeyDown = (event) => {
+          if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isComposingKey(event)) return
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            if (settingsDiscardConfirm) setSettingsDiscardConfirm(false)
+            else requestCloseSettingsModal(true)
+          }
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => document.removeEventListener('keydown', onKeyDown)
+      }, [settingsModalOpen, settingsDiscardConfirm, settingsModalState.dirty, settingsModalState.saving])
+
+      useLayoutEffect(() => {
+        if (!settingsModalOpen) return
+        const target = settingsModalCloseRef.current
+        if (target !== null && typeof target.focus === 'function') target.focus()
+      }, [settingsModalOpen])
+
       /**
        * Close the header's secondary action menu.
        * @param {boolean} restoreFocus - return focus to the More button.
@@ -26852,24 +27009,26 @@ ${PLUGIN_UPDATE_STYLE}
           title: t('cliRef.action'),
           onClick: () => {
             closeMoreMenu(false)
+            setSettingsModalOpen(false)
             setCliRefQuery('')
             setCliRefGroup('all')
             setCliRefOpen(true)
           },
         },
-      ]
-      if (openPluginSettings !== null && canOpenPluginSettings !== null && canOpenPluginSettings()) {
-        moreItems.push({
+        {
           key: 'plugin-settings',
           icon: SettingsIcon,
           label: t('settings.openFromChat'),
           title: t('settings.openFromChat'),
           onClick: () => {
             closeMoreMenu(false)
-            openPluginSettings()
+            setCliRefOpen(false)
+            setSettingsDiscardConfirm(false)
+            setSettingsSavingHint(false)
+            setSettingsModalOpen(true)
           },
-        })
-      }
+        },
+      ]
       if (connected || connecting || idleResumable) {
         moreItems.push({
           key: 'disconnect',
@@ -27981,7 +28140,7 @@ ${PLUGIN_UPDATE_STYLE}
 
       const renderWidthHandles = () => {
         if (inRightSidebar || !chatWidthBounds.resizable) return null
-        if (sessionMenuOpen || runningMenuOpen || diagOpen || moreOpen || newChatMenuOpen) return null
+        if (sessionMenuOpen || runningMenuOpen || diagOpen || moreOpen || newChatMenuOpen || cliRefOpen || settingsModalOpen) return null
         const renderHandle = (side) => h('div', {
           key: side,
           role: 'separator',
@@ -28881,6 +29040,66 @@ ${PLUGIN_UPDATE_STYLE}
            resumeTarget !== null ? renderStartCard('secondary') : null,
            // Keep session stats below the bordered input card, in the composer column.
            viewing ? null : renderComposerDock())),
+        settingsModalOpen && visible
+          ? renderTopModal(h('div', {
+            className: 'dsh-agchat-settings-modal',
+            role: 'dialog',
+            'aria-modal': 'true',
+            'aria-labelledby': SETTINGS_MODAL_TITLE_ID,
+            onKeyDown: onSettingsModalKeyDown,
+            onPointerDown: (event) => {
+              settingsModalBackdropDownRef.current = event.target === event.currentTarget
+            },
+            onClick: (event) => {
+              const startedOnBackdrop = settingsModalBackdropDownRef.current
+              settingsModalBackdropDownRef.current = false
+              if (startedOnBackdrop && event.target === event.currentTarget) requestCloseSettingsModal(true)
+            },
+          },
+          h('style', { 'data-dsh-plugin': 'antigravity-settings' }, SETTINGS_STYLE),
+          h('div', { ref: settingsModalCardRef, className: 'dsh-agchat-settings-modal-card' },
+            h('div', { className: 'dsh-agchat-settings-modal-head' },
+              h('h2', { id: SETTINGS_MODAL_TITLE_ID, className: 'dsh-agchat-settings-modal-title' },
+                h(SettingsIcon, { size: 16 }),
+                h('span', null, t('settings.openFromChat'))),
+              h('button', {
+                ref: settingsModalCloseRef,
+                type: 'button',
+                className: 'dsh-agchat-settings-modal-close',
+                title: t('settings.modal.close'),
+                'aria-label': t('settings.modal.close'),
+                disabled: settingsModalState.saving,
+                onClick: () => requestCloseSettingsModal(true),
+              }, '×')),
+            settingsSavingHint && settingsModalState.saving
+              ? h('div', { className: 'dsh-agchat-settings-modal-banner', role: 'status' },
+                h('span', null, t('settings.modal.savingWait')))
+              : null,
+            settingsDiscardConfirm && settingsModalState.dirty && !settingsModalState.saving
+              ? h('div', { className: 'dsh-agchat-settings-modal-banner', role: 'alertdialog', 'aria-label': t('settings.modal.discardTitle') },
+                h('span', null, t('settings.modal.discardTitle')),
+                h('div', { className: 'dsh-agchat-settings-actions' },
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-settings-button',
+                    'data-size': 'sm',
+                    'data-tone': 'danger',
+                    onClick: () => forceCloseSettingsModal(true),
+                  }, t('settings.modal.discardConfirm')),
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-agchat-settings-button',
+                    'data-size': 'sm',
+                    onClick: () => setSettingsDiscardConfirm(false),
+                  }, t('settings.modal.keepEditing'))))
+              : null,
+            h('div', { className: 'dsh-agchat-settings-modal-body' },
+              h(SettingsPage, {
+                t,
+                onSaved: resumeSync,
+                onStateChange: handleSettingsModalState,
+              })))))
+          : null,
         cliRefOpen && visible
           ? (() => {
             const needle = cliRefQuery.trim().toLowerCase()
@@ -29731,6 +29950,7 @@ ${PLUGIN_UPDATE_STYLE}
           try {
             renderedBody = markdown(activeEntry.body, {
               copyLabel: t('markdown.copy'),
+              copyTableLabel: t('markdown.copyTable'),
               copyPathLabel: t('markdown.copyPath'),
             })
           } catch {
@@ -30442,10 +30662,10 @@ ${PLUGIN_UPDATE_STYLE}
      * explicit: discovery only inspects the filesystem, and saving never starts
      * a process. After a save the Host may reload the plugin, so success is
      * followed by a bounded re-read of the route.
-     * @param {{t: Function, onboarding?: boolean, onSaved?: Function}} props - translator and optional onboarding behavior.
+     * @param {{t: Function, onboarding?: boolean, onSaved?: Function, onStateChange?: Function}} props - translator and optional callbacks.
      * @returns {object} rendered page section.
      */
-    function SettingsPage({ t, onboarding = false, onSaved }) {
+    function SettingsPage({ t, onboarding = false, onSaved, onStateChange }) {
       const titleId = useId()
       const commandId = useId()
       const customApiId = useId()
@@ -30484,6 +30704,7 @@ ${PLUGIN_UPDATE_STYLE}
       const [discovered, setDiscovered] = useState(null)
       const [discoverError, setDiscoverError] = useState(null)
       const [reloadConfirm, setReloadConfirm] = useState(false)
+      const [docsLinkConfirm, setDocsLinkConfirm] = useState(false)
       const cliUpdateShared = useCliUpdateStore()
       const [profileEditor, setProfileEditor] = useState(null)
       const [profileEditorError, setProfileEditorError] = useState(null)
@@ -30537,6 +30758,7 @@ ${PLUGIN_UPDATE_STYLE}
         setDiscovered(null)
         setDiscoverError(null)
         setReloadConfirm(false)
+        setDocsLinkConfirm(false)
         setProfileEditor(null)
         setProfileEditorError(null)
         setShowEditorApiKey(false)
@@ -30568,6 +30790,7 @@ ${PLUGIN_UPDATE_STYLE}
         setNotice(null)
         setError(null)
         setReloadConfirm(false)
+        setDocsLinkConfirm(false)
         // A lookup belongs to the text it was run with; editing the path makes
         // the old candidate stale even though "Use this path" is still visible.
         if (patch.command !== undefined) {
@@ -30581,6 +30804,7 @@ ${PLUGIN_UPDATE_STYLE}
         setNotice(null)
         setError(null)
         setReloadConfirm(false)
+        setDocsLinkConfirm(false)
       }
 
       const openNewProfileEditor = (existingProfiles = draft?.customApi?.profiles ?? []) => {
@@ -30728,6 +30952,7 @@ ${PLUGIN_UPDATE_STYLE}
         setDiscovered(null)
         setDiscoverError(null)
         setReloadConfirm(false)
+        setDocsLinkConfirm(false)
         const customApi = {
           enabled: effectiveCustomApi.enabled === true,
           activeId: effectiveCustomApi.activeId ?? null,
@@ -30831,6 +31056,17 @@ ${PLUGIN_UPDATE_STYLE}
       const pathChanged = settings !== null && draft !== null && draft.command.trim() !== (settings.command ?? '')
       const canUpdate = settings?.platform === 'linux' && settings.mode === 'real'
         && settings.command?.startsWith('/') === true && !pathChanged
+      const formDirty = status === 'ready' && settings !== null && draft !== null
+        && (settingsDraftIsDirty(settings, draft) || profileEditor !== null)
+      const formSaving = busy === 'save'
+      useEffect(() => {
+        if (typeof onStateChange !== 'function') return undefined
+        onStateChange({ dirty: formDirty, saving: formSaving })
+        return undefined
+      }, [onStateChange, formDirty, formSaving])
+      useEffect(() => () => {
+        if (typeof onStateChange === 'function') onStateChange({ dirty: false, saving: false })
+      }, [onStateChange])
       useEffect(() => {
         if (onboarding || !canUpdate || !cliUpdateShared.autoCheck) return undefined
         let active = true
@@ -30972,12 +31208,33 @@ ${PLUGIN_UPDATE_STYLE}
             h('div', { className: 'dsh-agchat-settings-field' },
               h('div', { className: 'dsh-agchat-settings-label-row' },
                 h('label', { className: 'dsh-agchat-settings-label', htmlFor: commandId }, t('settings.command')),
-                h('a', {
+                h('button', {
+                  type: 'button',
                   className: 'dsh-agchat-settings-link',
-                  href: AGY_DOCS_URL,
-                  target: '_blank',
-                  rel: 'noopener noreferrer',
+                  'aria-expanded': docsLinkConfirm ? 'true' : 'false',
+                  onClick: () => setDocsLinkConfirm(current => !current),
                 }, `${t('settings.docsLink')} ↗`)),
+              docsLinkConfirm
+                ? h('div', { className: 'dsh-agchat-settings-confirm', role: 'group', 'aria-label': t('settings.docsLink') },
+                  h('p', { className: 'dsh-agchat-settings-note' }, t('settings.docsLinkConfirm')),
+                  h('code', { className: 'dsh-agchat-settings-link-url' }, AGY_DOCS_URL),
+                  h('div', { className: 'dsh-agchat-settings-actions' },
+                    h('a', {
+                      className: 'dsh-agchat-settings-button',
+                      'data-variant': 'primary',
+                      'data-size': 'sm',
+                      href: AGY_DOCS_URL,
+                      target: '_blank',
+                      rel: 'noopener noreferrer',
+                      onClick: () => setDocsLinkConfirm(false),
+                    }, `${t('settings.docsLinkOpen')} ↗`),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-agchat-settings-button',
+                      'data-size': 'sm',
+                      onClick: () => setDocsLinkConfirm(false),
+                    }, t('settings.docsLinkCancel'))))
+                : null,
               h('div', { className: 'dsh-agchat-settings-row' },
                 h('input', {
                   id: commandId,
@@ -31728,21 +31985,6 @@ ${PLUGIN_UPDATE_STYLE}
             sessionCtx.get('workspaces')?.list, ctx.layout.panelInfo), 'antigravity new session workspace')
         })
         const t = (key, params) => bound(key, params)
-        /**
-         * Read the Plugins page navigation service when this composition offers
-         * it. It stays optional: without it the chat menu omits the entry.
-         * @returns {{openBundle: (name: string) => void} | null} navigation service.
-         */
-        const pluginNavigation = () => {
-          try {
-            const navigation = ctx.get('pluginNavigation')
-            return navigation !== undefined && navigation !== null && typeof navigation.openBundle === 'function'
-              ? navigation
-              : null
-          } catch {
-            return null
-          }
-        }
         const canOpenTerminal = () => {
           try {
             const right = ctx.get('sidebarRight')
@@ -31976,8 +32218,6 @@ ${PLUGIN_UPDATE_STYLE}
             canCreateProject,
             createWorkspaceProject,
             onClose: () => ctx.layout.selectPanel(null),
-            canOpenPluginSettings: () => pluginNavigation() !== null,
-            openPluginSettings: () => { pluginNavigation()?.openBundle(SETTINGS_KEY) },
             canOpenTerminal,
             openTerminal,
             canOpenFileInWorkspaceSidebar,

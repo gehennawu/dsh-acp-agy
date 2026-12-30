@@ -749,13 +749,19 @@ export function createMarkdownRenderer(createElement) {
   }
 
   /**
-   * Render one table token.
+   * Render one table token inside a bordered card with a one-click TSV copy bar.
    * @param {object} token - table token.
    * @param {object} context - render context.
    * @param {number} depth - current nesting depth.
-   * @returns {object} table element.
+   * @returns {object} table card element.
    */
   function renderTable(token, context, depth) {
+    const cellPlainText = (cell) => {
+      const cellTokens = cell !== null && typeof cell === 'object' && Array.isArray(cell.tokens)
+        ? cell.tokens
+        : [{ type: 'text', text: cell !== null && typeof cell === 'object' ? cell.text : '' }]
+      return textOf(cellTokens, depth + 1).replace(/[\t\r\n]+/g, ' ').trim()
+    }
     const cells = (list, tag) => (Array.isArray(list) ? list : []).map((cell, index) => {
       const cellTokens = cell !== null && typeof cell === 'object' && Array.isArray(cell.tokens)
         ? cell.tokens
@@ -767,10 +773,27 @@ export function createMarkdownRenderer(createElement) {
     })
     const head = Array.isArray(token.header) ? token.header : []
     const rows = Array.isArray(token.rows) ? token.rows : []
-    return h('div', { key: context.nextKey(), className: 'dsh-agchat-md-table' },
-      h('table', null,
-        h('thead', null, h('tr', null, cells(head, 'th'))),
-        rows.length === 0 ? null : h('tbody', null, rows.map((row, index) => h('tr', { key: 'tr' + index }, cells(row, 'td'))))))
+    const tsvLines = []
+    if (head.length > 0) tsvLines.push(head.map(cellPlainText).join('\t'))
+    for (const row of rows) {
+      if (Array.isArray(row)) tsvLines.push(row.map(cellPlainText).join('\t'))
+    }
+    const tsv = tsvLines.join('\n')
+    const meta = head.length > 0 ? `${rows.length} × ${head.length}` : ''
+    return h('div', { key: context.nextKey(), className: 'dsh-agchat-md-table-card' },
+      h('div', { className: 'dsh-agchat-md-table-head' },
+        h('span', { className: 'dsh-agchat-md-table-meta' }, meta),
+        h('button', {
+          type: 'button',
+          className: 'dsh-agchat-md-copy',
+          title: context.labels.copyTable,
+          'aria-label': context.labels.copyTable,
+          onClick: (event) => copyCode(tsv, event?.currentTarget),
+        }, context.labels.copyTable)),
+      h('div', { className: 'dsh-agchat-md-table' },
+        h('table', null,
+          h('thead', null, h('tr', null, cells(head, 'th'))),
+          rows.length === 0 ? null : h('tbody', null, rows.map((row, index) => h('tr', { key: 'tr' + index }, cells(row, 'td')))))))
   }
 
   /**
@@ -866,12 +889,13 @@ export function createMarkdownRenderer(createElement) {
     if (source === '') return []
     const settings = options !== null && typeof options === 'object' ? options : {}
     const copyLabel = typeof settings.copyLabel === 'string' && settings.copyLabel !== '' ? settings.copyLabel : 'Copy code'
+    const copyTableLabel = typeof settings.copyTableLabel === 'string' && settings.copyTableLabel !== '' ? settings.copyTableLabel : 'Copy table'
     const copyPathLabel = typeof settings.copyPathLabel === 'string' && settings.copyPathLabel !== '' ? settings.copyPathLabel : 'Click to copy path'
     const openFileLabel = typeof settings.openFileLabel === 'string' && settings.openFileLabel !== '' ? settings.openFileLabel : 'Click to preview file'
     const renderMermaid = typeof settings.renderMermaid === 'function' ? settings.renderMermaid : null
     const onOpenFile = typeof settings.onOpenFile === 'function' ? settings.onOpenFile : null
     const streaming = settings.streaming === true
-    const labelKey = `${copyLabel}\u0000${copyPathLabel}\u0000${openFileLabel}`
+    const labelKey = `${copyLabel}\u0000${copyTableLabel}\u0000${copyPathLabel}\u0000${openFileLabel}`
     const cacheable = !streaming
       && (renderMermaid === null || !/mermaid/i.test(source))
       && (onOpenFile === null || !/file:\/\//i.test(source))
@@ -882,7 +906,7 @@ export function createMarkdownRenderer(createElement) {
       cache.set(key, cached)
       return cached.children
     }
-    const labels = { copy: copyLabel, copyPath: copyPathLabel, openFile: openFileLabel }
+    const labels = { copy: copyLabel, copyTable: copyTableLabel, copyPath: copyPathLabel, openFile: openFileLabel }
     let children
     try {
       const tokens = lexer(source)

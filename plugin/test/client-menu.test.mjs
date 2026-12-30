@@ -887,7 +887,7 @@ test('the composer mode chip reads and updates the native agy mode', () => {
   assert.match(chip, /line-height:20px/)
   assert.match(cssRule('.dsh-agchat-mode-icon'), /display:inline-flex/)
   assert.match(cssRule('.dsh-agchat-mode-chevron[data-open="true"]'), /rotate\(180deg\)/)
-  assert.match(cssRule('.dsh-agchat-mode[data-warn="true"]'), /color: var\(--dsw-alias-label-primary\)/)
+  assert.match(cssRule('.dsh-agchat-mode[data-warn="true"]'), /color: var\(--dsw-alias-label-secondary\)/)
   assert.doesNotMatch(cssRule('.dsh-agchat-mode[data-warn="true"]'), /state-warn-primary/)
 
   // The chip reads the native option and only posts through the existing

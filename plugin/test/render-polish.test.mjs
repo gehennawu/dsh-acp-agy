@@ -161,8 +161,17 @@ test('shimmer, sticky code header, selection toolbar and reduced-motion fallback
   assert.match(SOURCE, /\.dsh-agchat-selection-toolbar \{[^}]*background: var\(--dsw-specific-menu\);[^}]*backdrop-filter: var\(--dsw-menu-backdrop-filter\);[^}]*box-shadow: var\(--dsw-elevation-prominent\);/)
   assert.match(SOURCE, /body\[data-ds-dark-theme\] \.dsh-agchat-selection-toolbar \{ --dsw-elevation-stroke-color: var\(--dsw-alias-border-l3\); \}/)
   assert.match(SOURCE, /\.dsh-agchat-turn-spacer \{/)
+  assert.match(SOURCE, /\.dsh-agchat-body strong, \.dsh-agchat-body b \{ font-weight:600;/)
+  assert.match(SOURCE, /\.dsh-agchat-body li::marker \{ color: var\(--dsw-alias-label-tertiary\);/)
+  assert.match(SOURCE, /\.dsh-agchat-body li\.dsh-agchat-md-task-item \{ list-style:none;/)
+  assert.match(SOURCE, /\.dsh-agchat-body code \{[^}]*border:0; border-radius:5px; padding:1px 5px;/)
+  assert.match(SOURCE, /\.dsh-agchat-md-table-card \{[^}]*border:1px solid var\(--dsw-alias-border-l2\); border-radius:12px; background: var\(--dsw-alias-card-fill\);/)
+  assert.match(SOURCE, /\.dsh-agchat-md-table-head \{[^}]*background: var\(--dsw-alias-markdown-code-block-banner\);/)
+  assert.match(SOURCE, /\.dsh-agchat-md-checkbox\[data-state="checked"\]::after \{/)
+  assert.match(SOURCE, /\.dsh-agchat-md-checkbox\[data-state="in-progress"\]::after \{/)
+  assert.match(SOURCE, /\.dsh-agchat-body th \{ background: var\(--dsw-alias-markdown-code-block-banner\);[^}]*white-space:nowrap;/)
 
-  for (const key of ['selection.toolbar', 'selection.quote', 'selection.copy', 'selection.copied']) {
+  for (const key of ['selection.toolbar', 'selection.quote', 'selection.copy', 'selection.copied', 'markdown.copyTable']) {
     assert.equal(SOURCE.split(`'${key}':`).length - 1, 2, `${key} must exist in both locales`)
   }
 })

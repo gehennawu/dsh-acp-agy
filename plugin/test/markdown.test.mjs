@@ -148,6 +148,12 @@ test('tables render headers, rows and alignment', () => {
   assert.equal(headCells[0].props.style.textAlign, 'left')
   assert.equal(headCells[1].props.style.textAlign, 'right')
   assert.equal(textOf(bodyCells[3]), 'd')
+
+  const meta = elements(nodes).find(element => element.props.className === 'dsh-agchat-md-table-meta')
+  assert.equal(textOf(meta), '2 × 2')
+  const copyBtn = elements(nodes).find(element => element.type === 'button' && element.props.className === 'dsh-agchat-md-copy')
+  assert.ok(copyBtn, 'table header renders a copy button')
+  assert.equal(copyBtn.props.title, 'Copy table')
 })
 
 test('fenced code stays escaped text and carries a copy control', () => {

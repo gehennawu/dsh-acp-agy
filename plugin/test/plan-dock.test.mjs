@@ -265,6 +265,8 @@ test('the dock renders a hover popover listing plan steps and caps long lists cl
   const list = byClass(popover, 'dsh-agchat-plan-dock-popover-list')
   assert.equal(list.children.length, 6, 'lists over 6 items cap at 5 entries plus ellipsis')
   assert.equal(list.children[5].props.className, 'dsh-agchat-plan-dock-popover-more')
+  const firstMark = byClass(list.children[0], 'dsh-agchat-plan-dock-popover-mark')
+  assert.equal(firstMark?.children?.[0]?.type, 'svg', 'popover items reuse SVG status marks instead of raw Unicode glyphs')
 
   const completeDock = PlanDock({
     plan: DONE,

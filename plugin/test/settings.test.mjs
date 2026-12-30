@@ -133,6 +133,8 @@ test('both dictionaries carry every settings key and the range copy', () => {
   assert.deepEqual(Object.keys(en).sort(), Object.keys(zh).sort(), 'EN and ZH settings keys must stay equal')
   for (const key of [
     'settings.title', 'settings.openFromChat', 'settings.readOnly',
+    'settings.modal.close', 'settings.modal.discardTitle', 'settings.modal.discardConfirm',
+    'settings.modal.keepEditing', 'settings.modal.savingWait',
     'settings.realUnavailable', 'settings.command', 'settings.discover',
     'settings.candidateNoneSearch', 'settings.candidateNoneAt', 'settings.useCandidate',
     'settings.source.configured', 'settings.source.default', 'settings.source.path',
@@ -161,7 +163,7 @@ test('both dictionaries carry every settings key and the range copy', () => {
     'settings.saved', 'settings.savedRefetchFailed',
     'settings.noChanges', 'settings.saveAndEnable', 'settings.reloadConfirm',
     'settings.reloadDiscard', 'settings.keepEditing',
-    'settings.docsLink',
+    'settings.docsLink', 'settings.docsLinkConfirm', 'settings.docsLinkOpen', 'settings.docsLinkCancel',
     'settings.customApi.title', 'settings.customApi.enable', 'settings.customApi.sourceCli',
     'settings.customApi.sourceCustom', 'settings.customApi.protocolScope', 'settings.customApi.add',
     'settings.customApi.edit', 'settings.customApi.delete', 'settings.customApi.use',
@@ -328,11 +330,21 @@ test('discovery distinguishes a blank search from a precise miss and offers the 
   assert.match(page, /settingsSourceText/)
 })
 
-test('the chat More menu opens the bundle page only through the optional navigation service', () => {
-  assert.match(SOURCE, /typeof navigation\.openBundle === 'function'/)
-  assert.match(SOURCE, /openBundle\(SETTINGS_KEY\)/)
-  assert.match(SOURCE, /canOpenPluginSettings\(\)/)
-  assert.match(SOURCE, /settings\.openFromChat/)
+test('the chat More menu opens the viewport-centered settings modal directly without host navigation', () => {
+  assert.doesNotMatch(SOURCE, /openBundle\(SETTINGS_KEY\)/)
+  assert.doesNotMatch(SOURCE, /canOpenPluginSettings/)
+  assert.match(SOURCE, /key: 'plugin-settings'[\s\S]*label: t\('settings\.openFromChat'\)[\s\S]*setSettingsModalOpen\(true\)/)
+  assert.match(SOURCE, /createPortal\(node, document\.body\)/)
+  assert.match(SOURCE, /settingsModalOpen && visible[\s\S]*renderTopModal\(h\('div', \{[\s\S]*className: 'dsh-agchat-settings-modal'[\s\S]*role: 'dialog'[\s\S]*'aria-modal': 'true'[\s\S]*'aria-labelledby': SETTINGS_MODAL_TITLE_ID/)
+  assert.match(SOURCE, /className: 'dsh-agchat-settings-modal-body'[\s\S]*h\(SettingsPage, \{[\s\S]*onSaved: resumeSync,[\s\S]*onStateChange: handleSettingsModalState/)
+  assert.match(SOURCE, /if \(settingsModalState\.saving\) \{[\s\S]*setSettingsSavingHint\(true\)/)
+  assert.match(SOURCE, /if \(settingsModalState\.dirty\) \{[\s\S]*setSettingsDiscardConfirm\(true\)/)
+  assert.match(cssRule('.dsh-agchat-settings-modal'), /position:fixed; inset:0;/)
+  assert.match(cssRule('.dsh-agchat-settings-modal-card'), /50vw/)
+  assert.match(cssRule('body[data-ds-dark-theme] .dsh-agchat-settings-modal-card'), /--dsw-elevation-stroke-color:var\(--dsw-alias-border-l3\)/)
+  assert.match(page, /className: 'dsh-agchat-settings-link'[\s\S]*setDocsLinkConfirm/)
+  assert.doesNotMatch(SOURCE, /dsh-agchat-settings-link-tip/)
+  assert.match(page, /docsLinkConfirm[\s\S]*className: 'dsh-agchat-settings-confirm'[\s\S]*href: AGY_DOCS_URL[\s\S]*settings\.docsLinkOpen[\s\S]*settings\.docsLinkCancel/)
 })
 
 test('settings surfaces use theme tokens and never hardcoded colors', () => {
@@ -350,6 +362,12 @@ test('settings surfaces use theme tokens and never hardcoded colors', () => {
     '.dsh-agchat-settings-segment',
     '.dsh-agchat-settings-chip',
     '.dsh-agchat-settings-sec-meta',
+    '.dsh-agchat-settings-modal',
+    '.dsh-agchat-settings-modal-card',
+    '.dsh-agchat-settings-modal-head',
+    '.dsh-agchat-settings-modal-close',
+    '.dsh-agchat-settings-modal-banner',
+    '.dsh-agchat-settings-link-url',
   ]) {
     const rule = cssRule(selector)
     assert.match(rule, /var\(--dsw-alias-|var\(--ds-font-family-code/, `${selector} must use theme tokens`)
