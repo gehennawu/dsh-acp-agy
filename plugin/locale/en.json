@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Antigravity Chat",
-    "description": "Connects your local Antigravity CLI (ACP) to both DSH sidebars for multi-session chat, approvals, and saved history.",
+    "title": "Antigravity ACP",
+    "description": "Unofficial sidebar client connecting your local Antigravity CLI (ACP) to both DSH sidebars for multi-session chat, approvals, and saved history.",
     "detail": "docs/DETAIL.md"
   }
 }

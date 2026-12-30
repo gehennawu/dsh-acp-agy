@@ -1,6 +1,6 @@
-# Antigravity Chat for DSH Web
+# Antigravity ACP for DSH Web
 
-An unofficial, single-user chat panel for Antigravity. It connects DSH Web to the native `agy acp` process over the [Agent Client Protocol][acp]. Use it to chat with Antigravity, review its work and permission requests, or resume a native conversation without leaving DSH Web. It does not add Antigravity to DSH's model picker.
+An unofficial, single-user ACP chat sidebar client for Antigravity in DSH Web. It connects DSH Web to the native `agy acp` process over the [Agent Client Protocol][acp]. Use it to chat with Antigravity, review its work and permission requests, or resume a native conversation without leaving DSH Web. It does not add Antigravity to DSH's model picker.
 
 ## Installation
 
@@ -10,7 +10,7 @@ In DSH Web, open **Plugins → Add plugin** and enter `dsh-acp-agy@0.5.5` (or `d
 
 ## Start a chat
 
-1. Open **Antigravity** in the left sidebar to use the main area, or open it from the right sidebar's **+** menu to keep your DSH conversation visible. Both entries share the same Antigravity session. Opening a panel does not start a session.
+1. Open **Antigravity ACP** in the left sidebar to use the main area, or open it from the right sidebar's **+** menu to keep your DSH conversation visible. Both entries share the same Antigravity session. Opening a panel does not start a session.
 2. On a fresh setup, confirm the detected CLI path or enter the absolute path manually, then select **Save and enable CLI**. If no executable is found, follow the [official installation guide][install] on the Linux or Windows DSH Host, sign in (for example with `agy login`, or `agy login --no-browser` over SSH/headless), and check again. Detection and saving do not start the CLI.
 3. A new chat defaults to the active DSH workspace, then the last workspace actually used by Antigravity in this browser, then the configured default. Pick a project to override it for this launch. If the agent supports multiple roots, you can include other registered workspaces. The plugin stops rather than silently dropping requested roots when that capability is unavailable.
 4. Choose the project and click **New session** to start `agy`. Once connected, select the model and thinking level offered by the agent before sending your first message. Press **Enter** to send or **Shift+Enter** for a newline. Use **+ → Add attachment**, drag a file into the composer, or paste an image. Attachments require the corresponding agent capability and are rejected if unsupported.
@@ -24,7 +24,7 @@ Fresh installations do not fall back to a stand-in. The bundled stand-in remains
 
 ## Configuration
 
-Open **Plugins → Antigravity Chat** and find **Antigravity connection** on the plugin's detail page. Set the CLI executable, idle timeout, and per-file attachment limit. On Linux and Windows, **Save and enable CLI** switches the plugin to real Antigravity; the settings page does not offer a stand-in mode switch. End any active session and wait for the child to exit before saving.
+Open **Plugins → Antigravity ACP** and find **Connection & session** on the plugin's detail page. Set the CLI executable, idle timeout, and per-file attachment limit. On Linux and Windows, **Save and enable CLI** switches the plugin to real Antigravity; the settings page does not offer a stand-in mode switch. End any active session and wait for the child to exit before saving.
 
 Leave the executable field blank and run detection to search the official install directory, then the DSH Host's `PATH`. Confirm the result or enter the full path to `agy` (`agy.exe` on Windows). Discovery checks the file, not its authenticity or version, and does not run it. Install the [official Antigravity CLI][install] and sign in from a terminal on the **DSH Host** (`agy login`, or `agy login --no-browser` on headless Linux; `agy login --status` checks sign-in status), not necessarily the computer running your browser. macOS discovery is available but real sessions are not supported there. Saving settings does not start a session; start it explicitly in the sidebar.
 
@@ -57,7 +57,7 @@ These owner-only management actions run on the Host, not through ACP. Saving edi
 | `real.workingDirectory` | Absolute fallback for real mode; takes precedence over `sessionWorkingDirectory`. |
 | `real.env` | Optional string-valued additions or overrides for the ACP child and CLI probes. |
 | `defaultMode` | Optional native permission mode to apply when starting or continuing a chat, except when resuming after an automatic idle close. If unset, unavailable, or refused, the agent's reported mode remains in effect. |
-| `maxAttachmentBytes` | Per-file limit: 256 KiB by default, with a 4 MiB ceiling. Up to eight files per message. |
+| `maxAttachmentBytes` | Per-file limit: 256 KiB by default, with a 20 MiB ceiling (30 MiB combined per message). Up to eight files per message. |
 | `idleTimeoutMs` | Suspend each ready session independently after 30 idle minutes. Running turns and pending approvals/questions stay active. Set to `0` to disable. |
 | `teardownTimeoutMs` | Wait for the previous ACP child to exit before starting the next; defaults to 5,000 ms. On timeout, the request reports busy. |
 | `offline.script`, `offline.args` | Optional absolute path and arguments for replacing the bundled protocol fixture. |
@@ -81,7 +81,7 @@ These owner-only management actions run on the Host, not through ACP. Saving edi
 - **Sending from multiple tabs.** A send targets the conversation shown in the composer. If another tab changes it, the send is rejected instead of going to the new conversation. Repeating the same submission does not start another turn. If a network error leaves delivery uncertain, check the transcript before sending again.
 - **Reading while the agent works.** Scroll up without being pulled back to the bottom. The jump button indicates generation, new replies, or a pending confirmation. Inline tool records start folded. Activity summaries count reported tool calls by kind, not distinct files.
 - **Needs you.** Select the badge to jump to an approval or question. In a multi-page agent form, **Skip** is available for optional pages only. Required fields and minimum selection counts still apply at submission.
-- **Desktop notifications.** In a supported browser, open **Plugins → Antigravity Chat** (or **More → Plugin settings**) and turn on **Enable desktop notifications** under browser preferences, then grant permission. This is off by default. Notifications may show the tool title or question text outside the chat. A successful reply can also trigger a notification while the browser tab is hidden. Change or disable reminders from plugin settings.
+- **Desktop notifications.** In a supported browser, open **Plugins → Antigravity ACP** (or **More → Plugin settings**) and turn on **Enable desktop notifications** under browser preferences, then grant permission. This is off by default. Notifications may show the tool title or question text outside the chat. A successful reply can also trigger a notification while the browser tab is hidden. Change or disable reminders from plugin settings.
 
 ## Stored history
 

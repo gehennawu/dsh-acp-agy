@@ -55,7 +55,7 @@ test('the copy label is translated in both dictionaries', () => {
   assert.match(SOURCE, /'markdown\.copyPath': '点击复制路径'/)
   assert.match(SOURCE, /'markdown\.openFile': 'Click to preview'/)
   assert.match(SOURCE, /'markdown\.openFile': '点击预览'/)
-  assert.equal([...SOURCE.matchAll(/panel: 'Antigravity'/g)].length, 2, 'both panel labels are unchanged')
+  assert.equal([...SOURCE.matchAll(/panel: 'Antigravity ACP'/g)].length, 2, 'both panel labels are updated')
 })
 
 test('Markdown styles stay scoped to the transcript body', () => {

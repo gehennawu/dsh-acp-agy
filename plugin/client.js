@@ -191,7 +191,6 @@ window.__ModuleLoader__.load({
     const POLL_UPDATE_MS = 350
     const POLL_RETRY_MS = 1200
     const POLL_TIMEOUT_MS = 22000
-    const SIDEBAR_PROCESS_POLL_MS = 3000
     /** Pause background `/state` polling after this much panel inactivity while idle/ready. */
     const SYNC_IDLE_MS = 60000
     /** Quota ring geometry: one 40-unit view box around a 16-unit radius. */
@@ -2040,7 +2039,7 @@ window.__ModuleLoader__.load({
     // #endregion diagnostics-format
 
     const EN = {
-      panel: 'Antigravity',
+      panel: 'Antigravity ACP',
       'composer.label': 'Message',
       'composer.context': 'Context {value}',
       'status.idle': 'Not connected',
@@ -2455,11 +2454,11 @@ window.__ModuleLoader__.load({
       'slots.phase.error': 'Disconnected',
       'needsYou.title': 'Jump to waiting confirmation',
       'notify.denied': 'Browser notifications are blocked for this site.',
-      'notify.permissionTitle': 'Antigravity needs approval',
+      'notify.permissionTitle': 'Antigravity ACP needs approval',
       'notify.permissionBody': 'Review the pending action in DSH Web.',
-      'notify.questionTitle': 'Antigravity has a question',
+      'notify.questionTitle': 'Antigravity ACP has a question',
       'notify.questionBody': 'Answer the pending question in DSH Web.',
-      'notify.doneTitle': 'Antigravity finished',
+      'notify.doneTitle': 'Antigravity ACP finished',
       'notify.doneBody': 'Your reply is ready in DSH Web.',
       'thinking': 'Reasoning',
       'thinking.streaming': 'Reasoning…',
@@ -3343,7 +3342,7 @@ window.__ModuleLoader__.load({
       'timeline.jumpToTurn': 'Jump to turn',
     }
     const ZH = {
-      panel: 'Antigravity',
+      panel: 'Antigravity ACP',
       'composer.label': '消息',
       'composer.context': '上下文 {value}',
       'status.idle': '未连接',
@@ -3758,11 +3757,11 @@ window.__ModuleLoader__.load({
       'slots.phase.error': '异常',
       'needsYou.title': '定位到待确认卡片',
       'notify.denied': '浏览器已阻止此站点的桌面通知权限。',
-      'notify.permissionTitle': 'Antigravity 等待操作确认',
+      'notify.permissionTitle': 'Antigravity ACP 等待操作确认',
       'notify.permissionBody': '请前往 DSH Web 查看待审批操作。',
-      'notify.questionTitle': 'Antigravity 等待你的回答',
+      'notify.questionTitle': 'Antigravity ACP 等待你的回答',
       'notify.questionBody': '请前往 DSH Web 回复待答问题。',
-      'notify.doneTitle': 'Antigravity 已完成回复',
+      'notify.doneTitle': 'Antigravity ACP 已完成回复',
       'notify.doneBody': '回复已生成，可切回 DSH Web 查看。',
       'thinking': '思考过程',
       'thinking.streaming': '思考中…',
@@ -11826,7 +11825,7 @@ ${PLUGIN_UPDATE_STYLE}
 `
 
     /**
-     * Sidebar glyph from the supplied Antigravity SVG, themed with currentColor.
+     * Original monochrome sidebar glyph (double-line triangle A with terminal bar).
      * @param {{size?: number}} props - sidebar icon props.
      * @returns {object} React element.
      */
@@ -11836,117 +11835,43 @@ ${PLUGIN_UPDATE_STYLE}
         width: size,
         height: size,
         viewBox: '0 0 24 24',
-        fill: 'currentColor',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
         'aria-hidden': 'true',
         focusable: 'false',
-      }, h('path', { d: 'M19.94 20.59c1.09.82 2.73.27 1.23-1.23C16.67 15 17.62 3 12.03 3S7.39 15 2.89 19.36c-1.64 1.64.14 2.05 1.23 1.23c4.23-2.86 3.95-7.91 7.91-7.91s3.68 5.05 7.91 7.91' }))
+      },
+        h('path', { d: 'M4 19 L12 4.5 L20 19', strokeWidth: '1.85' }),
+        h('path', { d: 'M7.5 17.2 L12 9.2 L16.5 17.2', strokeWidth: '1.5' }),
+        h('path', { d: 'M9.5 19 H14.5', strokeWidth: '1.85' }))
     }
 
-    /** Google Antigravity press-kit full-color icon, fitted to the existing sidebar glyph. */
+    /** Original obsidian-amber icon for the welcome badge (adapts wing strokes to theme, amber bar). */
     function ColorPanelIcon({ size }) {
       const id = useId()
-      return h('svg', { width: size, height: size, viewBox: '8 8 164 164', fill: 'none', 'aria-hidden': 'true', focusable: 'false' },
-        h('path', { d: "M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z", fill: "#3186FF" }),
-        h('mask', { id: `${id}-0`, style: { maskType: 'alpha' }, maskUnits: "userSpaceOnUse", x: "22", y: "28", width: "136", height: "125" },
-          h('path', { d: "M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z", fill: "white" })),
-        h('g', { mask: `url(#${id}-0)` },
-          h('g', { filter: `url(#${id}-1)` },
-            h('ellipse', { cx: "36.6225", cy: "43.0872", rx: "36.6225", ry: "43.0872", transform: "matrix(-0.112784 0.99362 -0.99362 -0.112781 106.557 -26.4847)", fill: "#FFE432" })),
-          h('g', { filter: `url(#${id}-2)` },
-            h('ellipse', { cx: "155.163", cy: "54.9292", rx: "47.4118", ry: "48.4541", transform: "rotate(76.9243 155.163 54.9292)", fill: "#FC413D" })),
-          h('g', { filter: `url(#${id}-3)` },
-            h('ellipse', { cx: "14.6006", cy: "65.4425", rx: "49.5515", ry: "64.192", transform: "rotate(74.1257 14.6006 65.4425)", fill: "#00B95C" })),
-          h('g', { filter: `url(#${id}-4)` },
-            h('ellipse', { cx: "14.6006", cy: "65.4425", rx: "49.5515", ry: "64.192", transform: "rotate(74.1257 14.6006 65.4425)", fill: "#00B95C" })),
-          h('g', { filter: `url(#${id}-5)` },
-            h('ellipse', { cx: "18.1226", cy: "67.414", rx: "48.5679", ry: "53.4688", transform: "rotate(45.6065 18.1226 67.414)", fill: "#00B95C" })),
-          h('g', { filter: `url(#${id}-6)` },
-            h('ellipse', { cx: "121.837", cy: "166.945", rx: "46.6356", ry: "44.9084", transform: "rotate(76.9243 121.837 166.945)", fill: "#3186FF" })),
-          h('g', { filter: `url(#${id}-7)` },
-            h('ellipse', { cx: "53.9456", cy: "56.8997", rx: "53.9456", ry: "56.8997", transform: "matrix(-0.409539 0.912293 -0.912294 -0.409537 162.811 -25.895)", fill: "#FBBC04" })),
-          h('g', { filter: `url(#${id}-8)` },
-            h('path', { d: "M4.21557 239.063C-25.3231 227.467 25.1577 132.061 37.7105 100.085C50.2634 68.1097 84.3853 51.5888 113.924 63.1848C143.463 74.7809 178.474 138.65 165.921 170.626C153.368 202.601 33.7543 250.659 4.21557 239.063Z", fill: "#3186FF" })),
-          h('g', { filter: `url(#${id}-9)` },
-            h('path', { d: "M183.197 120.315C175.289 129.545 154.652 124.839 137.102 109.803C119.553 94.7668 111.738 75.0955 119.646 65.8656C127.554 56.6357 148.191 61.3423 165.74 76.3782C183.289 91.414 191.105 111.085 183.197 120.315Z", fill: "#749BFF" })),
-          h('g', { filter: `url(#${id}-10)` },
-            h('ellipse', { cx: "148.928", cy: "36.7252", rx: "71.1018", ry: "44.199", transform: "rotate(34.0763 148.928 36.7252)", fill: "#FC413D" })),
-          h('g', { filter: `url(#${id}-11)` },
-            h('ellipse', { cx: "37.848", cy: "46.0346", rx: "38.1008", ry: "22.1575", transform: "rotate(112.516 37.848 46.0346)", fill: "#FFEE48" }))),
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': 'true',
+        focusable: 'false',
+      },
         h('defs', null,
-          h('filter', { id: `${id}-1`, x: "4.09591", y: "-44.1761", width: "111.037", height: "98.4416", filterUnits: "userSpaceOnUse", colorInterpolationFilters: "sRGB" },
-            h('feGaussianBlur', { stdDeviation: "6.25234" })),
-          h('filter', { id: `${id}-2`, x: "46.2974", y: "-53.0009", width: "217.731", height: "215.86", filterUnits: "userSpaceOnUse", colorInterpolationFilters: "sRGB" },
-            h('feGaussianBlur', { stdDeviation: "30.2268" })),
-          h('filter', { id: `${id}-3`, x: "-100.018", y: "-36.7558", width: "229.238", height: "204.397", filterUnits: "userSpaceOnUse", colorInterpolationFilters: "sRGB" },
-            h('feGaussianBlur', { stdDeviation: "25.6957" })),
-          h('filter', { id: `${id}-4`, x: "-100.018", y: "-36.7558", width: "229.238", height: "204.397", filterUnits: "userSpaceOnUse", colorInterpolationFilters: "sRGB" },
-            h('feGaussianBlur', { stdDeviation: "25.6957" })),
-          h('filter', { id: `${id}-5`, x: "-84.3985", y: "-35.003", width: "205.042", height: "204.834", filterUnits: "userSpaceOnUse", colorInterpolationFilters: "sRGB" },
-            h('feGaussianBlur', { stdDeviation: "25.6957" })),
-          h('filter', { id: `${id}-6`, x: "27.9915", y: "71.5493", width: "187.691", height: "190.791", filterUnits: "userSpaceOnUse", colorInterpolationFilters: "sRGB" },
-            h('feGaussianBlur', { stdDeviation: "24.4184" })),
-          h('filter', { id: `${id}-7`, x: "-11.8808", y: "-98.7085", width: "201.38", height: "197.45", filterUnits: "userSpaceOnUse", colorInterpolationFilters: "sRGB" },
-            h('feGaussianBlur', { stdDeviation: "22.1301" })),
-          h('filter', { id: `${id}-8`, x: "-44.4432", y: "19.9522", width: "252.513", height: "260.404", filterUnits: "userSpaceOnUse", colorInterpolationFilters: "sRGB" },
-            h('feGaussianBlur', { stdDeviation: "19.7631" })),
-          h('filter', { id: `${id}-9`, x: "81.1915", y: "25.7722", width: "140.46", height: "134.637", filterUnits: "userSpaceOnUse", colorInterpolationFilters: "sRGB" },
-            h('feGaussianBlur', { stdDeviation: "17.6843" })),
-          h('filter', { id: `${id}-10`, x: "55.1499", y: "-47.2531", width: "187.555", height: "167.957", filterUnits: "userSpaceOnUse", colorInterpolationFilters: "sRGB" },
-            h('feGaussianBlur', { stdDeviation: "14.9365" })),
-          h('filter', { id: `${id}-11`, x: "-24.2633", y: "-27.1515", width: "124.223", height: "146.372", filterUnits: "userSpaceOnUse", colorInterpolationFilters: "sRGB" },
-            h('feGaussianBlur', { stdDeviation: "18.4865" }))))
+          h('linearGradient', { id: `${id}-bar`, x1: '9', y1: '19', x2: '15', y2: '19', gradientUnits: 'userSpaceOnUse' },
+            h('stop', { offset: '0%', stopColor: '#D97706' }),
+            h('stop', { offset: '100%', stopColor: '#F59E0B' }))),
+        h('path', { d: 'M4 19 L12 4.5 L20 19', stroke: 'currentColor', strokeWidth: '1.95' }),
+        h('path', { d: 'M7.5 17.2 L12 9.2 L16.5 17.2', stroke: 'currentColor', strokeOpacity: '0.72', strokeWidth: '1.55' }),
+        h('path', { d: 'M9.5 19 H14.5', stroke: `url(#${id}-bar)`, strokeWidth: '2' }))
     }
 
-    /** Only the left sidebar reflects process activity, not panel selection. */
+    /** Left sidebar stays monochrome (currentColor) regardless of process state. */
     function SidebarPanelIcon({ size = 18 }) {
-      const [processActive, setProcessActive] = useState(false)
-      useEffect(() => {
-        let request = null
-        let nextPoll
-        async function poll() {
-          if (document.hidden || request !== null) return
-          const controller = new AbortController()
-          request = controller
-          const timeout = setTimeout(() => controller.abort(), SIDEBAR_PROCESS_POLL_MS)
-          let active = false
-          try {
-            const response = await fetch(`${API}/state?view=process`, {
-              credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
-            })
-            if (response.ok) {
-              const result = await response.json()
-              active = result?.ok === true && result.value?.active === true
-            }
-          } catch {
-            // If the host is unavailable, don't imply that the process is live.
-          } finally {
-            clearTimeout(timeout)
-            if (request === controller) {
-              request = null
-              setProcessActive(active)
-              nextPoll = setTimeout(poll, SIDEBAR_PROCESS_POLL_MS)
-            }
-          }
-        }
-        function syncVisibility() {
-          clearTimeout(nextPoll)
-          if (document.hidden) {
-            request?.abort()
-            request = null
-          } else {
-            void poll()
-          }
-        }
-        document.addEventListener('visibilitychange', syncVisibility)
-        void poll()
-        return () => {
-          document.removeEventListener('visibilitychange', syncVisibility)
-          clearTimeout(nextPoll)
-          request?.abort()
-          request = null
-        }
-      }, [])
-      return h(processActive ? ColorPanelIcon : PanelIcon, { size })
+      return h(PanelIcon, { size })
     }
 
     /**

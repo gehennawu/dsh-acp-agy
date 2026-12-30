@@ -3,8 +3,8 @@
 # dsh-acp-agy
 
 <p>
-  <strong>DeepSeek Harness (DSH) Web 的 Antigravity 侧栏聊天插件</strong><br>
-  <em>An unofficial Antigravity chat sidebar for DeepSeek Harness Web.</em>
+  <strong>DeepSeek Harness (DSH) Web 的非官方 Antigravity ACP 侧栏聊天客户端</strong><br>
+  <em>An unofficial ACP chat sidebar client for Antigravity in DeepSeek Harness Web.</em>
 </p>
 
 [![npm](https://img.shields.io/npm/v/dsh-acp-agy?style=flat-square)][npm]
@@ -20,7 +20,7 @@
 
 在 DSH Web 里打开 Antigravity 聊天，同时保留原来的 DSH 对话。插件连接官方 CLI 的 `agy acp`，由 Antigravity 管理原生会话、上下文和工具；它不会把 Antigravity 加到 DSH 的模型选择器中。
 
-![Antigravity 左侧栏聊天示意：离线回复、工具进度与权限请求](plugin/docs/preview.svg)
+![左侧栏 Antigravity ACP 聊天示意：离线回复、工具进度与权限请求](plugin/docs/preview.svg)
 
 ## 🚀 功能
 
@@ -68,7 +68,7 @@ dsh plugin --profile web add "link:$plugin_dir"
 
 ## 💬 使用
 
-1. **首次配置**：从任一侧栏打开 Antigravity。未配置时，插件会提示连接 CLI，不显示聊天输入。它会尝试在 **Linux 或 Windows DSH Host** 上检测 `agy`；找到后选「使用此路径」，也可以手动填写绝对路径并检查（Windows 填 `agy.exe` 的路径）。
+1. **首次配置**：从任一侧栏打开 **Antigravity ACP**。未配置时，插件会提示连接 CLI，不显示聊天输入。它会尝试在 **Linux 或 Windows DSH Host** 上检测 `agy`；找到后选「使用此路径」，也可以手动填写绝对路径并检查（Windows 填 `agy.exe` 的路径）。
 2. **没有装 CLI？** 按[官方安装指南][install]在运行 DSH 的 **Host** 上安装并登录，不是在浏览器所在的机器上安装（除非两者是同一台）。返回面板重新检测，再点「保存并启用 CLI」。检测和保存都不会启动会话，也不会自动安装或登录。
 3. **右侧栏跟随工作区**：进入右侧栏或切换 DSH 项目时，按项目文件夹定位上次选中的对话（包括已挂起的对话）。若本项目没有打开的对话，只读预览本项目最近的历史，供你继续或新建；没有历史则显示新建入口。其他项目的任务继续运行。进入侧栏不会启动 CLI 或发送消息。
 4. **开始聊天**：点击「新建会话」连接后，可先选择模型与推理等级，再发送消息。用取消按钮停止当前回合，或从更多菜单结束会话。真实模式启动前会检查可见的 `agy` 进程；切换客户端前请先关闭已有会话。

@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Antigravity 聊天",
-    "description": "在左右侧边栏接入本机 Antigravity CLI（ACP），支持多会话聊天、审批与历史记录管理。",
+    "title": "Antigravity ACP",
+    "description": "非官方侧栏客户端：在左右侧边栏接入本机 Antigravity CLI（ACP），支持多会话聊天、审批与历史记录管理。",
     "detail": "docs/DETAIL.zh.md"
   }
 }
