@@ -167,7 +167,7 @@ test('shimmer, sticky code header, selection toolbar and reduced-motion fallback
   assert.match(SOURCE, /\.dsh-agchat-body code \{[^}]*border:0; border-radius:5px; padding:1px 5px;/)
   assert.match(SOURCE, /\.dsh-agchat-md-table-card \{[^}]*border:1px solid var\(--dsw-alias-border-l2\); border-radius:12px; background: var\(--dsw-alias-card-fill\);/)
   assert.match(SOURCE, /\.dsh-agchat-md-table-head \{[^}]*background: var\(--dsw-alias-markdown-code-block-banner\);/)
-  assert.match(SOURCE, /\.dsh-agchat-md-checkbox\[data-state="checked"\]::after \{/)
+  assert.match(SOURCE, /\.dsh-agchat-md-checkbox\[data-state="checked"\]::after \{[^}]*box-sizing:border-box;[^}]*left:50%; top:50%;[^}]*translate\(-50%, -60%\) rotate\(45deg\)/)
   assert.match(SOURCE, /\.dsh-agchat-md-checkbox\[data-state="in-progress"\]::after \{/)
   assert.match(SOURCE, /\.dsh-agchat-body th \{ background: var\(--dsw-alias-markdown-code-block-banner\);[^}]*white-space:nowrap;/)
 
