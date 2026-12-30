@@ -2363,6 +2363,7 @@ window.__ModuleLoader__.load({
       'tools.kind.other': 'Other',
       'tools.status.pending': 'Pending',
       'tools.status.in_progress': 'In progress',
+      'tools.status.stalled': 'Possibly stuck',
       'tools.status.completed': 'Completed',
       'tools.status.failed': 'Failed',
       'tools.status.cancelled': 'Cancelled',
@@ -2461,6 +2462,15 @@ window.__ModuleLoader__.load({
       'activity.waitingResponse': 'Waiting for a response…',
       'activity.backgroundFollowUp': 'Background follow-up…',
       'activity.silent': 'Still waiting on agent ({minutes}m silent — may be retrying or waiting on a background task)',
+      'commandStall.noOutput': 'Command running {elapsed} with no output — may be stuck',
+      'commandStall.silent': 'Command quiet for {silent} (running {elapsed}) — may be stuck',
+      'commandStall.keepWaiting': 'Keep waiting',
+      'commandStall.stopTurn': 'Stop turn',
+      'commandStall.notifyTitle': 'Antigravity command may be stuck',
+      'commandStall.notifyBody': '{command} ({elapsed})',
+      'commandStall.sec': '{seconds}s',
+      'commandStall.min': '{minutes}m',
+      'commandStall.minSec': '{minutes}m {seconds}s',
       'activity.openTool': 'Show tool details: {title}',
       'activity.done': 'Turn finished',
       'stopReason.maxTokens': 'Stopped at output token limit',
@@ -2990,6 +3000,15 @@ window.__ModuleLoader__.load({
       'settings.prefs.activityTitle': 'Activity & reasoning',
       'settings.prefs.expandThought': 'Expand reasoning by default',
       'settings.prefs.expandTools': 'Expand tool records by default',
+      'settings.prefs.commandStall': 'Stalled command alert',
+      'settings.prefs.commandStallHint': 'Alert above the composer when a command stays quiet past the threshold.',
+      'settings.prefs.commandStallOff': 'Off',
+      'settings.prefs.commandStall1m': '1m',
+      'settings.prefs.commandStall5m': '5m',
+      'settings.prefs.commandStall10m': '10m',
+      'settings.prefs.commandStallCustom': 'Custom',
+      'settings.prefs.commandStallCustomUnit': 'min',
+      'settings.prefs.commandStallCustomHint': '0.2–120 min (decimals allowed, e.g. 0.5 for 30s)',
       'settings.prefs.activityHint': 'Collapsed by default.',
       'settings.save': 'Save settings',
       'settings.saveAndEnable': 'Save & enable',
@@ -3634,6 +3653,7 @@ window.__ModuleLoader__.load({
       'tools.kind.other': '其他',
       'tools.status.pending': '待处理',
       'tools.status.in_progress': '进行中',
+      'tools.status.stalled': '可能卡住',
       'tools.status.completed': '已完成',
       'tools.status.failed': '失败',
       'tools.status.cancelled': '已取消',
@@ -3732,6 +3752,15 @@ window.__ModuleLoader__.load({
       'activity.waitingResponse': '等待回应…',
       'activity.backgroundFollowUp': '后台跟进中…',
       'activity.silent': '等待 agent 响应中（已静默 {minutes} 分钟，可能处于重试退避或等待后台任务）',
+      'commandStall.noOutput': '命令已运行 {elapsed} 仍无输出，可能已卡住',
+      'commandStall.silent': '命令已静默 {silent}（已运行 {elapsed}），可能已卡住',
+      'commandStall.keepWaiting': '继续等待',
+      'commandStall.stopTurn': '停止回合',
+      'commandStall.notifyTitle': 'Antigravity 命令可能已卡住',
+      'commandStall.notifyBody': '{command}（已持续 {elapsed}）',
+      'commandStall.sec': '{seconds} 秒',
+      'commandStall.min': '{minutes} 分钟',
+      'commandStall.minSec': '{minutes} 分 {seconds} 秒',
       'activity.openTool': '查看工具详情：{title}',
       'activity.done': '本轮已结束',
       'stopReason.maxTokens': '已达到输出长度上限',
@@ -4261,6 +4290,15 @@ window.__ModuleLoader__.load({
       'settings.prefs.activityTitle': '思考与工具过程',
       'settings.prefs.expandThought': '默认展开思考过程',
       'settings.prefs.expandTools': '默认展开工具记录',
+      'settings.prefs.commandStall': '命令卡顿提醒',
+      'settings.prefs.commandStallHint': '终端命令持续无输出达到设定时长时提醒，便于手动停止。',
+      'settings.prefs.commandStallOff': '关闭',
+      'settings.prefs.commandStall1m': '1 分钟',
+      'settings.prefs.commandStall5m': '5 分钟',
+      'settings.prefs.commandStall10m': '10 分钟',
+      'settings.prefs.commandStallCustom': '自定义',
+      'settings.prefs.commandStallCustomUnit': '分钟',
+      'settings.prefs.commandStallCustomHint': '0.2–120 分钟（支持小数，如 0.5 表示 30 秒）',
       'settings.prefs.activityHint': '默认均为折叠。',
       'settings.save': '保存设置',
       'settings.saveAndEnable': '保存并启用',
@@ -6173,9 +6211,14 @@ window.__ModuleLoader__.load({
     const SOUND_STORAGE_KEY = 'dsh-acp-agy:sound:v1'
     const AUTO_COMPRESS_IMAGE_STORAGE_KEY = 'dsh-acp-agy:auto-compress-image:v1'
     const ACTIVITY_EXPAND_STORAGE_KEY = 'dsh-acp-agy:activity-expand:v1'
+    const COMMAND_STALL_STORAGE_KEY = 'dsh-acp-agy:command-stall:v1'
     const RECENT_MODES_STORAGE_KEY = 'dsh-acp-agy:recent-modes:v1'
     const MAX_RECENT_MODES = 16
     const DEFAULT_ACTIVITY_EXPAND = Object.freeze({ thought: false, tools: false })
+    const DEFAULT_COMMAND_STALL_MS = 300000
+    const MIN_COMMAND_STALL_MS = 10000
+    const MAX_COMMAND_STALL_MS = 120 * 60 * 1000
+    const COMMAND_STALL_PRESETS_MS = Object.freeze([0, 60000, 300000, 600000])
 
     /** Read preferred mid-turn submit behavior (`queue` or `steer`). */
     function readMidTurnBehavior(storage) {
@@ -6314,6 +6357,38 @@ window.__ModuleLoader__.load({
       return normalized
     }
 
+    /** Normalize browser-local stalled-command alert threshold (0 disables; custom range 10s–120m). */
+    function normalizeCommandStallMs(value) {
+      const numeric = typeof value === 'number' ? value : Number(value)
+      if (!Number.isFinite(numeric)) return DEFAULT_COMMAND_STALL_MS
+      const rounded = Math.round(numeric)
+      if (rounded === 0) return 0
+      return rounded >= MIN_COMMAND_STALL_MS && rounded <= MAX_COMMAND_STALL_MS
+        ? rounded
+        : DEFAULT_COMMAND_STALL_MS
+    }
+
+    /** Read preferred stalled-command alert threshold in milliseconds (0 disables alerts). */
+    function readCommandStallMs(storage) {
+      try {
+        const raw = storage?.getItem?.(COMMAND_STALL_STORAGE_KEY)
+        if (typeof raw !== 'string' || raw.trim() === '') return DEFAULT_COMMAND_STALL_MS
+        return normalizeCommandStallMs(Number(raw))
+      } catch {
+        return DEFAULT_COMMAND_STALL_MS
+      }
+    }
+
+    /** Persist stalled-command alert threshold best-effort. */
+    function writeCommandStallMs(storage, value) {
+      const normalized = normalizeCommandStallMs(value)
+      try {
+        if (normalized === DEFAULT_COMMAND_STALL_MS) storage?.removeItem?.(COMMAND_STALL_STORAGE_KEY)
+        else storage?.setItem?.(COMMAND_STALL_STORAGE_KEY, String(normalized))
+      } catch {}
+      return normalized
+    }
+
     /** Whether an assistant turn's activity disclosure should open automatically under the user's preferences. */
     function shouldAutoExpandActivity({ thought, tools }, prefs) {
       const hasThought = typeof thought === 'string' && thought !== ''
@@ -6388,6 +6463,7 @@ window.__ModuleLoader__.load({
       SOUND_STORAGE_KEY,
       AUTO_COMPRESS_IMAGE_STORAGE_KEY,
       ACTIVITY_EXPAND_STORAGE_KEY,
+      COMMAND_STALL_STORAGE_KEY,
       RECENT_MODES_STORAGE_KEY,
     ])
 
@@ -6403,6 +6479,7 @@ window.__ModuleLoader__.load({
           soundEnabled: readSoundPreference(storage),
           autoCompressImage: readAutoCompressImagePreference(storage),
           activityExpand: readActivityExpandPreference(storage),
+          commandStallMs: readCommandStallMs(storage),
           recentModes: readRecentModes(storage),
         }
       }
@@ -6426,6 +6503,7 @@ window.__ModuleLoader__.load({
           && next.autoCompressImage === snapshot.autoCompressImage
           && next.activityExpand.thought === snapshot.activityExpand.thought
           && next.activityExpand.tools === snapshot.activityExpand.tools
+          && next.commandStallMs === snapshot.commandStallMs
           && sameModes(next.recentModes, snapshot.recentModes)) {
           return snapshot
         }
@@ -6478,6 +6556,10 @@ window.__ModuleLoader__.load({
         setActivityExpand(patch) {
           const nextExpand = writeActivityExpandPreference(getStorage(), { ...snapshot.activityExpand, ...patch })
           return commit({ ...snapshot, activityExpand: nextExpand })
+        },
+        setCommandStallMs(value) {
+          const nextThreshold = writeCommandStallMs(getStorage(), value)
+          return commit({ ...snapshot, commandStallMs: nextThreshold })
         },
         recordRecentModes(choices) {
           const nextModes = recordRecentModes(getStorage(), choices)
@@ -9738,6 +9820,8 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-tool[data-tone="running"] .dsh-agchat-tool-status { color: var(--dsw-alias-state-business-primary); }
 .dsh-agchat-tool[data-tone="done"] .dsh-agchat-tool-status { color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 72%, var(--dsw-alias-label-tertiary)); }
 .dsh-agchat-tool[data-tone="error"] .dsh-agchat-tool-status { color: var(--dsw-alias-state-error-primary); }
+.dsh-agchat-tool[data-stalled="true"] { box-shadow: inset 2px 0 0 var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-tool[data-stalled="true"] .dsh-agchat-tool-status { color: var(--dsw-alias-state-warn-primary); font-weight:550; }
 .dsh-agchat-tool-detail { margin-top:6px; padding:7px 10px; border:1px solid var(--dsw-alias-border-l1); border-radius:7px; background: var(--dsw-alias-markdown-code-block); color: var(--dsw-alias-label-secondary); font-family: var(--ds-font-family-code, monospace); font-size: var(--dsh-code-font-size, 11px); line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; max-height:180px; overflow:auto; }
 .dsh-agchat-tool-detail-fold { margin-top:4px; min-width:0; }
 .dsh-agchat-tool-detail-fold[open] .dsh-agchat-tool-detail { max-height:none; }
@@ -10132,6 +10216,14 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-alerts { position:sticky; top:0; z-index:6; display:flex; flex-direction:column; gap:8px; background: var(--dsw-alias-bg-base); }
 .dsh-agchat-banner-text { flex:1 1 auto; min-width:0; }
 .dsh-agchat-resume-options button { margin-top:6px; max-width:100%; text-align:start; white-space:normal; }
+.dsh-agchat-stall-banner { align-items:center; flex-wrap:wrap; gap:8px 10px; }
+.dsh-agchat-stall-body { flex:1 1 200px; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.dsh-agchat-stall-heading { font-weight:550; line-height:1.4; color: var(--dsw-alias-state-warn-primary); }
+.dsh-agchat-stall-command { font-family: var(--ds-font-family-code, monospace); font-size: var(--dsh-code-font-size, 11px); line-height:1.45; color: var(--dsw-alias-label-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dsh-agchat-stall-actions { flex:none; display:inline-flex; align-items:center; gap:6px; margin-inline-start:auto; }
+.dsh-agchat-stall-actions .dsh-agchat-button { margin-left:0; padding:4px 10px; line-height:18px; }
+.dsh-agchat-stall-stop { border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-border-l2)); color: var(--dsw-alias-state-warn-primary); font-weight:550; }
+.dsh-agchat-stall-stop:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent); border-color: var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-error-detail { display:block; margin-top:4px; font-family: var(--ds-font-family-code, monospace); font-size: var(--dsh-code-font-size, 11px); line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
 .dsh-agchat-waiting-meta { display:flex; align-items:center; gap:5px; flex-wrap:wrap; min-width:0; font-size:11px; line-height:1.4; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-waiting-source { min-width:0; overflow-wrap:anywhere; color:var(--dsw-alias-label-secondary); font-weight:500; }
@@ -13507,7 +13599,7 @@ ${PLUGIN_UPDATE_STYLE}
      */
     function ToolCallList(props) {
       const { tools, thought, streaming, status, command, waiting, elapsed, stopReason, approvalReceipts, t, onOpenRuntime,
-        open, setOpen, activityJump, onActivityJump, onRevealActivity, activityExpand, onAnnotateDiff, onOpenFile } = props
+        open, setOpen, activityJump, onActivityJump, onRevealActivity, activityExpand, onAnnotateDiff, onOpenFile, stalledToolId = null } = props
       const diffNodes = useRef(new Map())
       const toolNodes = useRef(new Map())
       const toolsSubfoldRef = useRef(null)
@@ -13650,12 +13742,15 @@ ${PLUGIN_UPDATE_STYLE}
           const hasMeta = status !== '' || toolDuration !== null
           const toolTitle = tool.title === '' ? tool.toolCallId : tool.title
           const isCommand = tool.kind === 'execute'
+          const isStalled = streaming && tones[index] === 'running'
+            && typeof stalledToolId === 'string' && stalledToolId === tool.toolCallId
           const commandExpanded = isCommand && expandedCommands.has(tool.toolCallId)
           const hasDetail = tool.detail !== '' && tool.detail !== undefined
           return h('div', {
             className: 'dsh-agchat-tool',
             key: tool.toolCallId,
             'data-tone': tones[index],
+            'data-stalled': isStalled ? 'true' : undefined,
             tabIndex: -1,
             ref: node => {
               if (node === null) toolNodes.current.delete(tool.toolCallId)
@@ -13688,7 +13783,7 @@ ${PLUGIN_UPDATE_STYLE}
           !hasMeta ? null : h('span', { className: 'dsh-agchat-tool-meta' },
             status === '' ? null : h('span', { className: 'dsh-agchat-tool-status', title: statusLabel === undefined ? status : undefined },
               statusLabel === undefined ? null : h('span', { 'aria-hidden': 'true' }, `${TOOL_STATUS_MARKS[statusLabel]} `),
-              statusLabel === undefined ? status : t(`tools.status.${statusLabel}`)),
+              isStalled ? t('tools.status.stalled') : (statusLabel === undefined ? status : t(`tools.status.${statusLabel}`))),
             toolDuration === null ? null : h('span', {
               className: 'dsh-agchat-tool-time',
               title: t('tools.duration', { duration: toolDuration }),
@@ -15200,6 +15295,7 @@ ${PLUGIN_UPDATE_STYLE}
         rootSessionId = null,
         onCancelSubagent = null,
         cancelDisabled = false,
+        stalledToolId = null,
         now = Date.now(),
         t,
         paneRef,
@@ -15420,7 +15516,10 @@ ${PLUGIN_UPDATE_STYLE}
                     const kindLabel = kind === '' ? '' : (TOOL_KIND_MARKS.has(kind) ? t(`tools.kind.${kind}`) : kind)
                     const status = typeof tool.status === 'string' ? tool.status.trim() : ''
                     const statusKey = TOOL_STATUS_LABELS.get(status.toLowerCase())
-                    const statusLabel = statusKey === undefined ? status : t(`tools.status.${statusKey}`)
+                    const isStalled = running && typeof stalledToolId === 'string' && stalledToolId === tool.toolCallId
+                    const statusLabel = isStalled
+                      ? t('tools.status.stalled')
+                      : (statusKey === undefined ? status : t(`tools.status.${statusKey}`))
                     const duration = running && Number.isFinite(tool.startedAt)
                       ? formatPlanDuration(Math.max(0, now - tool.startedAt))
                       : formatToolDuration(tool, running)
@@ -15434,6 +15533,7 @@ ${PLUGIN_UPDATE_STYLE}
                       key: `${turn.key}-${tool.toolCallId || index}`,
                       className: 'dsh-agchat-timeline-event',
                       'data-tone': tone,
+                      'data-state': isStalled ? 'stuck' : undefined,
                     },
                     h('span', { className: 'dsh-agchat-timeline-node', 'aria-hidden': 'true' }, nodeGlyph(tone)),
                     h('div', { className: 'dsh-agchat-timeline-event-card' },
@@ -17616,6 +17716,70 @@ ${PLUGIN_UPDATE_STYLE}
     }
     // #endregion turn-activity-format
 
+    // #region command-stall
+    /** Format a stall or running duration into a readable localized string. */
+    function formatStallDuration(ms, t) {
+      const totalSeconds = Math.max(1, Math.floor((Number.isFinite(ms) && ms > 0 ? ms : 0) / 1000))
+      if (totalSeconds < 60) return t('commandStall.sec', { seconds: totalSeconds })
+      const minutes = Math.floor(totalSeconds / 60)
+      const seconds = totalSeconds % 60
+      return seconds === 0
+        ? t('commandStall.min', { minutes })
+        : t('commandStall.minSec', { minutes, seconds })
+    }
+
+    /**
+     * Detect a live shell (`execute`) command that has remained quiet past the
+     * user's alert threshold. This is a client-side heuristic based solely on
+     * ACP tool timestamps and never terminates commands automatically.
+     * @param {{transcript: unknown, working: boolean, viewing: boolean, waiting: boolean, cancelRequested: boolean, thresholdMs: number, now: number | null, dismissedKey?: string | null}} input - live turn state.
+     * @returns {{toolCallId: string, title: string, startedAt: number | null, updatedAt: number, silentMs: number, elapsedMs: number, stallKey: string, dismissed: boolean} | null} stalled command info, or null.
+     */
+    function findStalledCommand(input) {
+      if (input === null || typeof input !== 'object') return null
+      const { transcript, working, viewing, waiting, cancelRequested, thresholdMs, now, dismissedKey = null } = input
+      if (!working || viewing || waiting || cancelRequested) return null
+      if (!Number.isFinite(thresholdMs) || thresholdMs <= 0 || !Number.isFinite(now)) return null
+      if (!Array.isArray(transcript) || transcript.length === 0) return null
+      let activeEntry = null
+      for (let i = transcript.length - 1; i >= 0; i -= 1) {
+        const candidate = transcript[i]
+        if (candidate !== null && typeof candidate === 'object' && candidate.kind === 'agent' && candidate.streaming === true) {
+          activeEntry = candidate
+          break
+        }
+      }
+      if (activeEntry === null || !Array.isArray(activeEntry.tools) || activeEntry.tools.length === 0) return null
+      for (let i = activeEntry.tools.length - 1; i >= 0; i -= 1) {
+        const tool = activeEntry.tools[i]
+        if (tool === null || typeof tool !== 'object') continue
+        if (typeof tool.kind !== 'string' || tool.kind.trim().toLowerCase() !== 'execute') continue
+        const status = typeof tool.status === 'string' ? tool.status.trim().toLowerCase() : ''
+        if (TOOL_STATUS_LABELS.get(status) !== 'in_progress') continue
+        const startedAt = Number.isFinite(tool.startedAt) ? tool.startedAt : null
+        const updatedAt = Number.isFinite(tool.updatedAt) ? tool.updatedAt : startedAt
+        if (updatedAt === null) continue
+        const silentMs = Math.max(0, now - updatedAt)
+        if (silentMs < thresholdMs) continue
+        const elapsedMs = startedAt !== null ? Math.max(0, now - startedAt) : silentMs
+        const toolCallId = typeof tool.toolCallId === 'string' ? tool.toolCallId : ''
+        const title = typeof tool.title === 'string' && tool.title.trim() !== '' ? tool.title.trim() : toolCallId
+        const stallKey = `${toolCallId}:${updatedAt}`
+        return {
+          toolCallId,
+          title,
+          startedAt,
+          updatedAt,
+          silentMs,
+          elapsedMs,
+          stallKey,
+          dismissed: dismissedKey === stallKey,
+        }
+      }
+      return null
+    }
+    // #endregion command-stall
+
     /** Only user rows with reusable text mount the selection and confirmation controls. */
     function MessageActions({ text, bubbleRef, t, onReuse, onResend }) {
       const [confirm, setConfirm] = useState(false)
@@ -17673,7 +17837,7 @@ ${PLUGIN_UPDATE_STYLE}
       const {
         entry, anchorId, latest, t, markdown, waiting, approvalTool, elapsed, sentImages, onPreviewAttachment, onPreviewImage, onOpenRuntime, onOpenTimelineActivity, onRevealActivity, onAnnotateDiff, onOpenFile,
         questionOptions, questionDisabled, onAnswerQuestion, onDismissQuestion, suppressError, suspendedNotice, hideSuspendedNotice, disconnectedUnavailable,
-        onForkMessage, forkDisabled, verificationHandoff, onHandoff, handoffDisabled, quotaSwitchModel, onSwitchModel, switchModelDisabled, onReuse, onResend, isUsageReply, activityExpand,
+        onForkMessage, forkDisabled, verificationHandoff, onHandoff, handoffDisabled, quotaSwitchModel, onSwitchModel, switchModelDisabled, onReuse, onResend, isUsageReply, activityExpand, stalledToolId,
       } = props
       const [open, setOpen] = useState(false)
       const [userToggled, setUserToggled] = useState(false)
@@ -17854,7 +18018,7 @@ ${PLUGIN_UPDATE_STYLE}
           tools, plans, thought: entry.thought, streaming: entry.streaming, status, waiting,
           elapsed: entry.streaming ? elapsed : entry.durationMs, stopReason: entry.stopReason,
           command: entry.streaming && !waiting ? runningCommand(tools, t) : '',
-          approvalReceipts, t, onOpenRuntime, open: effectiveOpen, setOpen: handleActivityToggle, activityJump, onActivityJump: jumpToActivity, onRevealActivity, activityExpand, onAnnotateDiff, onOpenFile,
+          approvalReceipts, t, onOpenRuntime, open: effectiveOpen, setOpen: handleActivityToggle, activityJump, onActivityJump: jumpToActivity, onRevealActivity, activityExpand, onAnnotateDiff, onOpenFile, stalledToolId,
         }) : null,
         h(TurnSubagentCard, { entry, entryTime, onOpenTimelineActivity, t }),
         Array.isArray(entry.elicitations) ? entry.elicitations.map(receipt => {
@@ -18342,6 +18506,9 @@ ${PLUGIN_UPDATE_STYLE}
       const midTurnBehavior = clientPrefs.midTurnBehavior
       const autoCompressImage = clientPrefs.autoCompressImage
       const activityExpand = clientPrefs.activityExpand
+      const commandStallMs = clientPrefs.commandStallMs
+      const [dismissedStallKey, setDismissedStallKey] = useState(null)
+      const lastNotifiedStallRef = useRef(null)
       const [historyViewQuery, setHistoryViewQuery] = useState('')
       const [historyHitState, setHistoryHitState] = useState({ index: 0, count: 0 })
       const [historyAllProjects, setHistoryAllProjects] = useState(false)
@@ -19764,6 +19931,53 @@ ${PLUGIN_UPDATE_STYLE}
         }
       }, [activeTurnAt])
 
+      useEffect(() => {
+        setDismissedStallKey(null)
+      }, [draftSlot, activeTurnAt])
+
+      const stallNow = Number.isFinite(activeTurnAt) && Number.isFinite(workingElapsedMs)
+        ? activeTurnAt + workingElapsedMs
+        : null
+      const stalledCommand = findStalledCommand({
+        transcript,
+        working,
+        viewing,
+        waiting: permissionWaiting || elicitationWaiting,
+        cancelRequested: snapshot !== null && snapshot.cancelRequested === true,
+        thresholdMs: commandStallMs,
+        now: stallNow,
+        dismissedKey: dismissedStallKey,
+      })
+      const stalledToolId = stalledCommand?.toolCallId ?? null
+
+      useEffect(() => {
+        if (stalledCommand === null || stalledCommand.dismissed) return
+        if (lastNotifiedStallRef.current === stalledCommand.stallKey) return
+        lastNotifiedStallRef.current = stalledCommand.stallKey
+        if (clientPrefs.soundEnabled === true && clientPrefs.notifyChannels.waiting === true) {
+          playNotificationChime('waiting')
+        }
+        if (clientPrefs.notifyEnabled === true && clientPrefs.notifyChannels.waiting === true
+          && typeof document !== 'undefined' && document.hidden === true
+          && typeof Notification === 'function' && Notification.permission === 'granted') {
+          try {
+            const elapsedText = formatStallDuration(stalledCommand.elapsedMs, t)
+            const body = t('commandStall.notifyBody', {
+              command: stalledCommand.title || t('tools.kind.execute'),
+              elapsed: elapsedText,
+            })
+            const notification = new Notification(t('commandStall.notifyTitle'), {
+              body,
+              tag: 'dsh-acp-agy:command-stall',
+            })
+            notification.onclick = () => {
+              try { window.focus() } catch {}
+              notification.close?.()
+            }
+          } catch {}
+        }
+      }, [stalledCommand?.stallKey, stalledCommand?.dismissed, clientPrefs.soundEnabled, clientPrefs.notifyEnabled, clientPrefs.notifyChannels.waiting, t])
+
       // Auto-grow the composer textarea to the Host docked floor (36px) and
       // 14-line cap (336px) so the card matches the Host composer height for
       // every draft size; re-fit when panel width changes. Avoid collapsing
@@ -20895,6 +21109,7 @@ ${PLUGIN_UPDATE_STYLE}
           rootSessionId: snapshot?.sessionId ?? null,
           onCancelSubagent: viewing ? null : cancelSubagentSession,
           cancelDisabled: pending || stale,
+          stalledToolId,
           now: timelineNow,
           t,
           paneRef: timelinePaneRef,
@@ -20904,7 +21119,7 @@ ${PLUGIN_UPDATE_STYLE}
         timelinePlans, timelinePlanIndex, timelineActivity, timelineActivityFilter,
         timelineActivityKind, timelineActivityQuery, connected, viewing,
         timelineChanges, timelineSubagents, timelineSubagentMessages, snapshot?.sessionId,
-        pending, stale, timelineNow, activeSlot, t,
+        pending, stale, stalledToolId, timelineNow, activeSlot, t,
         previewFile, filePreviewDirectory, markdown, readWorkspaceFile,
         canOpenFileInWorkspaceSidebar, openFileInWorkspaceSidebar, handleOpenFile,
       ])
@@ -25798,6 +26013,11 @@ ${PLUGIN_UPDATE_STYLE}
       const withinAttachmentLimit = attachments.length <= limits.maxAttachments
       const cancelRequested = snapshot !== null && snapshot.cancelRequested === true
       const stopBusy = stopping || cancelRequested
+      const stopTurn = async () => {
+        setStopping(true)
+        try { await run(() => postAction('/cancel', {})) }
+        finally { if (!revokedRef.current) setStopping(false) }
+      }
       const continuableSession = resolveContinuableSession({
         snapshot, connected, connecting, viewing, idleResumable,
         recentHistory, recentHistoryLoading, observedSession,
@@ -27146,6 +27366,7 @@ ${PLUGIN_UPDATE_STYLE}
             onPreviewAttachment: transcriptEntryActions.previewAttachment,
             onPreviewImage: transcriptEntryActions.previewImage,
             activityExpand,
+            stalledToolId: entry.streaming ? stalledToolId : null,
           })
         })
       }, [
@@ -27155,7 +27376,7 @@ ${PLUGIN_UPDATE_STYLE}
         forkSupported, forkMultiRoot, forkAvailable, pending, snapshotPlatform, handoffAvailable,
         canSelectConfig, stale, resumeBusy, historyViewBusy, resumeOptionsWarning, hasQueuedMessage,
         hasPendingConfigs, stableOpenQuotaModelPicker, stableInsertIntoComposer, stableSendQuestionReply,
-        openRuntime, stableOpenTimelineActivity, sentImageRevision, activityExpand,
+        openRuntime, stableOpenTimelineActivity, sentImageRevision, activityExpand, stalledToolId,
       ])
 
       const renderedTurnNav = useMemo(() => (
@@ -27712,6 +27933,36 @@ ${PLUGIN_UPDATE_STYLE}
               void run(() => postAction('/elicitation', { ...payload, requestId: elicitation.id }))
             },
           }),
+          stalledCommand === null || stalledCommand.dismissed ? null : (() => {
+            const elapsedText = formatStallDuration(stalledCommand.elapsedMs, t)
+            const silentText = formatStallDuration(stalledCommand.silentMs, t)
+            const heading = Math.abs(stalledCommand.elapsedMs - stalledCommand.silentMs) < 5000
+              ? t('commandStall.noOutput', { elapsed: elapsedText })
+              : t('commandStall.silent', { silent: silentText, elapsed: elapsedText })
+            return h('div', {
+              className: 'dsh-agchat-banner dsh-agchat-stall-banner',
+              'data-level': 'warn',
+              role: 'status',
+              'aria-live': 'polite',
+            },
+            h('div', { className: 'dsh-agchat-stall-body' },
+              h('span', { className: 'dsh-agchat-stall-heading' }, heading),
+              stalledCommand.title
+                ? h('span', { className: 'dsh-agchat-stall-command', title: stalledCommand.title }, stalledCommand.title)
+                : null),
+            h('div', { className: 'dsh-agchat-stall-actions' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-button',
+                onClick: () => setDismissedStallKey(stalledCommand.stallKey),
+              }, t('commandStall.keepWaiting')),
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-button dsh-agchat-stall-stop',
+                disabled: pending || cancelRequested,
+                onClick: () => { void stopTurn() },
+              }, t(stopBusy ? 'action.stopping' : 'commandStall.stopTurn'))))
+          })(),
           readingFiles > 0
             ? h('div', {
               id: readingId,
@@ -28006,11 +28257,7 @@ ${PLUGIN_UPDATE_STYLE}
                      'aria-label': t(stopBusy ? 'action.stopping' : 'action.cancel'),
                      'aria-busy': stopBusy,
                      disabled: pending || snapshot.cancelRequested === true,
-                     onClick: async () => {
-                       setStopping(true)
-                       try { await run(() => postAction('/cancel', {})) }
-                       finally { if (!revokedRef.current) setStopping(false) }
-                     },
+                     onClick: () => { void stopTurn() },
                    }, stopBusy ? h('span', { className: 'dsh-agchat-stopping', 'aria-hidden': 'true' }) : h(StopIcon, { size: 16 })))
                 : h('button', {
                   type: 'button',
@@ -29597,6 +29844,23 @@ ${PLUGIN_UPDATE_STYLE}
       const prefsId = useId()
       const updatesId = useId()
       const clientPrefs = useClientPreferences()
+      const formatStallMinutes = (ms) => {
+        const effective = ms > 0 ? ms : DEFAULT_COMMAND_STALL_MS
+        return String(Number((effective / 60_000).toFixed(2)))
+      }
+      const [stallCustomOpen, setStallCustomOpen] = useState(() => !COMMAND_STALL_PRESETS_MS.includes(clientPrefs.commandStallMs))
+      const [stallCustomDraft, setStallCustomDraft] = useState(() => formatStallMinutes(clientPrefs.commandStallMs))
+      useEffect(() => {
+        const isPreset = COMMAND_STALL_PRESETS_MS.includes(clientPrefs.commandStallMs)
+        if (!isPreset) setStallCustomOpen(true)
+        if (clientPrefs.commandStallMs > 0) {
+          setStallCustomDraft(current => (
+            parseSettingsUnit(current, 60_000) === clientPrefs.commandStallMs
+              ? current
+              : formatStallMinutes(clientPrefs.commandStallMs)
+          ))
+        }
+      }, [clientPrefs.commandStallMs])
       const readNotificationPermission = () => (typeof Notification === 'function' ? Notification.permission : 'unsupported')
       const [notifyPermission, setNotifyPermission] = useState(readNotificationPermission)
       const [notifyNotice, setNotifyNotice] = useState(null)
@@ -30682,7 +30946,79 @@ ${PLUGIN_UPDATE_STYLE}
                   id: `${prefsId}-tools`,
                   checked: clientPrefs.activityExpand.tools,
                   onChange: checked => { clientPreferencesStore.setActivityExpand({ tools: checked }) },
-                }))))))
+                })))),
+          h('div', { className: 'dsh-agchat-settings-item' },
+            h('div', { className: 'dsh-agchat-settings-line-text' },
+              h('span', { className: 'dsh-agchat-settings-label', id: `${prefsId}-command-stall` }, t('settings.prefs.commandStall')),
+              h('p', { className: 'dsh-agchat-settings-hint' }, t('settings.prefs.commandStallHint'))),
+            h('div', { className: 'dsh-agchat-settings-chips', role: 'group', 'aria-labelledby': `${prefsId}-command-stall` },
+              [
+                { value: 0, label: t('settings.prefs.commandStallOff') },
+                { value: 60000, label: t('settings.prefs.commandStall1m') },
+                { value: 300000, label: t('settings.prefs.commandStall5m') },
+                { value: 600000, label: t('settings.prefs.commandStall10m') },
+              ].map(option => h('button', {
+                key: String(option.value),
+                type: 'button',
+                className: 'dsh-agchat-settings-chip',
+                'aria-pressed': !stallCustomOpen && clientPrefs.commandStallMs === option.value ? 'true' : 'false',
+                onClick: () => {
+                  setStallCustomOpen(false)
+                  clientPreferencesStore.setCommandStallMs(option.value)
+                },
+              },
+              h('span', { className: 'dsh-agchat-settings-chip-dot', 'aria-hidden': 'true' }),
+              option.label)),
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-settings-chip',
+                'aria-pressed': stallCustomOpen ? 'true' : 'false',
+                onClick: () => {
+                  setStallCustomOpen(true)
+                  if (clientPrefs.commandStallMs === 0) clientPreferencesStore.setCommandStallMs(DEFAULT_COMMAND_STALL_MS)
+                  setStallCustomDraft(formatStallMinutes(clientPrefs.commandStallMs))
+                },
+              },
+              h('span', { className: 'dsh-agchat-settings-chip-dot', 'aria-hidden': 'true' }),
+              t('settings.prefs.commandStallCustom'))),
+            stallCustomOpen ? (() => {
+              const parsedCustomMs = parseSettingsUnit(stallCustomDraft, 60_000)
+              const customValid = parsedCustomMs !== null
+                && parsedCustomMs >= MIN_COMMAND_STALL_MS
+                && parsedCustomMs <= MAX_COMMAND_STALL_MS
+              return h('div', { className: 'dsh-agchat-settings-substrip' },
+                h('div', {
+                  className: 'dsh-agchat-settings-unit-input',
+                  'data-invalid': customValid ? undefined : 'true',
+                },
+                h('input', {
+                  id: `${prefsId}-command-stall-custom`,
+                  className: 'dsh-agchat-settings-input dsh-agchat-settings-number',
+                  type: 'text',
+                  inputMode: 'decimal',
+                  value: stallCustomDraft,
+                  'aria-label': t('settings.prefs.commandStallCustom'),
+                  'aria-invalid': customValid ? undefined : 'true',
+                  'aria-describedby': `${prefsId}-command-stall-custom-hint`,
+                  onChange: event => {
+                    const next = event.target.value
+                    setStallCustomDraft(next)
+                    const nextMs = parseSettingsUnit(next, 60_000)
+                    if (nextMs !== null && nextMs >= MIN_COMMAND_STALL_MS && nextMs <= MAX_COMMAND_STALL_MS) {
+                      clientPreferencesStore.setCommandStallMs(nextMs)
+                    }
+                  },
+                  onBlur: () => {
+                    if (!customValid) setStallCustomDraft(formatStallMinutes(clientPrefs.commandStallMs))
+                  },
+                }),
+                h('span', { className: 'dsh-agchat-settings-unit', 'aria-hidden': 'true' }, t('settings.prefs.commandStallCustomUnit'))),
+                h('p', {
+                  className: 'dsh-agchat-settings-hint',
+                  id: `${prefsId}-command-stall-custom-hint`,
+                  'data-tone': customValid ? undefined : 'warn',
+                }, t('settings.prefs.commandStallCustomHint')))
+            })() : null)))
 
       const updatesSection = h('section', { className: 'dsh-agchat-settings-section', 'aria-labelledby': onboarding ? undefined : `${updatesId}-title` },
         onboarding ? null : sectionHeader(`${updatesId}-title`, t('settings.section.updatesTitle')),
