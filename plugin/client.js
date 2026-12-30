@@ -20012,9 +20012,10 @@ ${PLUGIN_UPDATE_STYLE}
 
       const copySelectedText = async () => {
         if (selectionBar === null) return
+        if (typeof navigator?.clipboard?.writeText !== 'function') return
         const selected = selectionBar.text
         try {
-          await navigator.clipboard?.writeText(selected)
+          await navigator.clipboard.writeText(selected)
         } catch {
           return
         }

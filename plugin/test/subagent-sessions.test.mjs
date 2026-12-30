@@ -87,7 +87,7 @@ function traced(path) {
  */
 async function connectedChat(t, prefix, extraArgs = []) {
   const root = fixtureRoot(prefix)
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }))
   const project = join(root, 'project')
   mkdirSync(project, { recursive: true })
   const canonical = realpathSync(project)
