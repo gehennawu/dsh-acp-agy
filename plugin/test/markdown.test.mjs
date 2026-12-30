@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createMarkdownRenderer, decodeEntities, parseConversationRef, parseFileRef, safeHref, tokenizeCode } from '../src/markdown.js'
+import { createMarkdownRenderer, decodeEntities, isUnclosedCodeFence, parseConversationRef, parseFileRef, safeHref, tokenizeCode } from '../src/markdown.js'
 
 /**
  * Contract tests for the safe Markdown renderer.
@@ -584,4 +584,49 @@ test('mermaid fences delegate to options.renderMermaid when supplied and stay pl
   })
   assert.equal(seen?.code, 'graph TD\n  A --> B')
   assert.ok(elements(custom).some(el => el.props.className === 'custom-mermaid'))
+})
+
+test('streaming reuses completed top-level blocks by identity and defers unclosed fence highlighting', () => {
+  const localRender = createMarkdownRenderer(createElement)
+  const firstPass = localRender('# Intro\n\nParagraph one.\n\n```js\nconst a = 1', { streaming: true })
+  const secondPass = localRender('# Intro\n\nParagraph one.\n\n```js\nconst a = 1\nconst b = 2', { streaming: true })
+  assert.equal(firstPass.length, 3)
+  assert.equal(secondPass.length, 3)
+  assert.equal(secondPass[0], firstPass[0], 'settled heading block keeps element identity')
+  assert.equal(secondPass[1], firstPass[1], 'settled paragraph block keeps element identity')
+  assert.notEqual(secondPass[2], firstPass[2], 'growing tail code block updates')
+  assert.equal(secondPass[2].props['data-streaming-code'], 'true')
+  assert.equal(elements(secondPass[2]).some(el => typeof el.props.className === 'string' && el.props.className.startsWith('dsh-agchat-hl-')), false,
+    'unclosed streaming fence defers syntax tokenization')
+
+  const closedPass = localRender('# Intro\n\nParagraph one.\n\n```js\nconst a = 1\nconst b = 2\n```', { streaming: true })
+  assert.equal(closedPass[0], firstPass[0], 'settled prefix still reuses cached blocks once fence closes')
+  assert.equal(closedPass[2].props['data-streaming-code'], undefined)
+  assert.ok(elements(closedPass[2]).some(el => typeof el.props.className === 'string' && el.props.className.startsWith('dsh-agchat-hl-')),
+    'closed fence highlights immediately even while reply is still streaming')
+
+  // Unclosed mermaid fence during streaming waits before invoking custom mermaid renderer.
+  let mermaidCalls = 0
+  const streamingMermaid = localRender('```mermaid\ngraph TD\n  A --> B', {
+    streaming: true,
+    renderMermaid(code, meta) {
+      mermaidCalls += 1
+      return createElement('div', { key: meta.key, className: 'custom-mermaid' }, code)
+    },
+  })
+  assert.equal(mermaidCalls, 0)
+  assert.equal(streamingMermaid[0].props['data-streaming-code'], 'true')
+  localRender('```mermaid\ngraph TD\n  A --> B\n```', {
+    streaming: true,
+    renderMermaid(code, meta) {
+      mermaidCalls += 1
+      return createElement('div', { key: meta.key, className: 'custom-mermaid' }, code)
+    },
+  })
+  assert.equal(mermaidCalls, 1)
+
+  assert.equal(isUnclosedCodeFence({ type: 'code', raw: '```js\nconst x = 1' }), true)
+  assert.equal(isUnclosedCodeFence({ type: 'code', raw: '```js\nconst x = 1\n```' }), false)
+  assert.equal(isUnclosedCodeFence({ type: 'code', raw: '    indented()' }), false)
+  assert.equal(isUnclosedCodeFence({ type: 'paragraph', raw: '```js' }), false)
 })

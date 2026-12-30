@@ -23,10 +23,41 @@ const MAX_DEPTH = 24
 const MAX_CACHED = 64
 /** Character budget for cached source texts, so a huge reply cannot pin unbounded memory. */
 const MAX_CACHED_CHARS = 512 * 1024
+/** Individual top-level blocks kept for streaming prefix reuse. */
+const MAX_BLOCK_CACHED = 256
+/** Character budget for cached top-level blocks. */
+const MAX_BLOCK_CACHED_CHARS = 256 * 1024
 /** Languages longer than this are truncated in the code-block header. */
 const MAX_LANG = 24
 /** URL schemes an assistant link may navigate to. Everything else renders literally. */
 const SAFE_SCHEME = /^(?:https?:|mailto:)/i
+
+/**
+ * Detect whether a fenced code token has not yet received its closing fence
+ * during streaming, so syntax highlighting and diagram parsing can wait until
+ * the block stabilizes.
+ * @param {unknown} token - top-level marked token.
+ * @returns {boolean} true when `token` is an unclosed fenced code block.
+ */
+export function isUnclosedCodeFence(token) {
+  if (token === null || typeof token !== 'object' || token.type !== 'code') return false
+  if (typeof token.raw !== 'string' || token.raw === '') return false
+  const lines = token.raw.split(/\r?\n/)
+  if (lines.length === 0) return false
+  const openMatch = /^ {0,3}(`{3,}|~{3,})/.exec(lines[0])
+  if (openMatch === null) return false
+  const fenceChar = openMatch[1][0]
+  const fenceLen = openMatch[1].length
+  for (let i = 1; i < lines.length; i += 1) {
+    const line = lines[i]
+    const trimmed = line.replace(/[ \t]+$/, '')
+    const closeMatch = /^ {0,3}(`{3,}|~{3,})$/.exec(trimmed)
+    if (closeMatch !== null && closeMatch[1][0] === fenceChar && closeMatch[1].length >= fenceLen) {
+      return false
+    }
+  }
+  return true
+}
 
 /** Named HTML entities common in Markdown prose; unknown names stay literal. */
 const ENTITIES = {
@@ -447,6 +478,8 @@ export function createMarkdownRenderer(createElement) {
   const h = createElement
   const cache = new Map()
   let cachedChars = 0
+  const blockCache = new Map()
+  let blockCachedChars = 0
 
   /**
    * Render one inline token list.
@@ -619,7 +652,8 @@ export function createMarkdownRenderer(createElement) {
     const code = String(token.text === undefined ? '' : token.text)
     const rawLang = typeof token.lang === 'string' ? token.lang.trim().split(/\s+/)[0] : ''
     const lang = rawLang.slice(0, MAX_LANG)
-    if (lang.toLowerCase() === 'mermaid' && typeof context.renderMermaid === 'function') {
+    const deferHighlight = context.deferHighlight === true
+    if (!deferHighlight && lang.toLowerCase() === 'mermaid' && typeof context.renderMermaid === 'function') {
       const rendered = context.renderMermaid(code, {
         key: context.nextKey(),
         copyLabel: context.labels.copy,
@@ -627,13 +661,17 @@ export function createMarkdownRenderer(createElement) {
       })
       if (rendered !== null && rendered !== undefined) return rendered
     }
-    const tokens = tokenizeCode(code, lang)
+    const tokens = deferHighlight ? null : tokenizeCode(code, lang)
     const codeChildren = tokens === null
       ? code
       : tokens.map((part, index) => (part.kind === null
         ? part.text
         : h('span', { key: `hl${index}`, className: `dsh-agchat-hl-${part.kind}` }, part.text)))
-    return h('div', { key: context.nextKey(), className: 'dsh-agchat-md-code' },
+    return h('div', {
+      key: context.nextKey(),
+      className: 'dsh-agchat-md-code',
+      'data-streaming-code': deferHighlight ? 'true' : undefined,
+    },
       h('div', { className: 'dsh-agchat-md-code-head' },
         h('span', { className: 'dsh-agchat-md-code-lang' }, lang),
         h('button', {
@@ -820,7 +858,7 @@ export function createMarkdownRenderer(createElement) {
   /**
    * Render assistant Markdown into React children.
    * @param {string} text - Markdown source, possibly a streaming prefix.
-   * @param {{copyLabel?: string}} [options] - labels for code-block controls.
+   * @param {{copyLabel?: string, copyPathLabel?: string, openFileLabel?: string, renderMermaid?: Function, onOpenFile?: Function, streaming?: boolean}} [options] - labels and streaming flags.
    * @returns {Array<object | string>} React children; empty text yields [].
    */
   function renderMarkdown(text, options) {
@@ -832,26 +870,85 @@ export function createMarkdownRenderer(createElement) {
     const openFileLabel = typeof settings.openFileLabel === 'string' && settings.openFileLabel !== '' ? settings.openFileLabel : 'Click to preview file'
     const renderMermaid = typeof settings.renderMermaid === 'function' ? settings.renderMermaid : null
     const onOpenFile = typeof settings.onOpenFile === 'function' ? settings.onOpenFile : null
-    const cacheable = (renderMermaid === null || !/mermaid/i.test(source))
+    const streaming = settings.streaming === true
+    const labelKey = `${copyLabel}\u0000${copyPathLabel}\u0000${openFileLabel}`
+    const cacheable = !streaming
+      && (renderMermaid === null || !/mermaid/i.test(source))
       && (onOpenFile === null || !/file:\/\//i.test(source))
-    const key = `${copyLabel}\u0000${copyPathLabel}\u0000${openFileLabel}\u0000${source}`
+    const key = `${labelKey}\u0000${source}`
     const cached = cacheable ? cache.get(key) : undefined
-    if (cached !== undefined) return cached.children
-    const context = {
-      labels: { copy: copyLabel, copyPath: copyPathLabel, openFile: openFileLabel },
-      renderMermaid,
-      onOpenFile,
-      nextKey: (() => {
-        let next = 0
-        return () => {
-          next += 1
-          return `md${next}`
-        }
-      })(),
+    if (cached !== undefined) {
+      cache.delete(key)
+      cache.set(key, cached)
+      return cached.children
     }
+    const labels = { copy: copyLabel, copyPath: copyPathLabel, openFile: openFileLabel }
     let children
     try {
-      children = renderBlocks(lexer(source), context, 0)
+      const tokens = lexer(source)
+      const hasLinkDefs = tokens !== null && typeof tokens === 'object'
+        && tokens.links !== null && typeof tokens.links === 'object'
+        && Object.keys(tokens.links).length > 0
+      let lastMeaningful = -1
+      for (let i = tokens.length - 1; i >= 0; i -= 1) {
+        const token = tokens[i]
+        if (token !== null && typeof token === 'object' && token.type !== 'space' && token.type !== 'def') {
+          lastMeaningful = i
+          break
+        }
+      }
+      children = []
+      let blockIndex = 0
+      for (let i = 0; i < tokens.length; i += 1) {
+        const token = tokens[i]
+        if (token === null || typeof token !== 'object' || token.type === 'space' || token.type === 'def') continue
+        const currentBlock = blockIndex
+        blockIndex += 1
+        const deferHighlight = streaming && i === lastMeaningful && isUnclosedCodeFence(token)
+        const raw = typeof token.raw === 'string' ? token.raw : ''
+        const isMermaidBlock = renderMermaid !== null && token.type === 'code'
+          && typeof token.lang === 'string' && /^mermaid$/i.test(token.lang.trim().split(/\s+/)[0])
+        const blockCacheable = !hasLinkDefs
+          && !deferHighlight
+          && raw !== ''
+          && raw.length <= MAX_BLOCK_CACHED_CHARS
+          && !isMermaidBlock
+          && (onOpenFile === null || !/file:\/\//i.test(raw))
+        const blockKey = blockCacheable ? `${currentBlock}\u0000${labelKey}\u0000${raw}` : ''
+        if (blockCacheable) {
+          const hit = blockCache.get(blockKey)
+          if (hit !== undefined) {
+            blockCache.delete(blockKey)
+            blockCache.set(blockKey, hit)
+            children.push(...hit.elements)
+            continue
+          }
+        }
+        let localKey = 0
+        const blockContext = {
+          labels,
+          renderMermaid,
+          onOpenFile,
+          deferHighlight,
+          nextKey: () => {
+            localKey += 1
+            return `b${currentBlock}-${localKey}`
+          },
+        }
+        const elements = renderBlocks([token], blockContext, 0)
+        if (blockCacheable) {
+          blockCachedChars += raw.length
+          while (blockCache.size > 0 && (blockCache.size >= MAX_BLOCK_CACHED || blockCachedChars > MAX_BLOCK_CACHED_CHARS)) {
+            const oldest = blockCache.keys().next()
+            if (oldest.done === true) break
+            const evicted = blockCache.get(oldest.value)
+            blockCache.delete(oldest.value)
+            blockCachedChars -= evicted.chars
+          }
+          blockCache.set(blockKey, { elements, chars: raw.length })
+        }
+        children.push(...elements)
+      }
     } catch {
       children = [source]
     }

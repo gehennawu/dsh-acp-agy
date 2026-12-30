@@ -378,6 +378,139 @@ window.__ModuleLoader__.load({
     }
     // #endregion scroll-hint-state
 
+    // #region smooth-stream
+    /**
+     * Avoid splitting a UTF-16 surrogate pair when advancing a streaming slice.
+     * @param {string} text - full source string.
+     * @param {number} index - proposed slice end.
+     * @returns {number} safe slice end within `[0, text.length]`.
+     */
+    function clampSafeSliceEnd(text, index) {
+      if (typeof text !== 'string' || text.length === 0) return 0
+      const clamped = Math.max(0, Math.min(text.length, Math.trunc(index)))
+      if (clamped > 0 && clamped < text.length) {
+        const code = text.charCodeAt(clamped - 1)
+        if (code >= 0xd800 && code <= 0xdbff) return Math.min(text.length, clamped + 1)
+      }
+      return clamped
+    }
+
+    /**
+     * Compute the next revealed character count for smooth streaming output.
+     * Catches up across ~140ms so 350ms poll chunks glide smoothly without
+     * falling behind fast streams or replaying already-visible text.
+     * @param {number} displayed - currently displayed character count.
+     * @param {number} target - latest available character count.
+     * @param {number} elapsedMs - milliseconds since previous animation frame.
+     * @returns {number} next character count to reveal.
+     */
+    function nextSmoothTextLength(displayed, target, elapsedMs) {
+      if (!Number.isFinite(target) || target <= 0) return 0
+      if (!Number.isFinite(displayed) || displayed < 0 || displayed >= target) return target
+      const backlog = target - displayed
+      if (backlog <= 2) return target
+      const dt = Number.isFinite(elapsedMs) && elapsedMs > 0 ? Math.min(elapsedMs, 64) : 16
+      const charsPerMs = Math.max(0.08, backlog / 140)
+      const step = Math.max(1, Math.ceil(charsPerMs * dt))
+      return Math.min(target, displayed + step)
+    }
+
+    /**
+     * Respect system reduced-motion preferences before scheduling text animation.
+     * @returns {boolean} true when animations should be skipped.
+     */
+    function prefersReducedMotion() {
+      try {
+        return typeof window !== 'undefined'
+          && typeof window.matchMedia === 'function'
+          && window.matchMedia('(prefers-reduced-motion: reduce)').matches === true
+      } catch {
+        return false
+      }
+    }
+    // #endregion smooth-stream
+
+    // #region turn-top-anchor
+    const TURN_TOP_ANCHOR_OFFSET = 16
+
+    /**
+     * Compute the scrollTop that places a newly sent user turn near the top of
+     * the transcript viewport, leaving room below for the assistant reply.
+     * @param {{turnTop: number, viewportTop: number, scrollTop: number, scrollHeight: number, clientHeight: number, topOffset?: number}} input - DOM measurements.
+     * @returns {number} clamped scrollTop value.
+     */
+    function computeTurnTopScroll(input) {
+      if (!input || typeof input !== 'object') return 0
+      const { turnTop, viewportTop, scrollTop, scrollHeight, clientHeight } = input
+      const topOffset = Number.isFinite(input.topOffset) ? input.topOffset : TURN_TOP_ANCHOR_OFFSET
+      if (!Number.isFinite(turnTop) || !Number.isFinite(viewportTop)
+        || !Number.isFinite(scrollTop) || !Number.isFinite(scrollHeight) || !Number.isFinite(clientHeight)) {
+        return 0
+      }
+      const maxScroll = Math.max(0, scrollHeight - clientHeight)
+      const desired = scrollTop + (turnTop - viewportTop) - topOffset
+      return Math.max(0, Math.min(maxScroll, Math.round(desired)))
+    }
+
+    /**
+     * Whether streaming output extends beyond the currently visible viewport
+     * bottom while the reader is anchored at the start of their turn.
+     * @param {number} scrollHeight - total scrollable height.
+     * @param {number} scrollTop - current scroll offset.
+     * @param {number} clientHeight - visible viewport height.
+     * @param {number} [threshold] - tolerance in px.
+     * @returns {boolean} true when new output sits below the fold.
+     */
+    function isViewportOverflowed(scrollHeight, scrollTop, clientHeight, threshold = 24) {
+      if (!Number.isFinite(scrollHeight) || !Number.isFinite(scrollTop) || !Number.isFinite(clientHeight)) return false
+      return scrollHeight - scrollTop - clientHeight > threshold
+    }
+    // #endregion turn-top-anchor
+
+    // #region selection-quote
+    const MAX_SELECTION_QUOTE_CHARS = 1200
+
+    /**
+     * Normalize selected transcript text before showing the floating quote bar.
+     * @param {unknown} raw - selection text.
+     * @returns {string} cleaned quote text, or empty string when unusable.
+     */
+    function resolveSelectionQuote(raw) {
+      if (typeof raw !== 'string') return ''
+      const trimmed = raw.replace(/\r\n/g, '\n').trim()
+      if (trimmed === '') return ''
+      if (trimmed.length <= MAX_SELECTION_QUOTE_CHARS) return trimmed
+      return `${trimmed.slice(0, MAX_SELECTION_QUOTE_CHARS).trimEnd()}…`
+    }
+
+    /**
+     * Position the floating selection toolbar inside the reading pane, clamped
+     * horizontally and flipping below the selection when top room is tight.
+     * @param {{selectionRect: {left: number, right: number, top: number, bottom: number, width?: number}, containerRect: {left: number, top: number, width: number, height: number}, toolbarWidth?: number, toolbarHeight?: number, margin?: number}} input - geometry.
+     * @returns {{left: number, top: number, placement: 'above' | 'below'}} relative coordinates.
+     */
+    function computeSelectionToolbarPosition(input) {
+      const sel = input?.selectionRect
+      const box = input?.containerRect
+      const toolbarWidth = Number.isFinite(input?.toolbarWidth) && input.toolbarWidth > 0 ? input.toolbarWidth : 148
+      const toolbarHeight = Number.isFinite(input?.toolbarHeight) && input.toolbarHeight > 0 ? input.toolbarHeight : 34
+      const margin = Number.isFinite(input?.margin) ? input.margin : 8
+      if (!sel || !box || !Number.isFinite(box.width) || !Number.isFinite(box.height)) {
+        return { left: margin, top: margin, placement: 'above' }
+      }
+      const centerX = ((sel.left + sel.right) / 2) - box.left
+      const maxLeft = Math.max(margin, box.width - toolbarWidth - margin)
+      const left = Math.max(margin, Math.min(maxLeft, Math.round(centerX - toolbarWidth / 2)))
+      const aboveTop = Math.round(sel.top - box.top - toolbarHeight - margin)
+      if (aboveTop >= margin) {
+        return { left, top: aboveTop, placement: 'above' }
+      }
+      const belowTop = Math.round(sel.bottom - box.top + margin)
+      const maxTop = Math.max(margin, box.height - toolbarHeight - margin)
+      return { left, top: Math.max(margin, Math.min(maxTop, belowTop)), placement: 'below' }
+    }
+    // #endregion selection-quote
+
     // #region chat-width-resize
     /** Durable browser storage key for the user's preferred desktop chat column width. */
     const CHAT_WIDTH_STORAGE_KEY = 'dsh-antigravity-chat:content-width:v1'
@@ -2047,6 +2180,10 @@ window.__ModuleLoader__.load({
       'reuse.edit': 'Edit again',
       'reuse.quote': 'Quote',
       'reuse.resend': 'Resend',
+      'selection.toolbar': 'Selection actions',
+      'selection.quote': 'Quote',
+      'selection.copy': 'Copy',
+      'selection.copied': 'Copied',
       'reuse.confirm': 'Send this text again?',
       'reuse.cancel': 'Cancel',
       'reuse.send': 'Send again',
@@ -3337,6 +3474,10 @@ window.__ModuleLoader__.load({
       'reuse.edit': '重新编辑',
       'reuse.quote': '引用',
       'reuse.resend': '重发',
+      'selection.toolbar': '选中文本操作',
+      'selection.quote': '引用',
+      'selection.copy': '复制',
+      'selection.copied': '已复制',
       'reuse.confirm': '再次发送这段文字？',
       'reuse.cancel': '取消',
       'reuse.send': '确认重发',
@@ -9639,7 +9780,7 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-row[data-kind="user"] .dsh-agchat-copy { width:24px; min-height:24px; }
 @media (pointer: coarse) { .dsh-agchat-row[data-kind="user"] .dsh-agchat-copy { width:44px; min-height:44px; } }
 .dsh-agchat-copy { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; width:20px; height:16px; padding:0; margin:0; border:0; border-radius: var(--dsw-radius-xs); background:transparent; color: var(--dsw-alias-label-secondary); cursor:pointer; }
-.dsh-agchat-copy:hover { color: var(--dsw-alias-label-primary); }
+.dsh-agchat-copy:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-agchat-copy:focus-visible { outline:1px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset:-1px; }
 .dsh-agchat-copy[data-copied="true"] { color: var(--dsw-alias-state-success-primary); }
 .dsh-agchat-copy[data-state="failed"] { color: var(--dsw-alias-state-error-primary); }
@@ -9657,23 +9798,25 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-body ul, .dsh-agchat-body ol { margin:12px 0; padding-inline-start:22px; }
 .dsh-agchat-body li { margin:6px 0; line-height:1.68; }
 .dsh-agchat-body li > p { margin:4px 0; }
-.dsh-agchat-body blockquote { margin:12px 0; padding:2px 0 2px 12px; border-inline-start:3px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }
+.dsh-agchat-body blockquote { margin:12px 0; padding:6px 12px; border-inline-start:3px solid var(--dsw-alias-border-l2); border-radius:0 8px 8px 0; background: color-mix(in srgb, var(--dsw-alias-card-fill) 65%, transparent); color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-body a { color: var(--dsw-alias-state-business-primary); text-decoration:none; overflow-wrap:anywhere; }
 .dsh-agchat-body a:hover { text-decoration:underline; }
 .dsh-agchat-body code { font-family: var(--ds-font-family-code, monospace); font-size: calc(12px + var(--dsh-code-font-delta, 0px)); background: var(--dsw-alias-markdown-inline-code); border:1px solid var(--dsw-alias-border-l2); border-radius:6px; padding:1.5px 6px; }
 .dsh-agchat-body pre { margin:0; padding:0; max-width:100%; background: var(--dsw-alias-markdown-code-block); overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; }
-.dsh-agchat-body pre code { display:block; padding:10px 12px; border:0; background:none; border-radius:0; font-size: var(--dsh-code-font-size, 11px); line-height:1.55; white-space:pre; }
-.dsh-agchat-md-code { margin:8px 0; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; overflow:hidden; max-width:100%; }
-.dsh-agchat-md-code-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:28px; padding:3px 8px 3px 12px; border-bottom:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-markdown-code-block-banner); font-size:11px; line-height:18px; color: var(--dsw-alias-label-tertiary); }
-.dsh-agchat-md-code-lang { font-family: var(--ds-font-family-code, monospace); }
-.dsh-agchat-md-copy { flex:none; display:inline-flex; align-items:center; gap:3px; padding:1px 6px; border:0; border-radius:4px; background:transparent; color: var(--dsw-alias-label-secondary); font:inherit; font-size:11px; cursor:pointer; transition: background .15s ease, color .15s ease; }
-.dsh-agchat-md-copy:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-body pre code { display:block; padding:12px 14px; border:0; background:none; border-radius:0; font-size: var(--dsh-code-font-size, 11px); line-height:1.58; white-space:pre; }
+.dsh-agchat-md-code { margin:12px 0; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; overflow:hidden; max-width:100%; }
+.dsh-agchat-md-code-head { position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:30px; padding:4px 8px 4px 12px; border-bottom:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-markdown-code-block-banner); font-size:11px; line-height:18px; color: var(--dsw-alias-label-tertiary); }
+.dsh-agchat-md-code-lang { font-family: var(--ds-font-family-code, monospace); font-weight:500; letter-spacing:0.01em; }
+.dsh-agchat-md-copy { flex:none; display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border:0; border-radius:6px; background:transparent; color: var(--dsw-alias-label-secondary); font:inherit; font-size:11px; cursor:pointer; transition: background .15s ease, color .15s ease; }
+.dsh-agchat-md-copy:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-agchat-md-copy[data-copied="true"] { color: var(--dsw-alias-state-success-primary); }
 .dsh-agchat-md-copy[data-copied="true"]::before { content:"✓"; }
 .dsh-agchat-md-copy[data-copy-failed="true"] { color: var(--dsw-alias-state-error-primary); }
 .dsh-agchat-md-copy:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
 .dsh-agchat-md-table { margin:14px 0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; }
 .dsh-agchat-body table { width:100%; border-collapse:collapse; font-size: var(--dsh-content-font-size, 14px); line-height:1.6; }
+.dsh-agchat-body tbody tr { transition: background .12s ease; }
+@media (hover:hover) { .dsh-agchat-body tbody tr:hover { background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover) 55%, transparent); } }
 .dsh-agchat-body th, .dsh-agchat-body td { border:0; border-bottom:1px solid var(--dsw-alias-border-l2); padding:10px 12px; text-align:start; vertical-align:top; }
 .dsh-agchat-body th:first-child, .dsh-agchat-body td:first-child { padding-inline-start:0; }
 .dsh-agchat-body th:last-child, .dsh-agchat-body td:last-child { padding-inline-end:0; }
@@ -9720,7 +9863,7 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-details summary { cursor:pointer; font-size:11.5px; color: var(--dsw-alias-label-tertiary); }
 .dsh-agchat-details[data-thinking="true"] summary { color: var(--dsw-alias-state-business-primary); }
 .dsh-agchat-details div { margin-top:6px; font-size: calc(12px + var(--dsh-content-font-delta-secondary, 0px)); line-height:1.6; white-space:pre-wrap; color: var(--dsw-alias-label-secondary); }
-.dsh-agchat-tools { display:flex; flex-direction:column; gap:0; min-width:0; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background: var(--dsw-alias-card-fill); overflow:hidden; container:dsh-agchat-tool-list / inline-size; }
+.dsh-agchat-tools { display:flex; flex-direction:column; gap:0; min-width:0; border:1px solid var(--dsw-alias-border-l1); border-radius:12px; background: var(--dsw-alias-card-fill); box-shadow: var(--dsw-elevation-soft); overflow:hidden; container:dsh-agchat-tool-list / inline-size; }
 .dsh-agchat-row[data-kind="agent"] > .dsh-agchat-tools-group:not(:last-child), .dsh-agchat-row[data-kind="agent"] > .dsh-agchat-activity-static:not(:last-child) { padding-bottom:6px; border-bottom:1px solid var(--dsw-alias-border-l2); }
 .dsh-agchat-tools-group[open] > .dsh-agchat-tools { margin-top:6px; }
 .dsh-agchat-activity-subfold { margin-top:6px; border-left:1.5px solid var(--dsw-alias-border-l1); padding-left:10px; min-width:0; }
@@ -9776,7 +9919,7 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-activity-jump[data-tone='running'] .dsh-agchat-activity-jump-status { color:var(--dsw-alias-state-business-primary); }
 .dsh-agchat-activity-jump[data-tone='done'] .dsh-agchat-activity-jump-status { color:var(--dsw-alias-state-success-primary); }
 .dsh-agchat-activity-jump[data-tone='error'] .dsh-agchat-activity-jump-status { color:var(--dsw-alias-state-error-primary); }
-.dsh-agchat-diff-summary { display:flex; flex-direction:column; min-width:0; max-width:100%; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background: var(--dsw-alias-card-fill); overflow:hidden; }
+.dsh-agchat-diff-summary { display:flex; flex-direction:column; min-width:0; max-width:100%; border:1px solid var(--dsw-alias-border-l1); border-radius:12px; background: var(--dsw-alias-card-fill); box-shadow: var(--dsw-elevation-soft); overflow:hidden; }
 .dsh-agchat-diff-summary-head { display:flex; align-items:center; gap:7px; min-width:0; padding:8px 12px; }
 .dsh-agchat-diff-summary-icon { flex:none; display:inline-flex; align-items:center; justify-content:center; color: var(--dsw-alias-label-secondary); }
 .dsh-agchat-diff-summary-meta { flex:1 1 auto; min-width:0; display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
@@ -10353,7 +10496,8 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-activity-kinds { flex:none; max-width:14em; overflow:hidden; text-overflow:ellipsis; color: var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .dsh-agchat-activity-label { min-width:0; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
 .dsh-agchat-activity-time { margin-inline-start:8px; color:var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
-.dsh-agchat-activity-thought { padding:6px 0; font-size: var(--dsh-content-font-size-secondary, 13px); line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-activity-thought { margin:4px 0 2px; padding:4px 0 4px 12px; border-inline-start:2px solid var(--dsw-alias-border-l2); font-size: var(--dsh-content-font-size-secondary, 13px); line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-tools-group[data-running="true"] .dsh-agchat-activity-thought { border-inline-start-color: var(--dsw-alias-state-business-primary); }
 .dsh-agchat-draft-waiting, .dsh-agchat-receipt { color:var(--dsw-alias-label-secondary); font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
 .dsh-agchat-receipt { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 6px; }
 .dsh-agchat-receipt-source { color:var(--dsw-alias-label-tertiary); font-size:11px; }
@@ -11057,6 +11201,7 @@ button.dsh-agchat-stat-pill:focus-visible { outline:none; box-shadow: 0 0 0 2px 
 @keyframes dsh-agchat-fade { from { opacity:0; } to { opacity:1; } }
 @keyframes dsh-agchat-preview-in { from { opacity:0; transform:translateY(-50%) translateX(-4px); } to { opacity:1; transform:translateY(-50%) translateX(0); } }
 @keyframes dsh-agchat-breathe { 0%, 100% { opacity:1; } 50% { opacity:.52; } }
+@keyframes dsh-agchat-shimmer { 0% { background-position: 180% 0; } 100% { background-position: -80% 0; } }
 @keyframes dsh-agchat-spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
 @keyframes dsh-agchat-flow { to { transform:translateX(100%); } }
 @keyframes dsh-agchat-welcome-float { 0%, 100% { transform:translateY(0) scale(1); } 50% { transform:translateY(-3px) scale(1.05); } }
@@ -11064,7 +11209,14 @@ button.dsh-agchat-stat-pill:focus-visible { outline:none; box-shadow: 0 0 0 2px 
 .dsh-agchat-status[data-state="connecting"] > svg { color: var(--dsw-alias-state-business-primary); animation: dsh-agchat-pulse 1.1s ease-in-out infinite; }
 .dsh-agchat-status[data-state="stale"] > svg { animation: dsh-agchat-pulse 1.6s ease-in-out infinite; }
 .dsh-agchat-body[data-streaming="true"]::after { animation: dsh-agchat-caret .95s steps(2, start) infinite; }
-.dsh-agchat-tools-group[data-running="true"] .dsh-agchat-activity-label { animation: dsh-agchat-breathe 1.6s ease-in-out infinite; }
+.dsh-agchat-tools-group[data-running="true"] .dsh-agchat-activity-label, .dsh-agchat-details[data-thinking="true"] summary { background-image: linear-gradient(110deg, var(--dsw-alias-state-business-primary) 28%, var(--dsw-alias-label-primary) 50%, var(--dsw-alias-state-business-primary) 72%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: dsh-agchat-shimmer 2.1s linear infinite; }
+.dsh-agchat-turn-spacer { flex:0 0 auto; width:100%; pointer-events:none; }
+.dsh-agchat-selection-toolbar { position:absolute; z-index:22; display:inline-flex; align-items:center; gap:2px; padding:3px; border:0; border-radius:999px; corner-shape:round; --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); background: var(--dsw-specific-menu); backdrop-filter: var(--dsw-menu-backdrop-filter); box-shadow: var(--dsw-elevation-prominent); animation: dsh-agchat-pop .14s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.dsh-agchat-selection-btn { display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 10px; border:0; border-radius:999px; corner-shape:round; background:transparent; color: var(--dsw-alias-label-primary); font:inherit; font-size:12px; font-weight:500; line-height:1; white-space:nowrap; cursor:pointer; transition: background .12s ease, color .12s ease; }
+.dsh-agchat-selection-btn:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-agchat-selection-btn:focus-visible { outline:none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color); }
+.dsh-agchat-selection-btn[data-copied="true"] { color: var(--dsw-alias-state-success-primary); }
+.dsh-agchat-selection-sep { width:1px; height:14px; background: var(--dsw-alias-border-l2); flex:none; }
 .dsh-agchat-tool[data-tone="running"] { animation: dsh-agchat-running-glow 1.8s ease-in-out infinite; }
 .dsh-agchat-tool[data-tone="running"] .dsh-agchat-tool-status, .dsh-agchat-subagent[data-state="running"] .dsh-agchat-subagent-state { animation: dsh-agchat-breathe 1.6s ease-in-out infinite; }
 .dsh-agchat-row { animation: dsh-agchat-enter-up .18s cubic-bezier(0.16, 1, 0.3, 1) both; }
@@ -11117,7 +11269,11 @@ button.dsh-agchat-stat-pill:focus-visible { outline:none; box-shadow: 0 0 0 2px 
 @media (prefers-reduced-motion: reduce) {
   .dsh-agchat *, .dsh-agchat *::before, .dsh-agchat *::after { animation:none !important; transition:none !important; }
 }
+@media (prefers-reduced-motion: reduce) {
+  .dsh-agchat-tools-group[data-running="true"] .dsh-agchat-activity-label, .dsh-agchat-details[data-thinking="true"] summary { background-image:none !important; -webkit-background-clip:border-box !important; background-clip:border-box !important; -webkit-text-fill-color:currentColor !important; color: var(--dsw-alias-state-business-primary); }
+}
 body[data-ds-dark-theme] .dsh-agchat-diag, body[data-ds-dark-theme] .dsh-agchat-menu, body[data-ds-dark-theme] .dsh-agchat-scroll-bottom, body[data-ds-dark-theme] .dsh-agchat-turn-panel, body[data-ds-dark-theme] .dsh-agchat-turn-preview, body[data-ds-dark-theme] .dsh-agchat-lightbox-card { --dsw-elevation-stroke-color: var(--dsw-alias-border-l3); }
+body[data-ds-dark-theme] .dsh-agchat-selection-toolbar { --dsw-elevation-stroke-color: var(--dsw-alias-border-l3); }
 body[data-ds-dark-theme] .dsh-agchat-session-popover { --dsw-elevation-stroke-color: var(--dsw-alias-border-l3); }
 body[data-ds-dark-theme] .dsh-agchat-stat-panel { --dsw-elevation-stroke-color: var(--dsw-alias-border-l3); }
 body[data-ds-dark-theme] .dsh-agchat-plan-dock-popover { --dsw-elevation-stroke-color: var(--dsw-alias-border-l3); }
@@ -12667,24 +12823,93 @@ ${PLUGIN_UPDATE_STYLE}
     }
 
     /**
+     * Smoothly reveal newly appended streaming text between poll ticks while
+     * preserving immediate display for settled replies, already-rendered text,
+     * and reduced-motion users.
+     * @param {string} text - latest assistant text.
+     * @param {boolean} streaming - whether this turn is actively streaming.
+     * @returns {string} visible text for the current frame.
+     */
+    function useSmoothStreamingText(text, streaming) {
+      const source = typeof text === 'string' ? text : ''
+      const [shownLen, setShownLen] = useState(() => source.length)
+      const prevSourceRef = useRef(source)
+      const shownLenRef = useRef(source.length)
+      const rafRef = useRef(0)
+      const lastFrameRef = useRef(0)
+      const animate = streaming === true
+        && typeof requestAnimationFrame === 'function'
+        && !prefersReducedMotion()
+
+      useEffect(() => {
+        if (rafRef.current !== 0) {
+          cancelAnimationFrame(rafRef.current)
+          rafRef.current = 0
+        }
+        const prevSource = prevSourceRef.current
+        prevSourceRef.current = source
+        if (!animate) {
+          shownLenRef.current = source.length
+          setShownLen(source.length)
+          return undefined
+        }
+        // Only animate pure forward appends; resets or replacements snap immediately.
+        if (source.length <= shownLenRef.current || !source.startsWith(prevSource.slice(0, shownLenRef.current))) {
+          shownLenRef.current = source.length
+          setShownLen(source.length)
+          return undefined
+        }
+        lastFrameRef.current = typeof performance === 'object' && typeof performance.now === 'function'
+          ? performance.now()
+          : Date.now()
+        const step = (now) => {
+          rafRef.current = 0
+          const ts = Number.isFinite(now) ? now : Date.now()
+          const elapsed = ts - lastFrameRef.current
+          lastFrameRef.current = ts
+          const nextRaw = nextSmoothTextLength(shownLenRef.current, source.length, elapsed)
+          const nextLen = clampSafeSliceEnd(source, nextRaw)
+          shownLenRef.current = nextLen
+          setShownLen(nextLen)
+          if (nextLen < source.length) {
+            rafRef.current = requestAnimationFrame(step)
+          }
+        }
+        rafRef.current = requestAnimationFrame(step)
+        return () => {
+          if (rafRef.current !== 0) {
+            cancelAnimationFrame(rafRef.current)
+            rafRef.current = 0
+          }
+        }
+      }, [source, animate])
+
+      if (!animate || shownLen >= source.length) return source
+      return source.slice(0, clampSafeSliceEnd(source, shownLen))
+    }
+
+    /**
      * Assistant text: Markdown once the chunk is ready, literal text otherwise.
      * @param {{text: string, streaming?: boolean, markdown: ((text: string, options?: object) => Array<object | string>) | null, t: (key: string, params?: object) => string, onOpenFile?: Function | null}} props - text props.
      * @returns {object} body element.
      */
     function AssistantText(props) {
+      const streaming = props.streaming === true
+      const visibleText = useSmoothStreamingText(props.text, streaming)
       const attributes = {
         className: 'dsh-agchat-body',
-        'data-streaming': props.streaming === true ? 'true' : undefined,
+        'data-streaming': streaming ? 'true' : undefined,
       }
       const render = props.markdown
-      if (typeof render !== 'function') return h('div', attributes, props.text)
+      if (typeof render !== 'function') return h('div', attributes, visibleText)
       let children
       try {
-        children = render(props.text, {
+        children = render(visibleText, {
           copyLabel: props.t('markdown.copy'),
           copyPathLabel: props.t('markdown.copyPath'),
           openFileLabel: props.t('markdown.openFile'),
           onOpenFile: typeof props.onOpenFile === 'function' ? props.onOpenFile : undefined,
+          streaming,
           renderMermaid: (code, meta) => h(MermaidDiagram, {
             key: meta.key,
             code,
@@ -12694,7 +12919,7 @@ ${PLUGIN_UPDATE_STYLE}
           }),
         })
       } catch {
-        return h('div', attributes, props.text)
+        return h('div', attributes, visibleText)
       }
       return h('div', { ...attributes, 'data-markdown': 'true' }, children)
     }
@@ -18758,10 +18983,37 @@ ${PLUGIN_UPDATE_STYLE}
       const stateIdentityRef = useRef({ sessionId: null, directory: null })
       const repinFrameRef = useRef(0)
       const lastRegionHeightRef = useRef(-1)
+      const turnAnchorRef = useRef({ active: false, pending: false, prevUserId: '', targetId: '', applied: false })
+      const programmaticScrollUntilRef = useRef(0)
+      const [turnSpacerHeight, setTurnSpacerHeight] = useState(0)
+      const [selectionBar, setSelectionBar] = useState(null)
+      const selectionFrameRef = useRef(0)
+      const selectionCopyTimerRef = useRef(0)
       const phaseRef = useRef('idle')
       const prevHistoryPhaseRef = useRef('idle')
       const currentPermissionCardRef = useRef(null)
       const currentElicitationCardRef = useRef(null)
+
+      const clearTurnAnchor = () => {
+        if (turnAnchorRef.current.active) {
+          turnAnchorRef.current = { active: false, pending: false, prevUserId: '', targetId: '', applied: false }
+        }
+        setTurnSpacerHeight(current => (current === 0 ? 0 : 0))
+      }
+
+      const armTurnAnchor = (entries = transcript) => {
+        let prevUserId = ''
+        if (Array.isArray(entries)) {
+          for (let i = entries.length - 1; i >= 0; i -= 1) {
+            const entry = entries[i]
+            if (entry !== null && typeof entry === 'object' && entry.kind === 'user' && typeof entry.id === 'string') {
+              prevUserId = entry.id
+              break
+            }
+          }
+        }
+        turnAnchorRef.current = { active: true, pending: true, prevUserId, targetId: '', applied: false }
+      }
 
       /**
        * Pin the transcript to its live edge once, after layout, and only when
@@ -18770,11 +19022,13 @@ ${PLUGIN_UPDATE_STYLE}
        * @returns {void}
        */
       const scheduleRepin = () => {
+        if (turnAnchorRef.current.active) return
         if (!stickRef.current) return
         if (repinFrameRef.current !== 0) return
         if (typeof requestAnimationFrame !== 'function') return
         repinFrameRef.current = requestAnimationFrame(() => {
           repinFrameRef.current = 0
+          if (turnAnchorRef.current.active) return
           if (!stickRef.current) return
           const region = scrollRef.current
           if (region === null || region.clientHeight === 0) return
@@ -18785,6 +19039,7 @@ ${PLUGIN_UPDATE_STYLE}
       }
 
       const scrollToBottom = () => {
+        clearTurnAnchor()
         stickRef.current = true
         setShowScrollBottom(false)
         setScrollUnread(false)
@@ -19437,6 +19692,22 @@ ${PLUGIN_UPDATE_STYLE}
       const transcript = idlePreview.transcript
       const turns = useMemo(() => transcriptTurns(transcript), [transcript])
 
+      // The Host exposes the saved conversation currently on screen as
+      // `viewingHistory`; the page then renders that snapshot read-only and
+      // never starts or resumes an agent from it.
+      const viewingHistory = snapshot !== null
+        && typeof snapshot.viewingHistory === 'object'
+        && snapshot.viewingHistory !== null
+        ? {
+          id: typeof snapshot.viewingHistory.id === 'string' ? snapshot.viewingHistory.id : '',
+          title: typeof snapshot.viewingHistory.title === 'string' ? snapshot.viewingHistory.title : '',
+          project: typeof snapshot.viewingHistory.project === 'string' ? snapshot.viewingHistory.project : '',
+          canResume: typeof snapshot.viewingHistory.nativeSessionId === 'string' && snapshot.viewingHistory.nativeSessionId !== '',
+        }
+        : null
+      const viewing = viewingHistory !== null
+      const currentSessionId = snapshot === null || typeof snapshot.sessionId !== 'string' ? '' : snapshot.sessionId
+
       // When the selected project has no matching in-memory transcript, load
       // its latest saved conversation offline (never starting `agy`). Clear the
       // previous preview first so a project switch never flashes stale content.
@@ -19504,7 +19775,16 @@ ${PLUGIN_UPDATE_STYLE}
 
       const handleTranscriptScroll = (event) => {
         if (event.target !== event.currentTarget) return
+        setSelectionBar(current => (current === null ? null : null))
         const region = event.currentTarget
+        if (turnAnchorRef.current.active) {
+          if (Date.now() <= programmaticScrollUntilRef.current) {
+            const overflowed = isViewportOverflowed(region.scrollHeight, region.scrollTop, region.clientHeight)
+            setShowScrollBottom(overflowed)
+            return
+          }
+          clearTurnAnchor()
+        }
         stickRef.current = viewing
           ? region.scrollHeight - region.scrollTop - region.clientHeight <= 12
           : isStickyFor(region.scrollHeight, region.scrollTop, region.clientHeight)
@@ -19520,6 +19800,197 @@ ${PLUGIN_UPDATE_STYLE}
         })
       }
 
+      // Reset turn top-anchor whenever the active conversation surface changes.
+      useEffect(() => {
+        clearTurnAnchor()
+        setSelectionBar(null)
+      }, [viewing, activeSlot, currentSessionId])
+
+      const canQuoteSelection = !viewing && visible && connected && !historyViewBusy && !pending
+      // Floating selection toolbar: selecting text in any user bubble or
+      // assistant body offers one-click quoting into the composer or copying.
+      useEffect(() => {
+        if (!visible || viewing || typeof document === 'undefined' || typeof window === 'undefined') {
+          setSelectionBar(null)
+          return undefined
+        }
+        const clearSelectionTimer = () => {
+          if (selectionCopyTimerRef.current !== 0) {
+            clearTimeout(selectionCopyTimerRef.current)
+            selectionCopyTimerRef.current = 0
+          }
+        }
+        const closestSelectable = (node) => {
+          if (node === null || node === undefined) return null
+          const el = node.nodeType === 1 ? node : node.parentElement
+          return el && typeof el.closest === 'function'
+            ? el.closest('.dsh-agchat-body, .dsh-agchat-bubble')
+            : null
+        }
+        const syncSelectionBar = () => {
+          selectionFrameRef.current = 0
+          const region = scrollRef.current
+          const pane = readingPaneRef.current
+          if (region === null || pane === null) {
+            setSelectionBar(current => (current === null ? null : null))
+            return
+          }
+          const selection = window.getSelection?.()
+          if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+            setSelectionBar(current => (current === null ? null : null))
+            return
+          }
+          const anchorBox = closestSelectable(selection.anchorNode)
+          const focusBox = closestSelectable(selection.focusNode)
+          if (anchorBox === null || focusBox === null || !region.contains(anchorBox) || !region.contains(focusBox)) {
+            setSelectionBar(current => (current === null ? null : null))
+            return
+          }
+          const quoteText = resolveSelectionQuote(selection.toString())
+          if (quoteText === '') {
+            setSelectionBar(current => (current === null ? null : null))
+            return
+          }
+          const range = selection.getRangeAt(0)
+          const rect = range.getBoundingClientRect()
+          if (rect.width === 0 && rect.height === 0) {
+            setSelectionBar(current => (current === null ? null : null))
+            return
+          }
+          const paneRect = pane.getBoundingClientRect()
+          if (rect.bottom < paneRect.top || rect.top > paneRect.bottom) {
+            setSelectionBar(current => (current === null ? null : null))
+            return
+          }
+          const pos = computeSelectionToolbarPosition({
+            selectionRect: rect,
+            containerRect: paneRect,
+            toolbarWidth: canQuoteSelection ? 148 : 78,
+            toolbarHeight: 34,
+          })
+          clearSelectionTimer()
+          setSelectionBar(current => (
+            current !== null && current.text === quoteText
+              && current.left === pos.left && current.top === pos.top
+              && current.placement === pos.placement && !current.copied
+              ? current
+              : { text: quoteText, left: pos.left, top: pos.top, placement: pos.placement, copied: false }
+          ))
+        }
+        const scheduleSync = () => {
+          if (selectionFrameRef.current !== 0) return
+          if (typeof requestAnimationFrame === 'function') {
+            selectionFrameRef.current = requestAnimationFrame(syncSelectionBar)
+          } else {
+            syncSelectionBar()
+          }
+        }
+        const handleKeyDown = (event) => {
+          if (event.key === 'Escape') setSelectionBar(current => (current === null ? null : null))
+        }
+        document.addEventListener('selectionchange', scheduleSync)
+        document.addEventListener('mouseup', scheduleSync)
+        document.addEventListener('keyup', scheduleSync)
+        document.addEventListener('keydown', handleKeyDown)
+        return () => {
+          document.removeEventListener('selectionchange', scheduleSync)
+          document.removeEventListener('mouseup', scheduleSync)
+          document.removeEventListener('keyup', scheduleSync)
+          document.removeEventListener('keydown', handleKeyDown)
+          if (selectionFrameRef.current !== 0) {
+            cancelAnimationFrame(selectionFrameRef.current)
+            selectionFrameRef.current = 0
+          }
+          clearSelectionTimer()
+        }
+      }, [visible, viewing, canQuoteSelection])
+
+      const quoteSelectedText = () => {
+        if (selectionBar === null || !canQuoteSelection) return
+        const quoted = selectionBar.text
+        setSelectionBar(null)
+        try { window.getSelection?.()?.removeAllRanges?.() } catch {}
+        insertIntoComposer(quoted, true)
+        textareaRef.current?.focus?.({ preventScroll: true })
+      }
+
+      const copySelectedText = async () => {
+        if (selectionBar === null) return
+        const selected = selectionBar.text
+        try {
+          await navigator.clipboard?.writeText(selected)
+        } catch {
+          return
+        }
+        setSelectionBar(current => (current === null ? null : { ...current, copied: true }))
+        if (selectionCopyTimerRef.current !== 0) clearTimeout(selectionCopyTimerRef.current)
+        selectionCopyTimerRef.current = setTimeout(() => {
+          selectionCopyTimerRef.current = 0
+          setSelectionBar(null)
+        }, 700)
+      }
+
+      // Pin a newly sent user turn near the top of the viewport so streaming
+      // replies grow downward in place instead of dragging the reader away from
+      // the opening lines.
+      useLayoutEffect(() => {
+        const anchor = turnAnchorRef.current
+        if (!anchor.active || viewing || !visible) return
+        const region = scrollRef.current
+        if (region === null || region.clientHeight === 0) return
+        if (anchor.pending) {
+          let latestUserId = ''
+          for (let i = transcript.length - 1; i >= 0; i -= 1) {
+            const entry = transcript[i]
+            if (entry !== null && typeof entry === 'object' && entry.kind === 'user' && typeof entry.id === 'string') {
+              latestUserId = entry.id
+              break
+            }
+          }
+          if (latestUserId === '' || latestUserId === anchor.prevUserId) return
+          anchor.pending = false
+          anchor.targetId = latestUserId
+          stickRef.current = false
+        }
+        if (anchor.targetId === '') return
+        const target = document.getElementById(turnAnchorId(anchor.targetId))
+        if (target === null || !region.contains(target)) return
+        const regionRect = region.getBoundingClientRect()
+        const targetRect = target.getBoundingClientRect()
+        let contentBottom = targetRect.bottom
+        const children = region.children
+        for (let i = children.length - 1; i >= 0; i -= 1) {
+          const child = children[i]
+          if (child.classList?.contains('dsh-agchat-turn-spacer')) continue
+          const childRect = child.getBoundingClientRect()
+          if (childRect.bottom > contentBottom) contentBottom = childRect.bottom
+          break
+        }
+        const turnBlockHeight = Math.max(targetRect.height, contentBottom - targetRect.top)
+        const desiredSpacer = Math.max(0, Math.round(region.clientHeight - TURN_TOP_ANCHOR_OFFSET - turnBlockHeight - 24))
+        if (Math.abs(turnSpacerHeight - desiredSpacer) > 2) {
+          setTurnSpacerHeight(desiredSpacer)
+          if (!anchor.applied) return
+        }
+        if (!anchor.applied) {
+          const nextTop = computeTurnTopScroll({
+            turnTop: targetRect.top,
+            viewportTop: regionRect.top,
+            scrollTop: region.scrollTop,
+            scrollHeight: region.scrollHeight,
+            clientHeight: region.clientHeight,
+          })
+          programmaticScrollUntilRef.current = Date.now() + 120
+          region.scrollTop = nextTop
+          anchor.applied = true
+        }
+        const overflowed = isViewportOverflowed(region.scrollHeight, region.scrollTop, region.clientHeight)
+        setShowScrollBottom(overflowed)
+        if (!working && desiredSpacer === 0) {
+          anchor.active = false
+        }
+      }, [rev, transcript, working, viewing, visible, turnSpacerHeight, markdown])
+
       useLayoutEffect(() => {
         if (visible && showScrollBottom && !stickRef.current) syncActiveTurn()
         return () => {
@@ -19532,7 +20003,10 @@ ${PLUGIN_UPDATE_STYLE}
         const region = viewing ? historyPreviewScrollRef.current : scrollRef.current
         if (region === null || target === null || !region.contains(target)) return
         if (viewing) historyPreviewStickRef.current = false
-        else stickRef.current = false
+        else {
+          clearTurnAnchor()
+          stickRef.current = false
+        }
         const top = region.scrollTop + target.getBoundingClientRect().top - region.getBoundingClientRect().top - 12
         region.scrollTop = Math.max(0, top)
       }
@@ -19647,20 +20121,6 @@ ${PLUGIN_UPDATE_STYLE}
           if (!revokedRef.current) setRenameBusy(false)
         }
       }
-      // The Host exposes the saved conversation currently on screen as
-      // `viewingHistory`; the page then renders that snapshot read-only and
-      // never starts or resumes an agent from it.
-      const viewingHistory = snapshot !== null
-        && typeof snapshot.viewingHistory === 'object'
-        && snapshot.viewingHistory !== null
-        ? {
-          id: typeof snapshot.viewingHistory.id === 'string' ? snapshot.viewingHistory.id : '',
-          title: typeof snapshot.viewingHistory.title === 'string' ? snapshot.viewingHistory.title : '',
-          project: typeof snapshot.viewingHistory.project === 'string' ? snapshot.viewingHistory.project : '',
-          canResume: typeof snapshot.viewingHistory.nativeSessionId === 'string' && snapshot.viewingHistory.nativeSessionId !== '',
-        }
-        : null
-      const viewing = viewingHistory !== null
       // Only the active card can submit, and a card hidden by history view is
       // not active. This blocks handlers retained from an earlier card even
       // before a pending response refreshes the snapshot.
@@ -20085,7 +20545,6 @@ ${PLUGIN_UPDATE_STYLE}
       const limits = snapshot === null || typeof snapshot.limits !== 'object' || snapshot.limits === null
         ? { maxAttachmentBytes: 262144, maxAttachments: 8 }
         : snapshot.limits
-      const currentSessionId = snapshot === null || typeof snapshot.sessionId !== 'string' ? '' : snapshot.sessionId
       const currentDirectory = connectedDirectory === null ? '' : connectedDirectory
       const sessionPendingConfigs = pendingConfigsFor(draftState.pendingConfigs, currentSessionId, currentDirectory)
       const hasPendingConfigs = Object.keys(sessionPendingConfigs).length > 0
@@ -24893,6 +25352,7 @@ ${PLUGIN_UPDATE_STYLE}
           if (revokedRef.current) return
           if (result.ok === true) {
             rememberSessionWorkspace(connectedDirectory)
+            armTurnAnchor()
             if (typeof result.value === 'object' && result.value !== null) {
               advanceStateEpoch()
               setSnapshot(result.value)
@@ -24933,6 +25393,7 @@ ${PLUGIN_UPDATE_STYLE}
           settleSubmission(promptAttemptRef, result)
           if (result.ok === true) {
             rememberSessionWorkspace(destination)
+            armTurnAnchor()
             promptHistoryRef.current = { index: -1, savedDraft: '' }
             // Clear the shared draft even if this pane unmounted mid-flight.
             setText(current => current === text ? '' : current)
@@ -24969,6 +25430,7 @@ ${PLUGIN_UPDATE_STYLE}
           if (result.ok === true) {
             setQueue(current => current.filter(candidate => candidate.id !== item.id))
             if (revokedRef.current) return
+            armTurnAnchor()
             if (typeof result.value === 'object' && result.value !== null) {
               advanceStateEpoch()
               setSnapshot(result.value)
@@ -25047,6 +25509,7 @@ ${PLUGIN_UPDATE_STYLE}
             setText(current => current === text ? '' : current)
             setAttachments(current => current.filter(attachment => !submittedKeys.has(attachment.key)))
             if (revokedRef.current) return
+            armTurnAnchor()
             if (typeof result.value === 'object' && result.value !== null) {
               advanceStateEpoch()
               setSnapshot(result.value)
@@ -27860,6 +28323,13 @@ ${PLUGIN_UPDATE_STYLE}
               renderedTranscript,
               showingRecentHistory
                 ? h('div', { className: 'dsh-agchat-notice' }, t(continuableSession ? 'notice.recentHistory' : 'history.continueUnavailable'))
+                : null,
+              turnSpacerHeight > 0
+                ? h('div', {
+                  className: 'dsh-agchat-turn-spacer',
+                  'aria-hidden': 'true',
+                  style: { height: `${turnSpacerHeight}px` },
+                })
                 : null)
              : connected
               ? (resumed === null
@@ -27886,6 +28356,29 @@ ${PLUGIN_UPDATE_STYLE}
                       ? h('span', { className: 'dsh-agchat-empty-mode' }, t('mode.offline'))
                        : null,
                     welcomeLaunchMounted ? renderStartCard('welcome') : null))),
+         !viewing && visible && selectionBar !== null
+           ? h('div', {
+             className: 'dsh-agchat-selection-toolbar',
+             role: 'toolbar',
+             'aria-label': t('selection.toolbar'),
+             'data-placement': selectionBar.placement,
+             style: { left: `${selectionBar.left}px`, top: `${selectionBar.top}px` },
+           },
+           canQuoteSelection ? h('button', {
+             type: 'button',
+             className: 'dsh-agchat-selection-btn',
+             onMouseDown: (event) => event.preventDefault(),
+             onClick: quoteSelectedText,
+           }, t('selection.quote')) : null,
+           canQuoteSelection ? h('span', { className: 'dsh-agchat-selection-sep', 'aria-hidden': 'true' }) : null,
+           h('button', {
+             type: 'button',
+             className: 'dsh-agchat-selection-btn',
+             'data-copied': selectionBar.copied ? 'true' : undefined,
+             onMouseDown: (event) => event.preventDefault(),
+             onClick: () => { void copySelectedText() },
+           }, h(CopyIcon, { size: 13 }), t(selectionBar.copied ? 'selection.copied' : 'selection.copy')))
+           : null,
          !viewing && visible && showScrollBottom && turns.length > 0 ? renderedTurnNav : null),
          viewing ? null : h('div', { className: 'dsh-agchat-composer', ref: composerRef },
            !viewing && showScrollBottom && transcript.length > 0
