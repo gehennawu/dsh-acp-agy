@@ -162,7 +162,7 @@ window.__ModuleLoader__.load({
       return ['ready', 'working', 'idle', 'connecting', 'error'].includes(row.phase) ? row.phase : 'error'
     }
 
-    function liveTabLayout(rows, activeSlot, sidebar, width, workspaceDirectory = '') {
+    function liveTabLayout(rows, activeSlot, sidebar, width, workspaceDirectory = '', singleTab = false) {
       const groups = new Map()
       for (const row of rows) {
         if (!groups.has(row.directory)) groups.set(row.directory, [])
@@ -173,8 +173,8 @@ window.__ModuleLoader__.load({
         ? rows.filter(row => normalizeSlotDirectory(row.directory) === targetDirectory)
         : rows
       const active = visibleRows.find(row => row.slot === activeSlot)
-      const capacity = Math.max(1, Math.floor((width - 64) / 120))
-      const tabs = !sidebar ? visibleRows : active
+      const capacity = singleTab ? 1 : Math.max(1, Math.floor((width - 64) / 120))
+      const tabs = !sidebar && !singleTab ? visibleRows : active
         ? [active, ...visibleRows.filter(row => row !== active)].slice(0, capacity)
         : visibleRows.slice(0, capacity)
       return { groups, tabs, hidden: rows.length - tabs.length }
@@ -10629,7 +10629,7 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-scope-seg button { height:22px; padding:0 7px; border:0; border-radius:4px; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:11px; font-weight:500; line-height:1; cursor:pointer; white-space:nowrap; transition:background .12s ease, color .12s ease; }
 .dsh-agchat-scope-seg button:hover { color:var(--dsw-alias-label-primary); }
 .dsh-agchat-scope-seg button[aria-pressed="true"] { background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font-weight:600; box-shadow:0 0 0 1px var(--dsw-alias-border-l1); }
-.dsh-agchat-session-item.dsh-agchat-session-history-item { flex-direction:column; align-items:stretch; gap:2px; }
+.dsh-agchat-session-item.dsh-agchat-session-history-item { flex-direction:column; align-items:stretch; justify-content:center; gap:2px; }
 .dsh-agchat-session-history-head { display:flex; align-items:center; gap:6px; min-width:0; }
 .dsh-agchat-session-history-excerpt { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; overflow-wrap:anywhere; color:var(--dsw-alias-label-tertiary); font-size:11.5px; line-height:1.4; }
 .dsh-agchat-session-history-row { display:flex; flex-direction:column; min-width:0; border-radius:var(--dsw-radius-sm); }
@@ -11421,7 +11421,8 @@ body[data-ds-dark-theme] .dsh-agchat-cli-ref-card { --dsw-elevation-stroke-color
   .dsh-agchat-session-create { min-height:44px; }
   .dsh-agchat-draft-image-remove > span { width:36px; height:36px; }
   .dsh-agchat-copy-row .dsh-agchat-copy-wrap { opacity:1; }
-  .dsh-agchat-copy { width:44px; height:44px; }
+  .dsh-agchat-copy { position:relative; width:24px; height:24px; }
+  .dsh-agchat-copy::after { content:''; position:absolute; inset:-10px -4px; }
   .dsh-agchat-queued button { min-height:44px; }
   .dsh-agchat-details summary { padding:10px 0; }
   summary.dsh-agchat-tools-summary { min-height:44px; line-height:44px; }
@@ -11468,9 +11469,11 @@ body[data-ds-dark-theme] .dsh-agchat-cli-ref-card { --dsw-elevation-stroke-color
   .dsh-agchat-scroll { gap:10px; }
   .dsh-agchat-menu { max-height:min(320px, 50dvh, var(--dsh-agchat-menu-room, 50dvh)); }
   .dsh-agchat-composer { gap:6px; }
-  .dsh-agchat-toolbar { gap:4px; }
-  .dsh-agchat-toolbar > .dsh-agchat-spacer { order:1; flex:1 1 6px; min-width:6px; }
-  .dsh-agchat-toolbar > :is(.dsh-agchat-send, .dsh-agchat-send-group) { order:2; }
+  .dsh-agchat-toolbar { gap:10px; }
+  .dsh-agchat-toolbar > .dsh-agchat-spacer { display:none; }
+  .dsh-agchat-toolbar > .dsh-agchat-add { margin-inline-end:auto; }
+  .dsh-agchat-toolbar > :is(.dsh-agchat-send, .dsh-agchat-send-group) { margin-inline-start:auto; }
+  .dsh-agchat-config-pickers { gap:10px; }
   .dsh-agchat-add { width:28px; height:28px; }
   .dsh-agchat-add svg { width:14px; height:14px; }
   .dsh-agchat-send { width:28px; height:28px; }
@@ -11495,8 +11498,10 @@ body[data-ds-dark-theme] .dsh-agchat-cli-ref-card { --dsw-elevation-stroke-color
   .dsh-agchat-stat-sep { margin:0 3px; }
   .dsh-agchat-composer-context { gap:3px; font-size:11px; line-height:16px; }
   .dsh-agchat-context-ring { width:12px; height:12px; }
-  .dsh-agchat-live-switcher-trigger { height:32px; padding:0 8px; font-size:12px; }
-  .dsh-agchat-live-bar-project { font-size:11px; }
+  .dsh-agchat-quick-new { display:none; }
+  .dsh-agchat-live-tabs { overflow:hidden; }
+  .dsh-agchat-live-switcher-trigger { height:32px; padding:0 8px; margin-inline-start:auto; font-size:12px; }
+  .dsh-agchat-live-bar-project { flex:0 0 auto; max-width:min(220px, 58%); padding:0 8px 0 2px; font-size:12px; }
   .dsh-agchat-live-switcher-menu { max-height:min(320px, 55dvh); }
   .dsh-agchat-history-row { flex-wrap:wrap; }
   .dsh-agchat-history-row-continue { margin-inline-start:auto; }
@@ -18894,6 +18899,23 @@ ${PLUGIN_UPDATE_STYLE}
       const [canSplitTimeline, setCanSplitTimeline] = useState(false)
       const [chatWidth, setChatWidth] = useState(() => readPersistedChatWidth(historyPinStore))
       const [mainWidth, setMainWidth] = useState(0)
+      const [narrowViewport, setNarrowViewport] = useState(() => (
+        typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+          ? window.matchMedia('(max-width: 600px)').matches
+          : false
+      ))
+      useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+        const query = window.matchMedia('(max-width: 600px)')
+        const sync = () => setNarrowViewport(query.matches)
+        sync()
+        if (typeof query.addEventListener === 'function') {
+          query.addEventListener('change', sync)
+          return () => query.removeEventListener('change', sync)
+        }
+        query.addListener?.(sync)
+        return () => query.removeListener?.(sync)
+      }, [])
       const [resizingSide, setResizingSide] = useState(null)
       const [timelineTick, setTimelineTick] = useState(() => Date.now())
       const [sessionMenuExpanded, setSessionMenuExpanded] = useState(false)
@@ -27319,7 +27341,7 @@ ${PLUGIN_UPDATE_STYLE}
         * @returns {object | null} icon button, or null without multi-session support.
         */
        const renderQuickNew = () => {
-         if (!hasSessionSlots) return null
+         if (!hasSessionSlots || narrowViewport) return null
          return h('button', {
            type: 'button',
            className: 'dsh-agchat-iconbtn dsh-agchat-quick-new',
@@ -27455,7 +27477,8 @@ ${PLUGIN_UPDATE_STYLE}
           || connectedDirectory
           || ((connected || connecting) ? lockedPath : '')
           || (inRightSidebar ? preferredSlotDirectory : '')
-        const { groups, tabs, hidden } = liveTabLayout(rows, activeSlot, inRightSidebar, stripWidth, tabWorkspaceDirectory)
+        const singleLiveTab = !inRightSidebar && narrowViewport
+        const { groups, tabs, hidden } = liveTabLayout(rows, activeSlot, inRightSidebar, stripWidth, tabWorkspaceDirectory, singleLiveTab)
          const collapsed = tabs.length === 0 && hidden > 0
          const activeTab = tabs.find(row => row.slot === activeSlot) ?? null
          const barDirectory = tabs.length === 0

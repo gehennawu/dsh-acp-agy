@@ -199,6 +199,8 @@ test('touch controls are at least 44px and form text is 16px', () => {
   assert.match(coarse, /\.dsh-agchat-iconbtn::after \{ content:''; position:absolute; inset:-6px -1px; \}/)
   assert.match(coarse, /\.dsh-agchat-add::after \{ content:''; position:absolute; inset:-6px; \}/)
   assert.match(coarse, /\.dsh-agchat-send::after \{ content:''; position:absolute; inset:-8px; \}/)
+  assert.match(rule(coarse, '.dsh-agchat-copy'), /position:relative; width:24px; height:24px;/)
+  assert.match(coarse, /\.dsh-agchat-copy::after \{ content:''; position:absolute; inset:-10px -4px; \}/)
   assert.match(rule(coarse, '.dsh-agchat-toolbar .dsh-agchat-send-group'), /gap:20px/)
   assert.match(rule(coarse, '.dsh-agchat-usage-refresh'), /min-height:44px/)
   assert.match(rule(coarse, '.dsh-agchat-send'), /position:relative;/)
@@ -210,6 +212,11 @@ test('touch controls are at least 44px and form text is 16px', () => {
   assert.match(rule(coarse, '.dsh-agchat-attachment button'), /min-width:44px/)
   assert.match(rule(coarse, '.dsh-agchat-attachment button'), /min-height:44px/)
   assert.match(rule(coarse, '.dsh-agchat-lightbox-zoom button, .dsh-agchat-hit-nav .dsh-agchat-button, .dsh-agchat-session-pin, .dsh-agchat-session-row-more'), /min-height:44px/)
+  assert.match(
+    rule(CSS, '.dsh-agchat-session-item.dsh-agchat-session-history-item'),
+    /justify-content:center/,
+    'column history rows center vertically against 44px touch-height action icons',
+  )
   assert.match(
     rule(coarse, '.dsh-agchat-input'),
     /font-size: max\(16px, var\(--dsh-content-font-size, 14px\)\)/,
@@ -239,9 +246,11 @@ test('narrow panels and short keyboards recompute space instead of hiding the co
   assert.match(narrow, /\.dsh-agchat-iconbtn \{ width:32px; height:32px; border-radius:8px; \}/)
   assert.match(narrow, /\.dsh-agchat-chip-title \{ flex:0 1 auto; height:32px; min-height:32px; max-width:min\(168px, 40vw\);/)
   assert.match(narrow, /@media \(max-width: 420px\)/)
-  assert.match(narrow, /\.dsh-agchat-toolbar \{ gap:4px; \}/)
-  assert.match(narrow, /\.dsh-agchat-toolbar > \.dsh-agchat-spacer \{ order:1; flex:1 1 6px; min-width:6px; \}/)
-  assert.match(narrow, /\.dsh-agchat-toolbar > :is\(\.dsh-agchat-send, \.dsh-agchat-send-group\) \{ order:2; \}/)
+  assert.match(narrow, /\.dsh-agchat-toolbar \{ gap:10px; \}/)
+  assert.match(narrow, /\.dsh-agchat-toolbar > \.dsh-agchat-spacer \{ display:none; \}/)
+  assert.match(narrow, /\.dsh-agchat-toolbar > \.dsh-agchat-add \{ margin-inline-end:auto; \}/)
+  assert.match(narrow, /\.dsh-agchat-toolbar > :is\(\.dsh-agchat-send, \.dsh-agchat-send-group\) \{ margin-inline-start:auto; \}/)
+  assert.match(narrow, /\.dsh-agchat-config-pickers \{ gap:10px; \}/)
   assert.match(narrow, /\.dsh-agchat-add \{ width:28px; height:28px; \}/)
   assert.match(narrow, /\.dsh-agchat-send \{ width:28px; height:28px; \}/)
   assert.match(narrow, /\.dsh-agchat-queued \{ flex-wrap:wrap; \}/)
@@ -662,10 +671,12 @@ test('unified composer session bar expands upward and adapts cleanly on mobile v
   )
   assert.match(CSS, /\.dsh-agchat-live-switcher-menu \{[^}]*bottom:calc\(100% \+ 6px\); top:auto;/)
   assert.match(narrow, /\.dsh-agchat-composer-dock \{ flex-wrap:wrap; row-gap:2px; column-gap:4px; padding-top:0; \}/)
-  assert.match(narrow, /\.dsh-agchat-live-bar-project \{ font-size:11px; \}/)
+  assert.match(narrow, /\.dsh-agchat-quick-new \{ display:none; \}/)
+  assert.match(narrow, /\.dsh-agchat-live-tabs \{ overflow:hidden; \}/)
+  assert.match(narrow, /\.dsh-agchat-live-bar-project \{ flex:0 0 auto; max-width:min\(220px, 58%\); padding:0 8px 0 2px; font-size:12px; \}/)
   assert.doesNotMatch(narrow, /\.dsh-agchat-stat-detail-inline \{ display:none; \}/)
   assert.doesNotMatch(narrow, /\[data-composer-stat='usage'\] \.dsh-agchat-stat-label \{ display:none; \}/)
   assert.match(narrow, /\.dsh-agchat-stat-panel \{ max-width:min\(340px, calc\(100vw - 24px\)\); \}/)
-  assert.match(narrow, /\.dsh-agchat-live-switcher-trigger \{ height:32px; padding:0 8px; font-size:12px; \}/)
+  assert.match(narrow, /\.dsh-agchat-live-switcher-trigger \{ height:32px; padding:0 8px; margin-inline-start:auto; font-size:12px; \}/)
   assert.match(CSS, /\.dsh-agchat\[data-keyboard-open='true'\] \.dsh-agchat-live-sessions \{ display:none; \}/)
 })

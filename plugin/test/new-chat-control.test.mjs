@@ -30,8 +30,8 @@ test('project choices start directly in the selected directory and keep popovers
   assert.match(SOURCE, /closeNewChatMenu\(false\)\s*openNewProjectFlow\(\)/)
 })
 
-test('the bottom shortcut is plus-only, available only with session slots, and adds no extra ref', () => {
-  assert.match(SOURCE, /const renderQuickNew = \(\) => \{\s*if \(!hasSessionSlots\) return null/)
+test('the bottom shortcut is plus-only, available only with session slots on non-mobile viewports, and adds no extra ref', () => {
+  assert.match(SOURCE, /const renderQuickNew = \(\) => \{\s*if \(!hasSessionSlots \|\| narrowViewport\) return null/)
   assert.match(SOURCE, /\}, h\(PlusIcon, \{ size: 16 \}\)\)/)
   assert.doesNotMatch(SOURCE, /quickNewRef/)
 })

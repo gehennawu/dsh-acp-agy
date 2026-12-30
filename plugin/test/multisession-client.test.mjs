@@ -297,6 +297,11 @@ test('compact tabs pin the selected slot and count only hidden conversations; gr
   assert.equal(mainSameWorkspace.hidden, 2)
   assert.deepEqual([...mainSameWorkspace.groups], [['/a', [rows[0], rows[2]]], ['/b', [rows[1], rows[3]]]])
   assert.deepEqual(layout(300, false, 'd', '').tabs, rows)
+  // Mobile single-tab mode keeps only the active tab visible and folds all others into the switcher.
+  const mobileSingle = slotApi.liveTabLayout(rows, 'c', false, 390, '/a', true)
+  assert.deepEqual(mobileSingle.tabs, [rows[2]])
+  assert.equal(mobileSingle.hidden, 3)
+  assert.deepEqual([...mobileSingle.groups], [['/a', [rows[0], rows[2]]], ['/b', [rows[1], rows[3]]]])
 })
 
 test('waiting overrides running only for the affected slot; idle is paused rather than ready', () => {
