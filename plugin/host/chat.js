@@ -297,21 +297,21 @@ function clipDiffSide(text) {
  * @param {string} text - agent-reported tool text block.
  * @returns {string} cleaned text for display.
  */
-export function sanitizeToolText(text) {
+export function sanitizeToolText(text, { preserveNulls = false } = {}) {
   if (typeof text !== 'string' || text === '') return ''
-  let cleaned = text.includes('\u0000') ? text.replace(/\u0000+/gu, '') : text
+  let cleaned = !preserveNulls && text.includes('\u0000') ? text.replace(/\u0000+/gu, '') : text
   cleaned = cleaned.replace(/^Created At: [^\r\n]+\r?\nCompleted At: [^\r\n]+\r?\n/u, '')
   return cleaned
 }
 
-function toolContentText(content, diffMode = 'path') {
+function toolContentText(content, diffMode = 'path', { preserveNulls = false } = {}) {
   if (!Array.isArray(content)) return ''
   const parts = []
   for (const item of content) {
     if (typeof item !== 'object' || item === null) continue
     if (item.type === 'content') {
       const block = item.content
-      if (block?.type === 'text' && typeof block.text === 'string') parts.push(sanitizeToolText(block.text))
+      if (block?.type === 'text' && typeof block.text === 'string') parts.push(sanitizeToolText(block.text, { preserveNulls }))
       else if (block?.type === 'image') parts.push('[image]')
       else if (block?.type === 'audio') parts.push('[audio]')
       else if (block?.type === 'resource_link' && typeof block.name === 'string') parts.push(block.name)
@@ -429,7 +429,9 @@ function permissionDiffs(content, record) {
     let scanned = 0
     for (const item of content) {
       if (typeof item !== 'object' || item === null || item.type !== 'diff') continue
-      const path = boundedString(item.path, MAX_TOOL_DIFF_PATH)
+      const path = typeof item.path === 'string' && item.path.replace(/^ +| +$/gu, '') !== ''
+        ? item.path.replace(/^ +| +$/gu, '')
+        : null
       if (path === null || typeof item.newText !== 'string') continue
       if (scanned >= MAX_PERMISSION_DIFF_SCAN) {
         omitted = true
@@ -448,7 +450,9 @@ function permissionDiffs(content, record) {
   const recorded = Array.isArray(record.diffs) ? record.diffs : []
   for (const item of recorded) {
     if (typeof item !== 'object' || item === null) continue
-    const path = boundedString(item.path, MAX_TOOL_DIFF_PATH)
+    const path = typeof item.path === 'string' && item.path.replace(/^ +| +$/gu, '') !== ''
+      ? item.path.replace(/^ +| +$/gu, '')
+      : null
     if (path === null || typeof item.newText !== 'string') continue
     // The request wins its paths; a path it reported is never duplicated from
     // the record. Genuine repeated edits of one path inside either source are
@@ -521,13 +525,17 @@ function stripStructuredDiffLines(detail, diffs) {
  * @param {unknown} value - `locations` from a tool call or permission request.
  * @returns {Array<{path: string, line: number | null}>} bounded locations.
  */
-export function normalizeToolLocations(value) {
+export function normalizeToolLocations(value, { escapeDisplay = false } = {}) {
   if (!Array.isArray(value)) return []
   const locations = []
   for (const item of value) {
     if (typeof item !== 'object' || item === null) continue
-    const path = boundedString(item.path, MAX_PERMISSION_LOCATION_PATH)
-    if (path === null) continue
+    const path = escapeDisplay
+      ? (typeof item.path === 'string' && item.path.replace(/^ +| +$/gu, '') !== ''
+        ? escapePermissionDisplayText(item.path, { preserveNewlines: false, maxLength: MAX_PERMISSION_LOCATION_PATH })
+        : null)
+      : boundedString(item.path, MAX_PERMISSION_LOCATION_PATH)
+    if (path === null || path === '') continue
     const line = Number.isInteger(item.line) && item.line >= 0 && item.line <= Number.MAX_SAFE_INTEGER
       ? item.line
       : null
@@ -1284,9 +1292,83 @@ function appendCompactionBlock(entry, block) {
   entry.summary.push(block)
 }
 
+/** Hidden/control/format/replacement characters escaped on permission prompts. */
+const PERMISSION_HIDDEN_CHAR_RE = /[\t\r\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\uFFFD\p{Cf}]/u
+
+/**
+ * Render control characters, tabs, bare carriage returns, invisible Unicode
+ * format characters (such as BiDi overrides or zero-width marks), and Unicode
+ * replacement characters as visible escape sequences for permission prompts
+ * (aligned with Antigravity CLI 1.6.7 approval hardening).
+ *
+ * Escaping and bounding are performed together at Unicode code-point boundaries,
+ * so truncation never splits an escape sequence (`\x1b`, `\u202e`, `\u{...}`)
+ * or a UTF-16 surrogate pair. Normal printable text and (when `preserveNewlines`
+ * is true) standard line breaks (`\n` and `\r\n`) are returned unchanged.
+ * @param {unknown} value - raw agent-reported permission field.
+ * @param {{preserveNewlines?: boolean, maxLength?: number, ellipsis?: boolean}} [options] - formatting and length bounds.
+ * @returns {string} display-safe string with hidden characters made visible.
+ */
+export function escapePermissionDisplayText(value, { preserveNewlines = false, maxLength = Infinity, ellipsis = false } = {}) {
+  if (typeof value !== 'string' || value === '' || maxLength <= 0) return ''
+  const text = preserveNewlines
+    ? value.replace(/\r\n/gu, '\n').replace(/^[ \n]+|[ \n]+$/gu, '')
+    : value.replace(/^ +| +$/gu, '')
+  if (text === '') return ''
+  if (text.length <= maxLength && !PERMISSION_HIDDEN_CHAR_RE.test(text) && (preserveNewlines || !text.includes('\n'))) {
+    return text
+  }
+  let out = ''
+  let truncated = false
+  for (const ch of text) {
+    let piece = ch
+    if (ch === '\t') piece = '\\t'
+    else if (ch === '\r') piece = '\\r'
+    else if (ch === '\n') piece = preserveNewlines ? '\n' : '\\n'
+    else if (PERMISSION_HIDDEN_CHAR_RE.test(ch)) {
+      const code = ch.codePointAt(0)
+      if (code <= 0xff) piece = `\\x${code.toString(16).padStart(2, '0')}`
+      else if (code <= 0xffff) piece = `\\u${code.toString(16).padStart(4, '0')}`
+      else piece = `\\u{${code.toString(16)}}`
+    }
+    if (out.length + piece.length > maxLength) {
+      truncated = true
+      break
+    }
+    out += piece
+  }
+  return truncated && ellipsis ? `${out}…` : out
+}
+
+/**
+ * Normalize one ACP permission option label into a bounded single-line display
+ * string, stripping ANSI/control/format characters and falling back safely.
+ * @param {unknown} name - reported option name.
+ * @param {string} optionId - reported option id.
+ * @returns {string} bounded non-empty display label.
+ */
+export function normalizePermissionOptionName(name, optionId) {
+  return boundedSingleLine(name, MAX_PERMISSION_TITLE)
+    ?? boundedSingleLine(optionId, MAX_PERMISSION_TITLE)
+    ?? (escapePermissionDisplayText(optionId, { preserveNewlines: false, maxLength: MAX_PERMISSION_TITLE }) || 'Option')
+}
+
+/**
+ * Strip ANSI escape sequences, C0/C1 control characters and Unicode format
+ * characters into one bounded single-line label.
+ * @param {unknown} value - raw agent-reported header, reason or option label.
+ * @param {number} max - character cap.
+ * @returns {string | null} cleaned single-line string, or null when empty.
+ */
 function boundedSingleLine(value, max) {
   if (typeof value !== 'string') return null
-  const text = value.replace(/[\u0000-\u001f\u007f]+/gu, ' ').trim()
+  const text = value
+    .replace(/\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/gu, '')
+    .replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/gu, '')
+    .replace(/\u001b[@-_]/gu, '')
+    .replace(/\p{Cf}/gu, '')
+    .replace(/[\u0000-\u001f\u007f-\u009f]+/gu, ' ')
+    .trim()
   if (text === '') return null
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`
 }
@@ -1353,18 +1435,21 @@ export function normalizePermissionToolCall(toolCall, known = null, requestMeta 
   const toolCallId = typeof request.toolCallId === 'string'
     ? request.toolCallId
     : typeof record.toolCallId === 'string' ? record.toolCallId : ''
-  const title = boundedString(request.title, MAX_PERMISSION_TITLE)
-    ?? boundedString(record.title, MAX_PERMISSION_TITLE)
-    ?? toolCallId
-  const kind = boundedString(request.kind, MAX_PERMISSION_KIND)
-    ?? boundedString(record.kind, MAX_PERMISSION_KIND)
-  const status = boundedString(request.status, MAX_PERMISSION_KIND)
-    ?? boundedString(record.status, MAX_PERMISSION_KIND)
-  const requestedLocations = normalizeToolLocations(request.locations)
+  const rawTitle = typeof request.title === 'string' && request.title.replace(/^ +| +$/gu, '') !== ''
+    ? request.title
+    : typeof record.title === 'string' && record.title.replace(/^ +| +$/gu, '') !== ''
+      ? record.title
+      : toolCallId
+  const title = escapePermissionDisplayText(rawTitle, { preserveNewlines: false, maxLength: MAX_PERMISSION_TITLE })
+  const kind = boundedSingleLine(request.kind, MAX_PERMISSION_KIND)
+    ?? boundedSingleLine(record.kind, MAX_PERMISSION_KIND)
+  const status = boundedSingleLine(request.status, MAX_PERMISSION_KIND)
+    ?? boundedSingleLine(record.status, MAX_PERMISSION_KIND)
+  const requestedLocations = normalizeToolLocations(request.locations, { escapeDisplay: true })
   const locations = requestedLocations.length > 0
     ? requestedLocations
-    : normalizeToolLocations(record.locations)
-  const requestText = Array.isArray(request.content) ? toolContentText(request.content, 'omit') : ''
+    : normalizeToolLocations(record.locations, { escapeDisplay: true })
+  const requestText = Array.isArray(request.content) ? toolContentText(request.content, 'omit', { preserveNulls: true }) : ''
   const projection = permissionDiffs(request.content, record)
   let detail = requestText
   if (detail === '') {
@@ -1373,6 +1458,10 @@ export function normalizePermissionToolCall(toolCall, known = null, requestMeta 
       projection.diffs,
     )
   }
+  const diffs = projection.diffs.map(diff => ({
+    ...diff,
+    path: escapePermissionDisplayText(diff.path, { preserveNewlines: false, maxLength: MAX_TOOL_DIFF_PATH }),
+  }))
   const autoReview = normalizeAutoReview(requestMeta)
     ?? normalizeAutoReview(request._meta)
     ?? (typeof record.autoReview === 'object' && record.autoReview !== null ? record.autoReview : null)
@@ -1382,8 +1471,8 @@ export function normalizePermissionToolCall(toolCall, known = null, requestMeta 
     kind,
     status,
     locations,
-    detail: boundedDetail(detail, MAX_PERMISSION_DETAIL),
-    diffs: projection.diffs,
+    detail: escapePermissionDisplayText(detail, { preserveNewlines: true, maxLength: MAX_PERMISSION_DETAIL, ellipsis: true }),
+    diffs,
     diffsTruncated: projection.diffsTruncated,
     ...(autoReview !== null ? { autoReview } : {}),
   }
@@ -6420,7 +6509,7 @@ export class AntigravityChat {
         .filter(option => typeof option?.optionId === 'string' && option.optionId !== '')
         .map(option => ({
           optionId: option.optionId,
-          name: typeof option.name === 'string' ? option.name : option.optionId,
+          name: normalizePermissionOptionName(option.name, option.optionId),
           kind: typeof option.kind === 'string' ? option.kind : null,
         }))
       : []
@@ -7176,7 +7265,7 @@ export function isMaskedProviderErrorTurn(turn) {
   if (typeof turn !== 'object' || turn === null || turn.kind !== 'agent') return false
   if (turn.stopReason !== 'end_turn' || turn.streaming === true || turn.error) return false
   if (typeof turn.text !== 'string') return false
-  return /^\s*⚠\s*(?:Agent execution terminated due to error|agent executor error|There was a network issue|API error)/iu.test(turn.text)
+  return /^\s*⚠\s*(?:Agent execution terminated due to error|agent executor error|There was a network issue|API error|The response was blocked by content safety filters|This feature is not available in your location)/iu.test(turn.text)
 }
 
 /**

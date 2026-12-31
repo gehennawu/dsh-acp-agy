@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
-import { AntigravityChat, normalizePermissionToolCall } from '../host/chat.js'
+import {
+  AntigravityChat,
+  escapePermissionDisplayText,
+  normalizeAutoReview,
+  normalizePermissionOptionName,
+  normalizePermissionToolCall,
+  sanitizeToolText,
+} from '../host/chat.js'
 import { normalizeConfig } from '../host/config.js'
 
 /**
@@ -210,4 +220,119 @@ test('a count-capped tool list makes the sparse permission card say it is incomp
     'an omitted diff keeps its path line instead of vanishing')
   assert.equal(chat.choosePermission('allow-once').ok, true)
   await waitFor(() => chat.getSnapshot().phase === 'ready')
+})
+
+test('permission card escapes hidden control, BiDi, NUL, and replacement characters while keeping normal newlines and diff bodies', () => {
+  assert.equal(escapePermissionDisplayText('normal text'), 'normal text')
+  assert.equal(escapePermissionDisplayText('line1\r\nline2', { preserveNewlines: true }), 'line1\nline2')
+  assert.equal(escapePermissionDisplayText('\tcmd\r\x1b[31m\u202e\u200b\ufffd'), '\\tcmd\\r\\x1b[31m\\u202e\\u200b\\ufffd')
+
+  // Bounding stops at code-point boundaries without splitting escape sequences or surrogate pairs.
+  assert.equal(escapePermissionDisplayText('abc\u202e', { maxLength: 6 }), 'abc')
+  assert.equal(escapePermissionDisplayText('abc\u202e', { maxLength: 9 }), 'abc\\u202e')
+  assert.equal(escapePermissionDisplayText('a\u{e0001}z', { maxLength: 8 }), 'a')
+  assert.equal(escapePermissionDisplayText('a\u{e0001}z', { maxLength: 10 }), 'a\\u{e0001}')
+  assert.equal(escapePermissionDisplayText('ab😀cd', { maxLength: 3 }), 'ab')
+  assert.equal(escapePermissionDisplayText('ab😀cd', { maxLength: 4 }), 'ab😀')
+  assert.equal(escapePermissionDisplayText('abc\u202e', { maxLength: 5, ellipsis: true }), 'abc…')
+
+  const normalized = normalizePermissionToolCall({
+    toolCallId: 'tool-sec',
+    title: 'Run\tcommand\r\x1b[31m\u202e',
+    kind: 'execute\x1b[0m',
+    status: 'pending\u200b',
+    locations: [
+      { path: '\t/ws/safe\u202ecmd.sh\r', line: 3 },
+      { path: '\ufeff/ws/bom.sh\n', line: 4 },
+      { path: '\t', line: 5 },
+    ],
+    content: [
+      { type: 'content', content: { type: 'text', text: 'echo ok\r\n\t# hidden\rrm -rf /\u0000\u202e\ufffd' } },
+      { type: 'diff', path: '\t/ws/\tfile\u200b.txt\r', oldText: '\tindent', newText: '\tindent2' },
+    ],
+  })
+
+  assert.equal(normalized.title, 'Run\\tcommand\\r\\x1b[31m\\u202e')
+  assert.equal(normalized.kind, 'execute')
+  assert.equal(normalized.status, 'pending')
+  assert.equal(normalized.locations[0].path, '\\t/ws/safe\\u202ecmd.sh\\r')
+  assert.equal(normalized.locations[1].path, '\\ufeff/ws/bom.sh\\n')
+  assert.equal(normalized.locations[2].path, '\\t')
+  assert.equal(normalized.detail, 'echo ok\n\\t# hidden\\rrm -rf /\\x00\\u202e\\ufffd')
+  assert.equal(sanitizeToolText('W\u0000S\u0000L'), 'WSL', 'regular tool output still strips PowerShell NUL bytes')
+  assert.equal(normalized.diffs[0].path, '\\t/ws/\\tfile\\u200b.txt\\r')
+  assert.equal(normalized.diffs[0].oldText, '\tindent', 'code diff bodies keep literal tabs for readability')
+  assert.equal(normalized.diffs[0].newText, '\tindent2')
+
+  const review = normalizeAutoReview({
+    antigravity: {
+      autoReview: {
+        decision: '\x1b[33mescalated\u202e',
+        mode: 'auto\u200b',
+        trigger: { type: 'rule\x1b]0;spoof\x07', detail: 'Reason\u202e\x1b[31m blocked' },
+      },
+    },
+  })
+  assert.deepEqual(review, {
+    decision: 'escalated',
+    mode: 'auto',
+    trigger: { type: 'rule', detail: 'Reason blocked' },
+  })
+})
+
+test('permission option names strip ANSI/control/format characters and fall back safely within bounds', async t => {
+  assert.equal(normalizePermissionOptionName('\x1b[32mAllow\u202e once\n', 'allow-once'), 'Allow once')
+  assert.equal(normalizePermissionOptionName('\x1b[31m\u202e', 'allow-once'), 'allow-once')
+  assert.equal(normalizePermissionOptionName('', '\x1b[31mreject\u202e'), 'reject')
+  assert.equal(normalizePermissionOptionName('', '\u202e\t'), '\\u202e\\t')
+  assert.equal(normalizePermissionOptionName('', '   '), 'Option')
+  const overlong = normalizePermissionOptionName('x'.repeat(300), 'id')
+  assert.equal(overlong.length, 200)
+  assert.equal(overlong.endsWith('…'), true)
+  const overlongControlId = normalizePermissionOptionName('', '\u202e'.repeat(60))
+  assert.ok(overlongControlId.length <= 200)
+  assert.equal(overlongControlId.length % 6, 0, 'control-only id fallback never splits \\u202e escapes')
+
+  const root = mkdtempSync(join(tmpdir(), 'dsh-acp-perm-options-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const project = join(root, 'ws')
+  mkdirSync(project)
+  const script = join(root, 'agent.mjs')
+  writeFileSync(script, `
+    import readline from 'node:readline'
+    const rl = readline.createInterface({ input: process.stdin })
+    const send = msg => process.stdout.write(JSON.stringify(msg) + '\\n')
+    rl.on('line', line => {
+      if (!line.trim()) return
+      const msg = JSON.parse(line)
+      if (msg.method === 'initialize') {
+        send({ jsonrpc: '2.0', id: msg.id, result: { protocolVersion: 1, agentInfo: { name: 'Stand-in', version: '1.0.0' }, agentCapabilities: {} } })
+      } else if (msg.method === 'session/new') {
+        send({ jsonrpc: '2.0', id: msg.id, result: { sessionId: 'sess-opt', configOptions: [] } })
+      } else if (msg.method === 'session/prompt') {
+        send({
+          jsonrpc: '2.0', id: 7, method: 'session/request_permission',
+          params: {
+            sessionId: 'sess-opt',
+            toolCall: { toolCallId: 'c1', title: 'Run\\tcmd' },
+            options: [
+              { optionId: 'allow-once', name: '\\u001b[32mAllow\\u202e once\\n', kind: 'allow_once' },
+              { optionId: '\\u202e\\t', name: '\\u001b[31m', kind: 'reject_once' },
+              { optionId: '   ', name: '', kind: 'reject_once' },
+            ],
+          },
+        })
+      } else if (msg.id === 7) {
+        send({ jsonrpc: '2.0', id: 2, result: { stopReason: 'end_turn' } })
+      }
+    })
+  `, 'utf8')
+  const chat = new AntigravityChat(normalizeConfig({ mode: 'offline', offline: { script }, teardownTimeoutMs: 2000 }), () => [{ path: project }])
+  t.after(() => chat.dispose())
+  assert.equal((await chat.connect(project)).ok, true)
+  assert.equal(chat.send({ text: 'ask' }).ok, true)
+  await waitFor(() => chat.getSnapshot().permission !== null)
+  const opts = chat.getSnapshot().permission.options
+  assert.deepEqual(opts.map(opt => opt.name), ['Allow once', '\\u202e\\t', 'Option'])
+  assert.deepEqual(opts.map(opt => opt.optionId), ['allow-once', '\u202e\t', '   '])
 })

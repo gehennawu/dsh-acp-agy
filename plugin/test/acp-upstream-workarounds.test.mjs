@@ -426,20 +426,28 @@ test('isWindowsHeapCorruptionExit identifies 0xC0000374 exit codes (#2810)', () 
 test('masked provider error end_turn blocks queued auto-send on both host and client (#1485, #1570)', async t => {
   const masked = { kind: 'agent', stopReason: 'end_turn', streaming: false, error: null, text: '⚠ Agent execution terminated due to error.' }
   assert.equal(isMaskedProviderErrorTurn(masked), true)
+  assert.equal(isMaskedProviderErrorTurn({ ...masked, text: '⚠ The response was blocked by content safety filters.' }), true)
+  assert.equal(isMaskedProviderErrorTurn({ ...masked, text: '⚠ This feature is not available in your location.' }), true)
   assert.equal(isMaskedProviderErrorTurn({ ...masked, text: 'All done!' }), false)
 
   // Client queueAutoDecision holds queued messages after masked provider error turns.
   const qStart = CLIENT_SOURCE.indexOf('// #region composer-queue')
   const qEnd = CLIENT_SOURCE.indexOf('// #endregion composer-queue')
   const { queueAutoDecision } = new Function(`${CLIENT_SOURCE.slice(qStart, qEnd)}; return { queueAutoDecision }`)()
-  const decision = queueAutoDecision({
-    queued: { status: 'queued', sessionId: 's1', directory: '/ws', turnId: 'a1', turnAt: 100 },
-    phase: 'ready',
-    sessionId: 's1',
-    directory: '/ws',
-    transcript: [{ id: 'a1', kind: 'agent', at: 100, streaming: false, stopReason: 'end_turn', text: '⚠ agent executor error: Error 404' }],
-  })
-  assert.deepEqual(decision, { action: 'hold', reason: 'error' })
+  for (const text of [
+    '⚠ agent executor error: Error 404',
+    '⚠ The response was blocked by content safety filters.',
+    '⚠ This feature is not available in your location.',
+  ]) {
+    const decision = queueAutoDecision({
+      queued: { status: 'queued', sessionId: 's1', directory: '/ws', turnId: 'a1', turnAt: 100 },
+      phase: 'ready',
+      sessionId: 's1',
+      directory: '/ws',
+      transcript: [{ id: 'a1', kind: 'agent', at: 100, streaming: false, stopReason: 'end_turn', text }],
+    })
+    assert.deepEqual(decision, { action: 'hold', reason: 'error' })
+  }
 
   // Host send() rejects expectTurnId when the latest end_turn is a masked provider error.
   const root = createTempDir('dsh-acp-masked-err-')

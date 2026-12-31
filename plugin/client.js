@@ -2902,9 +2902,10 @@ window.__ModuleLoader__.load({
       'cliRef.cmd.hub': 'Start the local web UI server (default loopback port 4400).',
       'cliRef.cmd.convList': 'List saved conversations with disk usage (top 20 largest by default).',
       'cliRef.cmd.convListOld': 'List up to 50 oldest conversations (use --limit 0 for all).',
-      'cliRef.cmd.convCleanDry': 'Preview conversations older than 30 days and space to free without deleting.',
+      'cliRef.cmd.convCleanDry': 'Preview conversations older than 30 days and space to free without deleting (CLI 1.6.7+ skips active and recent <10m by default).',
       'cliRef.cmd.convCleanKeep': 'Delete conversations older than 30 days while keeping the 10 most recent.',
       'cliRef.cmd.convCleanSize': 'Preview conversations using at least 50MB; omit --dry-run to delete.',
+      'cliRef.cmd.convCleanHidden': 'Preview hidden root conversations (such as workflow workers) to clean without deleting (CLI 1.6.7+).',
       'cliRef.cmd.convCompact': 'Shrink idle conversation databases offline while keeping restorable backups.',
       'cliRef.cmd.print': 'Run a single prompt headlessly and print the response to stdout.',
       'cliRef.cmd.printJson': 'Run headlessly and return a structured JSON result.',
@@ -4206,9 +4207,10 @@ window.__ModuleLoader__.load({
       'cliRef.cmd.hub': '启动本地 Web UI 服务（默认回环端口 4400）。',
       'cliRef.cmd.convList': '查看本地会话的磁盘占用大小（默认按体积降序显示前 20 条）。',
       'cliRef.cmd.convListOld': '按最旧优先列出前 50 条会话（将 --limit 设为 0 可显示全部）。',
-      'cliRef.cmd.convCleanDry': '预览超过 30 天的可清理会话与可释放空间，不会实际删除。',
+      'cliRef.cmd.convCleanDry': '预览超过 30 天的可清理会话与可释放空间，不会实际删除（CLI 1.6.7+ 默认跳过活跃及近 10 分钟内会话）。',
       'cliRef.cmd.convCleanKeep': '清理 30 天前的旧会话，同时保留最近 10 条主会话。',
       'cliRef.cmd.convCleanSize': '预览占用超过 50MB 的大型会话（确认后去掉 --dry-run 删除）。',
+      'cliRef.cmd.convCleanHidden': '预览隐藏根会话（如工作流 worker）的可清理项，不会实际删除（CLI 1.6.7+）。',
       'cliRef.cmd.convCompact': '离线压缩空闲会话库以减小磁盘占用，不删除历史并保留备份。',
       'cliRef.cmd.print': '以无头模式运行单条提示词并输出回复到标准输出。',
       'cliRef.cmd.printJson': '以无头模式运行并输出结构化 JSON 结果。',
@@ -7475,7 +7477,7 @@ window.__ModuleLoader__.load({
       if (lastAgent.entry.stopReason === 'cancelled') return { action: 'hold', reason: 'cancelled' }
       if (lastAgent.entry.stopReason === 'error') return { action: 'hold', reason: 'error' }
       if (lastAgent.entry.stopReason !== 'end_turn') return { action: 'hold', reason: 'turn-changed' }
-      if (typeof lastAgent.entry.text === 'string' && /^\s*⚠\s*(?:Agent execution terminated due to error|agent executor error|There was a network issue|API error)/iu.test(lastAgent.entry.text)) {
+      if (typeof lastAgent.entry.text === 'string' && /^\s*⚠\s*(?:Agent execution terminated due to error|agent executor error|There was a network issue|API error|The response was blocked by content safety filters|This feature is not available in your location)/iu.test(lastAgent.entry.text)) {
         return { action: 'hold', reason: 'error' }
       }
       if (phase !== 'ready') return { action: 'wait' }
@@ -12015,6 +12017,7 @@ ${PLUGIN_UPDATE_STYLE}
           Object.freeze({ command: 'agy conversations clean --dry-run --older-than 30d', descKey: 'cliRef.cmd.convCleanDry' }),
           Object.freeze({ command: 'agy conversations clean --older-than 30d --keep-recent 10', descKey: 'cliRef.cmd.convCleanKeep' }),
           Object.freeze({ command: 'agy conversations clean --min-size 50MB --dry-run', descKey: 'cliRef.cmd.convCleanSize' }),
+          Object.freeze({ command: 'agy conversations clean --hidden --dry-run', descKey: 'cliRef.cmd.convCleanHidden' }),
           Object.freeze({ command: 'agy conversations compact', descKey: 'cliRef.cmd.convCompact' }),
         ]),
       }),
