@@ -19,7 +19,7 @@
  */
 import { anyRouterKey } from './anyrouter.js'
 import { hasCustomApiEnabled, hasGatewayCustomApiEnabled, isValidGatewayProfile, normalizeCustomApiConfig, validateCustomApiBaseUrl } from './custom-api.js'
-import { isAbsolute, resolve } from 'node:path'
+import { isAbsolute, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compareSemver } from './cli-update.js'
 
@@ -280,12 +280,26 @@ export function describeLaunch(config, options = {}) {
     // `--process-per-session` worker spawns (`fork/exec ... .old: ENOENT`).
     // Explicit host or `real.env` values still take precedence.
     const env = { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', ...process.env, ...config.real.env }
-    // Non-login hosts may omit user-installed tools. Keep explicit PATHs and search order intact.
-    if (process.platform !== 'win32' && !Object.hasOwn(config.real.env ?? {}, 'PATH') &&
-        env.HOME && isAbsolute(env.HOME) && !env.HOME.includes(':')) {
-      const userBin = resolve(env.HOME, '.local', 'bin')
-      const path = env.PATH ?? '/usr/bin:/bin'
-      if (path && !path.split(':').includes(userBin)) env.PATH = `${path}:${userBin}`
+    // Non-login hosts may omit user-installed and package-manager tools. Keep
+    // explicit PATHs and existing search order intact.
+    const launchPlatform = typeof options?.platform === 'string' ? options.platform : process.platform
+    if (launchPlatform !== 'win32' && !Object.hasOwn(config.real.env ?? {}, 'PATH')) {
+      const extras = []
+      if (env.HOME && posix.isAbsolute(env.HOME) && !env.HOME.includes(':')) {
+        extras.push(posix.resolve(env.HOME, '.local', 'bin'))
+        if (launchPlatform === 'darwin') extras.push(posix.resolve(env.HOME, '.gemini', 'bin'))
+      }
+      if (launchPlatform === 'darwin') {
+        extras.push('/opt/homebrew/bin', '/usr/local/bin')
+      }
+      if (extras.length) {
+        const basePath = env.PATH ?? '/usr/bin:/bin'
+        if (basePath) {
+          const segments = basePath.split(':')
+          const missing = extras.filter(dir => !segments.includes(dir))
+          if (missing.length) env.PATH = `${basePath}:${missing.join(':')}`
+        }
+      }
     }
     if (customApiActive) {
       if (acp !== 0 || args.slice(1).some(arg => !/^--process-per-session(?:=true)?$/.test(arg))) {

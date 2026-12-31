@@ -224,7 +224,7 @@ test('owner settings routes discover without launch and serialize configuration 
   await post('/disconnect', {})
 })
 
-test('settings allow real mode on Windows and refuse hosts without native process admission', async () => {
+test('settings allow real mode on Windows and macOS and refuse hosts without native process admission', async () => {
   let raw = { mode: 'offline', real: { enabled: false, command: '', args: [] } }
   const windows = createSettings({
     config: normalizeConfig(raw), entry: {}, platform: 'win32',
@@ -241,11 +241,27 @@ test('settings allow real mode on Windows and refuse hosts without native proces
   assert.equal(raw.real.enabled, true)
   assert.equal(raw.real.command, 'C:\\Tools\\agy.exe')
 
+  let macRaw = { mode: 'offline', real: { enabled: false, command: '', args: [] } }
   const mac = createSettings({
-    config: normalizeConfig({}), entry: {}, platform: 'darwin',
+    config: normalizeConfig(macRaw), entry: {}, platform: 'darwin',
+    chat: { withSettingsEdit: edit => edit() },
+    discover: ({ platform, command }) => ({ platform, path: command, source: 'configured' }),
+    getEditor: () => ({ async edit(row, change) { macRaw = change(macRaw) } }),
+  })
+  const macSaved = await mac.save({
+    mode: 'real', command: '/opt/homebrew/bin/agy', idleTimeoutMs: 0, maxAttachmentBytes: 1024,
+  })
+  assert.equal(macSaved.ok, true, JSON.stringify(macSaved))
+  assert.equal(macSaved.value.platform, 'darwin')
+  assert.equal(macSaved.value.mode, 'real')
+  assert.equal(macRaw.real.enabled, true)
+  assert.equal(macRaw.real.command, '/opt/homebrew/bin/agy')
+
+  const unsupported = createSettings({
+    config: normalizeConfig({}), entry: {}, platform: 'freebsd',
     getEditor: () => ({ edit() { assert.fail('must not write') } }),
   })
-  const result = await mac.save({ mode: 'real', command: '/opt/agy', idleTimeoutMs: 0, maxAttachmentBytes: 1024 })
+  const result = await unsupported.save({ mode: 'real', command: '/opt/agy', idleTimeoutMs: 0, maxAttachmentBytes: 1024 })
   assert.equal(result.error.code, 'process-check-unavailable')
 })
 

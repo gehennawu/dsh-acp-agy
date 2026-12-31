@@ -19,11 +19,15 @@
  *   against the current directory. Windows only accepts drive-qualified local
  *   paths, so an owner-supplied UNC share, device-namespace path, or
  *   drive-rooted relative path is terminal instead of triggering network I/O.
- * - Without `command`, POSIX first checks `$HOME/.local/bin/agy` (or an
- *   injected `homedir`) and then searches `PATH` for `agy`. Windows first
- *   checks `%LOCALAPPDATA%\agy\bin\agy.exe` and then searches `PATH` for
- *   `agy.exe`. Windows auto-detection never accepts `agy.cmd`, `agy.bat`, or
- *   an extensionless file: only the native `agy.exe` counts.
+ * - Without `command`, POSIX first checks per-user install locations
+ *   (`$HOME/.local/bin/agy`, then `$HOME/.gemini/bin/agy`, or under an
+ *   injected `homedir`), then searches `PATH` for `agy`; on macOS, if still
+ *   not found, it also checks standard Homebrew / system fallback directories
+ *   (`/opt/homebrew/bin/agy`, `/usr/local/bin/agy`) for non-login desktop
+ *   hosts. Windows first checks `%LOCALAPPDATA%\agy\bin\agy.exe` and then
+ *   searches `PATH` for `agy.exe`. Windows auto-detection never accepts
+ *   `agy.cmd`, `agy.bat`, or an extensionless file: only the native `agy.exe`
+ *   counts.
  * - Empty and relative `PATH` entries are skipped, so a cwd entry can never
  *   leak into the result; on Windows only drive-qualified entries are read.
  *   Environment keys are matched case-insensitively on Windows.
@@ -32,8 +36,9 @@
  *
  * Result sources:
  * - `configured`: a valid absolute `command`.
- * - `default`: the platform's per-user install directory (`~/.local/bin` on
- *   POSIX, `%LOCALAPPDATA%\agy\bin` on Windows).
+ * - `default`: the platform's per-user install directory (`~/.local/bin` or
+ *   `~/.gemini/bin` on POSIX, `%LOCALAPPDATA%\agy\bin` on Windows) or a macOS
+ *   standard fallback directory (`/opt/homebrew/bin`, `/usr/local/bin`).
  * - `path`: `PATH` answered, whether the name came from a bare `command` or
  *   from auto-detection.
  * - `null`: nothing usable was found; `path` is null too.
@@ -57,6 +62,9 @@ const POSIX_EXECUTABLE_NAME = 'agy'
 
 /** Native executable name used by auto-detection on Windows. */
 const WINDOWS_EXECUTABLE_NAME = 'agy.exe'
+
+/** Common macOS directories omitted from non-login GUI/service PATHs. */
+const DARWIN_FALLBACK_DIRECTORIES = Object.freeze(['/opt/homebrew/bin', '/usr/local/bin'])
 
 /**
  * Read a usable environment/platform string.
@@ -245,17 +253,21 @@ function windowsDefaultCandidate(env) {
 }
 
 /**
- * The POSIX per-user install candidate, `$HOME/.local/bin/agy`.
+ * POSIX per-user install candidates, in priority order:
+ * `$HOME/.local/bin/agy` (official installer) then `$HOME/.gemini/bin/agy`.
  * @param {string | null} home - home directory from the `homedir` seam or `HOME`.
- * @returns {string | null} absolute candidate, or null when the home directory
+ * @returns {string[]} absolute candidates, or empty when the home directory
  *   is missing or not absolute.
  */
-function posixDefaultCandidate(home) {
+function posixDefaultCandidates(home) {
   const directory = textOrNull(home)
-  if (directory === null) return null
+  if (directory === null) return []
   const unquoted = unquote(directory)
-  if (!fullyQualified(unquoted, 'posix')) return null
-  return posix.join(unquoted, '.local', 'bin', POSIX_EXECUTABLE_NAME)
+  if (!fullyQualified(unquoted, 'posix')) return []
+  return [
+    posix.join(unquoted, '.local', 'bin', POSIX_EXECUTABLE_NAME),
+    posix.join(unquoted, '.gemini', 'bin', POSIX_EXECUTABLE_NAME),
+  ]
 }
 
 /**
@@ -289,13 +301,24 @@ export function discoverAgy(options = {}) {
     return { platform, path: found, source: found === null ? null : 'path' }
   }
 
-  const defaultCandidate = platform === 'win32'
-    ? windowsDefaultCandidate(env)
-    : posixDefaultCandidate(textOrNull(input.homedir) ?? environmentValue(env, 'HOME', platform))
-  if (defaultCandidate !== null && usableFile(defaultCandidate, platform, stat, access)) {
-    return { platform, path: defaultCandidate, source: 'default' }
+  const defaultCandidates = platform === 'win32'
+    ? [windowsDefaultCandidate(env)].filter(candidate => candidate !== null)
+    : posixDefaultCandidates(textOrNull(input.homedir) ?? environmentValue(env, 'HOME', platform))
+  for (const candidate of defaultCandidates) {
+    if (usableFile(candidate, platform, stat, access)) {
+      return { platform, path: candidate, source: 'default' }
+    }
   }
   const name = platform === 'win32' ? WINDOWS_EXECUTABLE_NAME : POSIX_EXECUTABLE_NAME
   const found = findOnPath([name], env, platform, stat, access)
-  return { platform, path: found, source: found === null ? null : 'path' }
+  if (found !== null) return { platform, path: found, source: 'path' }
+  if (platform === 'darwin') {
+    for (const directory of DARWIN_FALLBACK_DIRECTORIES) {
+      const candidate = posix.join(directory, POSIX_EXECUTABLE_NAME)
+      if (usableFile(candidate, platform, stat, access)) {
+        return { platform, path: candidate, source: 'default' }
+      }
+    }
+  }
+  return { platform, path: null, source: null }
 }

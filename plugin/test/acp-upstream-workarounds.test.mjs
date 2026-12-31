@@ -68,6 +68,32 @@ test('real ACP appends the user bin only to inherited POSIX PATH', { skip: proce
   }
 })
 
+test('real ACP appends macOS user and Homebrew bins only to inherited PATH', () => {
+  const previous = process.env.PATH
+  const launch = env => describeLaunch(normalizeConfig({
+    mode: 'real',
+    real: { enabled: true, command: '/opt/homebrew/bin/agy', env: { HOME: '/Users/example', ...env } },
+  }), { platform: 'darwin' }).env.PATH
+  try {
+    process.env.PATH = '/usr/bin:/bin'
+    assert.equal(
+      launch(),
+      '/usr/bin:/bin:/Users/example/.local/bin:/Users/example/.gemini/bin:/opt/homebrew/bin:/usr/local/bin',
+    )
+    assert.equal(process.env.PATH, '/usr/bin:/bin')
+    assert.equal(launch({ PATH: '/restricted' }), '/restricted')
+    assert.equal(launch({ HOME: '/bad:/path' }), '/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin')
+    process.env.PATH = '/opt/homebrew/bin:/Users/example/.local/bin:/usr/bin'
+    assert.equal(
+      launch(),
+      '/opt/homebrew/bin:/Users/example/.local/bin:/usr/bin:/Users/example/.gemini/bin:/usr/local/bin',
+    )
+  } finally {
+    if (previous === undefined) delete process.env.PATH
+    else process.env.PATH = previous
+  }
+})
+
 test('describeLaunch defaults AGY_CLI_DISABLE_AUTO_UPDATE=true for real mode and respects explicit overrides (#2121)', () => {
   const prev = process.env.AGY_CLI_DISABLE_AUTO_UPDATE
   delete process.env.AGY_CLI_DISABLE_AUTO_UPDATE

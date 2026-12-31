@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="plugin/icon.png" alt="Antigravity ACP" width="72" height="72" />
+
 # dsh-acp-agy
 
 <p>
@@ -7,10 +9,17 @@
   <em>An unofficial ACP chat sidebar client for Antigravity in DeepSeek Harness Web.</em>
 </p>
 
-[![npm](https://img.shields.io/npm/v/dsh-acp-agy?style=flat-square)][npm]
-[![License: MIT](https://img.shields.io/badge/license-MIT-10b981.svg?style=flat-square)](LICENSE)
+[![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
+[![npm](https://img.shields.io/npm/v/dsh-acp-agy?style=flat-square&color=f59e0b)][npm]
+[![npm downloads](https://img.shields.io/npm/dm/dsh-acp-agy?style=flat-square&color=0891b2)][npm]
+[![GitHub Release](https://img.shields.io/github/v/release/gehennawu/dsh-acp-agy?style=flat-square&color=4f46e5)](https://github.com/gehennawu/dsh-acp-agy/releases)
+[![GitHub Stars](https://img.shields.io/github/stars/gehennawu/dsh-acp-agy?style=flat-square&color=18181b)](https://github.com/gehennawu/dsh-acp-agy/stargazers)
+
+[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.3-ec4899?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Platform](https://img.shields.io/badge/platform-DSH%20Web-ec4899.svg?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Protocol](https://img.shields.io/badge/protocol-ACP%20v1-6366f1.svg?style=flat-square)][acp]
+[![Node.js](https://img.shields.io/badge/node-%3E%3D22.19-339933?style=flat-square)](https://nodejs.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-10b981.svg?style=flat-square)](LICENSE)
 
 [功能](#-功能) · [架构](#-架构) · [安装](#-安装) · [使用](#-使用) · [风险声明](#-风险声明) · [开发与验证](#-开发与验证) · [许可证](#-许可证)
 
@@ -77,7 +86,7 @@ dsh plugin --profile web add "link:$plugin_dir"
 
 ## 💬 使用
 
-1. **首次配置**：从任一侧栏打开 **Antigravity ACP**。未配置时，插件会提示连接 CLI，不显示聊天输入。它会尝试在 **Linux 或 Windows DSH Host** 上检测 `agy`；找到后选「使用此路径」，也可以手动填写绝对路径并检查（Windows 填 `agy.exe` 的路径）。
+1. **首次配置**：从任一侧栏打开 **Antigravity ACP**。未配置时，插件会提示连接 CLI，不显示聊天输入。它会尝试在 **Linux、Windows 或 macOS DSH Host** 上检测 `agy`；找到后选「使用此路径」，也可以手动填写绝对路径并检查（Windows 填 `agy.exe` 的路径）。
 2. **没有装 CLI？** 按[官方安装指南][install]在运行 DSH 的 **Host** 上安装并登录，不是在浏览器所在的机器上安装（除非两者是同一台）。返回面板重新检测，再点「保存并启用 CLI」。检测和保存都不会启动会话，也不会自动安装或登录。
 3. **右侧栏跟随工作区**：进入右侧栏或切换 DSH 项目时，按项目文件夹定位上次选中的对话（包括已挂起的对话）。若本项目没有打开的对话，只读预览本项目最近的历史，供你继续或新建；没有历史则显示新建入口。其他项目的任务继续运行。进入侧栏不会启动 CLI 或发送消息。
 4. **开始聊天**：点击「新建会话」连接后，可先选择模型与推理等级，再发送消息。用取消按钮停止当前回合，或从更多菜单结束会话。真实模式启动前会检查可见的 `agy` 进程；切换客户端前请先关闭已有会话。
@@ -90,7 +99,7 @@ dsh plugin --profile web add "link:$plugin_dir"
 
 - **Linux（推荐）**：完整支持真实会话、插件内 CLI 检查与更新、空闲会话交还终端，以及进程指标展示。
 - **Windows（DSH Desktop）**：`0.2.0` 起已内置原生 Windows `agy.exe` 支持（请填写本机 Windows 路径，不要填 WSL 路径），并支持生成 PowerShell 格式的「在终端继续」命令。Windows 下暂不提供插件内 CLI 自动更新与详细进程指标。
-- **macOS**：支持 CLI 路径检测，但暂不支持真实会话启动。
+- **macOS（预览，未真机验证）**：支持 CLI 路径检测（优先 `~/.local/bin`、`~/.gemini/bin` 与 `PATH`，并兼容非登录桌面宿主的 `/opt/homebrew/bin`、`/usr/local/bin`）、基于 `/bin/ps` 占用检查的真实会话启动、POSIX 终端交接以及插件内 CLI 更新，暂不提供详细进程指标；离线测试已覆盖，尚待 macOS 真机反馈。
 
 ### 新版 CLI 注意事项
 

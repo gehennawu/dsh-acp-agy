@@ -982,7 +982,7 @@ test('handoff offers an inline confirmation and copies the exact command', () =>
   assert.match(code, /user-select:all/)
 
   // Live idle and suspended sessions expose handoff in the top-right More menu on supported platforms.
-  assert.match(SOURCE, /const handoffPlatformSupported = snapshot\?\.platform === 'linux' \|\| snapshot\?\.platform === 'win32'/)
+  assert.match(SOURCE, /const handoffPlatformSupported = snapshot\?\.platform === 'linux' \|\| snapshot\?\.platform === 'win32' \|\| snapshot\?\.platform === 'darwin'/)
   assert.match(SOURCE, /const handoffAvailable = connected/)
   assert.match(SOURCE, /&& phase === 'ready'/)
   assert.match(SOURCE, /&& permissionWaiting === false/)

@@ -152,7 +152,11 @@ test('POSIX PATH entries that are empty or relative are never probed', t => {
 })
 
 test('auto-detection without a command is PATH on POSIX and nothing without PATH', () => {
-  assert.deepEqual(discoverAgy({ platform: 'darwin', env: {} }), { platform: 'darwin', path: null, source: null })
+  const emptyFs = virtualFs([])
+  assert.deepEqual(
+    discoverAgy({ platform: 'darwin', env: {}, stat: emptyFs.stat, access: () => {} }),
+    { platform: 'darwin', path: null, source: null },
+  )
   assert.deepEqual(discoverAgy({ platform: 'linux', env: { PATH: '' } }), posixResult(null, null))
   assert.deepEqual(
     discoverAgy({ platform: 'linux', command: 42, env: { PATH: '' } }),
@@ -203,6 +207,56 @@ test('POSIX auto-detection checks the per-user install before PATH', t => {
     discoverAgy({ platform: 'linux', command: 'agy', homedir: home, env: { PATH: '' } }),
     posixResult(null, null),
     'a configured command never falls back to the default directory',
+  )
+
+  const geminiHome = join(root, 'gemini-home')
+  const geminiBin = put(join(geminiHome, '.gemini', 'bin'), 'agy', { executable: true })
+  assert.deepEqual(
+    discoverAgy({ platform: 'linux', homedir: geminiHome, env: { PATH: join(root, 'path') } }),
+    posixResult(geminiBin, 'default'),
+    '~/.gemini/bin/agy is checked before PATH when ~/.local/bin/agy is absent',
+  )
+  const localAndGemini = join(root, 'both-home')
+  const localWin = put(join(localAndGemini, '.local', 'bin'), 'agy', { executable: true })
+  put(join(localAndGemini, '.gemini', 'bin'), 'agy', { executable: true })
+  assert.deepEqual(
+    discoverAgy({ platform: 'linux', homedir: localAndGemini, env: { PATH: join(root, 'path') } }),
+    posixResult(localWin, 'default'),
+    '~/.local/bin/agy takes precedence over ~/.gemini/bin/agy',
+  )
+})
+
+test('macOS auto-detection falls back to standard Homebrew and /usr/local/bin directories after PATH', () => {
+  const homebrewOnly = virtualFs(['/opt/homebrew/bin/agy', '/usr/local/bin/agy'])
+  assert.deepEqual(
+    discoverAgy({ platform: 'darwin', env: {}, stat: homebrewOnly.stat, access: () => {} }),
+    { platform: 'darwin', path: '/opt/homebrew/bin/agy', source: 'default' },
+    'Apple Silicon Homebrew is checked before /usr/local/bin',
+  )
+
+  const usrLocalOnly = virtualFs(['/usr/local/bin/agy'])
+  assert.deepEqual(
+    discoverAgy({ platform: 'darwin', env: {}, stat: usrLocalOnly.stat, access: () => {} }),
+    { platform: 'darwin', path: '/usr/local/bin/agy', source: 'default' },
+  )
+
+  const pathAndHomebrew = virtualFs(['/custom/bin/agy', '/opt/homebrew/bin/agy'])
+  assert.deepEqual(
+    discoverAgy({ platform: 'darwin', env: { PATH: '/custom/bin' }, stat: pathAndHomebrew.stat, access: () => {} }),
+    { platform: 'darwin', path: '/custom/bin/agy', source: 'path' },
+    'explicit PATH wins over macOS fallback directories',
+  )
+
+  assert.deepEqual(
+    discoverAgy({ platform: 'darwin', command: 'agy', env: { PATH: '' }, stat: homebrewOnly.stat, access: () => {} }),
+    { platform: 'darwin', path: null, source: null },
+    'a bare configured command never falls back to macOS default directories',
+  )
+
+  assert.deepEqual(
+    discoverAgy({ platform: 'linux', env: { PATH: '' }, stat: homebrewOnly.stat, access: () => {} }),
+    posixResult(null, null),
+    'Linux does not probe macOS Homebrew fallback directories',
   )
 })
 

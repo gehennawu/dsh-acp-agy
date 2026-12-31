@@ -2,6 +2,14 @@
 
 [English](README.md) · **简体中文**
 
+[![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
+[![npm](https://img.shields.io/npm/v/dsh-acp-agy?style=flat-square&color=f59e0b)](https://www.npmjs.com/package/dsh-acp-agy)
+[![npm downloads](https://img.shields.io/npm/dm/dsh-acp-agy?style=flat-square&color=0891b2)](https://www.npmjs.com/package/dsh-acp-agy)
+[![GitHub Release](https://img.shields.io/github/v/release/gehennawu/dsh-acp-agy?style=flat-square&color=4f46e5)](https://github.com/gehennawu/dsh-acp-agy/releases)
+[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.3-ec4899?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
+[![Protocol](https://img.shields.io/badge/protocol-ACP%20v1-6366f1?style=flat-square)][acp]
+[![License: MIT](https://img.shields.io/badge/license-MIT-10b981?style=flat-square)](LICENSE)
+
 适用于 DSH Web 的非官方单用户 Antigravity ACP 侧栏聊天客户端。插件通过 [Agent Client Protocol][acp] 连接本机未修改的 `agy acp` 进程，让你无需离开 DSH Web 即可与 Antigravity 对话、审阅工具执行与权限请求，或恢复原生会话。它**不会**将 Antigravity 注册为 DSH 的模型提供方。
 
 ![Antigravity ACP 左侧栏主界面](https://raw.githubusercontent.com/gehennawu/dsh-acp-agy/main/plugin/screenshots/main-sidebar.jpg)
@@ -16,12 +24,12 @@ dsh plugin --profile web add dsh-acp-agy@0.5.7
 
 如果从源码目录安装，请选择本包目录（`plugin/`），不要选择仓库根目录。安装完成后刷新页面，即可在侧栏完成首次连接配置。
 
-**平台支持：** Linux 完整支持真实会话、插件内 CLI 检查与更新、终端交接以及进程指标；Windows（DSH Desktop）支持原生 Windows `agy.exe`（不支持 WSL 路径）与 PowerShell 终端交接，暂不支持插件内 CLI 自更新与详细进程指标；macOS 仅支持 CLI 路径发现，不支持启动真实会话。
+**平台支持：** Linux 完整支持真实会话、插件内 CLI 检查与更新、终端交接以及进程指标；Windows（DSH Desktop）支持原生 Windows `agy.exe`（不支持 WSL 路径）与 PowerShell 终端交接，暂不支持插件内 CLI 自更新与详细进程指标；macOS 提供预览支持（未真机验证），包含基于 `/bin/ps` 门禁的真实会话、POSIX 终端交接、插件内 CLI 更新与常见目录自动发现（`~/.local/bin`、`~/.gemini/bin`、`PATH`、`/opt/homebrew/bin`、`/usr/local/bin`），暂不支持详细进程指标。
 
 ## 开始聊天
 
 1. 在左侧栏打开 **Antigravity ACP** 使用主区域聊天页，或在右侧栏点击 **+** 打开并排标签页，同时保留原有的 DSH 对话。两个入口共享同一组 Antigravity 会话；仅打开面板不会启动 CLI。
-2. 首次使用时，确认自动检测到的 CLI 路径或手动填入绝对路径，再点击 **保存并启用 CLI**。若本机未安装，请先在 Linux 或 Windows 的 **DSH Host** 上按[官方安装指南][install]安装并登录（例如 `agy login`，无头/SSH Linux 可用 `agy login --no-browser`），然后回到面板重新检测。检测与保存均不会自动启动会话。
+2. 首次使用时，确认自动检测到的 CLI 路径或手动填入绝对路径，再点击 **保存并启用 CLI**。若本机未安装，请先在 Linux、Windows 或 macOS 的 **DSH Host** 上按[官方安装指南][install]安装并登录（例如 `agy login`，无头/SSH Linux 可用 `agy login --no-browser`），然后回到面板重新检测。检测与保存均不会自动启动会话。
 3. 新建会话默认跟随当前活跃的 DSH 工作区，其次是本浏览器中 Antigravity 最近实际使用的工作区，再其次是配置的默认目录。也可以在启动前手动切换工作区；若 agent 支持多根目录，可同时附加多个已登记工作区。若 agent 不支持多根目录，插件会停止启动而不会静默丢弃附加目录。
 4. 选定项目后点击 **新对话** 启动 `agy`。连接后可在发送首条消息前选择 agent 提供的模型、推理等级与权限模式。按 **Enter** 发送，**Shift+Enter** 换行；可通过 **+ → 添加附件**、拖放文件或直接粘贴图片附加内容（需 agent 声明对应能力）。
 5. 如需中止当前回复，点击 **取消本轮**；如需断开连接，使用 **更多 → 结束会话**。
@@ -53,7 +61,7 @@ config:
     args: ['acp', '--process-per-session']
 ```
 
-Linux 下可在设置页 **Antigravity CLI → 检查更新** 实时查看下载进度与日志，并在确认无活跃会话后执行带 SHA-512 校验、保留文件权限与版本后置验证的 CLI 原子更新；Windows 请按官方说明手动更新。
+Linux 与 macOS（预览）下可在设置页 **Antigravity CLI → 检查更新** 实时查看下载进度与日志，并在确认无活跃会话后执行带 SHA-512 校验、保留文件权限与版本后置验证的 CLI 原子更新；Windows 请按官方说明手动更新。
 
 | 配置项 | 作用 |
 | --- | --- |
@@ -82,7 +90,7 @@ Linux 下可在设置页 **Antigravity CLI → 检查更新** 实时查看下载
 
 - **离线历史浏览**：历史面板仅在本地读取 DSH 保存的副本（持久化存储可用时保留最多 100 条会话、每条 500 条消息），**不启动 `agy`** 也不改写活动会话。支持当前项目 / 全部项目关键词检索、置顶与删除本地副本（不会删除 Antigravity 原生记录）。
 - **原生续聊**：具备原生会话 ID 的历史记录可通过 **继续会话** 校验工作区并恢复原生上下文，无需重放历史文本。Antigravity CLI 1.6.4 起，未交互续接的 `-p` / `stream-json` 无头会话会从 ACP `session/list` 中省略，需先在本地交互式 `agy` 中 `/resume <id>` 发送一轮后恢复可见。
-- **终端交接**：Linux 和 Windows 下可在空闲或已挂起会话的 **更多 → 在终端继续** 生成带多工作区 `--add-dir` 的 POSIX / PowerShell 命令（CLI 1.6.0+ 自动带 `--no-server`），支持一键复制并打开 DSH 右侧终端（不自动执行），终端结束后可点击 **回到此处恢复**。
+- **终端交接**：Linux、Windows 与 macOS（预览）下可在空闲或已挂起会话的 **更多 → 在终端继续** 生成带多工作区 `--add-dir` 的 POSIX / PowerShell 命令（CLI 1.6.0+ 自动带 `--no-server`），支持一键复制并打开 DSH 右侧终端（不自动执行），终端结束后可点击 **回到此处恢复**。
 
 ## 运行状态与套餐额度
 

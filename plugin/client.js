@@ -2264,6 +2264,7 @@ window.__ModuleLoader__.load({
       'diag.back': 'Back to session',
       'diag.processes': 'Processes & CLI',
       'diag.processes.windows': 'Detailed process metrics are unavailable on Windows.',
+      'diag.processes.darwin': 'Detailed process metrics are unavailable on macOS.',
       'diag.session': 'Current session',
       'diag.auth': 'Sign-in',
       'diag.auth.account': 'Account sign-in',
@@ -3038,7 +3039,7 @@ window.__ModuleLoader__.load({
       'settings.loadError': 'Could not read the current settings.',
       'settings.retry': 'Try again',
       'settings.reload': 'Reset',
-      'settings.realUnavailable': 'CLI sessions require a Linux or Windows DSH host.',
+      'settings.realUnavailable': 'CLI sessions require a Linux, Windows or macOS DSH host.',
       'settings.windowsPathHint': 'Enter the native agy.exe path. WSL paths and .cmd/.bat wrappers are not supported.',
       'settings.command': 'Antigravity CLI path',
       'settings.customApi.title': 'Connection',
@@ -3567,6 +3568,7 @@ window.__ModuleLoader__.load({
       'diag.back': '返回会话',
       'diag.processes': '进程与 CLI',
       'diag.processes.windows': 'Windows 暂不支持详细进程监控。',
+      'diag.processes.darwin': 'macOS 暂不支持详细进程监控。',
       'diag.session': '当前会话',
       'diag.auth': '登录方式',
       'diag.auth.account': '账号登录',
@@ -4341,7 +4343,7 @@ window.__ModuleLoader__.load({
       'settings.loadError': '无法读取当前设置。',
       'settings.retry': '重试',
       'settings.reload': '重置',
-      'settings.realUnavailable': 'CLI 会话需要 Linux 或 Windows DSH 宿主。',
+      'settings.realUnavailable': 'CLI 会话需要 Linux、Windows 或 macOS DSH 宿主。',
       'settings.windowsPathHint': '请填写原生 agy.exe 路径，不支持 WSL 或 .cmd/.bat。',
       'settings.command': 'Antigravity CLI 路径',
       'settings.customApi.title': '连接方式',
@@ -19131,7 +19133,7 @@ ${PLUGIN_UPDATE_STYLE}
       const cliUpdateAvailable = snapshot?.platform !== 'win32'
         && cliUpdateHasAvailable(cliUpdateView.value, diagView?.data?.cli)
       const anyUpdateAvailable = pluginUpdateAvailable || cliUpdateAvailable
-      const canAutoCheckCli = snapshot?.mode === 'real' && snapshot?.platform === 'linux'
+      const canAutoCheckCli = snapshot?.mode === 'real' && (snapshot?.platform === 'linux' || snapshot?.platform === 'darwin')
       useEffect(() => {
         if (!cliUpdateView.autoCheck || !canAutoCheckCli) return undefined
         let active = true
@@ -20898,7 +20900,7 @@ ${PLUGIN_UPDATE_STYLE}
       const sessionTokenUsage = viewing || offlinePreview
         ? viewingDerived.tokenUsage
         : normalizeSessionTokenUsage(snapshot?.tokenUsage)
-      const handoffPlatformSupported = snapshot?.platform === 'linux' || snapshot?.platform === 'win32'
+      const handoffPlatformSupported = snapshot?.platform === 'linux' || snapshot?.platform === 'win32' || snapshot?.platform === 'darwin'
       const handoffAvailable = connected
         && handoffPlatformSupported
         && phase === 'ready'
@@ -24754,17 +24756,20 @@ ${PLUGIN_UPDATE_STYLE}
           const foreignBadge = (agy.foreignCount ?? 0) > 0
             ? h('span', { className: 'dsh-agchat-diag-badge', 'data-tone': 'warn' }, `${t('diag.foreign')} ${agy.foreignCount}`)
             : null
+          const processMetricsUnavailableKey = snapshot?.platform === 'win32'
+            ? 'diag.processes.windows'
+            : (snapshot?.platform === 'darwin' ? 'diag.processes.darwin' : null)
           processes = h('section', { className: 'dsh-agchat-diag-section dsh-agchat-diag-processes' },
             h('h3', { className: 'dsh-agchat-diag-section-title' }, t('diag.processes')),
-            snapshot?.platform === 'win32'
-              ? h('p', { className: 'dsh-agchat-settings-note' }, t('diag.processes.windows'))
+            processMetricsUnavailableKey !== null
+              ? h('p', { className: 'dsh-agchat-settings-note' }, t(processMetricsUnavailableKey))
               : processCard(t('diag.child'), [
                 diagRow(t('diag.pid'), dashValue(child.pid)),
                 diagRow(t('diag.rss'), formatMegabytes(child.rssBytes)),
                 diagRow(t('diag.uptime'), formatDurationMs(child.uptimeMs)),
                 diagRow(t('diag.cpu'), diagView.cpu),
               ], childBadge, null, '4'),
-            snapshot?.platform === 'win32'
+            processMetricsUnavailableKey !== null
               ? null
               : processCard(t('diag.agy'), [
                 diagRow(t('diag.count'), dashValue(agy.processCount)),
@@ -29982,7 +29987,7 @@ ${PLUGIN_UPDATE_STYLE}
     }
 
     function supportsNativeCli(platform) {
-      return platform === 'linux' || platform === 'win32'
+      return platform === 'linux' || platform === 'win32' || platform === 'darwin'
     }
 
     function settingsCandidate(query, value) {
@@ -31276,7 +31281,7 @@ ${PLUGIN_UPDATE_STYLE}
       }
 
       const pathChanged = settings !== null && draft !== null && draft.command.trim() !== (settings.command ?? '')
-      const canUpdate = settings?.platform === 'linux' && settings.mode === 'real'
+      const canUpdate = (settings?.platform === 'linux' || settings?.platform === 'darwin') && settings.mode === 'real'
         && settings.command?.startsWith('/') === true && !pathChanged
       const formDirty = status === 'ready' && settings !== null && draft !== null
         && (settingsDraftIsDirty(settings, draft) || profileEditor !== null)

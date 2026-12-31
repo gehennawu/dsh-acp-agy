@@ -67,11 +67,12 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
         || !Number.isSafeInteger(maxAttachmentBytes) || maxAttachmentBytes < 1 || maxAttachmentBytes > MAX_ATTACHMENT_BYTES_CEILING) {
         return fail('invalid-request', 'Check the mode, executable path and numeric limits.')
       }
-      // Launch admission exists on Linux and Windows only. macOS keeps CLI
-      // discovery without claiming a native process-safety check, and an
-      // already-enabled real row can still be edited as before.
-      if (mode === 'real' && platform !== 'linux' && platform !== 'win32' && read().value.mode !== 'real') {
-        return fail('process-check-unavailable', 'Real mode requires a Linux or Windows DSH Host. CLI discovery is still available.')
+      // Launch admission exists on Linux, Windows and macOS (via /proc,
+      // tasklist.exe and /bin/ps). Other hosts keep CLI discovery without
+      // claiming a native process-safety check, and an already-enabled real
+      // row can still be edited as before.
+      if (mode === 'real' && platform !== 'linux' && platform !== 'win32' && platform !== 'darwin' && read().value.mode !== 'real') {
+        return fail('process-check-unavailable', 'Real mode requires a Linux, Windows or macOS DSH Host. CLI discovery is still available.')
       }
       // From setup, enabling real mode needs the explicit path the page shows
       // (a discovered candidate after "Use this path", or a manual absolute

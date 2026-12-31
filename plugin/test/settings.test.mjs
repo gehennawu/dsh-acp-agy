@@ -253,8 +253,10 @@ test('minutes and decimal MB round-trip the existing Host units', () => {
   }
 })
 
-test('settings offer no stand-in choice and enable native CLI on Linux and Windows', () => {
-  assert.match(SOURCE, /return platform === 'linux' \|\| platform === 'win32'/)
+test('settings offer no stand-in choice and enable native CLI on Linux, Windows and macOS', () => {
+  assert.match(SOURCE, /return platform === 'linux' \|\| platform === 'win32' \|\| platform === 'darwin'/)
+  assert.match(SOURCE, /const canAutoCheckCli = snapshot\?\.mode === 'real' && \(snapshot\?\.platform === 'linux' \|\| snapshot\?\.platform === 'darwin'\)/)
+  assert.match(page, /const canUpdate = \(settings\?\.platform === 'linux' \|\| settings\?\.platform === 'darwin'\) && settings\.mode === 'real'/)
   assert.match(page, /const supportsReal = supportsNativeCli\(settings\.platform\)/)
   assert.match(page, /const activatesReal = supportsReal && settings\.mode !== 'real'/)
   assert.match(page, /const mode = supportsNativeCli\(settings\.platform\) \? 'real' : settings\.mode/)
