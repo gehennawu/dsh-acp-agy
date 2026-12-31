@@ -1,0 +1,126 @@
+name: Watch Antigravity CLI Upstream Releases
+
+on:
+  schedule:
+    # Daily upstream watch and Saturday's read-only contract audit.
+    - cron: '23 1,10,15,20 * * *'
+      timezone: 'Asia/Shanghai'
+    - cron: '43 8 * * 6'
+      timezone: 'Asia/Shanghai'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'watch: newer releases only; audit: read-only CLI contract checks'
+        type: choice
+        options: [watch, audit]
+        default: watch
+      dry_run:
+        description: 'Preview watch report without creating issues'
+        type: boolean
+        default: true
+      baseline_override:
+        description: 'Optional comparison baseline for watch/diff (e.g. 1.6.4)'
+        type: string
+        default: ''
+      target_version:
+        description: 'Audit only: one exact agy CLI version; empty checks the latest release'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch-agy-release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      plan: ${{ steps.resolve.outputs.plan }}
+      versions: ${{ steps.resolve.outputs.versions }}
+      publish: ${{ steps.resolve.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - id: resolve
+        name: Resolve agy CLI releases and skip tracked versions
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          MODE: ${{ github.event.schedule == '43 8 * * 6' && 'audit' || inputs.mode || 'watch' }}
+          PUBLISH: ${{ github.ref == 'refs/heads/main' && (github.event.schedule == '23 1,10,15,20 * * *' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)) }}
+          BASELINE: ${{ inputs.baseline_override }}
+          TARGET: ${{ inputs.target_version }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          printf '触发来源：`%s` · 调度：`%s` · 模式：`%s`\n\n' "$GITHUB_EVENT_NAME" "${SCHEDULE:-手动}" "$MODE" >> "$GITHUB_STEP_SUMMARY"
+          node scripts/watch-agy-upstream.mjs plan
+
+  probe:
+    needs: plan
+    if: github.event.repository.private == false && needs.plan.outputs.versions != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        version: ${{ fromJSON(needs.plan.outputs.versions) }}
+    name: agy CLI ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify release assets, updater manifests, and read-only CLI contracts
+        env:
+          VERSION: ${{ matrix.version }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/watch-agy-upstream.mjs probe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agy-${{ matrix.version }}
+          path: probe-agy-${{ matrix.version }}.json
+          retention-days: 14
+          if-no-files-found: error
+
+  report:
+    needs: [plan, probe]
+    if: ${{ github.event.repository.private == false && !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.versions != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: agy-*
+          path: reports
+          merge-multiple: true
+      - name: Summarize findings and track new upstream releases
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          PUBLISH: ${{ needs.plan.outputs.publish }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/watch-agy-upstream.mjs report
