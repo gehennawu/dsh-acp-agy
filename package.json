@@ -5,7 +5,7 @@
   "license": "MIT",
   "description": "Offline Antigravity ACP v1 integration for DeepSeek Harness",
   "type": "module",
-  "engines": { "dsh": "0.2.3-alpha.2", "node": ">=22.19" },
+  "engines": { "dsh": ">=0.2.3", "node": ">=22.19" },
   "exports": { ".": "./index.js", "./locale/*.json": "./locale/*.json", "./icon": "./icon.svg" },
   "files": ["index.js", "src", "docs", "locale", "icon.svg", "cordis.patch.yml"],
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },

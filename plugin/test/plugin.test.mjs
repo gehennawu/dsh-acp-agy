@@ -10,6 +10,7 @@ test('the host entry declares the Web server dependency', () => {
 
 test('the host entry mounts thirty routes and removes them on disposal', async () => {
   const routes = new Map()
+  const authPolicies = new Map()
   const cleanups = []
   const ctx = {
     effect(run) {
@@ -19,12 +20,16 @@ test('the host entry mounts thirty routes and removes them on disposal', async (
     webServer: {
       register(route) {
         routes.set(route.path, route.handler)
+        authPolicies.set(route.path, route.auth)
         return () => { routes.delete(route.path) }
       },
     },
   }
   apply(ctx, { mode: 'offline' })
   assert.equal(routes.size, 30)
+  for (const [path, auth] of authPolicies) {
+    assert.equal(auth, 'required', `route ${path} must declare auth: 'required'`)
+  }
   assert.deepEqual([...routes.keys()].sort(), [
     '/dsh-antigravity-chat/cancel',
     '/dsh-antigravity-chat/cli-update',

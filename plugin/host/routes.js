@@ -103,7 +103,7 @@ export function registerChatRoutes(ctx, chat, config, settings = createSettings(
    * @returns {void}
    */
   const route = (suffix, handler) => {
-    disposers.push(ctx.webServer.register({ kind: 'exact', path: `${ROUTE_BASE}${suffix}`, handler }))
+    disposers.push(ctx.webServer.register({ kind: 'exact', path: `${ROUTE_BASE}${suffix}`, auth: 'required', handler }))
   }
 
   /**

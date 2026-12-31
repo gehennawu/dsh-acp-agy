@@ -4,6 +4,10 @@
   "type": "module",
   "description": "Unofficial single-user Antigravity ACP chat for DSH Web. Not affiliated with Google.",
   "license": "MIT",
+  "engines": {
+    "dsh": ">=0.2.3",
+    "node": ">=22.19"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/gehennawu/dsh-acp-agy.git",
