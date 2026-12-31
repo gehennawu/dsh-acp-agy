@@ -71,6 +71,38 @@ test('plugin upgrade rejects a live router and can answer after its own routes u
   assert.equal(routes.size, 0)
 })
 
+test('plugin upgrade waits for an in-flight session/close disconnect and still fails closed on timeout', async t => {
+  const directory = realpathSync(fileURLToPath(new URL('../fixtures/', import.meta.url)))
+  const slowClose = new MultiChat(
+    normalizeConfig({ mode: 'offline', offline: { args: ['--close', '--close-delay=120'] }, teardownTimeoutMs: 2000 }),
+    () => [{ path: directory }],
+  )
+  t.after(() => slowClose.dispose())
+  assert.equal((await slowClose.connect(directory)).ok, true)
+  assert.equal(slowClose.disconnect().ok, true)
+  // Calling withPluginUpdate immediately (zero delay) while session/close is still in flight
+  // must wait for session/close + router exit instead of falsely returning busy.
+  let ran = false
+  const applied = await slowClose.withPluginUpdate(async () => {
+    ran = true
+    return { ok: true }
+  })
+  assert.equal(applied.ok, true)
+  assert.equal(ran, true)
+
+  // When graceful teardown exceeds teardownTimeoutMs, withPluginUpdate stays fail-closed.
+  const stuckClose = new MultiChat(
+    normalizeConfig({ mode: 'offline', offline: { args: ['--close', '--close-delay=600'] }, teardownTimeoutMs: 120 }),
+    () => [{ path: directory }],
+  )
+  t.after(() => stuckClose.dispose())
+  assert.equal((await stuckClose.connect(directory)).ok, true)
+  assert.equal(stuckClose.disconnect().ok, true)
+  const timedOut = await stuckClose.withPluginUpdate(async () => ({ ok: true }))
+  assert.equal(timedOut.ok, false)
+  assert.equal(timedOut.error.code, 'busy')
+})
+
 test('official ACP arguments opt in once without mutating the saved profile and enforce version floors', () => {
   const realConfig = args => normalizeConfig({ mode: 'real', real: { enabled: true, command: '/test/agy', args } })
   const launch = (args, options) => describeLaunch(realConfig(args), options)

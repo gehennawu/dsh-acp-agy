@@ -110,8 +110,16 @@ export class MultiChat {
     return this.#routerMultiSession
   }
 
+  #hasActiveSlot() {
+    return [...this.#slots.values()].some(chat => chat.getProcessActive())
+  }
+
+  #hasRetiringSlot() {
+    return [...this.#slots.values()].some(chat => chat.isRetiring())
+  }
+
   #hasLiveSession() {
-    return this.#router.active || [...this.#slots.values()].some(chat => chat.getProcessActive())
+    return this.#router.active || this.#hasActiveSlot()
   }
 
   #singleSessionBusy() {
@@ -240,17 +248,34 @@ export class MultiChat {
   }
 
   async #awaitRouterStopping() {
-    if (!this.#router.closing) return true
+    const needsWait = () => this.#router.closing || (!this.#hasActiveSlot() && this.#hasRetiringSlot())
+    if (!needsWait()) return true
     const budget = Number.isFinite(this.#timeout) && this.#timeout > 0 ? this.#timeout : 5000
-    let timer = null
-    try {
-      return await Promise.race([
-        this.#router.whenStopping().then(() => true),
-        new Promise(resolve => { timer = setTimeout(() => resolve(false), budget) }),
-      ])
-    } finally {
-      if (timer !== null) clearTimeout(timer)
+    const deadline = Date.now() + budget
+    while (needsWait()) {
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) return false
+      if (!this.#hasActiveSlot() && this.#hasRetiringSlot()) {
+        const retiring = [...this.#slots.values()].filter(chat => chat.isRetiring())
+        const settled = await Promise.all(retiring.map(chat => chat.awaitRetirement(remaining)))
+        if (settled.some(ok => ok !== true)) return false
+      }
+      if (this.#router.closing) {
+        const left = deadline - Date.now()
+        if (left <= 0) return false
+        let timer = null
+        try {
+          const stopped = await Promise.race([
+            this.#router.whenStopping().then(() => true),
+            new Promise(resolve => { timer = setTimeout(() => resolve(false), left) }),
+          ])
+          if (!stopped) return false
+        } finally {
+          if (timer !== null) clearTimeout(timer)
+        }
+      }
     }
+    return true
   }
 
   #onlyForeground() {
@@ -275,12 +300,9 @@ export class MultiChat {
   handoff(input = {}) {
     return this.#exclusive(async () => {
       const offline = input?.source === 'suspended' || input?.source === 'history' || input?.historyId !== undefined
-      if (offline) {
-        if (this.#hasLiveSession()) return busy('End active sessions before terminal handoff.')
-      } else if (!this.#onlyForeground()) {
-        return busy('End other sessions before terminal handoff.')
-      }
+      if (!offline && !this.#onlyForeground()) return busy('End other sessions before terminal handoff.')
       if (!(await this.#awaitRouterStopping())) return busy(STOPPING_BUSY_MESSAGE)
+      if (offline && this.#hasLiveSession()) return busy('End active sessions before terminal handoff.')
       return this.#current.handoff(input)
     })
   }

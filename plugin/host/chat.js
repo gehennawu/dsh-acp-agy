@@ -2329,6 +2329,16 @@ export class AntigravityChat {
     return !this.#disposed && this.#childPid() !== null
   }
 
+  /** Whether a disconnected connection on this slot is still behind the exit barrier. */
+  isRetiring() {
+    return this.#retiring.size > 0
+  }
+
+  /** Wait until this slot's retiring connections finish closing and exiting, or time out. */
+  awaitRetirement(timeoutMs = this.#config.teardownTimeoutMs) {
+    return this.#awaitRetirement(timeoutMs)
+  }
+
   // Background slots do not need transcript copies or workspace enumeration.
   sessionSummary(slot) {
     const s = this.#state
