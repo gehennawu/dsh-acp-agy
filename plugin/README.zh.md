@@ -16,10 +16,10 @@
 
 ## 安装
 
-在 DSH Web 中打开 **插件 → 添加插件**，输入 `dsh-acp-agy@0.5.7`（或 `dsh-acp-agy`）；也可直接在 DSH Host 上执行：
+在 DSH Web 中打开 **插件 → 添加插件**，输入 `dsh-acp-agy@0.5.8`（或 `dsh-acp-agy`）；也可直接在 DSH Host 上执行：
 
 ```sh
-dsh plugin --profile web add dsh-acp-agy@0.5.7
+dsh plugin --profile web add dsh-acp-agy@0.5.8
 ```
 
 如果从源码目录安装，请选择本包目录（`plugin/`），不要选择仓库根目录。安装完成后刷新页面，即可在侧栏完成首次连接配置。
@@ -46,7 +46,7 @@ dsh plugin --profile web add dsh-acp-agy@0.5.7
 
 ![Antigravity ACP 插件设置界面](https://raw.githubusercontent.com/gehennawu/dsh-acp-agy/main/plugin/screenshots/settings.png)
 
-将路径留空并点击 **检测** 会依次扫描官方默认安装目录与 DSH Host 的 `PATH`。检测只检查文件是否存在，不校验签名或版本，也不会执行它。请在 **DSH Host** 终端完成登录（`agy login --status` 可查看登录状态）。
+将路径留空并点击 **检测** 会依次扫描官方默认安装目录（POSIX 为 `~/.local/bin`、`~/.gemini/bin`；Windows 为 `%LOCALAPPDATA%\agy\bin`）与 DSH Host 的 `PATH`（macOS 下还会兜底扫描 `/opt/homebrew/bin` 与 `/usr/local/bin`）。检测只检查文件是否存在，不校验签名或版本，也不会执行它。请在 **DSH Host** 终端完成登录（`agy login --status` 可查看登录状态）。
 
 **第三方 API 与实验性 Gateway（GenAI）：** 可在设置中新增第三方 API 配置（仅支持 Gemini 原生 Direct API / Gateway 协议，不支持 OpenAI / Anthropic 端点）。切换连接方式且确认本机无 `agy` 进程运行时，插件仅会在 `~/.gemini/antigravity-cli/cache/acp-auth-state.json` 严格只包含上一档认证标识（`gemini-api-key` 或 `gateway`）时将其备份改名为 `.dsh-*.bak`，不触碰 OAuth token 或钥匙串。Gateway 模式需填受信 HTTPS 地址（仅回环地址允许 HTTP）、API Key 与主模型 ID（及可选的轻量模型 ID），失败时不自动回退至 Google 登录或直连 API；上游 CLI 对 Gateway 回合有固定的 60 秒响应头超时。
 
