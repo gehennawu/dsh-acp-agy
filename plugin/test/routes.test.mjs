@@ -228,7 +228,7 @@ test('owner settings routes discover without launch and serialize configuration 
   }).then(res => res.json())
   const getSettings = () => fetch(`${server.base}/settings`).then(res => res.json())
   assert.deepEqual((await getSettings()).value, {
-    mode: 'offline', command: null, defaultMode: null, idleTimeoutMs: 1800000, maxAttachmentBytes: 262144, platform: 'linux', writable: true,
+    mode: 'offline', command: null, defaultMode: null, autoCompactOverride: null, idleTimeoutMs: 1800000, maxAttachmentBytes: 262144, platform: 'linux', writable: true,
   })
   assert.equal((await fetch(`${server.base}/settings`, { method: 'POST', body: '{}' })).status, 415)
   assert.deepEqual(await post('/settings/discover', { command: '' }), {
@@ -242,7 +242,7 @@ test('owner settings routes discover without launch and serialize configuration 
     assert.equal((await post('/settings', form)).error.code, 'busy')
     assert.equal((await post('/connect', {})).error.code, 'busy')
   } finally { unblock() }
-  assert.deepEqual((await save).value, { ...form, command: '/test/agy', defaultMode: null, platform: 'linux', writable: true })
+  assert.deepEqual((await save).value, { ...form, command: '/test/agy', defaultMode: null, autoCompactOverride: null, platform: 'linux', writable: true })
   assert.deepEqual(raw.real, { enabled: true, command: '/test/agy', args: ['acp'], env: { EXAMPLE: 'private' } })
   assert.equal(raw.extra, 'preserved')
   assert.equal(chat.getProcessActive(), false)
@@ -372,6 +372,51 @@ test('settings persist, validate and clear defaultMode while keeping omitted cal
   assert.equal(cleared.ok, true)
   assert.equal(cleared.value.defaultMode, null)
   assert.equal(raw.defaultMode, null)
+  assert.equal(writes, 2)
+})
+
+test('settings persist, validate and clear autoCompactOverride in real.env while preserving other env vars', async () => {
+  let raw = {
+    mode: 'real',
+    real: {
+      enabled: true,
+      command: '/opt/agy',
+      args: ['acp'],
+      env: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', AGY_CLI_AUTO_COMPACT_OVERRIDE: '512k' },
+    },
+    idleTimeoutMs: 1800000,
+    maxAttachmentBytes: 262144,
+  }
+  let writes = 0
+  const settings = createSettings({
+    config: normalizeConfig(raw), entry: {}, platform: 'linux',
+    chat: { withSettingsEdit: edit => edit() },
+    discover: ({ platform, command }) => ({ platform, path: command, source: 'configured' }),
+    getEditor: () => ({ async edit(row, change) { writes += 1; raw = change(raw) } }),
+  })
+  assert.equal(settings.read().value.autoCompactOverride, '512K')
+
+  // Omitting autoCompactOverride keeps the configured env entry without writing.
+  const noop = await settings.save({ mode: 'real', command: '/opt/agy', idleTimeoutMs: 1800000, maxAttachmentBytes: 262144 })
+  assert.equal(noop.ok, true)
+  assert.equal(noop.value.autoCompactOverride, '512K')
+  assert.equal(writes, 0)
+
+  for (const invalid of ['auto', '0', '0%', '101%', '5.3', '512K\n', 512000]) {
+    assert.equal((await settings.save({ ...settings.read().value, autoCompactOverride: invalid })).error.code, 'auto-compact-invalid', String(invalid))
+  }
+  assert.equal(writes, 0)
+
+  const updated = await settings.save({ ...settings.read().value, autoCompactOverride: ' 700k ' })
+  assert.equal(updated.ok, true)
+  assert.equal(updated.value.autoCompactOverride, '700K')
+  assert.deepEqual(raw.real.env, { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', AGY_CLI_AUTO_COMPACT_OVERRIDE: '700K' })
+  assert.equal(writes, 1)
+
+  const cleared = await settings.save({ ...settings.read().value, autoCompactOverride: '   ' })
+  assert.equal(cleared.ok, true)
+  assert.equal(cleared.value.autoCompactOverride, null)
+  assert.deepEqual(raw.real.env, { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' })
   assert.equal(writes, 2)
 })
 

@@ -1665,7 +1665,7 @@ window.__ModuleLoader__.load({
     /**
      * Normalized ratio, percent, pressure tone and optional cost for a context usage snapshot.
      * @param {{used?: unknown, size?: unknown, compactEstimate?: number, cost?: unknown} | null} usage - snapshot usage.
-     * @returns {{ratio: number, percent: number, estimatedLimit?: number, tone: 'normal' | 'warn' | 'danger', label: string, cost: string | null} | null} metrics.
+     * @returns {{ratio: number, percent: number, estimatedLimit?: number, tooltip?: string, tone: 'normal' | 'warn' | 'danger', label: string, cost: string | null} | null} metrics.
      */
     function contextMetrics(usage) {
       if (typeof usage !== 'object' || usage === null) return null
@@ -1679,12 +1679,13 @@ window.__ModuleLoader__.load({
       const ratio = Math.min(1, used / limit)
       const percent = Math.round((used / limit) * 100)
       const tone = percent >= 90 ? 'danger' : percent >= 75 ? 'warn' : 'normal'
+      const label = `${formatTokens(used)} / ${formatTokens(limit)} (${percent}%)`
       return {
         ratio,
         percent,
         tone,
-        ...(estimated ? { estimatedLimit: limit } : {}),
-        label: `${formatTokens(used)} / ${formatTokens(limit)} (${estimated ? '≈' : ''}${percent}%)${estimated ? ` · ACP ${formatTokens(size)}` : ''}`,
+        ...(estimated ? { estimatedLimit: limit, tooltip: `${label} · ACP ${formatTokens(size)}` } : {}),
+        label,
         cost: formatUsageCost(usage.cost),
       }
     }
@@ -3014,7 +3015,7 @@ window.__ModuleLoader__.load({
       'stats.usage.thought': 'Thinking',
       'stats.usage.output': 'Output',
       'stats.context.headline': '{percent}% of context used',
-      'stats.context.estimate': '≈{percent}% of threshold used',
+      'stats.context.estimate': '{percent}% of threshold used',
       'stats.context.window': 'ACP window: {value}. The CLI may compact earlier.',
       'stats.context.override': 'Estimated from the configured threshold. ACP window: {value}.',
       'stats.context.cost': 'Estimated cost',
@@ -3182,6 +3183,11 @@ window.__ModuleLoader__.load({
       'settings.defaultModeRecent': 'Recently offered permission modes',
       'settings.defaultModeClear': 'Agent default',
       'settings.defaultModeClearDesc': 'Uses the agent default permission mode.',
+      'settings.autoCompact': 'Context compaction threshold',
+      'settings.autoCompactPresets': 'Context compaction threshold presets',
+      'settings.autoCompactDefault': 'CLI default',
+      'settings.autoCompactPlaceholder': 'e.g. 512K, 75%',
+      'settings.autoCompactHint': 'Sets AGY_CLI_AUTO_COMPACT_OVERRIDE (tokens, K/M, or %; leave blank for CLI default ~512K). Applies on the next agy launch.',
       'settings.prefs.title': 'Chat preferences',
       'settings.prefs.note': 'Saved in this browser',
       'settings.section.hostScope': 'Save to apply',
@@ -3248,6 +3254,7 @@ window.__ModuleLoader__.load({
       'settings.error.attachment-size-out-of-range': 'Enter 0.000001 to 20.97152 MB.',
       'settings.error.invalid-value': 'One of the values is not valid for this setting.',
       'settings.error.default-mode-invalid': 'Default permission mode must be at most 128 characters without control characters.',
+      'settings.error.auto-compact-invalid': 'Enter a positive token count, K/M shorthand (for example 512K), or percentage up to 100%, or leave blank for CLI default.',
       'settings.error.save-failed': 'The settings could not be saved.',
       'settings.error.custom-api-profile-required': 'Add and select a third-party API profile before enabling custom API mode.',
       'settings.error.custom-api-profile-missing': 'The selected third-party API profile could not be found.',
@@ -4319,7 +4326,7 @@ window.__ModuleLoader__.load({
       'stats.usage.thought': '思考',
       'stats.usage.output': '输出',
       'stats.context.headline': '上下文已用 {percent}%',
-      'stats.context.estimate': '已用约 {percent}% 的压缩阈值',
+      'stats.context.estimate': '压缩阈值已用 {percent}%',
       'stats.context.window': '按 ACP 窗口 {value} 计算，CLI 可能提前压缩。',
       'stats.context.override': '按配置的压缩阈值估算。ACP 窗口：{value}。',
       'stats.context.cost': '估算费用',
@@ -4487,6 +4494,11 @@ window.__ModuleLoader__.load({
       'settings.defaultModeRecent': '近期会话见过的权限模式',
       'settings.defaultModeClear': '跟随默认',
       'settings.defaultModeClearDesc': '不覆盖权限模式，沿用 Agent 默认设置。',
+      'settings.autoCompact': '上下文压缩阈值',
+      'settings.autoCompactPresets': '上下文压缩阈值预设',
+      'settings.autoCompactDefault': '跟随默认',
+      'settings.autoCompactPlaceholder': '如 512K、75%',
+      'settings.autoCompactHint': '对应 AGY_CLI_AUTO_COMPACT_OVERRIDE（支持 token 数、K/M 或 %，留空沿用 CLI 默认约 512K）。保存后下次启动 agy 生效。',
       'settings.prefs.title': '聊天偏好',
       'settings.prefs.note': '保存在当前浏览器',
       'settings.section.hostScope': '需保存',
@@ -4553,6 +4565,7 @@ window.__ModuleLoader__.load({
       'settings.error.attachment-size-out-of-range': '请输入 0.000001 到 20.97152 MB。',
       'settings.error.invalid-value': '其中一项设置的值无效。',
       'settings.error.default-mode-invalid': '默认权限模式长度需在 128 个字符以内且不能包含控制字符。',
+      'settings.error.auto-compact-invalid': '请填写正整数 token 数、K/M 简写（如 512K）或不超过 100% 的百分比，留空则跟随默认。',
       'settings.error.save-failed': '设置保存失败。',
       'settings.error.custom-api-profile-required': '启用第三方 API 前，请先添加并选择一组配置。',
       'settings.error.custom-api-profile-missing': '所选的第三方 API 配置不存在。',
@@ -9788,17 +9801,18 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-resume-main { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; width:100%; }
 .dsh-agchat-resume-main > .dsh-agchat-resume-project { flex:1 1 140px; min-width:0; }
 .dsh-agchat-resume-actions { display:inline-flex; align-items:center; gap:6px; flex:0 0 auto; margin-inline-start:auto; }
-.dsh-agchat-resume-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-secondary); font-size:12px; }
-.dsh-agchat-resume-sep { flex:none; color:var(--dsw-alias-label-tertiary); font-size:12px; }
+.dsh-agchat-resume-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+.dsh-agchat-resume-sep { flex:none; color:var(--dsw-alias-label-tertiary); font-size:12px; line-height:18px; }
 .dsh-agchat-resume-draft-note { padding-inline:6px; font-size:11.5px; line-height:1.45; color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-start-strip { padding:2px 2px 0; }
 .dsh-agchat-start-strip .dsh-agchat-start-project { height:28px; padding:0 8px; background:transparent; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
 .dsh-agchat-start-strip .dsh-agchat-start-project:hover:not(:disabled), .dsh-agchat-start-strip .dsh-agchat-start-project[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
 .dsh-agchat-start-strip > .dsh-agchat-button { height:28px; padding:0 10px; font-size:12px; font-weight:500; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-start-strip > .dsh-agchat-button:hover:not(:disabled) { color:var(--dsw-alias-label-primary); }
-.dsh-agchat-resume-project { display:flex; align-items:center; gap:6px; min-width:0; padding-inline-start:6px; font-size:13px; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-resume-project { display:flex; align-items:center; gap:6px; min-width:0; padding-inline-start:6px; font-size:13px; line-height:20px; color:var(--dsw-alias-label-primary); }
+.dsh-agchat-resume-project > span { position:relative; top:-1px; }
 .dsh-agchat-resume-project > .dsh-agchat-start-project-label { flex:0 0 auto; max-width:100%; }
-.dsh-agchat-resume-project svg { flex:none; color:var(--dsw-alias-label-secondary); }
+.dsh-agchat-resume-project svg { display:block; flex:none; color:var(--dsw-alias-label-secondary); }
 .dsh-agchat-resume-card[data-suspended="true"] .dsh-agchat-resume-project svg { color:var(--dsw-alias-state-warn-primary); }
 .dsh-agchat-additional-workspaces { flex:none; padding:4px; color:var(--dsw-alias-label-secondary); font-size:12px; }
 .dsh-agchat-additional-workspaces summary { cursor:pointer; padding:4px; }
@@ -20884,10 +20898,10 @@ ${PLUGIN_UPDATE_STYLE}
         : null
       const contextInfo = contextMetrics(contextUsage)
       // The compact ring shows only the percentage; the tooltip keeps the
-      // token counts and optional cost the agent reported.
+      // token counts, raw ACP window (when estimated), and optional cost.
       const contextTitle = contextInfo === null
         ? ''
-        : `${contextInfo.label}${contextInfo.cost === null ? '' : ` · ${contextInfo.cost}`}`
+        : `${contextInfo.tooltip ?? contextInfo.label}${contextInfo.cost === null ? '' : ` · ${contextInfo.cost}`}`
       const offlinePreview = showingRecentHistory || (isDisconnectedIdle && !idlePreview.snapshotMatchesSelection)
       const viewingDerived = useMemo(
         () => (viewing || offlinePreview ? deriveTranscriptStats(transcript) : null),
@@ -22137,7 +22151,7 @@ ${PLUGIN_UPDATE_STYLE}
               transform: `rotate(-90 ${CONTEXT_RING_CENTER} ${CONTEXT_RING_CENTER})`,
             })
             : null),
-          h('span', { className: 'dsh-agchat-composer-context-text' }, `${contextInfo.estimatedLimit ? '≈' : ''}${contextInfo.percent}%`))),
+          h('span', { className: 'dsh-agchat-composer-context-text' }, `${contextInfo.percent}%`))),
         dialog)
         if (!hasSubagents) return dockBar
         const subTotal = timelineSubagents.reduce((sum, row) => sum + (Number.isInteger(row?.count) && row.count > 0 ? row.count : 1), 0)
@@ -24793,7 +24807,7 @@ ${PLUGIN_UPDATE_STYLE}
           hidden: pages[index] !== diagPage,
         }, content))
         const session = h('section', { className: 'dsh-agchat-diag-section', 'aria-label': t('diag.overview') },
-          h('div', { className: 'dsh-agchat-diag-meter' },
+          h('div', { className: 'dsh-agchat-diag-meter', title: contextTitle || undefined },
             h('div', null, h('b', null, t('diag.context')), h('span', null, formatContextUsage(contextUsage))),
             h('i', { 'aria-hidden': true, 'data-tone': contextInfo?.tone,
               style: { '--agy-context-fill': `${(contextInfo?.ratio ?? 0) * 100}%` } })),
@@ -29580,6 +29594,7 @@ ${PLUGIN_UPDATE_STYLE}
         'idle-timeout-out-of-range': 'settings.error.idle-timeout-out-of-range',
         'attachment-size-out-of-range': 'settings.error.attachment-size-out-of-range',
         'default-mode-invalid': 'settings.error.default-mode-invalid',
+        'auto-compact-invalid': 'settings.error.auto-compact-invalid',
         'invalid-value': 'settings.error.invalid-value',
         'settings-save-failed': 'settings.error.save-failed',
         'relay-key-missing': 'settings.relayKey',
@@ -29928,11 +29943,13 @@ ${PLUGIN_UPDATE_STYLE}
       return { ok: true, value: { ...customApi, activeId, profiles } }
     }
 
+    const AUTO_COMPACT_PRESETS = ['512K', '700K']
+
     /**
      * Accept only the settings shape the page can render; reject anything else
      * instead of filling the inputs with unusable values.
      * @param {unknown} value - `/settings` value.
-     * @returns {{mode: 'setup' | 'offline' | 'real', command: string | null, anyRouter: boolean, customApi: ReturnType<typeof normalizeCustomApiView>, idleTimeoutMs: number, maxAttachmentBytes: number, platform: string, writable: boolean} | null} normalized settings, or null.
+     * @returns {{mode: 'setup' | 'offline' | 'real', command: string | null, anyRouter: boolean, customApi: ReturnType<typeof normalizeCustomApiView>, defaultMode: string | null, autoCompactOverride: string | null, idleTimeoutMs: number, maxAttachmentBytes: number, platform: string, writable: boolean} | null} normalized settings, or null.
      */
     function normalizeSettingsView(value) {
       if (value === null || typeof value !== 'object') return null
@@ -29949,6 +29966,7 @@ ${PLUGIN_UPDATE_STYLE}
         anyRouter: value.anyRouter === true,
         customApi: normalizeCustomApiView(value.customApi),
         defaultMode: typeof value.defaultMode === 'string' && value.defaultMode.trim() !== '' ? value.defaultMode.trim() : null,
+        autoCompactOverride: typeof value.autoCompactOverride === 'string' && value.autoCompactOverride.trim() !== '' ? value.autoCompactOverride.trim() : null,
         idleTimeoutMs: idle,
         maxAttachmentBytes: max,
         platform: typeof value.platform === 'string' && value.platform !== '' ? value.platform : 'unknown',
@@ -29959,7 +29977,7 @@ ${PLUGIN_UPDATE_STYLE}
     /**
      * Turn accepted settings into editable input values.
      * @param {ReturnType<typeof normalizeSettingsView>} value - accepted settings.
-     * @returns {{command: string, customApi: {enabled: boolean, activeId: string | null, profiles: Array<object>}, defaultMode: string, idleMinutes: string, attachmentMB: string}} form draft.
+     * @returns {{command: string, customApi: {enabled: boolean, activeId: string | null, profiles: Array<object>}, defaultMode: string, autoCompactOverride: string, idleMinutes: string, attachmentMB: string}} form draft.
      */
     function settingsDraft(value) {
       const custom = value?.customApi && typeof value.customApi === 'object' ? value.customApi : null
@@ -29984,6 +30002,7 @@ ${PLUGIN_UPDATE_STYLE}
           })),
         },
         defaultMode: typeof value?.defaultMode === 'string' ? value.defaultMode : '',
+        autoCompactOverride: typeof value?.autoCompactOverride === 'string' ? value.autoCompactOverride : '',
         idleMinutes: String(value.idleTimeoutMs / 60_000),
         attachmentMB: String(value.maxAttachmentBytes / 1_000_000),
       }
@@ -30001,6 +30020,20 @@ ${PLUGIN_UPDATE_STYLE}
       }
     }
 
+    function normalizeAutoCompactInput(raw) {
+      if (typeof raw !== 'string' || /[\u0000-\u001f\u007f]/.test(raw)) return null
+      const trimmed = raw.trim()
+      if (trimmed === '' || trimmed.length > 32) return null
+      const match = /^(\d+(?:\.\d+)?)([KM%]?)$/i.exec(trimmed)
+      if (!match || (!match[2] && match[1].includes('.'))) return null
+      const value = Number(match[1])
+      if (!Number.isFinite(value) || value <= 0) return null
+      const unit = match[2].toUpperCase()
+      if (unit === '%') return value <= 100 ? `${match[1]}%` : null
+      const tokens = Math.round(value * (unit === 'M' ? 1e6 : unit === 'K' ? 1e3 : 1))
+      return Number.isSafeInteger(tokens) && tokens >= 1 && tokens <= 100_000_000 ? `${match[1]}${unit}` : null
+    }
+
     /**
      * Whether the form holds values different from the accepted settings.
      * @param {ReturnType<typeof normalizeSettingsView>} value - accepted settings.
@@ -30008,8 +30041,13 @@ ${PLUGIN_UPDATE_STYLE}
      * @returns {boolean} true when a save would write something.
      */
     function settingsDraftIsDirty(value, draft) {
+      const draftCompactRaw = (draft.autoCompactOverride ?? '').trim()
+      const draftCompact = draftCompactRaw === '' ? null : (normalizeAutoCompactInput(draftCompactRaw) ?? draftCompactRaw)
+      const baseCompactRaw = typeof value.autoCompactOverride === 'string' ? value.autoCompactOverride.trim() : ''
+      const baseCompact = baseCompactRaw === '' ? null : (normalizeAutoCompactInput(baseCompactRaw) ?? baseCompactRaw)
       if (draft.command.trim() !== (value.command ?? '')
         || (draft.defaultMode ?? '').trim() !== (value.defaultMode ?? '')
+        || draftCompact !== baseCompact
         || parseSettingsUnit(draft.idleMinutes, 60_000) !== value.idleTimeoutMs
         || parseSettingsUnit(draft.attachmentMB, 1_000_000) !== value.maxAttachmentBytes) {
         return true
@@ -30059,6 +30097,7 @@ ${PLUGIN_UPDATE_STYLE}
         || value.mode !== sent.mode
         || (value.command ?? '') !== sent.command
         || (sent.defaultMode !== undefined && (value.defaultMode ?? null) !== sent.defaultMode)
+        || (sent.autoCompactOverride !== undefined && (value.autoCompactOverride ?? null) !== sent.autoCompactOverride)
         || value.idleTimeoutMs !== sent.idleTimeoutMs
         || value.maxAttachmentBytes !== sent.maxAttachmentBytes) {
         return false
@@ -30900,6 +30939,7 @@ ${PLUGIN_UPDATE_STYLE}
       const commandId = useId()
       const customApiId = useId()
       const defaultModeId = useId()
+      const autoCompactId = useId()
       const idleId = useId()
       const maxId = useId()
       const prefsId = useId()
@@ -31162,6 +31202,16 @@ ${PLUGIN_UPDATE_STYLE}
           return
         }
         const defaultMode = rawDefaultMode.trim() === '' ? null : rawDefaultMode.trim()
+        const rawAutoCompact = typeof draft.autoCompactOverride === 'string' ? draft.autoCompactOverride : ''
+        const trimmedAutoCompact = rawAutoCompact.trim()
+        let autoCompactOverride = null
+        if (trimmedAutoCompact !== '') {
+          autoCompactOverride = normalizeAutoCompactInput(rawAutoCompact)
+          if (autoCompactOverride === null) {
+            setError({ code: 'auto-compact-invalid', message: '' })
+            return
+          }
+        }
         const idleTimeoutMs = parseSettingsUnit(draft.idleMinutes, 60_000)
         const maxAttachmentBytes = parseSettingsUnit(draft.attachmentMB, 1_000_000)
         if (idleTimeoutMs === null || maxAttachmentBytes === null) {
@@ -31202,6 +31252,7 @@ ${PLUGIN_UPDATE_STYLE}
           command,
           ...(preserveLegacyAnyRouter ? { anyRouter: true } : { customApi }),
           defaultMode,
+          autoCompactOverride,
           idleTimeoutMs,
           maxAttachmentBytes,
         }
@@ -31354,6 +31405,7 @@ ${PLUGIN_UPDATE_STYLE}
       const customApiDirty = settingsDraftIsDirty(settings, {
         command: settings.command ?? '',
         defaultMode: settings.defaultMode ?? '',
+        autoCompactOverride: settings.autoCompactOverride ?? '',
         idleMinutes: String(settings.idleTimeoutMs / 60_000),
         attachmentMB: String(settings.maxAttachmentBytes / 1_000_000),
         customApi: draft.customApi,
@@ -31387,6 +31439,8 @@ ${PLUGIN_UPDATE_STYLE}
           : null
       const recentModes = clientPrefs.recentModes
       const trimmedDefaultMode = (draft.defaultMode ?? '').trim()
+      const trimmedAutoCompact = (draft.autoCompactOverride ?? '').trim()
+      const canonicalAutoCompact = trimmedAutoCompact === '' ? '' : (normalizeAutoCompactInput(trimmedAutoCompact) ?? trimmedAutoCompact)
       const modeChipDisplay = item => {
         const localized = modeLabel(t, item.value, item.name)
         const secondary = typeof item.name === 'string' && item.name.trim() !== '' ? item.name.trim() : item.value
@@ -31830,6 +31884,44 @@ ${PLUGIN_UPDATE_STYLE}
                 activeModeDescription === null
                   ? null
                   : h('p', { className: 'dsh-agchat-settings-hint', id: `${defaultModeId}-desc` }, activeModeDescription))),
+          onboarding ? null : h('div', { className: 'dsh-agchat-settings-item' },
+            h('label', { className: 'dsh-agchat-settings-label', htmlFor: autoCompactId }, t('settings.autoCompact')),
+            h('div', { className: 'dsh-agchat-settings-chips', role: 'group', 'aria-label': t('settings.autoCompactPresets') },
+              h('button', {
+                type: 'button',
+                className: 'dsh-agchat-settings-chip',
+                'aria-pressed': canonicalAutoCompact === '' ? 'true' : 'false',
+                disabled: fieldsDisabled,
+                onClick: () => updateDraft({ autoCompactOverride: '' }),
+              },
+              h('span', { className: 'dsh-agchat-settings-chip-dot', 'aria-hidden': 'true' }),
+              t('settings.autoCompactDefault')),
+              AUTO_COMPACT_PRESETS.map(preset => h('button', {
+                key: preset,
+                type: 'button',
+                className: 'dsh-agchat-settings-chip',
+                'aria-pressed': canonicalAutoCompact === preset ? 'true' : 'false',
+                disabled: fieldsDisabled,
+                onClick: () => updateDraft({ autoCompactOverride: preset }),
+              },
+              h('span', { className: 'dsh-agchat-settings-chip-dot', 'aria-hidden': 'true' }),
+              preset)),
+              h('input', {
+                id: autoCompactId,
+                className: 'dsh-agchat-settings-input',
+                'data-compact': 'true',
+                type: 'text',
+                value: draft.autoCompactOverride,
+                placeholder: t('settings.autoCompactPlaceholder'),
+                spellCheck: false,
+                autoComplete: 'off',
+                dir: 'ltr',
+                disabled: fieldsDisabled,
+                'aria-describedby': `${autoCompactId}-hint`,
+                'aria-invalid': error?.code === 'auto-compact-invalid' || undefined,
+                onChange: event => updateDraft({ autoCompactOverride: event.target.value }),
+              })),
+            h('p', { className: 'dsh-agchat-settings-hint', id: `${autoCompactId}-hint` }, t('settings.autoCompactHint'))),
           onboarding ? null : h('div', { className: 'dsh-agchat-settings-item' },
             h('div', { className: 'dsh-agchat-settings-line' },
               h('div', { className: 'dsh-agchat-settings-line-text' },

@@ -29,7 +29,8 @@ const usageCache = new Function(
 test('context estimates use the same denominator in the ring and diagnostics', () => {
   const usage = { used: 80000, size: 200000, compactEstimate: 160000 }
   assert.equal(format.contextMetrics(usage).ratio, 0.5)
-  assert.equal(format.formatContextUsage(usage), '80k / 160k (≈50%) · ACP 200k')
+  assert.equal(format.formatContextUsage(usage), '80k / 160k (50%)')
+  assert.equal(format.contextMetrics(usage).tooltip, '80k / 160k (50%) · ACP 200k')
   assert.equal(format.contextMetrics({ ...usage, compactEstimate: -1 }).percent, 40)
 })
 
@@ -371,7 +372,9 @@ test('the runtime panel exposes the required states and read-only affordance', (
   assert.match(SOURCE, /className: 'dsh-agchat-stat-pill dsh-agchat-composer-context'/)
   assert.match(SOURCE, /className: 'dsh-agchat-context-ring'/)
   assert.match(SOURCE, /t\('composer\.context', \{ value: contextTitle \}\)/)
-  assert.match(SOURCE, /className: 'dsh-agchat-composer-context-text' \}, `\$\{contextInfo\.estimatedLimit \? '≈' : ''\}\$\{contextInfo\.percent\}%`/)
+  assert.match(SOURCE, /className: 'dsh-agchat-composer-context-text' \}, `\$\{contextInfo\.percent\}%`/)
+  assert.match(SOURCE, /className: 'dsh-agchat-diag-meter', title: contextTitle \|\| undefined/)
+  assert.match(SOURCE, /contextInfo\.tooltip \?\? contextInfo\.label/)
   const dockRenderAt = SOURCE.indexOf('const renderComposerDock = () =>')
   const cardAt = SOURCE.indexOf("className: 'dsh-agchat-card'")
   const sendAt = SOURCE.indexOf("className: 'dsh-agchat-send'")

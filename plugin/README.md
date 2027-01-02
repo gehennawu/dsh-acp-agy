@@ -117,7 +117,7 @@ The Host permits only one plugin-owned ACP router, including across plugin reloa
 
 When the latest response reports exhausted quota and the session offers other models, **Select another model** opens the model picker. The plugin does not switch models or retry your message automatically.
 
-The context ring uses the latest ACP `used` and `size`. Switching models clears the previous reading. With a valid lower `AGY_CLI_AUTO_COMPACT_OVERRIDE` (tokens, K/M or percent, honored per session by `agy acp` starting in CLI 1.5.32), **≈** indicates an estimate against that threshold; the detail panel keeps the ACP window visible. ACP does not disclose a separate server-default threshold, so the CLI percentage can differ.
+The context ring uses the latest ACP `used` and `size`. Switching models clears the previous reading. You can configure `AGY_CLI_AUTO_COMPACT_OVERRIDE` (tokens, K/M or percent, honored per session by `agy acp` starting in CLI 1.5.32) in plugin settings; with a valid lower threshold, the ring and runtime meter use that threshold as the denominator while keeping the raw ACP window in tooltips and the context detail panel. ACP does not disclose a separate server-default threshold, so the CLI percentage can differ.
 
 For 1.5.30+ informational responses that explicitly describe a shared pool, the panel shows a shared-quota notice instead of inventing a balance or reset time. A plan name alone is not enough to identify a pool.
 

@@ -113,6 +113,36 @@ export class ConfigError extends Error {
   }
 }
 
+/** Environment variable controlling `agy` CLI / ACP auto-compaction threshold. */
+export const AUTO_COMPACT_ENV_KEY = 'AGY_CLI_AUTO_COMPACT_OVERRIDE'
+
+/** Upper token bound accepted for an explicit auto-compaction threshold (100M tokens). */
+export const MAX_AUTO_COMPACT_TOKENS = 100_000_000
+
+/**
+ * Validate and normalize one `AGY_CLI_AUTO_COMPACT_OVERRIDE` value.
+ *
+ * Accepts a positive integer token count (`512000`), a `K`/`M` shorthand
+ * (`512K`, `0.5M`), or a percentage in `(0, 100]` (`75%`).
+ * @param {unknown} raw - candidate threshold string.
+ * @returns {string | null} canonical uppercase-unit value, or null when invalid.
+ */
+export function normalizeAutoCompactOverride(raw) {
+  if (typeof raw !== 'string') return null
+  if (/[\u0000-\u001f\u007f]/.test(raw)) return null
+  const trimmed = raw.trim()
+  if (trimmed === '' || trimmed.length > 32) return null
+  const match = /^(\d+(?:\.\d+)?)([KM%]?)$/i.exec(trimmed)
+  if (!match || (!match[2] && match[1].includes('.'))) return null
+  const value = Number(match[1])
+  if (!Number.isFinite(value) || value <= 0) return null
+  const unit = match[2].toUpperCase()
+  if (unit === '%') return value <= 100 ? `${match[1]}%` : null
+  const tokens = Math.round(value * (unit === 'M' ? 1e6 : unit === 'K' ? 1e3 : 1))
+  if (!Number.isSafeInteger(tokens) || tokens < 1 || tokens > MAX_AUTO_COMPACT_TOKENS) return null
+  return `${match[1]}${unit}`
+}
+
 /**
  * Read an optional trimmed string.
  * @param {unknown} value - candidate.

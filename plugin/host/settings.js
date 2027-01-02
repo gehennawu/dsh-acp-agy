@@ -1,5 +1,13 @@
 import { discoverAgy } from './cli-discovery.js'
-import { displayMode, MAX_ATTACHMENT_BYTES_CEILING, MIN_IDLE_TIMEOUT_MS, MAX_IDLE_TIMEOUT_MS, normalizeConfig } from './config.js'
+import {
+  AUTO_COMPACT_ENV_KEY,
+  displayMode,
+  MAX_ATTACHMENT_BYTES_CEILING,
+  MIN_IDLE_TIMEOUT_MS,
+  MAX_IDLE_TIMEOUT_MS,
+  normalizeAutoCompactOverride,
+  normalizeConfig,
+} from './config.js'
 import { equalCustomApi, summarizeCustomApiForSettings, validateCustomApiInput } from './custom-api.js'
 import { redact } from './redact.js'
 import { anyRouterKey } from './anyrouter.js'
@@ -22,6 +30,31 @@ function parseDefaultMode(value) {
   return { ok: true, value: trimmed }
 }
 
+function parseAutoCompactOverride(value) {
+  if (value === null) return { ok: true, value: null }
+  if (typeof value !== 'string') {
+    return fail('auto-compact-invalid', 'Context compaction threshold must be a string or null.')
+  }
+  if (/[\u0000-\u001f\u007f]/.test(value)) {
+    return fail('auto-compact-invalid', 'Context compaction threshold must not contain control characters.')
+  }
+  const trimmed = value.trim()
+  if (trimmed === '') return { ok: true, value: null }
+  const normalized = normalizeAutoCompactOverride(trimmed)
+  if (normalized === null) {
+    return fail('auto-compact-invalid', 'Context compaction threshold must be a positive token count, K/M shorthand (for example 512K), or percentage up to 100%.')
+  }
+  return { ok: true, value: normalized }
+}
+
+function readAutoCompactOverride(config) {
+  const raw = config?.real?.env?.[AUTO_COMPACT_ENV_KEY]
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (trimmed === '') return null
+  return normalizeAutoCompactOverride(trimmed) ?? trimmed
+}
+
 /** Owner-only settings. Discover never spawns a process; save never starts a session. */
 export function createSettings({ config, entry, getEditor, chat, platform = process.platform, discover = discoverAgy, readRelayKey = anyRouterKey, retireKeyMethod }) {
   let effective = config
@@ -35,6 +68,7 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
       ...(effective.real.anyRouter && !hasCustomApi ? { anyRouter: true } : {}),
       ...(hasCustomApi ? { customApi: summarizeCustomApiForSettings(effective.real.customApi) } : {}),
       defaultMode: effective.defaultMode,
+      autoCompactOverride: readAutoCompactOverride(effective),
       idleTimeoutMs: effective.idleTimeoutMs,
       maxAttachmentBytes: effective.maxAttachmentBytes,
       platform,
@@ -48,7 +82,7 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
       if (!validCommand(command)) return fail('invalid-request', 'Enter a valid CLI path or leave it blank to search.')
       return ok(locate(command.trim()))
     },
-    async save({ mode, command, defaultMode, idleTimeoutMs, maxAttachmentBytes, anyRouter, customApi }) {
+    async save({ mode, command, defaultMode, autoCompactOverride, idleTimeoutMs, maxAttachmentBytes, anyRouter, customApi }) {
       const target = editor()
       if (typeof target?.edit !== 'function') return fail('settings-read-only', 'This DSH profile does not allow saving plugin settings.')
       const parsedDefaultMode = defaultMode === undefined
@@ -56,6 +90,13 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
         : parseDefaultMode(defaultMode)
       if (!parsedDefaultMode.ok) return parsedDefaultMode
       const nextDefaultMode = parsedDefaultMode.value
+      const hasAutoCompactInput = autoCompactOverride !== undefined
+      const currentAutoCompact = readAutoCompactOverride(effective)
+      const parsedAutoCompact = hasAutoCompactInput
+        ? parseAutoCompactOverride(autoCompactOverride)
+        : { ok: true, value: currentAutoCompact }
+      if (!parsedAutoCompact.ok) return parsedAutoCompact
+      const nextAutoCompact = parsedAutoCompact.value
       const hasCustomApiInput = customApi !== undefined
       const nextAnyRouter = hasCustomApiInput
         ? false
@@ -105,6 +146,7 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
           && nextAnyRouter === effective.real.anyRouter
           && equalCustomApi(nextCustomApi, effective.real.customApi)
           && nextDefaultMode === effective.defaultMode
+          && nextAutoCompact === currentAutoCompact
           && idleTimeoutMs === before.idleTimeoutMs && maxAttachmentBytes === before.maxAttachmentBytes) return read()
 
         let next
@@ -139,6 +181,17 @@ export function createSettings({ config, entry, getEditor, chat, platform = proc
               }
             } else if (nextAnyRouter || real.anyRouter) {
               nextReal.anyRouter = nextAnyRouter
+            }
+            if (hasAutoCompactInput) {
+              const currentEnv = real.env && typeof real.env === 'object' && !Array.isArray(real.env) ? real.env : null
+              if (nextAutoCompact !== null) {
+                nextReal.env = { ...(currentEnv ?? {}), [AUTO_COMPACT_ENV_KEY]: nextAutoCompact }
+              } else if (currentEnv !== null && Object.hasOwn(currentEnv, AUTO_COMPACT_ENV_KEY)) {
+                const nextEnv = { ...currentEnv }
+                delete nextEnv[AUTO_COMPACT_ENV_KEY]
+                if (Object.keys(nextEnv).length > 0) nextReal.env = nextEnv
+                else delete nextReal.env
+              }
             }
             // The offline bundle starts with an empty args list; fill it
             // only when enabling real mode, unless it was set up already.

@@ -141,6 +141,7 @@ test('both dictionaries carry every settings key and the range copy', () => {
     'settings.idleTimeout', 'settings.idleTimeoutUnit', 'settings.maxAttachment', 'settings.maxAttachmentUnit', 'settings.maxAttachmentHint',
     'settings.defaultMode', 'settings.defaultModePlaceholder', 'settings.defaultModeCustomPlaceholder',
     'settings.defaultModeHint', 'settings.defaultModeRecent', 'settings.defaultModeClear', 'settings.defaultModeClearDesc',
+    'settings.autoCompact', 'settings.autoCompactPresets', 'settings.autoCompactDefault', 'settings.autoCompactPlaceholder', 'settings.autoCompactHint',
     'permission.mode.desc.default', 'permission.mode.desc.accept-edits', 'permission.mode.desc.auto', 'permission.mode.desc.plan',
     'settings.prefs.title', 'settings.prefs.note',
     'settings.prefs.sendKey', 'settings.prefs.sendKeyEnter', 'settings.prefs.sendKeyModEnter',
@@ -174,6 +175,7 @@ test('both dictionaries carry every settings key and the range copy', () => {
     'settings.error.cli-not-found-blank', 'settings.error.cli-not-found-at',
     'settings.error.idle-timeout-out-of-range', 'settings.error.attachment-size-out-of-range',
     'settings.error.default-mode-invalid',
+    'settings.error.auto-compact-invalid',
     'settings.error.custom-api-profile-required', 'settings.error.custom-api-url-invalid',
     'settings.error.custom-api-url-insecure', 'settings.error.custom-api-key-missing',
     'settings.error.custom-api-model-invalid',
@@ -205,7 +207,7 @@ test('the page uses the three Host settings routes and sends string commands', (
   assert.doesNotMatch(page, /discover-empty|discoverEmpty/, 'empty discovery is a PATH search, not an error')
   assert.match(page, /const command = draft\.command\.trim\(\)/)
   assert.match(page, /discoverSettingsCommand\(command\)/)
-  assert.match(page, /const sent = \{\s*mode,\s*command,\s*\.\.\.\(preserveLegacyAnyRouter \? \{ anyRouter: true \} : \{ customApi \}\),\s*defaultMode,\s*idleTimeoutMs,\s*maxAttachmentBytes,\s*\}/)
+  assert.match(page, /const sent = \{\s*mode,\s*command,\s*\.\.\.\(preserveLegacyAnyRouter \? \{ anyRouter: true \} : \{ customApi \}\),\s*defaultMode,\s*autoCompactOverride,\s*idleTimeoutMs,\s*maxAttachmentBytes,\s*\}/)
   assert.doesNotMatch(page, /command: command === '' \? null/, 'the Host requires a string command')
 })
 
@@ -425,6 +427,38 @@ test('defaultMode draft tracking and match verification stay accurate without ha
   // Default permission suggestions come only from observed browser sessions, never hardcoded mode enums in SettingsPage.
   assert.match(page, /const recentModes = clientPrefs\.recentModes/)
   assert.doesNotMatch(page, /'accept-edits'|'bypassPermissions'/)
+})
+
+test('autoCompactOverride validation, draft tracking and match verification stay accurate', () => {
+  const start = SOURCE.indexOf('    const MAX_CUSTOM_API_PROFILES =')
+  const end = SOURCE.indexOf('    function PluginUpdateSection(')
+  const helpers = runInNewContext(
+    `${SOURCE.slice(start, end)}
+;({ normalizeAutoCompactInput, normalizeSettingsView, settingsDraft, settingsDraftIsDirty, settingsMatchAttempt })`,
+  )
+  assert.equal(helpers.normalizeAutoCompactInput('512k'), '512K')
+  assert.equal(helpers.normalizeAutoCompactInput('0.5m'), '0.5M')
+  assert.equal(helpers.normalizeAutoCompactInput('75%'), '75%')
+  assert.equal(helpers.normalizeAutoCompactInput('512000'), '512000')
+  for (const invalid of ['', 'auto', '0', '0%', '101%', '5.3', '512Kx']) {
+    assert.equal(helpers.normalizeAutoCompactInput(invalid), null, invalid)
+  }
+  const base = helpers.normalizeSettingsView({
+    mode: 'real', command: '/opt/agy', autoCompactOverride: '512K',
+    idleTimeoutMs: 1800000, maxAttachmentBytes: 262144, platform: 'linux', writable: true,
+  })
+  assert.equal(base.autoCompactOverride, '512K')
+  const draft = helpers.settingsDraft(base)
+  assert.equal(draft.autoCompactOverride, '512K')
+  assert.equal(helpers.settingsDraftIsDirty(base, draft), false)
+  assert.equal(helpers.settingsDraftIsDirty(base, { ...draft, autoCompactOverride: ' 512k ' }), false)
+  assert.equal(helpers.settingsDraftIsDirty(base, { ...draft, autoCompactOverride: '700K' }), true)
+  assert.equal(helpers.settingsDraftIsDirty(base, { ...draft, autoCompactOverride: '' }), true)
+
+  const sent = { mode: 'real', command: '/opt/agy', autoCompactOverride: '700K', idleTimeoutMs: 1800000, maxAttachmentBytes: 262144 }
+  assert.equal(helpers.settingsMatchAttempt({ ...base, autoCompactOverride: '700K' }, sent), true)
+  assert.equal(helpers.settingsMatchAttempt(base, sent), false)
+  assert.equal(helpers.settingsMatchAttempt({ ...base, autoCompactOverride: null }, { ...sent, autoCompactOverride: null }), true)
 })
 
 test('browser chat preferences round-trip, filter notifications, gate send shortcuts, compression and activity expansion', () => {
