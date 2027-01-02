@@ -16,7 +16,7 @@ An unofficial, single-user ACP chat sidebar client for Antigravity in DSH Web. I
 
 ## Installation
 
-In DSH Web, open **Plugins → Add plugin** and enter `dsh-acp-agy@0.5.8` (or `dsh-acp-agy`). For a source checkout, select this package directory (`plugin/`), not the repository root. After installing, refresh the page and use the sidebar setup flow below.
+In DSH Web, open **Plugins → Add plugin** and enter `dsh-acp-agy@0.5.9` (or `dsh-acp-agy`). For a source checkout, select this package directory (`plugin/`), not the repository root. After installing, refresh the page and use the sidebar setup flow below.
 
 **Platform support:** Linux supports real sessions, in-plugin CLI updates, terminal handoff, and process metrics. Windows (DSH Desktop) supports native Windows `agy.exe` (not WSL paths) and PowerShell terminal handoff, without in-plugin CLI self-update or detailed process metrics. macOS has preview support (unverified on macOS hardware) for real sessions (using `/bin/ps` admission), POSIX terminal handoff, in-plugin CLI updates, and standard CLI discovery (`~/.local/bin`, `~/.gemini/bin`, `PATH`, `/opt/homebrew/bin`, `/usr/local/bin`), without detailed process metrics.
 

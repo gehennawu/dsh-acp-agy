@@ -16,10 +16,10 @@
 
 ## 安装
 
-在 DSH Web 中打开 **插件 → 添加插件**，输入 `dsh-acp-agy@0.5.8`（或 `dsh-acp-agy`）；也可直接在 DSH Host 上执行：
+在 DSH Web 中打开 **插件 → 添加插件**，输入 `dsh-acp-agy@0.5.9`（或 `dsh-acp-agy`）；也可直接在 DSH Host 上执行：
 
 ```sh
-dsh plugin --profile web add dsh-acp-agy@0.5.8
+dsh plugin --profile web add dsh-acp-agy@0.5.9
 ```
 
 如果从源码目录安装，请选择本包目录（`plugin/`），不要选择仓库根目录。安装完成后刷新页面，即可在侧栏完成首次连接配置。
