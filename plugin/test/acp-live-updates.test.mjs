@@ -16,9 +16,11 @@ import { join } from 'node:path'
 import test from 'node:test'
 import {
   AntigravityChat,
+  isInferredCompactionDrop,
   normalizeCompactionBlock,
   normalizeCompactionSummary,
   normalizeNotice,
+  parseCompactCommand,
 } from '../host/chat.js'
 import { normalizeConfig } from '../host/config.js'
 import { ConversationStore, MemoryKvTable } from '../host/history-store.js'
@@ -399,4 +401,131 @@ test('a mid-turn error keeps its opening explanation and safe appeal URL within 
     turn.error.includes('https://support.google.com/accounts/contact/suspended?p=antigravity_appeal&hl=en'),
     'appeal URL with safe query params survives redaction intact',
   )
+})
+
+test('parseCompactCommand and isInferredCompactionDrop enforce safe bounds', () => {
+  assert.deepEqual(parseCompactCommand('/compact'), { bare: true, hasInstructions: false })
+  assert.deepEqual(parseCompactCommand('  /COMPACT  '), { bare: true, hasInstructions: false })
+  assert.deepEqual(parseCompactCommand('/compact', true), { bare: false, hasInstructions: false })
+  assert.deepEqual(parseCompactCommand('/compact keep key decisions'), { bare: false, hasInstructions: true })
+  assert.equal(parseCompactCommand('explain /compact'), null)
+  assert.equal(parseCompactCommand('/compactify'), null)
+
+  assert.equal(isInferredCompactionDrop(508000, 36000), true)
+  assert.equal(isInferredCompactionDrop(508000, 495000), false, 'small drop does not trigger auto inference')
+  assert.equal(isInferredCompactionDrop(25000, 15000), false, 'auto inference requires >= 20k drop')
+  assert.equal(isInferredCompactionDrop(25000, 15000, { pendingManual: true }), true, 'pending manual allows smaller real drops')
+  assert.equal(isInferredCompactionDrop(10000, 9500, { pendingManual: true }), false)
+  assert.equal(isInferredCompactionDrop(0, 0), false)
+})
+
+test('silent /compact records duration immediately and fills token drop on the next turn', async t => {
+  const store = new ConversationStore(new MemoryKvTable())
+  const { chat, project } = await connectedChat(t, 'dsh-acp-live-silent-compact-', store)
+  await finishTurn(chat, '/fixture-usage 182400')
+  await finishTurn(chat, '/compact')
+
+  let rows = chat.getSnapshot().transcript.filter(entry => entry.kind === 'compaction')
+  assert.equal(rows.length, 1, 'silent /compact inserts one inferred compaction card')
+  assert.equal(rows[0].inferred, true)
+  assert.equal(rows[0].trigger, 'manual')
+  assert.equal(rows[0].status, 'completed')
+  assert.equal(rows[0].beforeTokens, 182400)
+  assert.equal(rows[0].afterTokens, null)
+  assert.equal(rows[0].awaitingUsage, true)
+  assert.ok(typeof rows[0].durationMs === 'number' && rows[0].durationMs >= 20)
+
+  await finishTurn(chat, '/fixture-usage 31200')
+  rows = chat.getSnapshot().transcript.filter(entry => entry.kind === 'compaction')
+  assert.equal(rows.length, 1, 'the next turn updates the pending card in place without duplicating it')
+  assert.equal(rows[0].beforeTokens, 182400)
+  assert.equal(rows[0].afterTokens, 31200)
+  assert.equal(rows[0].awaitingUsage, false)
+
+  const listed = await waitFor(async () => {
+    const listedRows = await store.list(project)
+    return listedRows.conversations[0]
+  }, 5000)
+  const record = await waitFor(async () => {
+    const value = await store.get(listed.id)
+    return value !== null && value.messages.some(message => message.role === 'assistant') ? value : null
+  }, 5000)
+  assert.doesNotMatch(JSON.stringify(record), /inferred-compaction|beforeTokens|afterTokens/)
+})
+
+test('usage drop infers automatic compaction, ignores noise and model switches, and yields to protocol compaction_update', async t => {
+  const { chat } = await connectedChat(t, 'dsh-acp-live-auto-compact-')
+  await finishTurn(chat, '/fixture-usage 508000')
+  await finishTurn(chat, '/fixture-usage 495000')
+  assert.equal(
+    chat.getSnapshot().transcript.filter(entry => entry.kind === 'compaction').length,
+    0,
+    'minor usage fluctuation must not create an inferred compaction card',
+  )
+
+  await finishTurn(chat, '/fixture-usage 36000')
+  let rows = chat.getSnapshot().transcript.filter(entry => entry.kind === 'compaction')
+  assert.equal(rows.length, 1, 'steep drop creates one auto-compaction card')
+  assert.equal(rows[0].inferred, true)
+  assert.equal(rows[0].trigger, 'auto')
+  assert.equal(rows[0].beforeTokens, 495000)
+  assert.equal(rows[0].afterTokens, 36000)
+  assert.equal(rows[0].durationMs, null)
+
+  // Protocol `compaction_update` takes precedence and prevents duplicate inferred cards.
+  await finishTurn(chat, '/fixture-usage 508000')
+  await finishTurn(chat, '/fixture-compaction-protocol-drop')
+  rows = chat.getSnapshot().transcript.filter(entry => entry.kind === 'compaction')
+  assert.equal(rows.length, 2, 'protocol compaction must not trigger an extra inferred row for the same drop')
+  assert.equal(rows[1].compactionId, 'compact-proto-drop')
+  assert.equal(rows[1].inferred, undefined)
+
+  // Switching models resets the baseline so a lower reading on the new model is not misread as compaction.
+  await finishTurn(chat, '/fixture-usage 508000')
+  const modelOption = chat.getSnapshot().options.find(option => option.kind === 'model')
+  const otherModel = modelOption?.choices.find(choice => choice.value !== modelOption.currentValue)
+  assert.ok(modelOption && otherModel, 'fixture exposes an alternate model choice')
+  const switched = await chat.setOption(modelOption.id, otherModel.value)
+  assert.equal(switched.ok, true)
+  await finishTurn(chat, '/fixture-usage 36000')
+  rows = chat.getSnapshot().transcript.filter(entry => entry.kind === 'compaction')
+  assert.equal(rows.length, 2, 'usage change across a model switch must not infer compaction')
+})
+
+test('client formats compaction metrics with compact numbers, duration and exact tooltip', () => {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  const fmtStart = source.indexOf('function formatTokens(value) {')
+  const fmtEnd = source.indexOf('function roundedCacheUnits(', fmtStart)
+  const regionStart = source.indexOf('// #region compaction-metrics')
+  const regionEnd = source.indexOf('// #endregion compaction-metrics')
+  assert.ok(fmtStart >= 0 && fmtEnd > fmtStart)
+  assert.ok(regionStart >= 0 && regionEnd > regionStart)
+  const { formatCompactionMetrics } = new Function(
+    `${source.slice(fmtStart, fmtEnd)}\n${source.slice(regionStart, regionEnd)}; return { formatCompactionMetrics }`,
+  )()
+  const zh = {
+    'compaction.metrics.range': '上下文 {before} → {after}',
+    'compaction.metrics.before': '压缩前 {before}',
+    'compaction.metrics.after': '当前上下文 {after}',
+    'compaction.metrics.duration': '耗时 {duration}',
+    'compaction.metrics.awaiting': '下次发消息后更新',
+    'compaction.metrics.exactRange': '{before} → {after} tokens',
+  }
+  const t = (key, vars = {}) => String(zh[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''))
+
+  const pending = formatCompactionMetrics({ beforeTokens: 182400, afterTokens: null, durationMs: 48000, awaitingUsage: true }, t)
+  assert.equal(pending.text, '压缩前 182.4k · 耗时 48s · 下次发消息后更新')
+  assert.equal(pending.title, null)
+
+  const settled = formatCompactionMetrics({ beforeTokens: 182400, afterTokens: 31200, durationMs: 48000, awaitingUsage: false }, t)
+  assert.equal(settled.text, '上下文 182.4k → 31.2k · 耗时 48s')
+  assert.equal(settled.title, '182,400 → 31,200 tokens')
+
+  const auto = formatCompactionMetrics({ beforeTokens: 508000, afterTokens: 36000, durationMs: null, awaitingUsage: false }, t)
+  assert.equal(auto.text, '上下文 508k → 36k')
+  assert.equal(auto.title, '508,000 → 36,000 tokens')
+
+  assert.match(source, /dsh-agchat-compaction-metrics/)
+  assert.ok(source.includes("'compaction.inferred.manual'"))
+  assert.ok(source.includes("'compaction.inferred.auto'"))
 })

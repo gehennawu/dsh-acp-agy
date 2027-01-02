@@ -1478,6 +1478,39 @@ async function handlePrompt(id, params) {
     )
     return
   }
+  if (promptText.startsWith('/fixture-usage ')) {
+    const [, rawUsed, rawSize] = promptText.trim().split(/\s+/)
+    const used = Number(rawUsed)
+    const size = rawSize !== undefined ? Number(rawSize) : 1048576
+    sessionUpdate(sessionId, { sessionUpdate: 'usage_update', used, size })
+    await streamText(sessionId, [`Usage updated to ${used}.`], work)
+    session.id = null
+    respond(id, { stopReason: work.cancelled() ? 'cancelled' : 'end_turn' })
+    return
+  }
+  if (promptText === '/compact') {
+    // Mirror `agy acp`'s current silent `/compact`: no `compaction_update`,
+    // no text output, and no post-compaction `usage_update` until the next turn.
+    await sleep(35)
+    session.id = null
+    respond(id, { stopReason: work.cancelled() ? 'cancelled' : 'end_turn' })
+    return
+  }
+  if (promptText === '/fixture-compaction-protocol-drop') {
+    if (clientCompactionCapability) {
+      compactionUpdate(sessionId, { compactionId: 'compact-proto-drop', status: 'in_progress' })
+      compactionUpdate(sessionId, {
+        compactionId: 'compact-proto-drop',
+        status: 'completed',
+        summary: [{ type: 'text', text: 'Protocol compaction finished.' }],
+      })
+    }
+    sessionUpdate(sessionId, { sessionUpdate: 'usage_update', used: 36000, size: 1048576 })
+    await streamText(sessionId, ['Continued after protocol compaction.'], work)
+    session.id = null
+    respond(id, { stopReason: work.cancelled() ? 'cancelled' : 'end_turn' })
+    return
+  }
   if (promptText === '/fixture-compaction') {
     if (!clientCompactionCapability) {
       await streamText(sessionId, ['Client did not advertise compaction support.'], work)

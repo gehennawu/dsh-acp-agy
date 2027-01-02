@@ -2738,6 +2738,14 @@ window.__ModuleLoader__.load({
       'compaction.status.completed': 'Compacted',
       'compaction.status.failed': 'Compaction failed',
       'compaction.status.cancelled': 'Compaction cancelled',
+      'compaction.inferred.manual': 'Compacted (estimated)',
+      'compaction.inferred.auto': 'Auto-compacted (estimated)',
+      'compaction.metrics.range': 'context {before} → {after}',
+      'compaction.metrics.before': 'before {before}',
+      'compaction.metrics.after': 'context {after}',
+      'compaction.metrics.duration': 'took {duration}',
+      'compaction.metrics.awaiting': 'updates on next turn',
+      'compaction.metrics.exactRange': '{before} → {after} tokens',
       'compaction.summary': 'Summary',
       'compaction.truncated': 'The summary was truncated by the display limit.',
       'compaction.mediaOmitted': 'Non-text summary content was omitted.',
@@ -4049,6 +4057,14 @@ window.__ModuleLoader__.load({
       'compaction.status.completed': '已压缩',
       'compaction.status.failed': '压缩失败',
       'compaction.status.cancelled': '压缩已取消',
+      'compaction.inferred.manual': '已压缩（推算）',
+      'compaction.inferred.auto': '自动压缩（推算）',
+      'compaction.metrics.range': '上下文 {before} → {after}',
+      'compaction.metrics.before': '压缩前 {before}',
+      'compaction.metrics.after': '当前上下文 {after}',
+      'compaction.metrics.duration': '耗时 {duration}',
+      'compaction.metrics.awaiting': '下次发消息后更新',
+      'compaction.metrics.exactRange': '{before} → {after} tokens',
       'compaction.summary': '摘要',
       'compaction.truncated': '摘要已按显示上限截断。',
       'compaction.mediaOmitted': '摘要中的非文本内容已省略。',
@@ -10462,6 +10478,7 @@ body[data-ds-dark-theme] .dsh-agchat-newchat-menu { --dsw-elevation-stroke-color
 .dsh-agchat-compaction-head { display:flex; align-items:baseline; flex-wrap:wrap; gap:6px; min-width:0; }
 .dsh-agchat-compaction-badge { color:var(--dsw-alias-label-primary); font-weight:600; }
 .dsh-agchat-compaction-status { color:var(--dsw-alias-label-tertiary); }
+.dsh-agchat-compaction-metrics { color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .dsh-agchat-compaction-error { color:var(--dsw-alias-state-error-primary); white-space:pre-wrap; overflow-wrap:anywhere; }
 .dsh-agchat-compaction-note { color:var(--dsw-alias-label-tertiary); }
 .dsh-agchat-compaction-truncated { color:var(--dsw-alias-label-tertiary); font-size:11px; }
@@ -18088,11 +18105,50 @@ ${PLUGIN_UPDATE_STYLE}
      * @param {{entry: object, t: Function, markdown: Function | null | undefined}} props - compaction row and translator.
      * @returns {object} React element.
      */
+    // #region compaction-metrics
+    function formatCompactionMetrics(entry, t) {
+      if (typeof entry !== 'object' || entry === null) return null
+      const hasBefore = typeof entry.beforeTokens === 'number' && Number.isFinite(entry.beforeTokens) && entry.beforeTokens >= 0
+      const hasAfter = typeof entry.afterTokens === 'number' && Number.isFinite(entry.afterTokens) && entry.afterTokens >= 0
+      const durationText = typeof entry.durationMs === 'number' && Number.isFinite(entry.durationMs) && entry.durationMs > 0
+        ? formatElapsedDuration(entry.durationMs)
+        : null
+      const parts = []
+      if (hasBefore && hasAfter) {
+        parts.push(t('compaction.metrics.range', {
+          before: formatTokens(entry.beforeTokens),
+          after: formatTokens(entry.afterTokens),
+        }))
+      } else if (hasBefore) {
+        parts.push(t('compaction.metrics.before', { before: formatTokens(entry.beforeTokens) }))
+      } else if (hasAfter) {
+        parts.push(t('compaction.metrics.after', { after: formatTokens(entry.afterTokens) }))
+      }
+      if (durationText !== null) {
+        parts.push(t('compaction.metrics.duration', { duration: durationText }))
+      }
+      if (entry.awaitingUsage === true && !hasAfter) {
+        parts.push(t('compaction.metrics.awaiting'))
+      }
+      if (parts.length === 0) return null
+      const title = hasBefore && hasAfter
+        ? t('compaction.metrics.exactRange', {
+          before: formatExactTokens(entry.beforeTokens),
+          after: formatExactTokens(entry.afterTokens),
+        })
+        : null
+      return { text: parts.join(' · '), title }
+    }
+    // #endregion compaction-metrics
+
     function CompactionRow(props) {
       const { entry, t, markdown } = props
       const status = typeof entry.status === 'string' && entry.status !== '' ? entry.status : 'in_progress'
       const known = status === 'in_progress' || status === 'completed' || status === 'failed' || status === 'cancelled'
-      const statusLabel = known ? t(`compaction.status.${status}`) : status
+      const statusLabel = entry.inferred === true
+        ? t(entry.trigger === 'auto' ? 'compaction.inferred.auto' : 'compaction.inferred.manual')
+        : (known ? t(`compaction.status.${status}`) : status)
+      const metrics = formatCompactionMetrics(entry, t)
       const summary = Array.isArray(entry.summary) ? entry.summary : []
       const text = summary
         .filter(block => block?.type === 'text' && typeof block.text === 'string')
@@ -18123,10 +18179,11 @@ ${PLUGIN_UPDATE_STYLE}
             ? h('div', { className: 'dsh-agchat-compaction-truncated' }, t('compaction.truncated'))
             : null)
         : null
-      return h('div', { className: 'dsh-agchat-compaction', 'data-status': status },
+      return h('div', { className: 'dsh-agchat-compaction', 'data-status': status, 'data-inferred': entry.inferred === true ? 'true' : undefined },
         h('div', { className: 'dsh-agchat-compaction-head' },
           h('span', { className: 'dsh-agchat-compaction-badge' }, t('compaction.title')),
           h('span', { className: 'dsh-agchat-compaction-status', role: 'status' }, statusLabel)),
+        metrics === null ? null : h('div', { className: 'dsh-agchat-compaction-metrics', title: metrics.title ?? undefined }, metrics.text),
         closed === null ? null : h('div', { className: 'dsh-agchat-compaction-note' }, closed),
         body)
     }

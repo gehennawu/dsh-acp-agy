@@ -207,6 +207,12 @@ const MAX_COMPACTION_IMAGES = 2
 const MAX_COMPACTION_IMAGE_CHARS = 65536
 const MAX_COMPACTION_META = 2048
 
+/** Thresholds for inferring silent ACP context compaction from usage drops. */
+export const INFERRED_COMPACTION_MIN_DROP_RATIO = 0.3
+export const INFERRED_COMPACTION_MIN_DROP_TOKENS = 20000
+export const PENDING_COMPACTION_MIN_DROP_RATIO = 0.1
+export const PENDING_COMPACTION_MIN_DROP_TOKENS = 1000
+
 /** Most plan documents the live view keeps for one turn. */
 const MAX_TURN_PLANS = 8
 
@@ -1255,6 +1261,59 @@ function compactionTextChars(summary) {
 }
 
 /**
+ * Identify a leading `/compact` prompt without altering the text sent to ACP.
+ * @param {unknown} text - user prompt text.
+ * @param {boolean} [hasAttachments] - whether attachments accompany the prompt.
+ * @returns {{bare: boolean, hasInstructions: boolean} | null} parsed command, or null.
+ */
+export function parseCompactCommand(text, hasAttachments = false) {
+  if (typeof text !== 'string') return null
+  const trimmed = text.trim()
+  if (!/^\/compact(?:\s|$)/iu.test(trimmed)) return null
+  const rest = trimmed.slice('/compact'.length).trim()
+  return {
+    bare: rest === '' && hasAttachments !== true,
+    hasInstructions: rest !== '',
+  }
+}
+
+/**
+ * Decide whether a drop between two consecutive context-window readings in the
+ * same session and model indicates context compaction.
+ * @param {unknown} beforeTokens - previous `usage_update.used`.
+ * @param {unknown} afterTokens - new `usage_update.used`.
+ * @param {{pendingManual?: boolean}} [options] - relaxed bounds for a manual `/compact`.
+ * @returns {boolean} true when the drop indicates compaction.
+ */
+export function isInferredCompactionDrop(beforeTokens, afterTokens, { pendingManual = false } = {}) {
+  if (typeof beforeTokens !== 'number' || !Number.isFinite(beforeTokens) || beforeTokens <= 0) return false
+  if (typeof afterTokens !== 'number' || !Number.isFinite(afterTokens) || afterTokens < 0) return false
+  if (afterTokens >= beforeTokens) return false
+  const dropped = beforeTokens - afterTokens
+  const ratio = dropped / beforeTokens
+  if (pendingManual === true) {
+    return dropped >= PENDING_COMPACTION_MIN_DROP_TOKENS && ratio >= PENDING_COMPACTION_MIN_DROP_RATIO
+  }
+  return dropped >= INFERRED_COMPACTION_MIN_DROP_TOKENS && ratio >= INFERRED_COMPACTION_MIN_DROP_RATIO
+}
+
+/**
+ * Whether a completed agent segment produced no visible reply or activity.
+ * @param {object} segment - transcript agent segment.
+ * @returns {boolean} true when the turn ended silently.
+ */
+function isSilentAgentSegment(segment) {
+  return segment.text === ''
+    && segment.thought === ''
+    && segment.tools.length === 0
+    && segment.plans.length === 0
+    && segment.resources.length === 0
+    && segment.images.length === 0
+    && segment.approvals.length === 0
+    && segment.elicitations.length === 0
+}
+
+/**
  * Append one summary chunk in receive order while honouring the block, text and
  * image budgets. Overflow is marked on the row instead of growing the payload.
  * @param {object} entry - compaction row.
@@ -2175,6 +2234,12 @@ export class AntigravityChat {
   #resumeOptionsReview = null
   /** Live compaction entities by agent-owned id, mirroring their transcript rows. */
   #compactions = new Map()
+  /** Last observed context usage in the active session and model for drop detection. */
+  #usageBaseline = null
+  /** A silent `/compact` card waiting for the next turn's usage reading. */
+  #pendingManualCompaction = null
+  /** Whether a protocol `compaction_update` already accounts for the next drop. */
+  #protocolCompactionPendingDrop = false
   /** ACP v1 child sessions announced on the live connection, by child id. */
   #subagents = new Map()
   /** Session-directed messages kept for the runtime panel, oldest first. */
@@ -3187,6 +3252,7 @@ export class AntigravityChat {
     this.#promptGroup = null
     this.#state.transcript = []
     this.#compactions.clear()
+    this.#resetCompactionTracking()
     this.#clearSubagents()
     this.#state.directory = directory
     this.#state.error = null
@@ -3342,6 +3408,7 @@ export class AntigravityChat {
       this.#conversationStats = { tokenUsage: null, sessionStats: emptySessionStats() }
       this.#state.transcript = []
       this.#compactions.clear()
+      this.#resetCompactionTracking()
       this.#clearSubagents()
       this.#state.directory = launch.cwd
       this.#state.options = []
@@ -3550,6 +3617,7 @@ export class AntigravityChat {
     const op = begun.op
     this.#historyTarget = null
     this.#state.usage = null
+    this.#resetCompactionTracking()
     this.#state.tokenUsage = null
     this.#state.sessionStats = emptySessionStats()
     let connection = null
@@ -3851,7 +3919,10 @@ export class AntigravityChat {
   #replaceLiveOptions(configOptions) {
     const model = options => options.find(item => item.kind === 'model')?.currentValue
     const next = sessionOptions(configOptions)
-    if (model(next) !== model(this.#state.options)) this.#state.usage = null
+    if (model(next) !== model(this.#state.options)) {
+      this.#state.usage = null
+      this.#resetCompactionTracking()
+    }
     this.#state.options = next
   }
 
@@ -3953,6 +4024,7 @@ export class AntigravityChat {
     this.#state.agent = null
     this.#state.cancelRequested = false
     this.#state.usage = null
+    this.#resetCompactionTracking()
     this.#state.tokenUsage = null
     this.#state.sessionStats = emptySessionStats()
     // No agent update can arrive after this point, so an open compaction must
@@ -4390,6 +4462,7 @@ export class AntigravityChat {
     this.#conversationStats = { tokenUsage: null, sessionStats: emptySessionStats() }
     this.#state.transcript = []
     this.#compactions.clear()
+    this.#resetCompactionTracking()
     this.#clearSubagents()
     this.#state.directory = directory
     this.#state.additionalDirectories = []
@@ -4703,6 +4776,11 @@ export class AntigravityChat {
       turn.originId = turn.id
       turn.originAt = turn.at
     }
+    const compactCommand = parseCompactCommand(userText, hasAttachments)
+    const preUsageUsed = this.#usageBaseline ?? this.#state.usage?.used ?? null
+    const hadPriorHistory = preUsageUsed !== null
+      || this.#resumedHistory.length > 0
+      || this.#state.transcript.some(item => item.kind === 'agent' && item.streaming !== true)
     const record = {
       segment: turn,
       hasAttachments,
@@ -4713,6 +4791,11 @@ export class AntigravityChat {
       userText,
       userAttachments: attachments,
       userPersisted: false,
+      compactCommand,
+      preUsageUsed,
+      hadPriorHistory,
+      sawProtocolCompaction: false,
+      sawInferredCompaction: false,
     }
     if (steer) {
       // A steer splits output at this boundary. Earlier segments in the same
@@ -4955,6 +5038,7 @@ export class AntigravityChat {
     this.#state.elicitation = null
     this.#state.transcript = []
     this.#compactions.clear()
+    this.#resetCompactionTracking()
     this.#clearSubagents()
     this.#state.sessionId = null
     this.#state.sessionTitle = null
@@ -5668,6 +5752,7 @@ export class AntigravityChat {
       entry = this.#createCompaction(compactionId)
       if (entry === null) return
     }
+    this.#markProtocolCompaction()
     entry.status = status
     if (summary !== null) {
       entry.summary = summary.blocks
@@ -5695,9 +5780,127 @@ export class AntigravityChat {
       entry = this.#createCompaction(compactionId)
       if (entry === null) return
     }
+    this.#markProtocolCompaction()
     appendCompactionBlock(entry, block)
     entry.updatedAt = Date.now()
     this.#bump()
+  }
+
+  /**
+   * Reset client-side compaction inference trackers when the session or model
+   * boundary changes so unrelated readings are never compared.
+   * @returns {void}
+   */
+  #resetCompactionTracking() {
+    if (this.#pendingManualCompaction !== null) {
+      this.#pendingManualCompaction.entry.awaitingUsage = false
+      this.#pendingManualCompaction.entry.updatedAt = Date.now()
+    }
+    this.#usageBaseline = null
+    this.#pendingManualCompaction = null
+    this.#protocolCompactionPendingDrop = false
+  }
+
+  /**
+   * Record that the agent itself reported compaction over ACP, so the client
+   * does not emit a duplicate inferred compaction card for the same drop.
+   * @returns {void}
+   */
+  #markProtocolCompaction() {
+    this.#protocolCompactionPendingDrop = true
+    if (this.#pendingManualCompaction !== null) {
+      this.#pendingManualCompaction.entry.awaitingUsage = false
+      this.#pendingManualCompaction = null
+    }
+    const active = this.#activePromptRecord()
+    if (active !== null) active.sawProtocolCompaction = true
+  }
+
+  /**
+   * Locate the running prompt record for the current agent segment, if any.
+   * @returns {object | null} active record or null.
+   */
+  #activePromptRecord() {
+    if (this.#promptGroup === null || this.#agentTurn === null) return null
+    return this.#promptGroup.records.find(record => record.segment === this.#agentTurn) ?? null
+  }
+
+  /**
+   * Append a client-inferred compaction card when `agy acp` compacts silently
+   * without emitting `compaction_update`. Live-only: never persisted to history.
+   * @param {{trigger: 'manual' | 'auto', beforeTokens: number | null, afterTokens: number | null, durationMs: number | null, awaitingUsage?: boolean}} details - observed compaction metrics.
+   * @returns {object | null} created row, or null when the compaction cap is reached.
+   */
+  #appendInferredCompaction({ trigger, beforeTokens, afterTokens, durationMs, awaitingUsage = false }) {
+    const compactionId = `inferred-compaction-${++this.#entrySeed}`
+    const entry = this.#createCompaction(compactionId)
+    if (entry === null) return null
+    entry.status = 'completed'
+    entry.inferred = true
+    entry.trigger = trigger
+    entry.beforeTokens = beforeTokens
+    entry.afterTokens = afterTokens
+    entry.durationMs = durationMs
+    entry.awaitingUsage = awaitingUsage === true
+    return entry
+  }
+
+  /**
+   * Inspect one incoming `usage_update` against the active session baseline to
+   * complete a pending manual `/compact` card or detect silent auto-compaction.
+   * @param {{used: number, size: number}} usage - normalized ACP usage update.
+   * @returns {void}
+   */
+  #onUsageUpdate(usage) {
+    const prevUsed = this.#usageBaseline
+    this.#state.usage = usage
+    this.#usageBaseline = usage.used
+    const active = this.#activePromptRecord()
+    const now = Date.now()
+
+    if (this.#pendingManualCompaction !== null) {
+      const pending = this.#pendingManualCompaction
+      const before = pending.beforeTokens ?? prevUsed
+      if (before !== null && isInferredCompactionDrop(before, usage.used, { pendingManual: true })) {
+        pending.entry.beforeTokens = before
+        pending.entry.afterTokens = usage.used
+        pending.entry.awaitingUsage = false
+        pending.entry.updatedAt = now
+        this.#pendingManualCompaction = null
+        if (active !== null) active.sawInferredCompaction = true
+        return
+      }
+      if (before === null && usage.used > 0) {
+        pending.entry.afterTokens = usage.used
+        pending.entry.awaitingUsage = false
+        pending.entry.updatedAt = now
+        this.#pendingManualCompaction = null
+        if (active !== null) active.sawInferredCompaction = true
+        return
+      }
+      return
+    }
+
+    if (prevUsed === null) return
+    const manualInTurn = active?.compactCommand !== null && active?.compactCommand !== undefined
+    if (!isInferredCompactionDrop(prevUsed, usage.used, { pendingManual: manualInTurn })) return
+
+    if (this.#protocolCompactionPendingDrop === true || active?.sawProtocolCompaction === true) {
+      this.#protocolCompactionPendingDrop = false
+      return
+    }
+
+    const durationMs = active?.compactCommand?.bare === true
+      ? Math.max(0, now - active.segment.at)
+      : null
+    this.#appendInferredCompaction({
+      trigger: manualInTurn ? 'manual' : 'auto',
+      beforeTokens: prevUsed,
+      afterTokens: usage.used,
+      durationMs,
+      awaitingUsage: false,
+    })
+    if (active !== null) active.sawInferredCompaction = true
   }
 
   /**
@@ -5992,7 +6195,7 @@ export class AntigravityChat {
     if (update.sessionUpdate === 'usage_update') {
       const usage = normalizeUsageUpdate(update, new Date().toISOString(), override)
       if (usage === null) return
-      this.#state.usage = usage
+      this.#onUsageUpdate(usage)
       if (this.#agentTurn !== null) this.#agentTurn.lastActivityAt = Date.now()
       else if (this.#backgroundTurn !== null) this.#touchBackgroundTurn()
       this.#bump()
@@ -6579,6 +6782,7 @@ export class AntigravityChat {
     this.#state.commands = []
     this.#state.cancelRequested = false
     this.#state.usage = null
+    this.#resetCompactionTracking()
     this.#closeOpenCompactions('agent-exited')
     this.#clearSubagents()
     const heapCorruption = isWindowsHeapCorruptionExit(exit)
@@ -6647,6 +6851,33 @@ export class AntigravityChat {
         if (group.failure !== null) segment.stopReason = 'error'
         else if (segment.stopReason === 'end_turn') segment.stopReason = group.abnormalStop ?? 'end_turn'
       }
+    }
+    if (this.#pendingManualCompaction !== null && this.#pendingManualCompaction.sourceRecord !== record) {
+      this.#pendingManualCompaction.entry.awaitingUsage = false
+      this.#pendingManualCompaction.entry.updatedAt = now
+      this.#pendingManualCompaction = null
+    }
+    if (record.compactCommand?.bare === true
+      && outcome.ok === true
+      && segment.stopReason === 'end_turn'
+      && isSilentAgentSegment(segment)
+      && record.sawProtocolCompaction !== true
+      && record.sawInferredCompaction !== true
+      && record.hadPriorHistory === true) {
+      const beforeTokens = record.preUsageUsed ?? this.#usageBaseline ?? null
+      const entry = this.#appendInferredCompaction({
+        trigger: 'manual',
+        beforeTokens,
+        afterTokens: null,
+        durationMs: segment.durationMs,
+        awaitingUsage: true,
+      })
+      if (entry !== null) {
+        this.#pendingManualCompaction = { entry, beforeTokens, sourceRecord: record }
+      }
+    }
+    if (record.sawProtocolCompaction !== true) {
+      this.#protocolCompactionPendingDrop = false
     }
     this.#persistAssistantTurn(segment)
     if (group !== null) {
