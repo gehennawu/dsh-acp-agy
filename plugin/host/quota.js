@@ -197,27 +197,72 @@ export function parseUsageRow(line) {
 }
 
 /**
- * Find the first positive turn/token counter in one parsed envelope.
- *
- * A quota read is a local slash command: it must report zero turns and zero
- * tokens. If the CLI ever answers with a real model turn, the output is refused
- * rather than shown as quota. Counters are optional, so absent fields pass.
- * @param {Record<string, unknown>} parsed - parsed JSON envelope.
- * @returns {string | null} the path of the first positive counter, or null.
+ * Parse a reported numeric counter value (finite number or plain numeric string).
+ * @param {unknown} value - raw JSON field value.
+ * @returns {{valid: boolean, number: number}} parsed result.
  */
-function positiveUsageCounter(parsed) {
+function parseCounterValue(value) {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? { valid: true, number: value } : { valid: false, number: NaN }
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (/^-?\d+(?:\.\d+)?$/.test(trimmed)) {
+      const numeric = Number(trimmed)
+      if (Number.isFinite(numeric)) return { valid: true, number: numeric }
+    }
+    return { valid: false, number: NaN }
+  }
+  return { valid: false, number: NaN }
+}
+
+/**
+ * Inspect turn/token counters on one parsed envelope.
+ *
+ * A quota read is a local slash command: every reported turn/token counter
+ * must be zero. Nonzero counters or malformed top-level counters are refused
+ * rather than shown as quota. When an envelope omits all known counters
+ * altogether, parsing stays compatible while reporting `hasZeroCounter: false`
+ * so the caller can log an explicit warning.
+ * @param {Record<string, unknown>} parsed - parsed JSON envelope.
+ * @returns {{positive: string | null, invalid: string | null, hasZeroCounter: boolean}} counter summary.
+ */
+function inspectUsageCounters(parsed) {
+  let hasZeroCounter = false
   for (const key of ['num_turns', 'numTurns', 'total_tokens', 'totalTokens']) {
+    if (!Object.prototype.hasOwnProperty.call(parsed, key)) continue
     const value = parsed[key]
-    if (typeof value === 'number' && Number.isFinite(value) && value > 0) return key
+    if (value === undefined || value === null) continue
+    const checked = parseCounterValue(value)
+    if (!checked.valid || checked.number < 0) {
+      return { positive: null, invalid: key, hasZeroCounter }
+    }
+    if (checked.number > 0) return { positive: key, invalid: null, hasZeroCounter }
+    hasZeroCounter = true
   }
   const usage = parsed.usage
-  if (typeof usage === 'number' && Number.isFinite(usage) && usage > 0) return 'usage'
-  if (typeof usage === 'object' && usage !== null && !Array.isArray(usage)) {
-    for (const [key, value] of Object.entries(usage)) {
-      if (typeof value === 'number' && Number.isFinite(value) && value > 0) return `usage.${key}`
+  if (usage !== undefined && usage !== null) {
+    if (typeof usage === 'number') {
+      if (!Number.isFinite(usage) || usage < 0) return { positive: null, invalid: 'usage', hasZeroCounter }
+      if (usage > 0) return { positive: 'usage', invalid: null, hasZeroCounter }
+      hasZeroCounter = true
+    } else if (typeof usage === 'object' && !Array.isArray(usage)) {
+      for (const [key, value] of Object.entries(usage)) {
+        if (value === undefined || value === null) continue
+        if (typeof value === 'number') {
+          if (!Number.isFinite(value) || value < 0) return { positive: null, invalid: `usage.${key}`, hasZeroCounter }
+          if (value > 0) return { positive: `usage.${key}`, invalid: null, hasZeroCounter }
+          hasZeroCounter = true
+        } else if (typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value.trim())) {
+          const numeric = Number(value.trim())
+          if (!Number.isFinite(numeric) || numeric < 0) return { positive: null, invalid: `usage.${key}`, hasZeroCounter }
+          if (numeric > 0) return { positive: `usage.${key}`, invalid: null, hasZeroCounter }
+          hasZeroCounter = true
+        }
+      }
     }
   }
-  return null
+  return { positive: null, invalid: null, hasZeroCounter }
 }
 
 /**
@@ -227,14 +272,15 @@ function positiveUsageCounter(parsed) {
  * mixes recognizable rows with headings or wrapper text still parses. Invalid
  * JSON, a missing `response` string and a response with no recognizable row at
  * all fail with `usage-format-unsupported`, because an empty result must never
- * be mistaken for a successful quota snapshot. A nonzero turn/token counter
- * fails with the separate policy message: the shape was understood, but the
- * read was not a local slash command.
+ * be mistaken for a successful quota snapshot. A nonzero or invalid turn/token
+ * counter fails with the separate policy message: the shape was understood, but
+ * the read could not be verified as a zero-turn local slash command.
  * @param {string} stdout - raw CLI stdout.
+ * @param {{onMissingCounters?: () => void}} [options] - optional diagnostics hook.
  * @throws {Error & {code?: string}} `usage-format-unsupported` when the answer is not quota text.
  * @returns {Array<{name: string, weekly: object | null, fiveHour: object | null, shared?: true}>} groups in first-seen order.
  */
-export function parseUsageResponse(stdout) {
+export function parseUsageResponse(stdout, options = {}) {
   let parsed
   try {
     parsed = JSON.parse(String(stdout).trim())
@@ -244,9 +290,12 @@ export function parseUsageResponse(stdout) {
   if (typeof parsed !== 'object' || parsed === null || typeof parsed.response !== 'string') {
     throw usageFormatError('usage output has no response text')
   }
-  const counted = positiveUsageCounter(parsed)
-  if (counted !== null) {
-    throw new Error(`usage output reported nonzero ${counted}; refusing a quota read that consumed a model turn`)
+  const counters = inspectUsageCounters(parsed)
+  if (counters.positive !== null) {
+    throw new Error(`usage output reported nonzero ${counters.positive}; refusing a quota read that consumed a model turn`)
+  }
+  if (counters.invalid !== null) {
+    throw new Error(`usage output reported invalid ${counters.invalid}; refusing a quota read with unverifiable turn count`)
   }
   const groups = []
   const byName = new Map()
@@ -282,6 +331,9 @@ export function parseUsageResponse(stdout) {
     // Keep the guard here, next to parsing: the service only caches what this
     // function returns, and an empty list means the answer was not understood.
     throw usageFormatError('usage output had no recognizable quota rows')
+  }
+  if (!counters.hasZeroCounter && typeof options?.onMissingCounters === 'function') {
+    options.onMissingCounters()
   }
   return groups
 }
@@ -502,9 +554,13 @@ export class QuotaService {
   #disposed = false
   /** @type {Promise<void> | null} */
   #disposePromise = null
+  /** @type {{warn?: (message: string) => void} | null} */
+  #logger = null
+  /** @type {boolean} */
+  #warnedMissingCounters = false
 
   /**
-   * @param {{mode?: unknown, enabled?: unknown, executable?: unknown, env?: NodeJS.ProcessEnv, cwd?: string, runner?: Function, now?: () => number, cacheMs?: number, minReadIntervalMs?: number, timeoutMs?: number, maxStdoutBytes?: number}} [options] - service seams.
+   * @param {{mode?: unknown, enabled?: unknown, executable?: unknown, env?: NodeJS.ProcessEnv, cwd?: string, runner?: Function, now?: () => number, cacheMs?: number, minReadIntervalMs?: number, timeoutMs?: number, maxStdoutBytes?: number, logger?: {warn?: (message: string) => void} | null}} [options] - service seams.
    */
   constructor(options = {}) {
     this.#mode = options.mode
@@ -515,6 +571,7 @@ export class QuotaService {
     this.#runner = options.runner ?? runBoundedCliCommand
     this.#runExclusive = typeof options.runExclusive === 'function' ? options.runExclusive : null
     this.#now = options.now ?? (() => Date.now())
+    this.#logger = options.logger ?? null
     this.#cacheMs = Number.isFinite(options.cacheMs) && options.cacheMs >= 0 ? options.cacheMs : DEFAULT_USAGE_CACHE_MS
     const readInterval = options.minReadIntervalMs
     this.#minReadIntervalMs = Number.isFinite(readInterval) && readInterval >= 0
@@ -672,6 +729,16 @@ export class QuotaService {
       : { ok: false, value, error: { code, message } }
   }
 
+  #warnMissingCounters() {
+    if (this.#warnedMissingCounters) return
+    this.#warnedMissingCounters = true
+    try {
+      this.#logger?.warn?.('antigravity chat: usage output omitted zero-turn/token counters (num_turns / usage); allowing snapshot for compatibility')
+    } catch {
+      // A broken logger must not break quota reads.
+    }
+  }
+
   /**
    * Run one query through the optional process guard and normalize its result.
    * @param {Function | null} runExclusive - host guard, or null to run directly.
@@ -700,7 +767,7 @@ export class QuotaService {
         if (controller.signal.aborted) throw abortError()
         const stdout = typeof result === 'string' ? result : result?.stdout
         if (typeof stdout !== 'string') throw new Error('usage command returned no stdout')
-        const groups = parseUsageResponse(stdout)
+        const groups = parseUsageResponse(stdout, { onMissingCounters: () => this.#warnMissingCounters() })
         const at = this.#now()
         this.#failure = null
         this.#cache = { at, groups, fetchedAt: new Date(at).toISOString() }

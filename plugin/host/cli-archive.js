@@ -78,38 +78,128 @@ function isTarBinaryEntry(entryName) {
   return entryName === 'antigravity' || entryName === 'bin/antigravity'
 }
 
-export function writeStreamChunk(writer, chunk) {
-  if (writer.write(chunk)) return Promise.resolve()
-  return new Promise((resolve, reject) => {
-    const onDrain = () => {
-      writer.off('error', onError)
-      resolve()
+const writeStreamGuards = new WeakMap()
+
+/**
+ * Attach a persistent error listener to a writable stream for its full lifetime
+ * so asynchronous open/write failures (such as ENOENT, EEXIST, or delayed
+ * ENOSPC) never escape as uncaught EventEmitter errors.
+ * @param {import('node:stream').Writable} writer - writable stream to guard.
+ * @returns {{hasError: boolean, error: unknown, wait: (fn: (error: unknown) => void) => () => void}} guard handle.
+ */
+export function guardWriteStream(writer) {
+  let state = writeStreamGuards.get(writer)
+  if (state !== undefined) return state
+  const waiters = new Set()
+  state = {
+    hasError: false,
+    error: null,
+    wait(fn) {
+      if (state.hasError) {
+        fn(state.error)
+        return () => {}
+      }
+      waiters.add(fn)
+      return () => { waiters.delete(fn) }
+    },
+  }
+  const handleError = error => {
+    if (!state.hasError) {
+      state.hasError = true
+      state.error = error
     }
-    const onError = error => {
-      writer.off('drain', onDrain)
-      reject(error)
-    }
-    writer.once('drain', onDrain)
-    writer.once('error', onError)
-  })
+    if (waiters.size === 0) return
+    const pending = [...waiters]
+    waiters.clear()
+    for (const fn of pending) fn(state.error)
+  }
+  writer.on('error', handleError)
+  if (writer.errored !== null && writer.errored !== undefined) {
+    handleError(writer.errored)
+  }
+  writeStreamGuards.set(writer, state)
+  return state
 }
 
-export function closeWriteStream(writer) {
+export function writeStreamChunk(writer, chunk) {
+  const guard = guardWriteStream(writer)
+  if (guard.hasError) return Promise.reject(guard.error)
+  if (writer.errored !== null && writer.errored !== undefined) return Promise.reject(writer.errored)
+  if (writer.destroyed || writer.writableEnded) {
+    return Promise.reject(new Error('write stream is already closed'))
+  }
+  let ok
+  try {
+    ok = writer.write(chunk)
+  } catch (error) {
+    return Promise.reject(error)
+  }
+  if (guard.hasError) return Promise.reject(guard.error)
+  if (ok) return Promise.resolve()
   return new Promise((resolve, reject) => {
     let settled = false
+    let unwait = () => {}
+    const cleanup = () => {
+      writer.off('drain', onDrain)
+      writer.off('close', onClose)
+      unwait()
+    }
+    const onDrain = () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      if (guard.hasError) reject(guard.error)
+      else if (writer.errored !== null && writer.errored !== undefined) reject(writer.errored)
+      else resolve()
+    }
     const onError = error => {
       if (settled) return
       settled = true
-      writer.off('close', onClose)
+      cleanup()
       reject(error)
     }
     const onClose = () => {
       if (settled) return
       settled = true
-      writer.off('error', onError)
-      resolve()
+      cleanup()
+      if (guard.hasError) reject(guard.error)
+      else if (writer.errored !== null && writer.errored !== undefined) reject(writer.errored)
+      else reject(new Error('write stream closed before draining'))
     }
-    writer.once('error', onError)
+    unwait = guard.wait(onError)
+    if (settled) return
+    writer.once('drain', onDrain)
+    writer.once('close', onClose)
+  })
+}
+
+export function closeWriteStream(writer) {
+  const guard = guardWriteStream(writer)
+  if (guard.hasError) return Promise.reject(guard.error)
+  if (writer.errored !== null && writer.errored !== undefined) return Promise.reject(writer.errored)
+  return new Promise((resolve, reject) => {
+    let settled = false
+    let unwait = () => {}
+    const cleanup = () => {
+      writer.off('close', onClose)
+      unwait()
+    }
+    const onError = error => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(error)
+    }
+    const onClose = () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      if (guard.hasError) reject(guard.error)
+      else if (writer.errored !== null && writer.errored !== undefined) reject(writer.errored)
+      else resolve()
+    }
+    unwait = guard.wait(onError)
+    if (settled) return
     if (writer.closed === true) {
       onClose()
       return
@@ -117,7 +207,11 @@ export function closeWriteStream(writer) {
     // Wait for 'close', not 'finish': on Linux, executing a renamed binary
     // while its writable fd is still closing triggers ETXTBSY.
     writer.once('close', onClose)
-    writer.end()
+    try {
+      writer.end()
+    } catch (error) {
+      onError(error)
+    }
   })
 }
 
@@ -133,8 +227,25 @@ export async function extractBinaryFromTarGz(archivePath, outputPath, options = 
   const maxBinaryBytes = options.maxBinaryBytes ?? MAX_BINARY_BYTES
   const source = createReadStream(archivePath)
   const gunzip = createGunzip()
+  let readError = null
+  let cleaningUp = false
+  const onSourceError = error => {
+    if (cleaningUp) return
+    if (readError === null) readError = error
+    try {
+      if (!gunzip.destroyed) gunzip.destroy(error)
+    } catch {}
+  }
+  const onGunzipError = error => {
+    if (cleaningUp) return
+    if (readError === null) readError = error
+  }
+  source.on('error', onSourceError)
+  gunzip.on('error', onGunzipError)
   const stream = source.pipe(gunzip)
   const cleanupStreams = () => {
+    cleaningUp = true
+    try { source.unpipe(gunzip) } catch {}
     try { source.destroy() } catch {}
     try { gunzip.destroy() } catch {}
   }
@@ -205,6 +316,7 @@ export async function extractBinaryFromTarGz(archivePath, outputPath, options = 
               throw updateError('update-archive-invalid', 'extracted binary size is outside allowed bounds')
             }
             writer = createWriteStream(outputPath, { flags: 'wx', mode: 0o600 })
+            guardWriteStream(writer)
             remaining = size
             state = 'extract'
           } else {
@@ -262,6 +374,9 @@ export async function extractBinaryFromTarGz(archivePath, outputPath, options = 
         if (state === 'eof') break
       }
       if (found || state === 'eof') break
+    }
+    if (!found && readError !== null) {
+      throw readError
     }
     if (!found) {
       throw updateError('update-archive-invalid', 'release archive did not contain the antigravity binary')

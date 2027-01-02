@@ -23,7 +23,7 @@ import {
   statSync,
 } from 'node:fs'
 import { dirname, join, isAbsolute } from 'node:path'
-import { closeWriteStream, extractBinaryFromTarGz, updateError, writeStreamChunk } from './cli-archive.js'
+import { closeWriteStream, extractBinaryFromTarGz, guardWriteStream, updateError, writeStreamChunk } from './cli-archive.js'
 export { extractBinaryFromTarGz, MAX_BINARY_BYTES } from './cli-archive.js'
 import { redact } from './redact.js'
 
@@ -719,6 +719,7 @@ export class CliUpdateService {
 
     const hash = createHash('sha512')
     const writer = createWriteStream(destinationPath, { flags: 'wx', mode: 0o600 })
+    guardWriteStream(writer)
     let totalBytes = 0
     let nextMilestone = 25
     const reader = response.body.getReader()

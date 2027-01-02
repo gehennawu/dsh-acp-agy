@@ -375,3 +375,26 @@ test('appendAssistant persists bounded interrupted stopReason and searchAll find
   assert.equal(scoped.conversations.length, 1)
   assert.equal('project' in scoped.conversations[0], false, 'single-project search keeps existing row shape')
 })
+
+test('storage warning diagnostics redact credentials and bound message length', async () => {
+  class LeakyTable extends MemoryKvTable {
+    async put() {
+      const padding = 'x'.repeat(1200)
+      throw new Error(
+        `write error ${padding} Authorization: Bearer sk-secret-token-1234567890abcdef api_key=AIzaSySecretKey1234567890`,
+      )
+    }
+  }
+  const warnings = []
+  const store = new ConversationStore({
+    table: new LeakyTable(),
+    logger: { warn: message => warnings.push(message) },
+  })
+  assert.equal(await store.appendUser({ project: '/p', nativeSessionId: 'n', text: 'hello' }), null)
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /^conversation history write failed: /)
+  assert.match(warnings[0], /<redacted>/)
+  assert.doesNotMatch(warnings[0], /sk-secret-token/)
+  assert.doesNotMatch(warnings[0], /AIzaSySecretKey/)
+  assert.ok(warnings[0].length <= 400, `expected bounded warning length, got ${warnings[0].length}`)
+})

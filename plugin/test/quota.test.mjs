@@ -864,3 +864,54 @@ test('QuotaService.clear drops cached snapshot and failure while preserving read
   assert.equal(fresh.ok, true)
   assert.equal(calls, 2)
 })
+
+test('invalid or stringified nonzero counters are refused and missing counters warn once', async () => {
+  const response = 'Gemini Models\tFive Hour Limit Remaining\t42%\t2026-11-26T19:53:21Z'
+  assert.throws(
+    () => parseUsageResponse(JSON.stringify({ num_turns: '1', response })),
+    /nonzero num_turns/,
+  )
+  assert.throws(
+    () => parseUsageResponse(JSON.stringify({ usage: { total_tokens: '5' }, response })),
+    /nonzero usage\.total_tokens/,
+  )
+  assert.throws(
+    () => parseUsageResponse(JSON.stringify({ num_turns: 'unknown', response })),
+    /invalid num_turns/,
+  )
+  assert.throws(
+    () => parseUsageResponse(JSON.stringify({ num_turns: -1, response })),
+    /invalid num_turns/,
+  )
+
+  let missingCount = 0
+  assert.equal(
+    parseUsageResponse(JSON.stringify({ num_turns: 0, response }), { onMissingCounters: () => { missingCount += 1 } }).length,
+    1,
+  )
+  assert.equal(missingCount, 0)
+
+  assert.equal(
+    parseUsageResponse(JSON.stringify({ response }), { onMissingCounters: () => { missingCount += 1 } }).length,
+    1,
+  )
+  assert.equal(missingCount, 1)
+
+  const warnings = []
+  let clock = 1000
+  const service = realService({
+    now: () => clock,
+    minReadIntervalMs: 0,
+    logger: { warn: message => warnings.push(message) },
+    runner: async () => ({ stdout: JSON.stringify({ response }) }),
+  })
+  const first = await service.get()
+  assert.equal(first.ok, true)
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /omitted zero-turn\/token counters/)
+
+  clock += 1000
+  const second = await service.get({ refresh: true })
+  assert.equal(second.ok, true)
+  assert.equal(warnings.length, 1, 'missing-counter warning is deduplicated per service instance')
+})

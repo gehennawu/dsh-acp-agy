@@ -4,6 +4,7 @@ import { chmodSync, createWriteStream, mkdtempSync, readdirSync, readFileSync, r
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Writable } from 'node:stream'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
@@ -18,7 +19,7 @@ import {
   resolveManifestPlatform,
   validateDownloadUrl,
 } from '../host/cli-update.js'
-import { closeWriteStream } from '../host/cli-archive.js'
+import { closeWriteStream, guardWriteStream, writeStreamChunk } from '../host/cli-archive.js'
 import { normalizeConfig } from '../host/config.js'
 import { AgentProcessGate } from '../host/process-gate.js'
 import { registerChatRoutes, ROUTE_BASE } from '../host/routes.js'
@@ -912,4 +913,64 @@ test('MultiChat shares CLI update state across slots while sessions are open', a
   const diag = chat.getDiagnostics()
   assert.equal(diag.cliUpdate.latestVersion, '1.5.24')
   assert.equal(diag.cliUpdate.updateAvailable, true)
+})
+
+test('writeStreamChunk and closeWriteStream trap delayed async ENOSPC without uncaught error events', async () => {
+  const diskFull = Object.assign(new Error('no space left on device'), { code: 'ENOSPC' })
+  const writer = new Writable({
+    highWaterMark: 64 * 1024,
+    write(_chunk, _encoding, callback) {
+      // Return true to the caller (below highWaterMark), then fail asynchronously.
+      setImmediate(() => callback(diskFull))
+    },
+  })
+
+  await writeStreamChunk(writer, Buffer.alloc(16 * 1024, 0x61))
+  assert.ok(writer.listenerCount('error') >= 1, 'writer must retain a persistent error listener after non-backpressured writes')
+
+  // Allow the delayed ENOSPC error to fire before the next stream call.
+  await new Promise(resolve => setImmediate(resolve))
+  await new Promise(resolve => setImmediate(resolve))
+
+  await assert.rejects(() => writeStreamChunk(writer, Buffer.alloc(1024, 0x62)), { code: 'ENOSPC' })
+  await assert.rejects(() => closeWriteStream(writer), { code: 'ENOSPC' })
+})
+
+test('guardWriteStream and extractBinaryFromTarGz handle open and source-read failures without uncaught errors', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-agy-stream-err-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+
+  // 1. Direct createWriteStream open failure (missing parent directory -> ENOENT).
+  const badTarget = join(dir, 'missing-parent', 'download.tar.gz')
+  const failingWriter = createWriteStream(badTarget, { flags: 'wx', mode: 0o600 })
+  guardWriteStream(failingWriter)
+  assert.ok(failingWriter.listenerCount('error') >= 1)
+  if (!failingWriter.closed) {
+    await new Promise(resolve => failingWriter.once('close', resolve))
+  }
+  await assert.rejects(() => writeStreamChunk(failingWriter, Buffer.from('chunk')), { code: 'ENOENT' })
+  await assert.rejects(() => closeWriteStream(failingWriter), { code: 'ENOENT' })
+
+  // 2. Archive extraction destination open failure (existing file with flags: wx -> EEXIST).
+  const archivePath = join(dir, 'valid.tar.gz')
+  writeFileSync(archivePath, buildTarGz([{ name: 'antigravity', content: 'binary-bytes' }]))
+  const existingOut = join(dir, 'already-exists')
+  writeFileSync(existingOut, 'occupied')
+  await assert.rejects(() => extractBinaryFromTarGz(archivePath, existingOut), { code: 'EEXIST' })
+
+  // 3. Archive extraction destination open failure (missing parent -> ENOENT).
+  await assert.rejects(
+    () => extractBinaryFromTarGz(archivePath, join(dir, 'no-such-dir', 'antigravity')),
+    { code: 'ENOENT' },
+  )
+
+  // 4. Archive source read failure (missing archive -> ENOENT; directory as archive -> EISDIR).
+  await assert.rejects(
+    () => extractBinaryFromTarGz(join(dir, 'nonexistent.tar.gz'), join(dir, 'unused-1')),
+    { code: 'ENOENT' },
+  )
+  await assert.rejects(
+    () => extractBinaryFromTarGz(dir, join(dir, 'unused-2')),
+    { code: 'EISDIR' },
+  )
 })

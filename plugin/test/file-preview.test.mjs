@@ -53,6 +53,7 @@ function createPreviewHarness() {
       filePreviewErrorKey,
       decodeWorkspaceBytesPayload,
       loadHtmlPreviewPages,
+      buildSandboxedHtmlPreviewDoc,
       TimelinePane,
     })`,
     {
@@ -239,13 +240,46 @@ test('TimelinePane shows Preview tab when previewFile is active and forwards fil
   assert.deepEqual(clicked.map(item => ({ ...item })), [{ path: '/workspace/demo/README.md', line: 8 }])
 })
 
-test('HTML inline preview enforces strict sandbox without allow-same-origin and adds no host file route', () => {
+test('HTML inline preview defaults to scripts disabled, enforces strict sandbox with outbound-blocking CSP, and adds no host file route', () => {
+  assert.match(SOURCE, /const \[allowHtmlScripts, setAllowHtmlScripts\] = useState\(false\)/)
+  assert.match(SOURCE, /setAllowHtmlScripts\(false\)/)
   assert.match(SOURCE, /sandbox:\s*allowHtmlScripts\s*\?\s*'allow-scripts'\s*:\s*''/)
+  assert.match(SOURCE, /srcDoc:\s*buildSandboxedHtmlPreviewDoc\(loadState\.text,\s*allowHtmlScripts\)/)
   assert.doesNotMatch(SOURCE, /allow-same-origin/)
   assert.doesNotMatch(SOURCE, /dangerouslySetInnerHTML/)
   assert.ok(SOURCE.includes('dsh-resource://file/session/'))
   assert.ok(SOURCE.includes("ctx.get('remote:workspaceFiles')"))
   assert.ok(SOURCE.includes("h('bdi', { dir: 'ltr' }, displayPath)"))
+})
+
+test('buildSandboxedHtmlPreviewDoc injects outbound-blocking CSP and skips commented tags', () => {
+  const staticDoc = harness.buildSandboxedHtmlPreviewDoc('<!doctype html><html><head><title>x</title></head><body>ok</body></html>', false)
+  assert.match(staticDoc, /<head><meta http-equiv="Content-Security-Policy" content="[^"]*default-src 'none'[^"]*connect-src 'none'[^"]*"><title>x<\/title>/)
+  assert.doesNotMatch(staticDoc, /script-src/)
+
+  const interactiveDoc = harness.buildSandboxedHtmlPreviewDoc('<!doctype html><html><head></head><body><script>1</script></body></html>', true)
+  assert.match(interactiveDoc, /script-src 'unsafe-inline'/)
+  assert.match(interactiveDoc, /default-src 'none'/)
+  assert.match(interactiveDoc, /connect-src 'none'/)
+
+  // Commented <head> must not trap the CSP meta tag inside a comment.
+  const commentTrick = '<!-- <head> --><html><head><script src="https://evil.example/a.js"></script></head></html>'
+  const protectedDoc = harness.buildSandboxedHtmlPreviewDoc(commentTrick, false)
+  assert.ok(protectedDoc.startsWith('<!-- <head> --><html><head><meta http-equiv="Content-Security-Policy"'))
+
+  // Documents without <head> still receive CSP inside <html>, after doctype, or at top of fragment.
+  assert.match(
+    harness.buildSandboxedHtmlPreviewDoc('<html lang="en"><body>hi</body></html>', false),
+    /^<html lang="en"><head><meta http-equiv="Content-Security-Policy"/,
+  )
+  assert.match(
+    harness.buildSandboxedHtmlPreviewDoc('<!DOCTYPE html><div>hi</div>', false),
+    /^<!DOCTYPE html><meta http-equiv="Content-Security-Policy"/,
+  )
+  assert.match(
+    harness.buildSandboxedHtmlPreviewDoc('<p>fragment</p>', false),
+    /^<meta http-equiv="Content-Security-Policy"[^>]+><p>fragment<\/p>$/,
+  )
 })
 
 test('decodeWorkspaceBytesPayload handles binary, base64, and serialized forms without blanking non-empty files', () => {

@@ -16776,6 +16776,55 @@ ${PLUGIN_UPDATE_STYLE}
     }
 
     /**
+     * Find the end offset of the first real opening tag matching `tagPattern`,
+     * skipping any HTML comments so a commented tag cannot neutralize injection.
+     * @param {string} source - HTML text.
+     * @param {string} tagPattern - regex source for the opening tag.
+     * @returns {number} end index of the tag, or -1 when absent.
+     */
+    function findFirstHtmlTagEnd(source, tagPattern) {
+      const token = new RegExp(`<!--[\\s\\S]*?-->|(${tagPattern})`, 'gi')
+      let match
+      while ((match = token.exec(source)) !== null) {
+        if (match[1] !== undefined) return match.index + match[0].length
+      }
+      return -1
+    }
+
+    /**
+     * Build a sandboxed HTML `srcDoc` with an outbound-blocking Content Security
+     * Policy meta tag injected before any page resources or scripts.
+     *
+     * External origins (`http:`, `https:`, `ws:`, `wss:`) are blocked in both
+     * modes (`default-src 'none'`, `connect-src 'none'`). Inline scripts are
+     * allowed only when the user explicitly opts in via `allowScripts`.
+     * @param {string} html - raw HTML source text.
+     * @param {boolean} allowScripts - whether sandboxed inline scripts are enabled.
+     * @returns {string} HTML string with CSP meta tag injected.
+     */
+    function buildSandboxedHtmlPreviewDoc(html, allowScripts) {
+      const source = typeof html === 'string' ? html : ''
+      const policy = allowScripts
+        ? "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none';"
+        : "default-src 'none'; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none';"
+      const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}">`
+      const headEnd = findFirstHtmlTagEnd(source, '<head(?:\\s[^>]*)?>')
+      if (headEnd >= 0) {
+        return `${source.slice(0, headEnd)}${meta}${source.slice(headEnd)}`
+      }
+      const htmlEnd = findFirstHtmlTagEnd(source, '<html(?:\\s[^>]*)?>')
+      if (htmlEnd >= 0) {
+        return `${source.slice(0, htmlEnd)}<head>${meta}</head>${source.slice(htmlEnd)}`
+      }
+      const doctypeMatch = /^(?:\uFEFF)?\s*<!doctype\b[^>]*>/i.exec(source)
+      if (doctypeMatch !== null) {
+        const idx = doctypeMatch.index + doctypeMatch[0].length
+        return `${source.slice(0, idx)}${meta}${source.slice(idx)}`
+      }
+      return `${meta}${source}`
+    }
+
+    /**
      * Inline file preview panel hosted inside the main-panel right split pane.
      * Previews Markdown, sandboxed HTML, and syntax-highlighted text/code without
      * leaving the Antigravity panel, and provides one-click handoff to the DSH
@@ -16796,7 +16845,7 @@ ${PLUGIN_UPDATE_STYLE}
         t,
       } = props
       const [viewMode, setViewMode] = useState('rendered')
-      const [allowHtmlScripts, setAllowHtmlScripts] = useState(true)
+      const [allowHtmlScripts, setAllowHtmlScripts] = useState(false)
       const [expanded, setExpanded] = useState(false)
       const [reloadSeq, setReloadSeq] = useState(0)
       const [copiedPath, setCopiedPath] = useState(false)
@@ -16824,7 +16873,7 @@ ${PLUGIN_UPDATE_STYLE}
       // Reset view preferences cleanly when switching to a different file path.
       useEffect(() => {
         setViewMode('rendered')
-        setAllowHtmlScripts(true)
+        setAllowHtmlScripts(false)
         setExpanded(false)
         setJumpError('')
       }, [targetPath])
@@ -17122,7 +17171,7 @@ ${PLUGIN_UPDATE_STYLE}
               title: target.name,
               sandbox: allowHtmlScripts ? 'allow-scripts' : '',
               referrerPolicy: 'no-referrer',
-              srcDoc: loadState.text,
+              srcDoc: buildSandboxedHtmlPreviewDoc(loadState.text, allowHtmlScripts),
             }))
         }
         if (targetKind === 'markdown' && viewMode === 'rendered') {

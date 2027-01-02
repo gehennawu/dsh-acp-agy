@@ -76,7 +76,13 @@ export function listRegisteredWorkspaces(registry) {
 export function apply(ctx, rawConfig) {
   const config = normalizeConfig(rawConfig)
   const history = new ConversationStore({ logger: ctx.logger ?? null, table: new MemoryKvTable() })
-  const chat = new MultiChat(config, () => listRegisteredWorkspaces(typeof ctx.get === 'function' ? ctx.get('workspaceRegistry') : undefined), history)
+  const chat = new MultiChat(
+    config,
+    () => listRegisteredWorkspaces(typeof ctx.get === 'function' ? ctx.get('workspaceRegistry') : undefined),
+    history,
+    null,
+    { logger: ctx.logger ?? null },
+  )
   const settings = createSettings({ config, chat, retireKeyMethod, entry: ctx.fiber?.entry, getEditor: () => ctx.get?.('configEditor') })
   let domain = null
   const persistenceReady = (async () => {

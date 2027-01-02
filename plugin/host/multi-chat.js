@@ -50,6 +50,7 @@ export class MultiChat {
       mode: config.mode, enabled: config.real.enabled, executable: config.real.command,
       env: { ...process.env, ...config.real.env },
       cwd: config.real.workingDirectory ?? config.sessionWorkingDirectory ?? process.cwd(),
+      logger: options?.logger ?? null,
     })
     this.#cli = options?.cliInfo ?? new CliInfoService({
       executable: config.mode === 'real' && config.real.enabled ? config.real.command : null,

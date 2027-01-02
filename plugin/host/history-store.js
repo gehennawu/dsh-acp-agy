@@ -35,6 +35,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { REDACT_MAX_CHARS, redact } from './redact.js'
 
 /** Domain name on disk: `/home/node/.dsh/storages/antigravity_chat.json`. */
 export const HISTORY_DOMAIN_NAME = 'antigravity_chat'
@@ -1375,10 +1376,11 @@ export class ConversationStore {
    * @returns {void}
    */
   #warn(message) {
-    if (this.#warned.size >= 20 || this.#warned.has(message)) return
-    this.#warned.add(message)
+    const safe = redact(message, REDACT_MAX_CHARS)
+    if (this.#warned.size >= 20 || this.#warned.has(safe)) return
+    this.#warned.add(safe)
     try {
-      this.#logger?.warn?.(message)
+      this.#logger?.warn?.(safe)
     } catch {
       // A broken logger must not break the chat.
     }
@@ -1413,12 +1415,15 @@ export async function openHistoryDomain(facility, load = () => import('@deepseek
   return facility.open(spec)
 }
 
+/** Maximum retained characters for one storage error diagnostic detail. */
+const MAX_HISTORY_ERROR_CHARS = 240
+
 /**
- * Render an error for one warning line.
+ * Render an error for one warning line, redacting secrets and bounding length.
  * @param {unknown} error - caught failure.
- * @returns {string} short diagnostic.
+ * @returns {string} short sanitized diagnostic.
  */
 function describeError(error) {
-  if (error instanceof Error) return error.message
-  return String(error)
+  const raw = error instanceof Error ? error.message : String(error)
+  return redact(raw.replace(/[\r\n]+/g, ' '), MAX_HISTORY_ERROR_CHARS)
 }
